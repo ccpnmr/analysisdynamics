@@ -44,7 +44,7 @@ from functools import partial
 from ccpn.core.SpectrumHit import SpectrumHitPeakList
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.ui.gui.widgets.GuiTable import GuiTable
-from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions, ReferencePeakPositions, ExperimentTypeName,ReferenceFigureOfMerit, ReferenceLevel, ReferencePid, SpectrumHitPid
+from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions, ReferencePeakPositions, ExperimentTypeName,SpectrumHitFigureOfMerit, ReferenceLevel, ReferencePid, SpectrumHitPid
 # from ccpn.ui.gui.widgets.tableTest import DataFrameWidget
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter

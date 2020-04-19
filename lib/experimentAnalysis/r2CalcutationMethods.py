@@ -12,6 +12,8 @@ from ccpn.util.Common import percentage
 from scipy.interpolate import interp1d
 import scipy.stats as ss
 
+from numba import jit
+@jit(nopython=True, nogil=True)
 def exponential_func(x, a, b):
     """
     x array, a is the intercept, b is the slope
@@ -180,26 +182,25 @@ def calculateFit(x,y, label = ''):
     xs, ys = x,y
     p0=(1,0)
     z = (ys-np.min(ys))/(np.max(ys)-np.min(ys))
-    popt, pcov = curve_fit(exponential_func, xs, z, p0=p0)
+
+    popt, pcov = curve_fit(exponential_func, xs, z, p0=p0, maxfev = 60000)
     interc, slope = popt
     # xfMax = np.max(xs)
     # xf = np.arange(0, xfMax)
-
     xfRange = np.max(xs) - np.min(xs)
     xfPerc = percentage(60, xfRange)
     xfMax = np.max(xs) + xfPerc
-    print(xfMax, 'eee')
     xf = np.arange(0, xfMax, step=0.01)
-    popt, pcov = curve_fit(exponential_func, xs, z, p0=[interc, slope])
+    popt, pcov = curve_fit(exponential_func, xs, z, p0=[interc, slope], maxfev = 60000)
     interc, slope = popt
     yf = exponential_func(xf, *popt)
     R2_rf = get_r2_statsmodels(xf, yf)
-    print('slope fit ' + label, slope, )
-    print('interc fit' + label, interc, )
-    print('R2 fit' + label, R2_rf, )
-    print('Uncertainty on constant =' + label, np.sqrt(pcov[0, 0]))
+    # print('slope fit ' + label, slope, )
+    # print('interc fit' + label, interc, )
+    # print('R2 fit' + label, R2_rf, )
+    # print('Uncertainty on constant =' + label, np.sqrt(pcov[0, 0]))
     std_err = np.sqrt(np.diag(pcov))
-    print('std_err' + label,std_err)
+    # print('std_err' + label,std_err)
     return xf,yf, xs, z, slope, interc, R2_rf, std_err
 
 # print(r2_score(y, yf))
@@ -249,7 +250,7 @@ t = time.time()
 
 ffLine = yf[xf<=fLine]
 
-plotFit = True
+plotFit = False
 if plotFit:
     fig = plt.figure(dpi=100)
     plt.plot(xf,yf, 'r', label='fitted f')

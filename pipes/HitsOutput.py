@@ -26,16 +26,18 @@ RelativeScore = 'Relative Score'                          # -> Float | relative 
 NormalisedScore = 'Normalised Score'                      # -> Float | relative score per each reference spectrum identified as hit.
 Grade =            'Grade'                                # -> Str   | conversion 0-1 to a grade scale  weak-strong
 ReferenceTotalScore = 'Total Score'                       # -> Float | tot score per each reference spectrum identified as hit.
-ReferenceFigureOfMerit = 'FigureOfMerit'                  # -> Float | score like efficiency for each reference
+SpectrumHitFigureOfMerit = 'FigureOfMerit'                  # -> Float | score like efficiency for each reference
 ReferenceTotalPeaksCount = 'Peaks'                        # -> Int   | tot count of peak per each reference spectrum identified as hit.
 ReferenceLevel = 'Level'                                  # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
 OtherExpHits = 'Others'                                   # -> str   | Other experiment types the reference has appeared to be a hit.
 SNR = 'SNR'
 MatchesScore = 'Matches Score'                            # -> Float | score  each reference to the hit
-
+ControlVsTarget = 'ControlVsTarget'                       # -> Float | score  absolute percentage changes between control and target
 # Peak hits positions
 ReferencePeakPositions = 'PeakPositions'                 # -> list of tuple
 DeltaPositions = 'DeltaPositions'                        # -> Delta positions between reference peak and target peak
+ReferencePeakFoM = 'PeakMerits'                          # -> list of tuple
+ReferenceScoreFoM = 'Reference peak Merit score'         # -> float, score from peak Merits
 
 
 Default_DataFrame = collections.OrderedDict((
@@ -44,11 +46,13 @@ Default_DataFrame = collections.OrderedDict((
                                             (SampleName                  ,''),
                                             (ExperimentTypeName          ,''),
                                             (SNR                         ,None),
-                                            # (ReferenceFigureOfMerit      ,None),
+                                            (SpectrumHitFigureOfMerit      , None),
                                             (ReferenceTotalPeaksCount    ,None),
                                             (ReferenceLevel              ,None),
                                             (OtherExpHits                ,None),
                                             (ReferencePeakPositions      ,None),
+                                            (ReferencePeakFoM,           None),
+                                            (ReferenceScoreFoM,          None),
                                             (RelativeScore               ,None),
                                             (NormalisedScore             ,None),
                                             (MatchesScore                ,None),
@@ -84,6 +88,7 @@ def hitsToDataFrame(project, spectrumHits, roiLeft=[6,10], roiRight=[0,5], round
             if referencePeakList:
                 peakHits = np.array(spectrumHit._getReferencePeakHits(referencePeakList))
                 peakHitPos = np.array([round(p.position[0], 3) for p in peakHits])
+                peakHitFoM = np.array([round(p.figureOfMerit, 3) for p in peakHits])
                 indPeakPos = np.where(np.logical_and(peakHitPos>=min(roiLeft), peakHitPos<=max(roiLeft)) |
                                      np.logical_and(peakHitPos >= min(roiRight), peakHitPos <= max(roiRight)))
                 filteredPhits = list(peakHits[indPeakPos])
@@ -96,12 +101,15 @@ def hitsToDataFrame(project, spectrumHits, roiLeft=[6,10], roiRight=[0,5], round
                     relScore = _scoreHits(heights)
                     deltas = spectrumHit._getDeltaPositionsFromPeaks(referencePeakList, filteredPhits)
                     matchScore = _scoreHits(deltas)
-
+                    referenceMeritScore = _scoreHits(peakHitFoM)
+                    d[SpectrumHitFigureOfMerit] = spectrumHit.figureOfMerit
                     d[ReferenceTotalPeaksCount] = len(filteredPhits)
                     d[RelativeScore] = relScore
                     d[MatchesScore] = matchScore
                     d[SNR] = snrScore
+                    d[ReferenceScoreFoM] = referenceMeritScore
                     d[ReferencePeakPositions] = peakHitPos
+                    d[ReferencePeakFoM] = list(peakHitFoM)
                     d[DeltaPositions] = deltas
 
 

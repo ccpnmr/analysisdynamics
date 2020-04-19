@@ -64,9 +64,11 @@ def _createSTDs(project, offResonanceSpectrumGroup, onResonanceSpectrumGroup):
             for offResSpectrum, onResSpectrum in zip(offResonanceSpectrumGroup.spectra, onResonanceSpectrumGroup.spectra):
                 stdIntensities = spectrumDifference(offResSpectrum, onResSpectrum)
                 stdPositions = offResSpectrum.positions
+                # TODO link to samples
 
                 std = _create1DSpectrum(project=project, name=DefaultSTDname + offResSpectrum.name, intensities=stdIntensities,
                                         positions=stdPositions, expType='STD.H', axisCodes=offResSpectrum.axisCodes)
+                std.sample = onResSpectrum.sample
                 spectraSTD.append(std)
     return spectraSTD
 

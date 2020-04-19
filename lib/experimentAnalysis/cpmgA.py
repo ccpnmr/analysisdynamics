@@ -68,25 +68,26 @@ with undoBlock():
                     print('Integrals count different from Spectra count. Skipped for now')
 
 
-with undoBlock():
-    with notificationEchoBlocking():
-        ps = []
-        sg  =  current.integrals[0].integralList.spectrum.spectrumGroups[-1]
-        nc  =  c = project.fetchNmrChain(sg.name)
-        nr  = nc.fetchNmrResidue('1')
-        na  = nr.fetchNmrAtom('H')
-        for i in current.integrals:
-            sp  = i.integralList.spectrum
-            pl = sp.newPeakList()
-            b, x, y = i._1Dregions
-            position = np.mean(x).astype(float)
-            height  =  np.max(y).astype(float)
-            p = pl.newPeak(ppmPositions=[position,], height=float(height))
-            i.peak = p
-            p.volume = i.value
-            ps.append(p)
-            _assignNmrAtomsToPeaks([p], [na])
-            current.peaks = ps
+if False:
+    with undoBlock():
+        with notificationEchoBlocking():
+            ps = []
+            sg  =  current.integrals[0].integralList.spectrum.spectrumGroups[-1]
+            nc  =  c = project.fetchNmrChain(sg.name)
+            nr  = nc.fetchNmrResidue('1')
+            na  = nr.fetchNmrAtom('H')
+            for i in current.integrals:
+                sp  = i.integralList.spectrum
+                pl = sp.newPeakList()
+                b, x, y = i._1Dregions
+                position = np.mean(x).astype(float)
+                height  =  np.max(y).astype(float)
+                p = pl.newPeak(ppmPositions=[position,], height=float(height))
+                i.peak = p
+                p.volume = i.value
+                ps.append(p)
+                _assignNmrAtomsToPeaks([p], [na])
+                current.peaks = ps
 
 
 
@@ -100,7 +101,7 @@ with undoBlock():
 #     SF.update({i.integralList.spectrum.pid:slope})
 
 # Calculate auto integral etc....
-def _integrateAndAssign(integralList, nc, masterLimits, bM):
+def _integrateAndAssign(integralList, nc, masterLimits):
     il = integralList
     sp = il.spectrum
     for count, limits in enumerate(masterLimits):
@@ -146,12 +147,12 @@ def cpgmAnalysis(sg, masterLimits):
 def resetLists():
     with undoBlockWithoutSideBar():
         with notificationEchoBlocking():
-    project.deleteObjects(*project.integralLists)
-    project.deleteObjects(*project.peakLists)
-    for sp in project.spectra:
-        il = sp.newPeakList()
-    for sp in project.spectra:
-        il = sp.newIntegralList()
+            project.deleteObjects(*project.integralLists)
+            project.deleteObjects(*project.peakLists)
+            for sp in project.spectra:
+                il = sp.newPeakList()
+            for sp in project.spectra:
+                il = sp.newIntegralList()
 
 def findReferenceIntegrals():
 

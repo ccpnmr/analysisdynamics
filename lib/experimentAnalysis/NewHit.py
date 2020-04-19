@@ -26,7 +26,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 from ccpn.util.Logging import getLogger
 from ccpn.core.SpectrumHit import SpectrumHitPeakList
 from ccpn.core.lib.ContextManagers import undoBlock, undoBlockWithoutSideBar
-
+import numpy as np
 
 REFERENCEPEAKLIST = 'Reference PeakList'
 
@@ -78,5 +78,6 @@ def _addNewHit(spectrum, hits):
                 referencePeak._linkPeaks(referencePeakLinkedPeaks)
                 newPeakFromTarget.comment = 'Hit: Peak matched and copied From Target PeakList '
 
+    print('effic', efficiencies)
     if min(efficiencies) != 1.0:
-        spectrumHit.figureOfMerit = min(efficiencies)
+        spectrumHit.figureOfMerit = np.median(efficiencies)

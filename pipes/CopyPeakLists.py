@@ -32,7 +32,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.Pipe import SpectraPipe
-from ccpn.AnalysisScreen.lib.snap1D import _snap1DPeaksToExtrema
+from ccpn.AnalysisScreen.lib.snap1D import _snap1DPeaksToExtrema, _snapNDPeaksToExtrema
 import numpy as np
 from ccpn.util.Logging import getLogger, _debug3
 
@@ -130,7 +130,10 @@ class  CopyPeakListsPipe(SpectraPipe):
                     targetPeakList = controlPeakList.copyTo(targetSpectrum)
                     if self._kwargs[SnapNewPeak]:
                         tolerance = self._kwargs[Tollerance]
-                        _snap1DPeaksToExtrema(targetPeakList.peaks, tolerance)
+                        if targetSpectrum.dimensionCount == 1:
+                            _snap1DPeaksToExtrema(targetPeakList.peaks, tolerance)
+                        else:
+                            _snapNDPeaksToExtrema(targetPeakList.peaks, self.application)
                 return spectra
 
             else:

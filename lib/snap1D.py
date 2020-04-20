@@ -16,15 +16,16 @@ def _1Dregions(x,y, value, lim=0.01):
 def _snap1DPeaksToExtrema(peaks, limit=0.003):
 
     for peak in peaks: # peaks can be from diff peakLists
-        x = peak.peakList.spectrum.positions
-        y = peak.peakList.spectrum.intensities
-        x_filtered, y_filtered = _1Dregions(x,y, peak.position[0], lim=limit)
-        if len(y_filtered)>0:
-            idx = y_filtered.argmax()
-            peakHeight = y_filtered[idx]
-            peakPos = x[x_filtered[0][idx]] # ppm positions
-            peak.height = float(peakHeight)
-            peak.position = [float(peakPos),]
+        if peak is not None:
+            x = peak.peakList.spectrum.positions
+            y = peak.peakList.spectrum.intensities
+            x_filtered, y_filtered = _1Dregions(x,y, peak.position[0], lim=limit)
+            if len(y_filtered)>0:
+                idx = y_filtered.argmax()
+                peakHeight = y_filtered[idx]
+                peakPos = x[x_filtered[0][idx]] # ppm positions
+                peak.height = float(peakHeight)
+                peak.position = [float(peakPos),]
 
 def find_nearest(array, value):
     array = np.asarray(array)
@@ -32,9 +33,16 @@ def find_nearest(array, value):
     return array[idx]
 
 
-def _snapPeaks(peakList, box=10):
-    # old
-    for peak in peakList.peaks:
-        data, b, c, d = getSpectrumData(peak, box)
-        newHeight = find_nearest(data, peak.height)
-        peak.height = float(newHeight)
+
+def _snapNDPeaksToExtrema(peaks, application):
+
+    minDropFactor = application.preferences.general.peakDropFactor
+    searchBoxMode = application.preferences.general.searchBoxMode
+    searchBoxDoFit = application.preferences.general.searchBoxDoFit
+    fitMethod = application.preferences.general.peakFittingMethod
+    for peak in peaks:
+        peak.snapToExtremum(halfBoxSearchWidth=4, halfBoxFitWidth=4,
+                                            minDropFactor=minDropFactor, searchBoxMode=searchBoxMode,
+                                            searchBoxDoFit=searchBoxDoFit, fitMethod=fitMethod)
+
+

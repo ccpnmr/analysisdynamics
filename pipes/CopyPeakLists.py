@@ -33,6 +33,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 #### NON GUI IMPORTS
 from ccpn.framework.lib.Pipe import SpectraPipe
 from ccpn.AnalysisScreen.lib.snap1D import _snap1DPeaksToExtrema, _snapNDPeaksToExtrema
+from ccpn.core.lib.AssignmentLib import refitPeaks
 import numpy as np
 from ccpn.util.Logging import getLogger, _debug3
 
@@ -44,11 +45,13 @@ from ccpn.util.Logging import getLogger, _debug3
 PipeName = 'Copy PeakLists'
 ControlSpectrumGroup = 'Control_SpectrumGroup'
 TargetSpectrumGroup = 'Target_SpectrumGroup'
-SnapNewPeak = 'SnapNewPeaks'
-Tollerance = 'tollerance'
+SnapNewPeak = 'Snap_Peaks'
+RefitPeak = 'Refit_Peaks'
+Tollerance = 'tollerance_1D'
 SGVarNames = [ControlSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
+DefaultRefit = True
 DefaultTollerance = 0.003 #ppm
 
 
@@ -114,8 +117,7 @@ class  CopyPeakListsPipe(SpectraPipe):
         :param spectra: inputData
         :return: spectra
         '''
-        self.application._increaseNotificationBlocking()
-        self.project.blankNotification()
+        # self.project.blankNotification()
 
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
@@ -139,6 +141,6 @@ class  CopyPeakListsPipe(SpectraPipe):
             else:
                 getLogger().warning('Spectra not present. Add spectra first')
                 return spectra
-        self.project.unblankNotification()
+        # self.project.unblankNotification()
 
 CopyPeakListsPipe.register()  # Registers the pipe in the pipeline

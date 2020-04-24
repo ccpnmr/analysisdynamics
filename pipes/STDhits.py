@@ -42,8 +42,8 @@ from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
 
 ## Widget variables and/or _kwargs keys
 ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
-STD_Control_SpectrumGroup = 'STD_Control_SpectrumGroup'
-STD_Target_SpectrumGroup = 'STD_Target_SpectrumGroup'
+STD_Control_SpectrumGroup = 'Control_SpectrumGroup'
+STD_Target_SpectrumGroup = 'Target_SpectrumGroup'
 SC_as_Refs = 'Use_SampleComponents_as_References'
 SGVarNames = [STD_Control_SpectrumGroup, STD_Target_SpectrumGroup, ReferenceSpectrumGroup]
 

@@ -35,6 +35,8 @@ from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.framework.lib.Pipe import SpectraPipe
 from ccpn.core.lib.AssignmentLib import refitPeaks
 from ccpn.core.lib.peakUtils import estimateVolumes
+from ccpn.core.SpectrumHit import  _norm
+
 import numpy as np
 from ccpn.util.Logging import getLogger, _debug3
 
@@ -79,6 +81,7 @@ def _comparePeaks1D(controlPeaks, targetPeaks, theProperty):
     :param theProperty: peak property to compare, one of  'height', 'lineWidths', 'Volume'
 
     '''
+    changes = []
     for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
         change = 0
         if theProperty == Height:
@@ -87,7 +90,27 @@ def _comparePeaks1D(controlPeaks, targetPeaks, theProperty):
             change = percentageChange(controlPeak.lineWidths[0], targetPeak.lineWidths[0])
         if theProperty == Volume:
             change = percentageChange(controlPeak.volume, targetPeak.volume)
-        print(controlPeak.position, change)
+        _storeChangeForPeak(targetPeak, change)
+        changes.append(change)
+
+    # normChanges = _norm(np.array(changes))
+    # for targetPeak, value in zip(targetPeaks, normChanges):
+    #     _storeChangeForPeak(targetPeak, value)
+
+def _storeChangeForPeak(peak, value):
+    '''
+    store percentage change between control and target peak.
+    For now, store as figureOfMerit property. NB only 0-1 is allowed.
+
+    '''
+
+    if value > 1:
+        peak.comment = str(value)
+        value = 1
+    if value < 0:
+        peak.comment = str(value)
+        value = 0
+    peak.figureOfMerit = float(value)
 
 ########################################################################################################################
 ##########################################     GUI PIPE    #############################################################
@@ -162,7 +185,7 @@ class  PeaksChangesPipe(SpectraPipe):
                     targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
                     if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
                         getLogger().warning(
-                            '%s: Peak count missmatched between peakLists: %s,%s '
+                            '%s: Peak count mismatched between peakLists: %s,%s. This functionality will be available soon'
                              % (PipeName, controlPeakList.pid, targetPeakList.pid))
                         continue
                     _comparePeaks1D(controlPeakList.peaks, targetPeakList.peaks, self._kwargs[PeakProperty])

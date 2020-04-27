@@ -49,6 +49,15 @@ from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
 
+'''
+moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
+hitsModule = mainWindow.moduleArea.modules[moduleName]
+hitsTable = hitModule.hitTable
+hits = hitsToDataFrame(project, project.spectrumHits, roiLeft=[6,10], roiRight=[0,6], roundPositionDecimals=3)
+
+hitsModule._setSpectrumHitTable(hits)
+'''
+
 Qt = QtCore.Qt
 Qkeys = QtGui.QKeySequence
 
@@ -101,7 +110,7 @@ class HitsAnalysis(CcpnModule):
         self.plusIcon = Icon('icons/plus')
         self.rejectIcon = Icon('icons/reject')
         self.acceptIcon = Icon('icons/dialog-apply')
-        self._showHitRegion = False
+        self._showHitRegion = True
         self._markHitPositions = False
         self._createWidgets()
         self._createSettingsWidgets()
@@ -193,7 +202,7 @@ class HitsAnalysis(CcpnModule):
                                      direction='V', vAlign='t',
                                      grid=(1, 1))
         self.hitButtons.setFixedWidth(80)
-        #
+        self.hitButtons.setEnabled(False)
         # self.hitButtons.hide()
 
     def _createMarksOnPeakHits(self):
@@ -247,6 +256,7 @@ class HitsAnalysis(CcpnModule):
                                       tipTexts=[None, None,None, None],
                                       direction='H', vAlign='b',
                                       grid=(2, 0))
+        self.peakButtons.setEnabled(False)
 
     @staticmethod
     def _getCommentText(obj):
@@ -329,6 +339,7 @@ class HitsAnalysis(CcpnModule):
                                       tipTexts=[None, None,None, None],
                                       direction='H', vAlign='b',
                                       grid=(2, 0))
+        self.referenceButtons.setEnabled(False)
 
     def _setSubstanceDetailsWidgets(self):
 
@@ -371,11 +382,11 @@ class HitsAnalysis(CcpnModule):
             df = self.hitsData
         try:
             if df is not None:
-                df[DeltaPositions] = self._dfCell__ListsToStrs(df, DeltaPositions) # it has to be a str for the table
-                df[ReferencePeakPositions] = self._dfCell__ListsToStrs(df, ReferencePeakPositions)
-
+                strDf = df.astype(str)
+                # df[DeltaPositions] = self._dfCell__ListsToStrs(df, DeltaPositions) # it has to be a str for the table
+                # df[ReferencePeakPositions] = self._dfCell__ListsToStrs(df, ReferencePeakPositions)
                 # df = df.drop_duplicates(subset='SpectrumHit', keep="last")
-                self.hitTable.setData(df)
+                self.hitTable.setData(strDf)
         except Exception as err:
             print('Hit Dataframe Error: ', err)
 
@@ -386,12 +397,12 @@ class HitsAnalysis(CcpnModule):
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(20, 20, 20, 20)
         row = 0
-        self.targetPeaksCheckbox = CheckBox(self.settingsWidget, text='Target Peaks', checked=False,
+        self.targetPeaksCheckbox = CheckBox(self.settingsWidget, text='Target Peaks', checked=True,
                                             callback=partial(self._toggleFrame,
                                                              widget=self.peakHitWidgetsFrame),
                                             grid=(row, 0))
         row += 1
-        self.referencePeaksCheckbox = CheckBox(self.settingsWidget, text='Reference Peaks', checked=False,
+        self.referencePeaksCheckbox = CheckBox(self.settingsWidget, text='Reference Peaks', checked=True,
                                                callback=partial(self._toggleFrame,
                                                                 widget=self.referenceWidgetsFrame),
                                                grid=(row, 0))
@@ -404,7 +415,7 @@ class HitsAnalysis(CcpnModule):
         self.hitRegionsCheckbox = CheckBox(self.settingsWidget, text='Hit Regions ', checked=True,
                                            callback=self._toggleMarks,
                                            grid=(row, 0))
-
+        self.hitRegionsCheckbox.setEnabled(False)
         # Spacer(self.settingsWidget, 5, 5,
         #        QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding,
         #        grid=(row + 1, 2), gridSpan=(1, 1))

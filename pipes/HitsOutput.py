@@ -60,7 +60,7 @@ Default_DataFrame = collections.OrderedDict((
 
 # from ccpn.util.decorators import profile
 # @profile
-def hitsToDataFrame(project, spectrumHits, roiLeft=[6,10], roiRight=[0,5], roundPositionDecimals=3)-> pd.DataFrame:
+def hitsToDataFrame(project, spectrumHits, roiLeft=[6,10], roiRight=[0,6], roundPositionDecimals=3)-> pd.DataFrame:
     """
     Each column to be like Default_DataFrame. NB. One spectrum/Hit can have multiple references as could be a mixture of substances
 

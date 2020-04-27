@@ -189,6 +189,7 @@ class  PeaksChangesPipe(SpectraPipe):
                              % (PipeName, controlPeakList.pid, targetPeakList.pid))
                         continue
                     _comparePeaks1D(controlPeakList.peaks, targetPeakList.peaks, self._kwargs[PeakProperty])
+                return spectra
 
 
 

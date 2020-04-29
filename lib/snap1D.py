@@ -75,10 +75,8 @@ def _getAdjacentPeakPositions1D(peak):
     previousPeakPosition, nextPeakPosition = None, None
     if idx == 0:
         previous = False
-        print('No previousPeakPosition ')
     if idx == tot-1:
         next = False
-        print('No nextPeakPosition ')
     if previous:
         previousPeakPosition = positions[positions.index(queryPos) - 1]
     if next:

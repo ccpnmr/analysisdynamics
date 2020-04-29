@@ -78,6 +78,6 @@ def _addNewHit(spectrum, hits):
                 referencePeak._linkPeaks(referencePeakLinkedPeaks)
                 newPeakFromTarget.comment = 'Hit: Peak matched and copied From Target PeakList '
 
-    print('effic', efficiencies)
-    if min(efficiencies) != 1.0:
-        spectrumHit.figureOfMerit = np.median(efficiencies)
+    if len(efficiencies)>0:
+        if min(efficiencies) != 1.0:
+            spectrumHit.figureOfMerit = np.median(efficiencies)

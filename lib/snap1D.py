@@ -122,6 +122,7 @@ def _snap1DPeakToClosestExtremum(peak, maximumLimit=1):
         peak.position = [nearestPosition,]
         peak.height = nearestHeight[0]
     else:
-        peak.height = 0.0
-        peak.comment = peak.comment + '.' + ' Orphan'
+        peak.height = float(0.0)
+        if peak.comment: peak.comment = peak.comment + '.' + ' Orphan'
+        else: peak.comment = 'Orphan'
         getLogger().info('No maxima found within tollerances for %s. Kept original positions %s' %(peak.pid, str(round(peak.position[0],3))))

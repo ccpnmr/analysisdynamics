@@ -74,10 +74,10 @@ class OutputHitsGuiPipe(GuiPipe):
         self._parent = parent
         OutputHitsGuiPipe._alreadyOpened = True
 
-    def _closeBox(self):
+    def _closePipe(self):
         'reset alreadyOpened flag '
         OutputHitsGuiPipe._alreadyOpened = False
-        self.closeBox()
+        self.closePipe()
 
 
 ########################################################################################################################

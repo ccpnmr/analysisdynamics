@@ -32,8 +32,8 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.Pipe import SpectraPipe
-from ccpn.AnalysisScreen.lib.snap1D import snap1DPeaksToExtrema, _snapNDPeaksToExtrema
-from ccpn.core.lib.AssignmentLib import refitPeaks
+from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema
+
 import numpy as np
 from ccpn.util.Logging import getLogger, _debug3
 
@@ -66,7 +66,7 @@ DefaultTollerance = 0.003 #ppm
 
 
 class CopyPeakListsGuiPipe(GuiPipe):
-    preferredPipe = True
+    preferredPipe = False
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kw):
@@ -117,7 +117,7 @@ class  CopyPeakListsPipe(SpectraPipe):
         :param spectra: inputData
         :return: spectra
         '''
-        # self.project.blankNotification()
+        self.project.blankNotification()
 
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
@@ -135,7 +135,13 @@ class  CopyPeakListsPipe(SpectraPipe):
                         if targetSpectrum.dimensionCount == 1:
                             snap1DPeaksToExtrema(targetPeakList.peaks, tolerance)
                         else:
-                            _snapNDPeaksToExtrema(targetPeakList.peaks, self.application)
+                            peaks = targetPeakList.peaks, self.application
+                            for peak in peaks:
+                                peak.snapToExtremum(halfBoxSearchWidth=4, halfBoxFitWidth=4,
+                                                    minDropFactor=self.application.preferences.general.peakDropFactor,
+                                                    searchBoxMode=self.application.preferences.general.searchBoxMode,
+                                                    searchBoxDoFit=self.application.preferences.general.searchBoxDoFit,
+                                                    fitMethod=self.application.preferences.general.peakFittingMethod)
                 return spectra
 
             else:

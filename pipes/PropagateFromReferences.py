@@ -32,10 +32,8 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.Pipe import SpectraPipe
-from ccpn.AnalysisScreen.lib.snap1D import snap1DPeaksToExtrema, _snapNDPeaksToExtrema
-from ccpn.core.lib.AssignmentLib import refitPeaks
-from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
-import numpy as np
+from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema
+from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
 from ccpn.util.Logging import getLogger, _debug3
 
 ########################################################################################################################

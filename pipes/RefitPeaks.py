@@ -29,7 +29,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_ANALYSIS
 from ccpn.core.lib.AssignmentLib import refitPeaks
 from ccpn.core.lib.peakUtils import estimateVolumes
 
@@ -89,6 +89,7 @@ class  RefitPeaksPipe(SpectraPipe):
 
     guiPipe = RefitPeaksGuiPipe
     pipeName = PipeName
+    category = PIPE_ANALYSIS
 
     _kwargs = {
                 EstimateVolume: DefaultEstimateVolumes,

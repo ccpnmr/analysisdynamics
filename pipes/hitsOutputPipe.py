@@ -28,7 +28,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
 
 
 ########################################################################################################################
@@ -53,6 +53,7 @@ PipeName = 'Output Hits'
 class OutputHitsGuiPipe(GuiPipe):
     pipeName = PipeName
     _alreadyOpened = False
+    category = PIPE_APPLICATION
 
     def __init__(self, name=pipeName, parent=None, project=None, **kwds):
         super(OutputHitsGuiPipe, self)

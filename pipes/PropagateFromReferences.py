@@ -31,7 +31,7 @@ from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
 from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
 from ccpn.util.Logging import getLogger
@@ -98,6 +98,7 @@ class  PropagateFromReferencesPipe(SpectraPipe):
 
     guiPipe = PropagateFromReferencesGuiPipe
     pipeName = PipeName
+    category = PIPE_APPLICATION
 
     _kwargs = {
         ControlSpectrumGroup: 'ControlSpectrumGroup.pid', #this will be replaced by the SG pid in the gui

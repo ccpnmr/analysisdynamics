@@ -55,11 +55,11 @@ SGVarNames = [SpectrumGroup]
 ########################################################################################################################
 
 
-class SetupNmrAtomsGuiPipe(GuiPipe):
+class SetupNmrAtomsFromSGroupGuiPipe(GuiPipe):
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kwds):
-        super(SetupNmrAtomsGuiPipe, self)
+        super(SetupNmrAtomsFromSGroupGuiPipe, self)
         GuiPipe.__init__(self, parent=parent, name=name, project=project, **kwds)
         self._parent = parent
 
@@ -78,8 +78,8 @@ class SetupNmrAtomsGuiPipe(GuiPipe):
 ########################################################################################################################
 
 
-class SetupNmrAtomsPipe(SpectraPipe):
-    guiPipe = SetupNmrAtomsGuiPipe
+class SetupNmrAtomsFromSGroupPipe(SpectraPipe):
+    guiPipe = SetupNmrAtomsFromSGroupGuiPipe
     pipeName = PipeName
 
     _kwargs = {
@@ -106,4 +106,4 @@ class SetupNmrAtomsPipe(SpectraPipe):
         return spectra
 
 
-SetupNmrAtomsPipe.register()  # Registers the pipe in the pipeline
+SetupNmrAtomsFromSGroupPipe.register()  # Registers the pipe in the pipeline

@@ -30,9 +30,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
-
-import numpy as np
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
 from ccpn.util.Logging import getLogger
 
 ########################################################################################################################
@@ -151,6 +149,7 @@ class  PeaksChangesPipe(SpectraPipe):
 
     guiPipe = PeaksChangesGuiPipe
     pipeName = PipeName
+    category = PIPE_APPLICATION
 
     _kwargs = {
                 ControlSpectrumGroup: 'ControlSpectrumGroup.pid',  # this will be replaced by the SG pid in the gui

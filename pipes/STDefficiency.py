@@ -30,7 +30,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
 from ccpn.AnalysisScreen.lib.experimentAnalysis.STD import _calculatePeakEfficiency
 from ccpn.util.Logging import getLogger
 
@@ -98,6 +98,7 @@ class STDEfficiencyGuiPipe(GuiPipe):
 class STDEfficiencyPipe(SpectraPipe):
     guiPipe = STDEfficiencyGuiPipe
     pipeName = PipeName
+    category = PIPE_APPLICATION
 
     _kwargs = {
         OffResonanceSpectrumGroup: 'OffResonanceSpectrumGroup.pid',

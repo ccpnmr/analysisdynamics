@@ -31,7 +31,7 @@ from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
 from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema
 from ccpn.util.Logging import getLogger
 
@@ -63,11 +63,11 @@ DefaultTollerance = 0.003 #ppm
 ########################################################################################################################
 
 
-class CopyPeakListsGuiPipe(GuiPipe):
+class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kw):
-        super(CopyPeakListsGuiPipe, self)
+        super(CopyPeakListsBetweenSGroupsGuiPipe, self)
         GuiPipe.__init__(self, parent=parent, name=name, project=project, **kw)
         self.parent = parent
 
@@ -94,13 +94,15 @@ class CopyPeakListsGuiPipe(GuiPipe):
 ########################################################################################################################
 
 
-class  CopyPeakListsPipe(SpectraPipe):
+class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
     """
     Apply  phasing to all the spectra in the pipeline
     """
 
-    guiPipe = CopyPeakListsGuiPipe
+    guiPipe = CopyPeakListsBetweenSGroupsGuiPipe
     pipeName = PipeName
+    category = PIPE_APPLICATION
+
 
     _kwargs = {
         ControlSpectrumGroup: 'ControlSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
@@ -146,4 +148,4 @@ class  CopyPeakListsPipe(SpectraPipe):
                 return spectra
         # self.project.unblankNotification()
 
-CopyPeakListsPipe.register()  # Registers the pipe in the pipeline
+CopyPeakListsBetweenSGroupsPipe.register()  # Registers the pipe in the pipeline

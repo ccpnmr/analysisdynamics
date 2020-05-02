@@ -28,7 +28,7 @@ from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
 from ccpn.AnalysisScreen.lib.experimentAnalysis.STD import _find_STD_Hits
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
 from ccpn.util.Logging import getLogger
@@ -102,6 +102,7 @@ class STDHitFinderGuiPipe(GuiPipe):
 class STDHitFinder(SpectraPipe):
     guiPipe = STDHitFinderGuiPipe
     pipeName = PipeName
+    category = PIPE_APPLICATION
 
     _kwargs = {
         ReferenceSpectrumGroup: 'spectrumGroup.pid',

@@ -31,7 +31,7 @@ from ccpn.ui.gui.widgets.FileDialog import LineEditButtonDialog
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
 import os
 import datetime
 from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame
@@ -99,6 +99,8 @@ class OutputHitsGuiPipe(GuiPipe):
 class OutputHitsPipe(SpectraPipe):
     guiPipe = OutputHitsGuiPipe
     pipeName = PipeName
+    category = PIPE_APPLICATION
+
     _kwargs = {
         SavePath      : DefaultPath,
         SaveOutputMode: ''

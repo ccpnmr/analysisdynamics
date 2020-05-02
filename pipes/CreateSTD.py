@@ -24,7 +24,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 
 
 #### GUI IMPORTS
-from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe, _getWidgetByAtt
+from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
@@ -79,8 +79,6 @@ def _createSTDs(project, offResonanceSpectrumGroup, onResonanceSpectrumGroup):
 
 
 class STDCreatorGuiPipe(GuiPipe):
-    preferredPipe = False
-    applicationSpecificPipe = True
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kwds):

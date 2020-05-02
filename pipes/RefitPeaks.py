@@ -24,19 +24,14 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 
 
 #### GUI IMPORTS
-from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
-from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe, _getWidgetByAtt
+from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
-from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
-from ccpn.ui.gui.widgets.Spinbox import Spinbox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.Pipe import SpectraPipe
 from ccpn.core.lib.AssignmentLib import refitPeaks
 from ccpn.core.lib.peakUtils import estimateVolumes
-import numpy as np
-from ccpn.util.Logging import getLogger, _debug3
 
 ########################################################################################################################
 ###   Attributes:
@@ -62,7 +57,6 @@ DefaultEstimateVolumes = True
 
 
 class RefitPeaksGuiPipe(GuiPipe):
-    preferredPipe = True
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kw):

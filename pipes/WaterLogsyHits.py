@@ -77,8 +77,6 @@ PipeName = 'WaterLogsy Hits'
 
 
 class WaterLogsyHitFinderGuiPipe(GuiPipe):
-    preferredPipe = False
-    applicationSpecificPipe = True
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kwds):

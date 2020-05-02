@@ -23,19 +23,9 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 #=========================================================================================
 
 
-#################################################
-#######   NOT IMPLEMENTED YET      ##############
-#################################################
-
 
 #### GUI IMPORTS
-from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe, _getWidgetByAtt
-from ccpn.ui.gui.widgets.PulldownList import PulldownList
-from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.LineEdit import LineEdit
-from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
-from ccpn.ui.gui.widgets.CheckBox import CheckBox
-from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
+from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.Pipe import SpectraPipe
@@ -48,8 +38,6 @@ from ccpn.framework.lib.Pipe import SpectraPipe
 
 
 ## Widget variables and/or _kwargs keys
-
-
 ## defaults
 
 
@@ -63,8 +51,6 @@ PipeName = 'Output Hits'
 
 
 class OutputHitsGuiPipe(GuiPipe):
-    preferredPipe = False
-    applicationSpecificPipe = True
     pipeName = PipeName
     _alreadyOpened = False
 

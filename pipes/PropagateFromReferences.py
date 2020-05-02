@@ -34,7 +34,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.framework.lib.Pipe import SpectraPipe
 from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
-from ccpn.util.Logging import getLogger, _debug3
+from ccpn.util.Logging import getLogger
 
 ########################################################################################################################
 ###   Attributes:
@@ -62,7 +62,6 @@ DefaultTollerance = 0.003 #ppm
 
 
 class PropagateFromReferencesGuiPipe(GuiPipe):
-    preferredPipe = True
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kw):

@@ -25,18 +25,13 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 #### GUI IMPORTS
 
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
-from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from PyQt5 import QtGui, QtWidgets
 from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.FileDialog import LineEditButtonDialog
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.Pipe import SpectraPipe
-from ccpn.util.Hdf5 import convertDataToHdf5
-import pandas as pd
-from collections import OrderedDict
 import os
 import datetime
 from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame
@@ -70,7 +65,6 @@ DefaultPath = os.path.expanduser("~")
 
 
 class OutputHitsGuiPipe(GuiPipe):
-    preferredPipe = True
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kwds):

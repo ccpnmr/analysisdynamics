@@ -98,7 +98,7 @@ class STDEfficiencyGuiPipe(GuiPipe):
 class STDEfficiencyPipe(SpectraPipe):
     guiPipe = STDEfficiencyGuiPipe
     pipeName = PipeName
-    category = PIPE_APPLICATION
+    pipeCategory = PIPE_APPLICATION
 
     _kwargs = {
         OffResonanceSpectrumGroup: 'OffResonanceSpectrumGroup.pid',

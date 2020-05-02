@@ -101,7 +101,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
 
     guiPipe = CopyPeakListsBetweenSGroupsGuiPipe
     pipeName = PipeName
-    category = PIPE_APPLICATION
+    pipeCategory = PIPE_APPLICATION
 
 
     _kwargs = {

@@ -99,7 +99,7 @@ class OutputHitsGuiPipe(GuiPipe):
 class OutputHitsPipe(SpectraPipe):
     guiPipe = OutputHitsGuiPipe
     pipeName = PipeName
-    category = PIPE_APPLICATION
+    pipeCategory = PIPE_APPLICATION
 
     _kwargs = {
         SavePath      : DefaultPath,

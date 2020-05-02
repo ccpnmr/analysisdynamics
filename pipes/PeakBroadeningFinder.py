@@ -102,7 +102,7 @@ class PeakBroadeningFinderGuiPipe(GuiPipe):
 class PeakBroadeningFinder(SpectraPipe):
     guiPipe = PeakBroadeningFinderGuiPipe
     pipeName = PipeName
-    category = PIPE_APPLICATION
+    pipeCategory = PIPE_APPLICATION
 
     _kwargs = {
         ReferenceSpectrumGroup: 'spectrumGroup.pid',

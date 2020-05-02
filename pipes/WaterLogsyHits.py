@@ -117,7 +117,7 @@ class WaterLogsyHitFinderGuiPipe(GuiPipe):
 class WaterLogsyHitFinderPipe(SpectraPipe):
     guiPipe = WaterLogsyHitFinderGuiPipe
     pipeName = PipeName
-    category = PIPE_APPLICATION
+    pipeCategory = PIPE_APPLICATION
 
     _kwargs = {
         ReferenceSpectrumGroup: 'spectrumGroup.pid',

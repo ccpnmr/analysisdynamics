@@ -98,7 +98,7 @@ class  PropagateFromReferencesPipe(SpectraPipe):
 
     guiPipe = PropagateFromReferencesGuiPipe
     pipeName = PipeName
-    category = PIPE_APPLICATION
+    pipeCategory = PIPE_APPLICATION
 
     _kwargs = {
         ControlSpectrumGroup: 'ControlSpectrumGroup.pid', #this will be replaced by the SG pid in the gui

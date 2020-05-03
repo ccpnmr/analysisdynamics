@@ -30,7 +30,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
 
@@ -73,7 +73,7 @@ PipeName = 'Hit Finder'
 
 class HitFinderGuiPipe(GuiPipe):
     pipeName = PipeName
-    category = PIPE_APPLICATION
+
 
     def __init__(self, name=pipeName, parent=None, project=None, **kwds):
         super(HitFinderGuiPipe, self)
@@ -105,6 +105,7 @@ class HitFinderGuiPipe(GuiPipe):
 class HitFinder(SpectraPipe):
     guiPipe = HitFinderGuiPipe
     pipeName = PipeName
+    pipeCategory = PIPE_SCREEN
 
     _kwargs = {
         Target_SpectrumGroup: 'spectrumGroup.pid',

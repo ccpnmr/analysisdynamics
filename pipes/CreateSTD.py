@@ -30,7 +30,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.STD import spectrumDifference
 from ccpn.pipes.lib._new1Dspectrum import _create1DSpectrum
 
@@ -80,7 +80,6 @@ def _createSTDs(project, offResonanceSpectrumGroup, onResonanceSpectrumGroup):
 
 class STDCreatorGuiPipe(GuiPipe):
     pipeName = PipeName
-    category = PIPE_APPLICATION
 
     def __init__(self, name=pipeName, parent=None, project=None, **kwds):
         super(STDCreatorGuiPipe, self)
@@ -108,6 +107,7 @@ class STDCreatorGuiPipe(GuiPipe):
 class STDCreator(SpectraPipe):
     guiPipe = STDCreatorGuiPipe
     pipeName = PipeName
+    pipeCategory = PIPE_SCREEN
 
     _kwargs = {
         OffResonanceSpectrumGroup: 'OffResonanceSpectrumGroup.pid',

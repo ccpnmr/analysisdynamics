@@ -29,7 +29,7 @@ from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 
 #### NON GUI IMPORTS
 import numpy as np
-from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_APPLICATION
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.LineBroadening import findBroadenedPeaks
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
@@ -102,7 +102,7 @@ class PeakBroadeningFinderGuiPipe(GuiPipe):
 class PeakBroadeningFinder(SpectraPipe):
     guiPipe = PeakBroadeningFinderGuiPipe
     pipeName = PipeName
-    pipeCategory = PIPE_APPLICATION
+    pipeCategory = PIPE_SCREEN
 
     _kwargs = {
         ReferenceSpectrumGroup: 'spectrumGroup.pid',

@@ -29,7 +29,7 @@ from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe
+from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_SCREEN
 from ccpn.util.Logging import getLogger
 
 
@@ -81,6 +81,8 @@ class SetupNmrAtomsFromSGroupGuiPipe(GuiPipe):
 class SetupNmrAtomsFromSGroupPipe(SpectraPipe):
     guiPipe = SetupNmrAtomsFromSGroupGuiPipe
     pipeName = PipeName
+    pipeCategory = PIPE_SCREEN
+
 
     _kwargs = {
                 SpectrumGroup: 'spectrumGroup.pid', #this will be replaced by the SG pid from the gui selection

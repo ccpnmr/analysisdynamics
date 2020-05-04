@@ -30,7 +30,7 @@ class Screen(Assign):
 
         menuSpec = ('Screen',
                             [
-                            ("Generate Mixtures ", self.showMixtureGenerationPopup, [('shortcut', 'cs')]),
+                            ("Generate Mixtures ", self.showMixtureGenerationPopup, [('shortcut', 'gm')]),
                             ("Mixtures Analysis ", self.showMixtureAnalysis, [('shortcut', 'mi')]),
                             ("Screening Pipeline", self.showScreeningPipeline, [('shortcut', 'pi')]),
                             ("Hit Analysis", self.showHitAnalysisModule, [('shortcut', 'ha')]),

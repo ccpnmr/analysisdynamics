@@ -30,7 +30,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 
 #### NON GUI IMPORTS
-from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_SCREEN
+from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.STD import spectrumDifference
 from ccpn.pipes.lib._new1Dspectrum import _create1DSpectrum
 

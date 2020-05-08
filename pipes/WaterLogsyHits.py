@@ -31,7 +31,7 @@ from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 
 #### NON GUI IMPORTS
 import numpy as np
-from ccpn.framework.lib.Pipe import SpectraPipe, PIPE_SCREEN
+from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis import WaterLogsy as wl
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference

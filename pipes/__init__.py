@@ -27,5 +27,5 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 
 def _loadScreenPipes():
     '''Imports all the Screen pipes. Once the files are read, they are registered together with the other common pipes.'''
-    from ccpn.framework.lib.PipesLoader import loadPipeSysModules
+    from ccpn.framework.lib.pipeline.PipesLoader import loadPipeSysModules
     loadPipeSysModules(__path__)

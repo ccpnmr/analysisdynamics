@@ -81,3 +81,4 @@ def _addNewHit(spectrum, hits):
     if len(efficiencies)>0:
         if min(efficiencies) != 1.0:
             spectrumHit.figureOfMerit = np.median(efficiencies)
+    return spectrumHit

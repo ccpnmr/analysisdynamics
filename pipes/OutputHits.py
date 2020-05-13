@@ -116,7 +116,6 @@ class OutputHitsPipe(SpectraPipe):
         path = self._kwargs[SavePath] + '/'
         newPath = path + self.pipeline.pipelineName+'_'+date
         mode = self._kwargs[SaveOutputMode]
-        print(newPath, df)
         sucess = False
         if df is not None:
             if mode == CSV:

@@ -33,6 +33,8 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
+from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame
+import datetime
 
 ########################################################################################################################
 ###   Attributes:
@@ -120,7 +122,7 @@ class HitFinder(SpectraPipe):
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[Target_SpectrumGroup])
         minimumDistance = float(self._kwargs[MatchPeaksWithin])
 
-
+        spectrumHits = []
         for targetSpectrum in targetSpectrumGroup.spectra:
             references = _getReferencesFromSample(targetSpectrum)
             if len(references) == 0:
@@ -134,8 +136,18 @@ class HitFinder(SpectraPipe):
                                                  targetPeakListIndex=-1)  # 1
 
                 matchedRef = [i for hit in matchedRef for i in hit]
-                _addNewHit(targetSpectrum, matchedRef)
-            return spectra
+                spectrumHit = _addNewHit(targetSpectrum, matchedRef)
+                spectrumHits.append(spectrumHit)
+
+        # create dataset
+        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
+        df = hitsToDataFrame(self.project, spectrumHits)
+        dataSet = self.project.newDataSet()
+        runName = self.pipeline.pipelineName+'_'+date
+        ccpnData = dataSet.newData(name=runName, attachedObjectPid=dataSet.pid)
+        ccpnData.setParameter(runName, df)
+
+        return spectra
 
 
 HitFinder.register()  # Registers the pipe in the pipeline

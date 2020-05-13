@@ -123,9 +123,15 @@ class HitFinder(SpectraPipe):
 
         for targetSpectrum in targetSpectrumGroup.spectra:
             references = _getReferencesFromSample(targetSpectrum)
+            if len(references) == 0:
+                print('No references found', ' Nothing to match')
+
             if len(targetSpectrum.peakLists) > 0:
-                matchedRef = matchHitToReference(targetSpectrum, references, limitRange=minimumDistance,
-                                                 refPeakListIndex=DefaultPeakListIndex)  # 1
+                matchedRef = matchHitToReference(targetSpectrum, references,
+                                                 initialLimitRange=0.01,
+                                                 maxLimitRange = 2,
+                                                 refPeakListIndex=-1,
+                                                 targetPeakListIndex=-1)  # 1
 
                 matchedRef = [i for hit in matchedRef for i in hit]
                 _addNewHit(targetSpectrum, matchedRef)

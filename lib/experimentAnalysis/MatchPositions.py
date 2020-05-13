@@ -37,7 +37,8 @@ Matching Peaks
 
 import numpy as np
 import inspect
-
+from ccpn.core.lib.peakUtils import _1Dregions
+from ccpn.AnalysisScreen.lib.experimentAnalysis.r2CalcutationMethods import correlateProfiles
 
 currentFile = inspect.getfile(inspect.currentframe())
 
@@ -92,7 +93,110 @@ def matchPeaks(reference, spectrumB, limitRange, refPeakListIndex=0, ):
     return allMatches
 
 
-def matchHitToReference(spectrumHit, referenceSpectra, limitRange=0.01, refPeakListIndex=0):
+
+
+class _match1D(object):
+    referencePeak = None
+    matchedPeak = None
+    similarity = None
+    deltaShift = None
+    shiftedOverTolerance = False
+    matchingTolerance = None
+
+def _setMatchedFlag(peaks, matchedFlag, flagValue=False):
+    [setattr(peak, matchedFlag, flagValue) for peak in peaks]
+
+def _isMatched(peak, matchedFlag):
+    getattr(peak, matchedFlag, False)
+
+def matchPeaks_(reference, target, limitRange=0.01, maxLimitRange=2.00, refPeakListIndex=-1, targetPeakListIndex=-1 ):
+
+    limit = limitRange
+    maxLimit = maxLimitRange
+    steps= 0
+    matchedFlag = '_matched'
+    oldStyleMatches = []
+    allMatchesObjs = []
+
+    xReference, yReference = reference.positions, reference.intensities
+    xTarget, yTarget = target.positions, target.intensities
+
+    if len(reference.peakLists) > refPeakListIndex and len(reference.peakLists)>0:
+        if len(target.peakLists) > targetPeakListIndex and len(target.peakLists) > 0:
+            # _setMatchedFlag(target.peakLists[targetPeakListIndex].peaks,matchedFlag=matchedFlag, flagValue=False)
+            _setMatchedFlag(reference.peakLists[refPeakListIndex].peaks,matchedFlag=matchedFlag, flagValue=False)
+            referencePeaks = reference.peakLists[refPeakListIndex].peaks
+            targetPeaks = target.peakLists[targetPeakListIndex].peaks
+            peakCount = [i for i in range(len(referencePeaks))]
+            while limit < maxLimit:
+                for i, referencePeak in enumerate(referencePeaks):
+                    matchObj = _match1D()
+                    referencePosition = referencePeak.position[0]
+                    matchedTargetPeaks = []
+                    deltaShifts = []
+                    similarities = []
+                    if not _isMatched(referencePeak, matchedFlag):
+                        for targetPeak in targetPeaks:
+                            # setattr(targetPeak, matchedFlag, False)
+                            targetPeakPosition = targetPeak.position[0]
+                            deltaShift = referencePosition - targetPeakPosition
+                            if abs(deltaShift) < limit:
+                                xROIref, yROIref = _1Dregions(xReference, yReference, referencePosition, limitRange)
+                                xROItarget, yROItarget = _1Dregions(xTarget, yTarget, targetPeakPosition, limitRange)
+                                similarity = correlateProfiles(yROIref, yROItarget, engine='spearmanr')[0]
+                                matchedTargetPeaks.append(targetPeak)
+                                deltaShifts.append(deltaShift)
+                                similarities.append(similarity)
+
+                        absShiftsArray = np.array([abs(i) for i in deltaShifts])
+                        if len(absShiftsArray)>0:  # get the closest match
+                            minIdx = absShiftsArray.argmin()
+                            closestTargetMatch = matchedTargetPeaks[minIdx]
+                            setattr(closestTargetMatch, matchedFlag, True)
+                            matchObj.referencePeak = referencePeak
+                            matchObj.matchedPeak = closestTargetMatch
+                            matchObj.deltaShift = deltaShifts[minIdx]
+                            matchObj.similarity = similarities[minIdx]
+                            allMatchesObjs.append(matchObj)
+                            setattr(referencePeak, matchedFlag, True)
+                            # setattr(targetPeak, matchedFlag, True)
+                            oldStyleMatches.append([referencePeak, closestTargetMatch, [referencePeak.position]])
+                            peakCount.pop(-1)
+                            print('Reference Position %s matched to target at position %s. Similarities %s. DeltaShift %s.'
+                                  %(matchObj.referencePeak.position[0] ,matchObj.matchedPeak.position[0], matchObj.similarity,  matchObj.deltaShift ))
+                            print('Steps: %s' %steps)
+                            continue
+
+                limit += 0.01
+                steps+=1
+
+                if not peakCount:
+                    break
+
+    return oldStyleMatches
+
+def matchHitToReference(spectrumHit, referenceSpectra, initialLimitRange=0.01, maxLimitRange = 2,
+                        refPeakListIndex=-1, targetPeakListIndex=-1):
+    '''
+
+    :param targetHitSpectrum: spectrum calculated as hit (peak linewhidths changed compared to its control)
+    :param referenceSpectra: list of reference spectra. Eg mixture or single reference spectrum
+    :return: matches of the hit peak to the references
+    '''
+
+    hits = []
+    if referenceSpectra:
+        for referenceSpectrum in referenceSpectra:
+            if len(referenceSpectrum.peakLists) > refPeakListIndex:
+                matches = matchPeaks_(referenceSpectrum, spectrumHit,
+                                      limitRange=initialLimitRange,
+                                      maxLimitRange=maxLimitRange,
+                                      refPeakListIndex=refPeakListIndex,
+                                      targetPeakListIndex=targetPeakListIndex)
+                hits.append(matches)
+    return hits
+
+def matchHitToReference_old(spectrumHit, referenceSpectra, limitRange=0.01, refPeakListIndex=0):
     '''
 
     :param targetHitSpectrum: spectrum calculated as hit (peak linewhidths changed compared to its control)
@@ -107,5 +211,4 @@ def matchHitToReference(spectrumHit, referenceSpectra, limitRange=0.01, refPeakL
                 matches = matchPeaks(reference=referenceSpectrum, spectrumB=spectrumHit, limitRange=limitRange,
                                      refPeakListIndex=refPeakListIndex)
                 hits.append(matches)
-
     return hits

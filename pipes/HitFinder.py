@@ -34,6 +34,7 @@ from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
 from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame
+from ccpn.core.SpectrumHit import SpectrumHit
 import datetime
 
 ########################################################################################################################
@@ -142,11 +143,10 @@ class HitFinder(SpectraPipe):
         # create dataset
         date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
         df = hitsToDataFrame(self.project, spectrumHits)
-        dataSet = self.project.newDataSet()
         runName = self.pipeline.pipelineName+'_'+date
-        ccpnData = dataSet.newData(name=runName, attachedObjectPid=dataSet.pid)
-        ccpnData.setParameter(runName, df)
-
+        dataSet = self.project.newDataSet(title=runName)
+        ccpnData = dataSet.newData(name='hits', attachedObjectPid=dataSet.pid)
+        ccpnData.setParameter(SpectrumHit.className, df)
         return spectra
 
 

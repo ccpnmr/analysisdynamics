@@ -48,11 +48,14 @@ from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions
 # from ccpn.ui.gui.widgets.tableTest import DataFrameWidget
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
+from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown
+from ccpn.core.SpectrumHit import SpectrumHit
+import pandas as pd
 
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
 hitsModule = mainWindow.moduleArea.modules[moduleName]
-hitsTable = hitModule.hitTable
+hitsTable = hitsModule.hitTable
 hits = hitsToDataFrame(project, project.spectrumHits, roiLeft=[6,10], roiRight=[0,6], roundPositionDecimals=3)
 
 hitsModule._setSpectrumHitTable(hits)
@@ -90,7 +93,6 @@ class HitsAnalysis(CcpnModule):
         self.project = None
         self.current = None
         self.preferences = None
-        self.hitsData = None
         self.__peaksDict = {}
 
         if mainWindow is not None:
@@ -119,9 +121,10 @@ class HitsAnalysis(CcpnModule):
         if self.project is not None:
             self._spectrumHitNotifier = Notifier(self.project, [Notifier.DELETE, Notifier.CREATE, Notifier.CHANGE],
                                                  'SpectrumHit', self._spectrumHitNotifierCallback)
+        else:
+            self._spectrumHitNotifier = None
 
     def _createWidgets(self):
-        ''' Documentation '''
 
         # self.mainWidget.setContentsMargins(10,10,10,10)
         self._hsplitter = Splitter(setLayout=False, horizontal=False)
@@ -167,7 +170,11 @@ class HitsAnalysis(CcpnModule):
         self._setPeakHitWidgets()
         self._setReferenceHitWidgets()
         self._setSubstanceDetailsWidgets()
-        self._setSpectrumHitTable()
+
+        if len(self.project.dataSets)>0:
+            ds = self.project.dataSets
+            self._datasetsListPulldown.selectFirstItem()
+            # self._setSpectrumHitTableFromDataSet()
 
     def _setExperimentTypeWidgets(self):
         self.experimentTypeLabel = Label(self.settingsWidget, text='Experiment Type',
@@ -181,8 +188,16 @@ class HitsAnalysis(CcpnModule):
         self.experimentTypeWidgetsFrame.getLayout().setAlignment(Qt.AlignTop)
 
     def _setSpectrumHitWidgets(self):
+        self._datasetsListPulldown = DataSetPulldown(parent=self.spectrumHitWidgetsFrame,
+                                                                    mainWindow=self.mainWindow, default=None,
+                                                                    grid=(0, 0), gridSpan=(1, 1),
+                                                                    minimumWidths=(0, 100),
+                                                                    showSelectName=True,
+                                                                    sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                                    callback=self._setSpectrumHitTableFromDSPulldown,
+                                                                    )
 
-        self.HitTableLabel = Label(self.spectrumHitWidgetsFrame, text='Hits Scores', vAlign='t', grid=(0, 0))
+        self.HitTableLabel = Label(self.spectrumHitWidgetsFrame, text='Hits Scores', vAlign='t', grid=(1, 0))
         self.hitTable = GuiTable(self.spectrumHitWidgetsFrame, mainWindow=self.mainWindow,
                                  selectionCallback=self._setCurrentSpectrumHit,
                                  actionCallback=self._openSpectrumHitOnNewDiplay,
@@ -351,23 +366,7 @@ class HitsAnalysis(CcpnModule):
         self.listWidgetsHitDetails = ListWidget(self.substanceDetailsFrame, contextMenu=False,  #hAlign='t',vAlign='t',
                                                 grid=(2, 0))
 
-    @property
-    def hitsData(self):
-        """ currently displayed data as pandas DataFrame  """
-        return self._hitsData
 
-    @hitsData.getter
-    def hitsData(self):
-        if self._hitsData is None:
-            hd = hitsToDataFrame(self.project, self._spectrumHits)
-            self._hitsData = hd
-        else:
-            hd = self._hitsData
-        return hd
-
-    @hitsData.setter
-    def hitsData(self, df):
-        self._hitsData = df
 
 
     def _dfCell__ListsToStrs(self, df, dfColumnName):
@@ -379,7 +378,7 @@ class HitsAnalysis(CcpnModule):
     def _setSpectrumHitTable(self, df=None):
         "Sets the SpectrumHitTable."
         if df is None:
-            df = self.hitsData
+            self.hitTable.clear()
         try:
             if df is not None:
                 strDf = df.astype(str)
@@ -389,6 +388,23 @@ class HitsAnalysis(CcpnModule):
                 self.hitTable.setData(strDf)
         except Exception as err:
             print('Hit Dataframe Error: ', err)
+            self.hitTable.clear()
+
+    def _getTableDataFrameFromDataSet(self, dataset=None):
+        if dataset is None:
+            dataset = self._datasetsListPulldown.getSelectedObject()
+        if dataset:
+            # get the first data
+            if len(dataset.data)>0:
+                datum = dataset.data[0]
+                df = datum.parameters.get(SpectrumHit.className)
+                # will need to make sure this will be a SpectrumHit data (do like Ensamble)
+                if isinstance(df, pd.DataFrame):
+                    return df
+
+    def _setSpectrumHitTableFromDSPulldown(self, *args):
+        df = self._getTableDataFrameFromDataSet()
+        self._setSpectrumHitTable(df)
 
 
     def _getSerial(self, hit):
@@ -590,7 +606,7 @@ class HitsAnalysis(CcpnModule):
         # self._createMarksOnPeakHits()
 
     def _showHitOnStrip(self, displaySpectrum=None, *args):
-        if self.current.strip:
+        if self.current.strip and not self.current.strip.isDeleted:
             self.current.strip._clear()
             d = self.current.strip.spectrumDisplay.displaySpectrum
             if self.current.spectrumHit:
@@ -783,44 +799,6 @@ class HitsAnalysis(CcpnModule):
         if self.project is not None:
             self._setSpectrumHitTable()
 
-    def _exportHitsToXlsx(self):
-        ''' Export a simple xlxs file from the results '''
-        dataFrame = self._createHitsDataFrame()
-
-        fType = 'XLSX (*.xlsx)'
-        dialog = FileDialog
-        filePath = dialog.getSaveFileName(self, filter=fType)
-        dataFrame.to_excel(filePath, sheet_name='Hits', index=False)
-
-    def _createHitsDataFrame(self):
-        # FIXME Make new
-        from pandas import DataFrame
-
-        hitDic = {}
-
-        for hit in self.project.spectrumHits:
-            referenceSubstances = []
-            spectrumRefNames = []
-            if hit is not None:
-                for pl in hit.spectrum.peakLists:
-                    if pl is not None:
-                        if pl.isSimulated and pl.title == SpectrumHitPeakList:
-                            for peak in pl.peaks:
-                                if len(peak._linkedPeaks) > 0:
-                                    linkedPeak = peak._linkedPeaks[0]
-                                    if linkedPeak is not None:
-                                        peak._linkedPeaks = [linkedPeak]
-                                        spectrumRef = linkedPeak.peakList.spectrum
-                                        substanceRef = spectrumRef.referenceSubstance
-                                        if substanceRef is not None:
-                                            referenceSubstances.append(substanceRef.name)
-                                        spectrumRefNames.append(spectrumRef.name)
-            if len(referenceSubstances) > 0:
-                hitDic.update({hit.substanceName: referenceSubstances})
-            else:
-                hitDic.update({hit: spectrumRefNames})
-        ps = DataFrame(list(hitDic.items()), columns=['Spectrum Hits', 'References'])
-        return ps
 
     def _spectrumHitNotifierCallback(self, *kwds):
         self._spectrumHits = self.project.spectrumHits

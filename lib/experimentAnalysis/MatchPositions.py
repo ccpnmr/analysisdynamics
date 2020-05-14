@@ -161,11 +161,12 @@ def matchPeaks_(reference, target, limitRange=0.01, maxLimitRange=2.00, refPeakL
                             setattr(referencePeak, matchedFlag, True)
                             # setattr(targetPeak, matchedFlag, True)
                             oldStyleMatches.append([referencePeak, closestTargetMatch, [referencePeak.position]])
-                            peakCount.pop(-1)
-                            print('Reference Position %s matched to target at position %s. Similarities %s. DeltaShift %s.'
-                                  %(matchObj.referencePeak.position[0] ,matchObj.matchedPeak.position[0], matchObj.similarity,  matchObj.deltaShift ))
-                            print('Steps: %s' %steps)
-                            continue
+                            if len(peakCount)>0:
+                                peakCount.pop(-1)
+                                print('Reference Position %s matched to target at position %s. Similarities %s. DeltaShift %s.'
+                                      %(matchObj.referencePeak.position[0] ,matchObj.matchedPeak.position[0], matchObj.similarity,  matchObj.deltaShift ))
+                                print('Steps: %s' %steps)
+                                continue
 
                 limit += 0.01
                 steps+=1

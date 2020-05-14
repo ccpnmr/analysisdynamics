@@ -1,6 +1,9 @@
+'''
+Testing routines.
+'''
+
 import numpy as np
 from scipy import stats
-import statsmodels.api as sm
 import math
 import time
 from scipy.optimize import curve_fit
@@ -76,8 +79,8 @@ def get_r2_scipy(x, y):
     _, _, r_value, _, _ = stats.linregress(x, y)
     return r_value**2
 
-def get_r2_statsmodels(x, y):
-    return sm.OLS(y, sm.add_constant(x)).fit().rsquared
+# def get_r2_statsmodels(x, y):
+#     return sm.OLS(y, sm.add_constant(x)).fit().rsquared
 
 def get_r2_python(x_list, y_list):
     n = len(x)
@@ -194,7 +197,8 @@ def calculateFit(x,y, label = ''):
     popt, pcov = curve_fit(exponential_func, xs, z, p0=[interc, slope], maxfev = 60000)
     interc, slope = popt
     yf = exponential_func(xf, *popt)
-    R2_rf = get_r2_statsmodels(xf, yf)
+    # R2_rf = get_r2_statsmodels(xf, yf)
+    R2_rf = 0
     # print('slope fit ' + label, slope, )
     # print('interc fit' + label, interc, )
     # print('R2 fit' + label, R2_rf, )
@@ -203,39 +207,39 @@ def calculateFit(x,y, label = ''):
     # print('std_err' + label,std_err)
     return xf,yf, xs, z, slope, interc, R2_rf, std_err
 
-# print(r2_score(y, yf))
-# plt.plot(yintercept_ff)
+# # print(r2_score(y, yf))
+# # plt.plot(yintercept_ff)
+#
+# x,y = _getXY_Test4()
+# xSP,ySP = _getXY_Test4b()
+#
+#
+# plotItCurve = False
+# if plotItCurve:
+#     plt.plot(x,y, '--b', label='Test')
+#     plt.legend()
+#     plt.plot(x, y)
+#     plt.show()
+#
+# xf,yf, xs, z, slope, interc, R2_rf, std_err = calculateFit(x,y, 'SF')
+# xf_SP,yf_SP, xs_SP, z_SP, slope_SP, interc_SP, R2_rf_SP, std_err_SP = calculateFit(xSP,ySP, 'SP')
+#
+# fLine = 1/slope
+# pLine = 1/slope_SP
+#
+# changeSlope =  percentageChange(slope,slope_SP)
+# cor = correlateProfiles(z, z_SP)
+# # print('correlateProfiles: %f. changeSlope:%f'% (cor,changeSlope))
 
-x,y = _getXY_Test4()
-xSP,ySP = _getXY_Test4b()
 
-
-plotItCurve = False
-if plotItCurve:
-    plt.plot(x,y, '--b', label='Test')
-    plt.legend()
-    plt.plot(x, y)
-    plt.show()
-
-xf,yf, xs, z, slope, interc, R2_rf, std_err = calculateFit(x,y, 'SF')
-xf_SP,yf_SP, xs_SP, z_SP, slope_SP, interc_SP, R2_rf_SP, std_err_SP = calculateFit(xSP,ySP, 'SP')
-
-fLine = 1/slope
-pLine = 1/slope_SP
-
-changeSlope =  percentageChange(slope,slope_SP)
-cor = correlateProfiles(z, z_SP)
-# print('correlateProfiles: %f. changeSlope:%f'% (cor,changeSlope))
-
-
-import pandas as pd
+# import pandas as pd
 # print('changeSlope',changeSlope)
-SavePath = '/Users/luca/Desktop/DFCI/cpmg_development/bindingCurves/'
+# SavePath = '/Users/luca/Desktop/DFCI/cpmg_development/bindingCurves/'
 
 # page3
-from tqdm import tqdm
-from collections import OrderedDict as od
-t = time.time()
+# from tqdm import tqdm
+# from collections import OrderedDict as od
+# t = time.time()
 # with pd.ExcelWriter(SavePath+'test.xlsx') as writer:
 #     dfs = od([('scaled',(xs_SP, z_SP)),
 #               ('fitted',(xf_SP,yf_SP))])
@@ -248,24 +252,24 @@ t = time.time()
 #     writer.save()
 # print(time.time()-t,)
 
-ffLine = yf[xf<=fLine]
+# ffLine = yf[xf<=fLine]
 
-plotFit = False
-if plotFit:
-    fig = plt.figure(dpi=100)
-    plt.plot(xf,yf, 'r', label='fitted f')
-    plt.plot(xf_SP, yf_SP, 'b', label='fitted p')
-
-    plt.plot(xs, z, 'or',)
-    plt.plot(xs_SP, z_SP, '*b')
-
-    # plt.plot([fLine]*100,np.arange(0,1,0.01), '--r')
-    # plt.plot([pLine] * 100, np.arange(0, 1, 0.01), '--b')
-    plt.plot(np.arange(0, 1, 0.01),[0.367] * 100, '--')
-    plt.legend()
-    text1 = ' SF Slope: %0.4f Intercept: %0.4f R2: %0.4f std_err Slope: %0.4f ' % (slope, interc, R2_rf, std_err[0])
-    text2 = ' SP Slope: %0.4f Intercept: %0.4f R2: %0.4f std_err Slope: %0.4f ' % (slope_SP, interc_SP, R2_rf_SP, std_err_SP[0])
-    fig.text(0.5, 0.03, text1, ha='center')
-    fig.text(0.5, 0.01, text2, ha='center')
-    plt.show()
+# plotFit = False
+# if plotFit:
+#     fig = plt.figure(dpi=100)
+#     plt.plot(xf,yf, 'r', label='fitted f')
+#     plt.plot(xf_SP, yf_SP, 'b', label='fitted p')
+#
+#     plt.plot(xs, z, 'or',)
+#     plt.plot(xs_SP, z_SP, '*b')
+#
+#     # plt.plot([fLine]*100,np.arange(0,1,0.01), '--r')
+#     # plt.plot([pLine] * 100, np.arange(0, 1, 0.01), '--b')
+#     plt.plot(np.arange(0, 1, 0.01),[0.367] * 100, '--')
+#     plt.legend()
+#     text1 = ' SF Slope: %0.4f Intercept: %0.4f R2: %0.4f std_err Slope: %0.4f ' % (slope, interc, R2_rf, std_err[0])
+#     text2 = ' SP Slope: %0.4f Intercept: %0.4f R2: %0.4f std_err Slope: %0.4f ' % (slope_SP, interc_SP, R2_rf_SP, std_err_SP[0])
+#     fig.text(0.5, 0.03, text1, ha='center')
+#     fig.text(0.5, 0.01, text2, ha='center')
+#     plt.show()
 

@@ -285,6 +285,7 @@ def matchReferenceToTarget(reference, target,
             _setMatchedFlag(targetPeaks, matchedFlag=matchedFlag, flagValue=False)
             # Add all rows to the DF from the reference peaks Pids.
             peakMatches1D._setIndexFromPids(referencePeaks)
+            peakMatches1D.parameterDataKey = reference.pid
             peakCount = [i for i in range(len(referencePeaks))]
             while limit < maxLimit:
                 for i, referencePeak in enumerate(referencePeaks):

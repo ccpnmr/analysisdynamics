@@ -109,6 +109,14 @@ class MatchesDataFrame(pd.DataFrame):
             getLogger().debug('Index %s not found in data' % pid)
             return
 
+    def _setIndexFromPids(self, pids):
+        '''
+        Overridden in subclasses. Set the dataframe index from the pid columns
+        :param pids: list of strings
+        :return: None
+        '''
+        pass
+
     def addRowFromDict(self, theDict):
         pass
 
@@ -198,6 +206,14 @@ class ReferenceMatches1D(MatchesDataFrame):
         columns = self._reservedColumns
         super().__init__(columns, *args, **kwargs)
 
+    def _setIndexFromPids(self, references):
+        # Add all rows to the DF from the reference  Pids.
+        for idx, reference in enumerate(references):
+            newRowDF = self.getRowTemplate()
+            newRowDF[ReferencePid] = reference.pid
+            self.loc[idx] = newRowDF
+        self.set_index(ReferencePid, inplace=True, drop=False)
+
 
 ########################################################################################################################
 ########################################## PeakMatches1D ###############################################################
@@ -231,7 +247,7 @@ class PeakMatches1D(MatchesDataFrame):
 
     """
 
-    parameterDataKey = 'PeakList.pid' # it will be dynamically assigned from the pid
+    parameterDataKey = 'referenceSpectrum.pid' # it will be dynamically assigned from the pid
 
     _reservedColumns = collections.OrderedDict((
 

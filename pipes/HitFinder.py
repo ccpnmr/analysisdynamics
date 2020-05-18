@@ -31,8 +31,14 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference, matchReferenceToTarget
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import ReferenceName, SpectrumHitName\
+    , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName,\
+    MatchedPeakPid, PeakMerit, ReferenceMerit, SpectrumHitMerit, ReferenceTotalPeaksCount
+
+
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import ReferenceMatches1D
 from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame
 from ccpn.core.SpectrumHit import SpectrumHit
 import datetime
@@ -115,7 +121,7 @@ class HitFinder(SpectraPipe):
         MatchPeaksWithin: DefaultMinDist,
         }
 
-    def runPipe(self, spectra):
+    def runPipe_old(self, spectra):
         '''
         :param spectra: inputData
         :return: same spectra after finding hits. The spectra should be the same
@@ -148,6 +154,71 @@ class HitFinder(SpectraPipe):
         ccpnData = dataSet.newData(name='hits', attachedObjectPid=dataSet.pid)
         ccpnData.setParameter(SpectrumHit.className, df)
         return spectra
+
+    def runPipe(self, spectra):
+        '''
+        :param spectra: inputData
+        :return: same spectra after finding hits. The spectra should be the same
+        '''
+        targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[Target_SpectrumGroup])
+        minimumDistance = float(self._kwargs[MatchPeaksWithin])
+
+        spectrumHits = []
+
+        referenceMatches1D = ReferenceMatches1D()
+        allReferences = [ref for targetSpectrum in targetSpectrumGroup.spectra
+                         for ref in _getReferencesFromSample(targetSpectrum)]
+
+        referenceMatches1D._setIndexFromPids(allReferences)
+
+        peakMatchesDFs = []
+        for targetSpectrum in targetSpectrumGroup.spectra:
+            references = _getReferencesFromSample(targetSpectrum)
+
+            if len(references) == 0:
+                print('No references found', ' Nothing to match')
+
+            for reference in references:
+                # match the peaks
+                print('Matching reference %s to target %s' % (reference.pid, targetSpectrum.pid))
+                peakMatches1D = matchReferenceToTarget(reference, targetSpectrum,
+                                            limitRange=0.01, maxLimitRange=1,
+                                            matchTargetOnlyOnce=False, matchingEngine='ClosestChemicalShift',
+                                            refPeakListIndex=-1, targetPeakListIndex=-1)
+                referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
+                referenceMatches1DRow[ReferenceName] = reference.name
+                referenceMatches1DRow[SpectrumHitPid] = targetSpectrum
+                referenceMatches1DRow[SpectrumHitName] = targetSpectrum.name
+                if targetSpectrum.sample is not None:
+                    referenceMatches1DRow[SampleName] = targetSpectrum.sample.name
+
+                referenceMatches1DRow[ExperimentTypeName] = targetSpectrum.experimentType
+                peakMatchesDFs.append(peakMatches1D)
+
+        # create dataset
+        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
+        runName = self.pipeline.pipelineName+'_'+date
+        dataSet = self.project.newDataSet(title=runName)
+        ccpnData = dataSet.newData(name='hits', attachedObjectPid=dataSet.pid)
+        ccpnData.setParameter(referenceMatches1D.parameterDataKey, referenceMatches1D)
+        for peakMatchesDf in peakMatchesDFs:
+            ccpnData.setParameter(peakMatchesDf.parameterDataKey, peakMatchesDf)
+
+        self.populateReferenceMatchesDF(self.project, referenceMatches1D, peakMatchesDFs)
+        return spectra # probably this should return the dataset instead.
+
+
+    def populateReferenceMatchesDF(self, project, referenceMatches1D, peakMatchesDFs):
+        from ccpn.core.SpectrumHit import _getReferenceLevel, scoreHit, _norm, _grade, _scoreHits
+
+        for peakMatchesDf in peakMatchesDFs:
+            reference = project.getByPid(peakMatchesDf.parameterDataKey)
+            if reference:
+                referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
+                referenceMerits = peakMatchesDf[PeakMerit].values
+                referenceMeritScore = referenceMerits.sum() or 0
+                referenceMatches1DRow[ReferenceMerit] = referenceMeritScore
+                referenceMatches1DRow[ReferenceTotalPeaksCount] = len(peakMatchesDf)
 
 
 HitFinder.register()  # Registers the pipe in the pipeline

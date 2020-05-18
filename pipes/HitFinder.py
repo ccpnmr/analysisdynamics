@@ -216,6 +216,7 @@ class HitFinder(SpectraPipe):
             if reference:
                 referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
                 referenceMerits = peakMatchesDf[PeakMerit].values
+                print(referenceMerits)
                 referenceMeritScore = referenceMerits.sum() or 0
                 referenceMatches1DRow[ReferenceMerit] = referenceMeritScore
                 referenceMatches1DRow[ReferenceTotalPeaksCount] = len(peakMatchesDf)

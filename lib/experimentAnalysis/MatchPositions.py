@@ -323,12 +323,12 @@ def matchReferenceToTarget(reference, target,
                             setattr(referencePeak, matchedFlag, True) # set flags so in next iteration is skipped
                             # fill dataFrame
                             peakRow[MatchedPeakPid] = bestTargetMatch.pid
-                            peakRow[ReferencePeakPosition] = referencePeak.position[0]
-                            peakRow[MatchedPeakPosition] = bestTargetMatch.position[0]
-                            peakRow[PeakMerit] = bestTargetMatch.figureOfMerit
-                            peakRow[DeltaShift] = deltaShifts[idx]
+                            peakRow[ReferencePeakPosition] = round(referencePeak.position[0],3)
+                            peakRow[MatchedPeakPosition] =round(bestTargetMatch.position[0],3)
+                            peakRow[PeakMerit] = round(bestTargetMatch.figureOfMerit,3)
+                            peakRow[DeltaShift] = round(deltaShifts[idx],3)
                             peakRow[MatchScore] = None # check score for assignment
-                            peakRow[Similarity] = similarities[idx]
+                            peakRow[Similarity] = round(similarities[idx],3)
                             peakRow[ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange
                             if len(peakCount)>0: # peaks are being matched so step down looping through the reference peaks. Only loop the non matched ones.
                                 peakCount.pop(-1)

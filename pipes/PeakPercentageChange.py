@@ -96,7 +96,9 @@ def _storeChangeForPeak(peak, value):
     For now, store as figureOfMerit property. NB only 0-1 is allowed.
 
     '''
-
+    if not value:
+        value = 0
+        peak.comment = str(value)
     if value > 1:
         peak.comment = str(value)
         value = 1

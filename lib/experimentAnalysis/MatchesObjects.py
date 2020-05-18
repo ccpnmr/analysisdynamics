@@ -276,7 +276,7 @@ class PeakMatches1D(MatchesDataFrame):
             newRowDF = self.getRowTemplate()
             newRowDF[ReferencePeakPid] = referencePeak.pid
             self.loc[idx] = newRowDF
-        self.set_index(ReferencePeakPid, inplace=True)
+        self.set_index(ReferencePeakPid, inplace=True, drop=False)
 
 
 

@@ -44,7 +44,8 @@ from functools import partial
 from ccpn.core.SpectrumHit import SpectrumHitPeakList
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.ui.gui.widgets.GuiTable import GuiTable
-from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions, ReferencePeakPositions, ExperimentTypeName,SpectrumHitFigureOfMerit, ReferenceLevel, ReferencePid, SpectrumHitPid
+from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions, ReferencePeakPositions,\
+    ExperimentTypeName,SpectrumHitFigureOfMerit, ReferenceLevel, ReferencePid, SpectrumHitPid
 # from ccpn.ui.gui.widgets.tableTest import DataFrameWidget
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
@@ -52,7 +53,7 @@ from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown
 from ccpn.core.SpectrumHit import SpectrumHit
 import pandas as pd
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import Matches1Dname, PeakMatches1D, ReferenceMatches1D, ReferenceName, SpectrumHitName\
-    , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName
+    , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName, ReferencePeakPid, MatchedPeakPid
 
 
 '''
@@ -141,8 +142,8 @@ class HitsAnalysis(CcpnModule):
 
         # self.matchingTableLabel = Label(self.mainWidget, text='Single Scores', vAlign='t', grid=(1, 0))
         self.matchingTable = GuiTable(self.mainWidget, mainWindow=self.mainWindow,
-                                 selectionCallback=None,
-                                 actionCallback=None,
+                                 selectionCallback=self.singleMatchTableSelectionCallback,
+                                 actionCallback=self.singleMatchTableActionCallback,
                                  grid=(2, 0), vAlign='t', hPolicy='expanding')
 
 
@@ -175,7 +176,26 @@ class HitsAnalysis(CcpnModule):
         if spectrum and spectrumHit:
             _openItemObject(self.mainWindow, [spectrumHit.spectrum, spectrum])
 
+    def singleMatchTableSelectionCallback(self, data):
+        '''
+        set current peaks
+        '''
+        row = data.get('row')
+        referencePeak = self._getSelectedObject(self.matchingTable, row, ReferencePeakPid)
+        matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
+        if matchedPeak and referencePeak:
+            self.current.peaks = [referencePeak, matchedPeak]
 
+    def singleMatchTableActionCallback(self, data):
+        row = data.get('row')
+        referencePeak = self._getSelectedObject(self.matchingTable, row, ReferencePeakPid)
+        matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
+        if matchedPeak and referencePeak:
+            if self.current.strip:
+                self._navigateToPeakPosition(self.current.strip, referencePeak)
+
+            else:
+                print('select strip first')
 
 
     def _actionTargetPeakCallback(self, *data):

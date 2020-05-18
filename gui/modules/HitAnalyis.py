@@ -375,12 +375,48 @@ class HitsAnalysis(CcpnModule):
         vv = [(makeIterableList(b[dfColumnName])) for i, b in df.iterrows()]
         return [', '.join(str(i) for i in v) for v in vv]
 
+    def _reorderDf(self, df):
+        from ccpn.AnalysisScreen.pipes.HitsOutput import ExperimentTypeName, RelativeScore, \
+            ReferenceLevel, OtherExpHits, ReferenceScoreFoM, ReferencePeakFoM, DeltaPositions,\
+            ReferencePeakPositions, MatchesScore, SNR, ReferenceTotalPeaksCount, SpectrumHitFigureOfMerit, \
+            NormalisedScore, SampleName, ReferenceName, ReferencePid, SpectrumHitPid, SpectrumHitName
+
+        toHide = [ExperimentTypeName, RelativeScore, ReferenceLevel, OtherExpHits]
+        newOrder = [
+
+            ReferenceName,
+            ReferenceScoreFoM,
+            SpectrumHitName,
+            SampleName,
+            SpectrumHitFigureOfMerit,
+
+            # more scores
+            ReferenceTotalPeaksCount,
+            SNR,
+            NormalisedScore,
+            MatchesScore,
+
+            # lists
+            ReferencePeakPositions,
+            DeltaPositions,
+            ReferencePeakFoM,
+
+            # pids
+            ReferencePid,
+            SpectrumHitPid
+            ]
+
+        # columns = [tt for tt in df.columns if tt not in toHide]
+        newDf = df.reindex(columns=newOrder)
+        return newDf
+
     def _setSpectrumHitTable(self, df=None):
         "Sets the SpectrumHitTable."
         if df is None:
             self.hitTable.clear()
         try:
             if df is not None:
+                df = self._reorderDf(df)
                 strDf = df.astype(str)
                 # df[DeltaPositions] = self._dfCell__ListsToStrs(df, DeltaPositions) # it has to be a str for the table
                 # df[ReferencePeakPositions] = self._dfCell__ListsToStrs(df, ReferencePeakPositions)

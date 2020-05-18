@@ -106,6 +106,9 @@ class _match1D(object):
 def _setMatchedFlag(peaks, matchedFlag, flagValue=False):
     [setattr(peak, matchedFlag, flagValue) for peak in peaks]
 
+def _deleteMatchedFlag(peaks, matchedFlag):
+    [delattr(peak, matchedFlag) for peak in peaks if hasattr(peak, matchedFlag)]
+
 def _isMatched(peak, matchedFlag):
     getattr(peak, matchedFlag, False)
 
@@ -163,8 +166,8 @@ def matchPeaks_(reference, target, limitRange=0.01, maxLimitRange=2.00, refPeakL
                             oldStyleMatches.append([referencePeak, closestTargetMatch, [referencePeak.position]])
                             if len(peakCount)>0:
                                 peakCount.pop(-1)
-                                print('Reference Position %s matched to target at position %s. Similarities %s. DeltaShift %s.'
-                                      %(matchObj.referencePeak.position[0] ,matchObj.matchedPeak.position[0], matchObj.similarity,  matchObj.deltaShift ))
+                                print('Reference %s Position %s matched to target at position %s. Similarities %s. DeltaShift %s.'
+                                      %(referencePeak.pid, matchObj.referencePeak.position[0] ,matchObj.matchedPeak.position[0], matchObj.similarity,  matchObj.deltaShift ))
                                 print('Steps: %s' %steps)
                                 continue
 
@@ -173,7 +176,7 @@ def matchPeaks_(reference, target, limitRange=0.01, maxLimitRange=2.00, refPeakL
 
                 if not peakCount:
                     break
-
+            _deleteMatchedFlag(reference.peakLists[refPeakListIndex].peaks, matchedFlag=matchedFlag)
     return oldStyleMatches
 
 def matchHitToReference(spectrumHit, referenceSpectra, initialLimitRange=0.01, maxLimitRange = 2,
@@ -213,3 +216,130 @@ def matchHitToReference_old(spectrumHit, referenceSpectra, limitRange=0.01, refP
                                      refPeakListIndex=refPeakListIndex)
                 hits.append(matches)
     return hits
+
+# new Matching style
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, ReferencePeakPid, MatchedPeakPid\
+    , ShiftedOverTolerance, ReferencePeakPosition, ReferencePeakHeight, ReferencePeakVolume, ReferencePeakLw, MatchedPeakPosition\
+    ,MatchedPeakHeight, MatchedPeakVolume, MatchedPeakLw, DeltaShift, PeakMerit, MatchScore, Similarity
+
+def _compareTwoPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01, limTargetPeak=0.01, engine='spearmanr'):
+    similarity = 0
+    xReference, yReference = referencePeak.peakList.spectrum.positions, referencePeak.peakList.spectrum.intensities
+    xTarget, yTarget = targetPeak.peakList.spectrum.positions, targetPeak.peakList.spectrum.intensities
+    xROIref, yROIref = _1Dregions(xReference, yReference, referencePeak.position[0], limitRefPeak)
+    xROItarget, yROItarget = _1Dregions(xTarget, yTarget, targetPeak.position[0], limTargetPeak)
+    similarity, *rest = correlateProfiles(yROIref, yROItarget, engine=engine)
+    return similarity
+
+
+def matchReferenceToTarget(reference, target,
+                           limitRange=0.01, maxLimitRange=2.00, step=0.01,
+                           matchTargetOnlyOnce=False, matchingEngine= 'ClosestChemicalShift',
+                           refPeakListIndex=-1, targetPeakListIndex=-1):
+
+    '''
+    for each peak in the selected peakList of the reference spectrum find a matching peak in a target spectrum selected peakList.
+    Keeps iterating through the reference peaks until a match for each is found in the target spectrum.
+    Starts searching within the limitRange (tolerance), if not found within this limit, then the peak is flagged as shifted.
+    The loop will continue adding one extra step to the initial limitRange and restart the loop until all peaks are matched or
+    reached the maxlimitRange.
+
+    :param reference: ccpn obj. spectrum
+    :param target: ccpn obj. spectrum
+    :param limitRange: float. in ppm. Initial limit range where to find matching peaks,
+                       if not found, that peak is flagged as shifted.
+    :param maxLimitRange: float. in ppm. Max limit of search for a shifted peak.
+    :param step: float. in ppm. each additional step before reaching the maxLimitRange.
+    :param matchTargetOnlyOnce: bool. Disabled dangerous behaviour and needs more testing.
+                        Consider a Match only if the target peak was not previously
+                        matched to another reference peak (in the same peakList).
+                        Default: False
+                        Warning. Use True only if you don't expect 'shoulder peaks' or
+                        a reference multiplet matching one single broadened target peak.
+    :param matchingEngine: str one of 'ClosestChemicalShift', 'LineShapeSimilarity'.
+                        LineShapeSimilarity needs more testing.
+                        Default: ClosestChemicalShift
+    :param refPeakListIndex: int. peakList index for the reference spectrum . used as peaks source
+    :param targetPeakListIndex: int. peakList index for the target spectrum
+
+    :return: PeakMatches1D dataFrame object.
+            Rows: reference's peak matches;
+            Columns: different properties as defined in PeakMatches1D dataFrame object.
+            1 row: 1 Reference Peak. Index Reference peak PID
+
+    '''
+    limit = limitRange
+    maxLimit = maxLimitRange
+    steps = 0
+    matchedFlag = '_matched'
+
+    peakMatches1D = PeakMatches1D()
+
+
+    if len(reference.peakLists) > refPeakListIndex and len(reference.peakLists)>0:
+        if len(target.peakLists) > targetPeakListIndex and len(target.peakLists) > 0:
+            # start of the process
+            referencePeaks = reference.peakLists[refPeakListIndex].peaks
+            targetPeaks = target.peakLists[targetPeakListIndex].peaks
+            _setMatchedFlag(referencePeaks, matchedFlag=matchedFlag, flagValue=False)
+            _setMatchedFlag(targetPeaks, matchedFlag=matchedFlag, flagValue=False)
+            # Add all rows to the DF from the reference peaks Pids.
+            peakMatches1D._setIndexFromPids(referencePeaks)
+            peakCount = [i for i in range(len(referencePeaks))]
+            while limit < maxLimit:
+                for i, referencePeak in enumerate(referencePeaks):
+                    referencePosition = referencePeak.position[0]
+                    matchedTargetPeaks = []
+                    deltaShifts = []
+                    similarities = []
+                    if not getattr(referencePeak, matchedFlag, False):
+                        for targetPeak in targetPeaks:
+                            targetPeakPosition = targetPeak.position[0]
+                            deltaShift = referencePosition - targetPeakPosition
+                            if abs(deltaShift) < limit:
+                                # if matchTargetOnlyOnce: # --> uncomment this block to enable matchOnlyOnce
+                                #     if getattr(targetPeak, matchedFlag, False): # there is already a match for this target peak
+                                #         print('Already matched', targetPeak.position[0])
+                                #         continue
+                                # experimental. Needs better way of defining limit (half linewidth) of a peak.
+                                similarity = _compareTwoPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01,
+                                                                       limTargetPeak=0.01, engine='spearmanr')
+                                matchedTargetPeaks.append(targetPeak)
+                                deltaShifts.append(deltaShift)
+                                similarities.append(similarity)
+
+                        absShiftsArray = np.array([abs(i) for i in deltaShifts])
+                        if len(absShiftsArray)>0:
+                            idx = absShiftsArray.argmin() # get the closest match index
+                            if matchingEngine == 'LineShapeSimilarity':
+                                absSimilaritiesArray = np.array([abs(i) for i in similarities])
+                                idx = absSimilaritiesArray.argmax()  # get the highest similarities index
+
+                            # get a new row from df and start to build a df
+                            peakRow = peakMatches1D.getRowByIndex(referencePeak.pid)
+                            bestTargetMatch = matchedTargetPeaks[idx]
+                            setattr(bestTargetMatch, matchedFlag, True)
+                            setattr(referencePeak, matchedFlag, True) # set flags so in next iteration is skipped
+                            # fill dataFrame
+                            peakRow[MatchedPeakPid] = bestTargetMatch.pid
+                            peakRow[ReferencePeakPosition] = referencePeak.position[0]
+                            peakRow[MatchedPeakPosition] = bestTargetMatch.position[0]
+                            peakRow[PeakMerit] = bestTargetMatch.figureOfMerit
+                            peakRow[DeltaShift] = deltaShifts[idx]
+                            peakRow[MatchScore] = None # check score for assignment
+                            peakRow[Similarity] = similarities[idx]
+                            peakRow[ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange
+                            if len(peakCount)>0: # peaks are being matched so step down looping through the reference peaks. Only loop the non matched ones.
+                                peakCount.pop(-1)
+                                continue
+
+                limit += step # set an extra iteration step if needed
+                steps+=1
+
+                if not peakCount:
+                    break
+            _deleteMatchedFlag(referencePeaks, matchedFlag=matchedFlag)
+            _deleteMatchedFlag(targetPeaks, matchedFlag=matchedFlag)
+
+    return peakMatches1D
+

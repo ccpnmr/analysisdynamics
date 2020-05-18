@@ -52,7 +52,7 @@ def _addNewHit(spectrum, hits):
     """
 
     :param spectrum: CCPN spectrum object. It must have an experimentType like STD.H
-    :param hits: List of tuples containing peaks hits in the form [(referencePeak, targetPeak, MatchedPosition)]
+    :param hits: List of tuples containing peaks hits in the form [(referencePeak, targetPeak, MatchedPeakPosition)]
     :return:
     """
     project = spectrum.project

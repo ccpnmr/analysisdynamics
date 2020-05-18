@@ -26,7 +26,7 @@ RelativeScore = 'Relative Score'                          # -> Float | relative 
 NormalisedScore = 'Normalised Score'                      # -> Float | relative score per each reference spectrum identified as hit.
 Grade =            'Grade'                                # -> Str   | conversion 0-1 to a grade scale  weak-strong
 ReferenceTotalScore = 'Total Score'                       # -> Float | tot score per each reference spectrum identified as hit.
-SpectrumHitFigureOfMerit = 'FigureOfMerit'                  # -> Float | score like efficiency for each reference
+SpectrumHitFigureOfMerit = 'Sample Merit'                 # -> Float | score like efficiency for each spectrumHit/sample
 ReferenceTotalPeaksCount = 'Peaks'                        # -> Int   | tot count of peak per each reference spectrum identified as hit.
 ReferenceLevel = 'Level'                                  # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
 OtherExpHits = 'Others'                                   # -> str   | Other experiment types the reference has appeared to be a hit.
@@ -37,7 +37,7 @@ ControlVsTarget = 'ControlVsTarget'                       # -> Float | score  ab
 ReferencePeakPositions = 'PeakPositions'                 # -> list of tuple
 DeltaPositions = 'DeltaPositions'                        # -> Delta positions between reference peak and target peak
 ReferencePeakFoM = 'PeakMerits'                          # -> list of tuple
-ReferenceScoreFoM = 'Reference peak Merit score'         # -> float, score from peak Merits
+ReferenceScoreFoM = 'Reference Merit'                     # -> float, score from peak Merits
 
 
 Default_DataFrame = collections.OrderedDict((

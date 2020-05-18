@@ -116,7 +116,6 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         :param spectra: inputData
         :return: spectra
         '''
-        self.project.blankNotification()
 
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
@@ -146,6 +145,5 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
             else:
                 getLogger().warning('Spectra not present. Add spectra first')
                 return spectra
-        # self.project.unblankNotification()
 
 CopyPeakListsBetweenSGroupsPipe.register()  # Registers the pipe in the pipeline

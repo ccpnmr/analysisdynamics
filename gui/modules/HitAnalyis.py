@@ -50,7 +50,6 @@ from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown
-from ccpn.core.SpectrumHit import SpectrumHit
 import pandas as pd
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import Matches1Dname, PeakMatches1D, ReferenceMatches1D, ReferenceName, SpectrumHitName\
     , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName, ReferencePeakPid, MatchedPeakPid
@@ -121,30 +120,32 @@ class HitsAnalysis(CcpnModule):
                 self._datasetsListPulldown.selectFirstItem()
 
 
-
     def _addMainWidgets(self):
         self._datasetsListPulldown = DataSetPulldown(parent=self.mainWidget,
                                                   grid=(0, 0),
                                                   # gridSpan=(0, 1),
-
-                                                 mainWindow=self.mainWindow, default=None,
+                                                mainWindow=self.mainWindow, default=None,
                                                 minimumWidths=(0, 100),
                                                 showSelectName=True,
                                                 sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                                 callback=self._setSpectrumHitTableFromDSPulldown,
                                                 )
 
-        # self.hitTableLabel = Label(self.mainWidget, text='Total Scores', vAlign='t', grid=(1, 0))
+        self._datasetsListPulldown.setMaximumHeight(50)
+        self.hitTableLabel = Label(self.mainWidget, text='Total Scores', vAlign='t', grid=(1, 0))
         self.hitTable = GuiTable(self.mainWidget, mainWindow=self.mainWindow,
                                  selectionCallback=self._hitTableCallback,
                                  actionCallback=self._openSpectrumHitOnNewDiplay,
-                                 grid=(1, 0), vAlign='t', hPolicy='expanding')
+                                 grid=(2, 0)) #, vAlign='t',hPolicy='expanding', vPolicy='expanding')
 
-        # self.matchingTableLabel = Label(self.mainWidget, text='Single Scores', vAlign='t', grid=(1, 0))
+        self.hitTable.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.hitTable.setMinimumHeight(100)
+        self.matchingTableLabel = Label(self.mainWidget, text='Single Scores', vAlign='t', grid=(3, 0))
         self.matchingTable = GuiTable(self.mainWidget, mainWindow=self.mainWindow,
                                  selectionCallback=self.singleMatchTableSelectionCallback,
                                  actionCallback=self.singleMatchTableActionCallback,
-                                 grid=(2, 0), vAlign='t', hPolicy='expanding')
+                                 grid=(4, 0),)# vAlign='t', vPolicy='expanding', hPolicy='expanding')
 
 
     def _createMarksOnPeakHits(self):
@@ -183,19 +184,17 @@ class HitsAnalysis(CcpnModule):
         row = data.get('row')
         referencePeak = self._getSelectedObject(self.matchingTable, row, ReferencePeakPid)
         matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
-        if matchedPeak and referencePeak:
-            self.current.peaks = [referencePeak, matchedPeak]
+
+        self.current.peaks = [referencePeak, matchedPeak]
+        if self.current.strip and not self.current.strip.isDeleted:
+            self._navigateToPeakPosition(self.current.strip, referencePeak)
+
 
     def singleMatchTableActionCallback(self, data):
         row = data.get('row')
         referencePeak = self._getSelectedObject(self.matchingTable, row, ReferencePeakPid)
         matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
-        if matchedPeak and referencePeak:
-            if self.current.strip:
-                self._navigateToPeakPosition(self.current.strip, referencePeak)
-
-            else:
-                print('select strip first')
+        print('not implemented yet')
 
 
     def _actionTargetPeakCallback(self, *data):
@@ -214,8 +213,9 @@ class HitsAnalysis(CcpnModule):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
 
         if strip is not None:
-            widths = _getCurrentZoomRatio(strip.viewRange())
-            navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
+            if peak is not None:
+                widths = _getCurrentZoomRatio(strip.viewRange())
+                navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
 
 
     def _setSubstanceDetailsWidgets(self):
@@ -234,12 +234,15 @@ class HitsAnalysis(CcpnModule):
         "Sets the SpectrumHitTable."
         if df is None:
             self.hitTable.clear()
-        try:
-            if df is not None:
-                strDf = df.astype(str)
-                self.hitTable.setData(strDf)
-        except Exception as err:
-            print('Hit Dataframe Error: ', err)
+        # try:
+        if df is not None:
+            strDf = df.astype(str)
+            self.hitTable.setData(strDf)
+            if len(df)>0:
+                self.hitTable.selectIndex(0)
+        # except Exception as err:
+        #     print('Hit Dataframe Error: ', err)
+        else:
             self.hitTable.clear()
 
     def _setReferenceMatchesTable(self, df=None):
@@ -250,6 +253,8 @@ class HitsAnalysis(CcpnModule):
             if df is not None:
                 strDf = df.astype(str)
                 self.matchingTable.setData(strDf)
+                if len(df)>0:
+                    self.matchingTable.selectIndex(0)
         except Exception as err:
             print('Hit Matches Error: ', err)
             self.matchingTable.clear()
@@ -280,8 +285,9 @@ class HitsAnalysis(CcpnModule):
 
     def _setSpectrumHitTableFromDSPulldown(self, *args):
         df = self._getSummaryTableDataFrameFromDataSet()
+        self.matchingTable.clear()
+        self.hitTable.clear()
         self._setSpectrumHitTable(df)
-
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(20, 20, 20, 20)
@@ -296,16 +302,16 @@ class HitsAnalysis(CcpnModule):
 
     def _hitTableCallback(self, data):
         """
-        set as current the selected spectrumHit on the table
+        selection callback
         """
 
         row =  data.get('row')
         spectrumHit = self._getSelectedObject(self.hitTable, row, SpectrumHitPid)
         spectrum = self._getSelectedObject(self.hitTable, row, ReferencePid)
-        if spectrumHit:
-            self.current.spectrumHit = spectrumHit
+
         if spectrum:
             self._populateSingleMatchesTable(spectrum.pid)
+            self._displaySpectra([spectrumHit, spectrum])
 
 
     def _populateSingleMatchesTable(self, referencePid):
@@ -315,6 +321,17 @@ class HitsAnalysis(CcpnModule):
         matchesDf = self._getReferencePeakMatchesDF(referencePid)
         self._setReferenceMatchesTable(matchesDf)
 
+    def _displaySpectra(self, spectra):
+        '''
+        display reference and match on display
+        '''
+        strip = self.current.strip
+        if strip and not strip.isDeleted:
+            strip._clear()
+            for sp in spectra:
+                if sp is not None:
+                    print(type(sp), 'sp')
+                    strip.spectrumDisplay.displaySpectrum(sp)
 
 
 if __name__ == '__main__':

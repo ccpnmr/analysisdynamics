@@ -187,7 +187,7 @@ class HitFinder(SpectraPipe):
                                             refPeakListIndex=-1, targetPeakListIndex=-1)
                 referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
                 referenceMatches1DRow[ReferenceName] = reference.name
-                referenceMatches1DRow[SpectrumHitPid] = targetSpectrum
+                referenceMatches1DRow[SpectrumHitPid] = targetSpectrum.pid
                 referenceMatches1DRow[SpectrumHitName] = targetSpectrum.name
                 if targetSpectrum.sample is not None:
                     referenceMatches1DRow[SampleName] = targetSpectrum.sample.name

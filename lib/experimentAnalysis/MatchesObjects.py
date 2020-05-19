@@ -23,7 +23,6 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 #=========================================================================================
 
 
-import traceback
 import typing
 import pandas as pd
 from ccpn.util.Logging import getLogger

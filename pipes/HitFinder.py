@@ -28,6 +28,7 @@ from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
+from ccpn.util.Logging import getLogger
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
@@ -56,14 +57,23 @@ Target_SpectrumGroup = 'Target_SpectrumGroup'
 SC_as_Refs = 'Use_SampleComponents_as_References'
 SGVarNames = [Target_SpectrumGroup]
 
-MatchPeaksWithin = 'Match_Peaks_Within_(ppm)'
-RefPLIndex = 'Reference_PeakList'
+InitialMatchingTolerance = 'Initial_matching_tolerance(ppm)'
+MatchingStep = 'Increasing_matching_step(ppm)'
+FinalMatchingTolerance = 'Final_matching_tolerance(ppm)'
+ReferencePeakListIndex = 'Reference_PeakList'
 TargetPeakListIndex = 'Target_PeakList'
 
 ## defaults
 
-DefaultMinDist = 0.01
-DefaultPeakListIndex = -1
+DefaultReferencePeakListIndex = -1
+DefaultTargetPeakListIndex = -1
+DefaultInitialTolerance = 0.01
+DefaultMatchingStep = 0.01
+DefaultFinalTolerance = 1
+DefaultMatchTargetOnlyOnce=False
+DefaultMatchingEngine = 'ClosestChemicalShift'
+
+
 
 ## PipeName
 PipeName = 'Hit Finder'
@@ -74,6 +84,15 @@ PipeName = 'Hit Finder'
 ########################################################################################################################
 
 ## See AnalysisScreen Lib
+def populateReferenceMatchesDF(project, referenceMatches1D, peakMatchesDFs):
+    for peakMatchesDf in peakMatchesDFs:
+        reference = project.getByPid(peakMatchesDf.parameterDataKey)
+        if reference:
+            referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
+            referenceMerits = peakMatchesDf[PeakMerit].values
+            referenceMeritScore = referenceMerits.sum() or 0
+            referenceMatches1DRow[ReferenceMerit] = referenceMeritScore
+            referenceMatches1DRow[ReferenceTotalPeaksCount] = len(peakMatchesDf)
 
 ########################################################################################################################
 ##########################################     GUI PIPE    #############################################################
@@ -93,12 +112,32 @@ class HitFinderGuiPipe(GuiPipe):
         hw._addSGpulldowns(self, row, SGVarNames)
         row += len(SGVarNames)
 
+        '''
+        limitRange=0.01, maxLimitRange=1,
+        matchTargetOnlyOnce=False, 
+        matchingEngine='ClosestChemicalShift',
+        refPeakListIndex=-1,
+        targetPeakListIndex=-1
+        '''
+
         # add experiment type
         row += 1
-        minimumDistanceLabel = Label(self.pipeFrame, MatchPeaksWithin, grid=(row, 0))
-        setattr(self, MatchPeaksWithin, DoubleSpinbox(self.pipeFrame, value=DefaultMinDist,
-                                                     step=DefaultMinDist, min=DefaultMinDist, decimals=3,
+        minimumToleranceLabel = Label(self.pipeFrame, InitialMatchingTolerance, grid=(row, 0))
+        setattr(self, InitialMatchingTolerance, DoubleSpinbox(self.pipeFrame, value=DefaultInitialTolerance,
+                                                     step=DefaultMatchingStep, min=DefaultInitialTolerance, decimals=3,
                                                      grid=(row, 1)))
+        row += 1
+        stepLabel = Label(self.pipeFrame, MatchingStep, grid=(row, 0))
+        setattr(self, MatchingStep, DoubleSpinbox(self.pipeFrame, value=DefaultMatchingStep,
+                                                     step=DefaultMatchingStep, min=DefaultMatchingStep, decimals=3,
+                                                     grid=(row, 1)))
+        row += 1
+        finalToleranceLabel = Label(self.pipeFrame, FinalMatchingTolerance, grid=(row, 0))
+        setattr(self, FinalMatchingTolerance, DoubleSpinbox(self.pipeFrame, value=DefaultFinalTolerance,
+                                                     step=DefaultMatchingStep, min=DefaultInitialTolerance, decimals=3,
+                                                     grid=(row, 1)))
+
+        # TODO add peakList index choice and engine method
 
         self._updateWidgets()
 
@@ -118,42 +157,13 @@ class HitFinder(SpectraPipe):
 
     _kwargs = {
         Target_SpectrumGroup: 'spectrumGroup.pid',
-        MatchPeaksWithin: DefaultMinDist,
+        InitialMatchingTolerance: DefaultInitialTolerance,
+        MatchingStep: DefaultMatchingStep,
+        FinalMatchingTolerance:DefaultFinalTolerance,
+        TargetPeakListIndex:DefaultTargetPeakListIndex,
+        ReferencePeakListIndex:DefaultReferencePeakListIndex
         }
 
-    def runPipe_old(self, spectra):
-        '''
-        :param spectra: inputData
-        :return: same spectra after finding hits. The spectra should be the same
-        '''
-        targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[Target_SpectrumGroup])
-        minimumDistance = float(self._kwargs[MatchPeaksWithin])
-
-        spectrumHits = []
-        for targetSpectrum in targetSpectrumGroup.spectra:
-            references = _getReferencesFromSample(targetSpectrum)
-            if len(references) == 0:
-                print('No references found', ' Nothing to match')
-
-            if len(targetSpectrum.peakLists) > 0:
-                matchedRef = matchHitToReference(targetSpectrum, references,
-                                                 initialLimitRange=0.01,
-                                                 maxLimitRange = 2,
-                                                 refPeakListIndex=-1,
-                                                 targetPeakListIndex=-1)  # 1
-
-                matchedRef = [i for hit in matchedRef for i in hit]
-                spectrumHit = _addNewHit(targetSpectrum, matchedRef)
-                spectrumHits.append(spectrumHit)
-
-        # create dataset
-        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
-        df = hitsToDataFrame(self.project, spectrumHits)
-        runName = self.pipeline.pipelineName+'_'+date
-        dataSet = self.project.newDataSet(title=runName)
-        ccpnData = dataSet.newData(name='hits', attachedObjectPid=dataSet.pid)
-        ccpnData.setParameter(SpectrumHit.className, df)
-        return spectra
 
     def runPipe(self, spectra):
         '''
@@ -161,10 +171,11 @@ class HitFinder(SpectraPipe):
         :return: same spectra after finding hits. The spectra should be the same
         '''
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[Target_SpectrumGroup])
-        minimumDistance = float(self._kwargs[MatchPeaksWithin])
-
-        spectrumHits = []
-
+        initialLimitRange = float(self._kwargs[InitialMatchingTolerance])
+        matchingStep = float(self._kwargs[MatchingStep])
+        maxLimitRange = float(self._kwargs[FinalMatchingTolerance])
+        # refPeakListIndex = int(self._kwargs[ReferencePeakListIndex])
+        # targPeakListIndex = int(self._kwargs[TargetPeakListIndex])
         referenceMatches1D = ReferenceMatches1D()
         allReferences = [ref for targetSpectrum in targetSpectrumGroup.spectra
                          for ref in _getReferencesFromSample(targetSpectrum)]
@@ -176,15 +187,20 @@ class HitFinder(SpectraPipe):
             references = _getReferencesFromSample(targetSpectrum)
 
             if len(references) == 0:
-                print('No references found', ' Nothing to match')
+                getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))
+
 
             for reference in references:
                 # match the peaks
                 print('Matching reference %s to target %s' % (reference.pid, targetSpectrum.pid))
                 peakMatches1D = matchReferenceToTarget(reference, targetSpectrum,
-                                            limitRange=0.01, maxLimitRange=1,
-                                            matchTargetOnlyOnce=False, matchingEngine='ClosestChemicalShift',
-                                            refPeakListIndex=-1, targetPeakListIndex=-1)
+                                            limitRange=initialLimitRange,
+                                            maxLimitRange=maxLimitRange,
+                                            step=matchingStep,
+                                            matchTargetOnlyOnce=False,
+                                            matchingEngine='ClosestChemicalShift',
+                                            refPeakListIndex=DefaultReferencePeakListIndex,
+                                            targetPeakListIndex=DefaultTargetPeakListIndex)
                 referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
                 referenceMatches1DRow[ReferenceName] = reference.name
                 referenceMatches1DRow[SpectrumHitPid] = targetSpectrum.pid
@@ -204,22 +220,11 @@ class HitFinder(SpectraPipe):
         for peakMatchesDf in peakMatchesDFs:
             ccpnData.setParameter(peakMatchesDf.parameterDataKey, peakMatchesDf)
 
-        self.populateReferenceMatchesDF(self.project, referenceMatches1D, peakMatchesDFs)
+        populateReferenceMatchesDF(self.project, referenceMatches1D, peakMatchesDFs)
         return spectra # probably this should return the dataset instead.
 
 
-    def populateReferenceMatchesDF(self, project, referenceMatches1D, peakMatchesDFs):
-        from ccpn.core.SpectrumHit import _getReferenceLevel, scoreHit, _norm, _grade, _scoreHits
 
-        for peakMatchesDf in peakMatchesDFs:
-            reference = project.getByPid(peakMatchesDf.parameterDataKey)
-            if reference:
-                referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
-                referenceMerits = peakMatchesDf[PeakMerit].values
-                print(referenceMerits)
-                referenceMeritScore = referenceMerits.sum() or 0
-                referenceMatches1DRow[ReferenceMerit] = referenceMeritScore
-                referenceMatches1DRow[ReferenceTotalPeaksCount] = len(peakMatchesDf)
 
 
 HitFinder.register()  # Registers the pipe in the pipeline

@@ -331,7 +331,6 @@ class HitsAnalysis(CcpnModule):
             strip._clear()
             for sp in spectra:
                 if sp is not None:
-                    print(type(sp), 'sp')
                     strip.spectrumDisplay.displaySpectrum(sp)
 
 

@@ -334,22 +334,22 @@ class HitsAnalysis(CcpnModule):
                     strip.spectrumDisplay.displaySpectrum(sp)
 
 
-if __name__ == '__main__':
-    from ccpn.ui.gui.widgets.Application import TestApplication
-    from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
-
-
-    app = TestApplication()
-
-    win = QtWidgets.QMainWindow()
-
-    moduleArea = CcpnModuleArea(mainWindow=None, )
-    module = HitsAnalysis(mainWindow=None)
-    moduleArea.addModule(module)
-
-    win.setCentralWidget(moduleArea)
-    win.resize(1000, 500)
-    win.setWindowTitle('Testing %s' % module.moduleName)
-    win.show()
-
-    app.start()
+# if __name__ == '__main__':
+#     from ccpn.ui.gui.widgets.Application import TestApplication
+#     from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
+#
+#
+#     app = TestApplication()
+#
+#     win = QtWidgets.QMainWindow()
+#
+#     moduleArea = CcpnModuleArea(mainWindow=None, )
+#     module = HitsAnalysis(mainWindow=None)
+#     moduleArea.addModule(module)
+#
+#     win.setCentralWidget(moduleArea)
+#     win.resize(1000, 500)
+#     win.setWindowTitle('Testing %s' % module.moduleName)
+#     win.show()
+#
+#     app.start()

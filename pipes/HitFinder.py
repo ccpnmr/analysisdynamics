@@ -40,8 +40,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import ReferenceN
 
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import ReferenceMatches1D
-from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame
-from ccpn.core.SpectrumHit import SpectrumHit
+import numpy as np
 import datetime
 
 ########################################################################################################################
@@ -90,7 +89,8 @@ def populateReferenceMatchesDF(project, referenceMatches1D, peakMatchesDFs):
         if reference:
             referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
             referenceMerits = peakMatchesDf[PeakMerit].values
-            referenceMeritScore = referenceMerits.sum() or 0
+            merits = np.array([x for x in referenceMerits if x is not None])
+            referenceMeritScore = merits.sum() or 0
             referenceMatches1DRow[ReferenceMerit] = referenceMeritScore
             referenceMatches1DRow[ReferenceTotalPeaksCount] = len(peakMatchesDf)
 

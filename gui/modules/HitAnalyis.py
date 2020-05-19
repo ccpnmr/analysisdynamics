@@ -267,8 +267,9 @@ class HitsAnalysis(CcpnModule):
             if len(dataset.data)>0:
                 datum = dataset.data[0]
                 df = datum.parameters.get(Matches1Dname)
+
                 # will need to make sure this will be a SpectrumHit data (do like Ensamble)
-                if isinstance(df, ReferenceMatches1D):
+                if isinstance(df, pd.DataFrame):
                     return df
 
     def _getReferencePeakMatchesDF(self, referencePid, dataset=None):
@@ -280,7 +281,7 @@ class HitsAnalysis(CcpnModule):
                 datum = dataset.data[0]
                 df = datum.parameters.get(referencePid)
                 # will need to make sure this will be a SpectrumHit data (do like Ensamble)
-                if isinstance(df, PeakMatches1D):
+                if isinstance(df, pd.DataFrame):
                     return df
 
     def _setSpectrumHitTableFromDSPulldown(self, *args):
@@ -308,10 +309,10 @@ class HitsAnalysis(CcpnModule):
         row =  data.get('row')
         spectrumHit = self._getSelectedObject(self.hitTable, row, SpectrumHitPid)
         spectrum = self._getSelectedObject(self.hitTable, row, ReferencePid)
-
-        if spectrum:
-            self._populateSingleMatchesTable(spectrum.pid)
-            self._displaySpectra([spectrumHit, spectrum])
+        df = self._getSummaryTableDataFrameFromDataSet()
+        selectedIndex = df.index[row]
+        self._populateSingleMatchesTable(selectedIndex)
+        self._displaySpectra([spectrumHit, spectrum])
 
 
     def _populateSingleMatchesTable(self, referencePid):

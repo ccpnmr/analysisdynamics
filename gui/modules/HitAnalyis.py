@@ -168,6 +168,19 @@ class HitsAnalysis(CcpnModule):
                 obj = table.project.getByPid(pid)
         return obj
 
+    @staticmethod
+
+    def _getSelectedValueForHeader(table, row, headerName):
+        '''
+        :param headerName: PID Str header name as in dataFrame
+        :return: value
+        '''
+        text = None
+        for i in range(table.horizontalHeader().count()):
+            if table.horizontalHeaderItem(i).text() == headerName:
+                text = table.item(row, i).text()
+        return text
+
     def _openSpectrumHitOnNewDiplay(self, data):
         from ccpn.ui.gui.lib.MenuActions import _openItemObject
         row = data.get('row')
@@ -310,8 +323,9 @@ class HitsAnalysis(CcpnModule):
         spectrumHit = self._getSelectedObject(self.hitTable, row, SpectrumHitPid)
         spectrum = self._getSelectedObject(self.hitTable, row, ReferencePid)
         df = self._getSummaryTableDataFrameFromDataSet()
-        selectedIndex = df.index[row]
-        self._populateSingleMatchesTable(selectedIndex)
+        referencePid = self._getSelectedValueForHeader(self.hitTable, row, ReferencePid)
+
+        self._populateSingleMatchesTable(referencePid)
         self._displaySpectra([spectrumHit, spectrum])
 
 

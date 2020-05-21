@@ -90,8 +90,9 @@ class HitsAnalysis(CcpnModule):
         self._createWidgets()
         self._createSettingsWidgets()
 
-        self._CurrentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
-                                                 callback=self._currentPeaksNotifierCallback, onceOnly=True)
+        self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
+                                              callback=self._currentPeaksNotifierCallback, onceOnly=True)
+        self.silentCurrentPeaksSelection = True
 
 
     def _createWidgets(self):
@@ -204,7 +205,7 @@ class HitsAnalysis(CcpnModule):
             matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
             matchedPeaks.append(matchedPeak)
             referencePeaks.append(referencePeak)
-
+        self.silentCurrentPeaksSelection = True
         self.current.peaks = referencePeaks+matchedPeaks
         if self.current.strip and not self.current.strip.isDeleted:
             self._navigateToPeakPosition(self.current.strip, referencePeaks[-1])
@@ -238,8 +239,6 @@ class HitsAnalysis(CcpnModule):
                 navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
 
 
-
-
     def _setSpectrumHitTable(self, df=None):
         "Sets the SpectrumHitTable."
         if df is None:
@@ -271,13 +270,14 @@ class HitsAnalysis(CcpnModule):
             if len(dataset.data)>0:
                 datum = dataset.data[0]
                 return datum
-        return {}
+
 
     def _getDataFrameFromKey(self, key, dataset=None):
         dd = self._getDataFramesDict(dataset)
-        df = dd.parameters.get(key)
-        if isinstance(df, pd.DataFrame):
-            return df
+        if dd:
+            df = dd.parameters.get(key)
+            if isinstance(df, pd.DataFrame):
+                return df
 
     def _setSpectrumHitTableFromDSPulldown(self, *args):
         df = self._getDataFrameFromKey(key=Matches1Dname)
@@ -319,38 +319,73 @@ class HitsAnalysis(CcpnModule):
         self._setReferenceMatchesTable(matchesDf)
 
     def _currentPeaksNotifierCallback(self, *args):
-        currentPeaks = self.current.peaks
+
+        currentPeaks = list(self.current.peaks)
         if len(currentPeaks) > 0:
-            toSelectDfs = []
-            dfs = [df for key, df in self._getDataFramesDict().parameters.items() if key != Matches1Dname]
-            # dfs = [self._getDataFrameFromKey(key=peak.peakList.spectrum.pid) for peak in currentPeaks]
+            if not self.silentCurrentPeaksSelection:
+                toSelectDfs = []
+                dfs = [df for key, df in self._getDataFramesDict().parameters.items() if key != Matches1Dname]
 
-            for df in dfs:
-                if df is not None:
-                    for peak in currentPeaks:
-                        matchedResult = df.loc[df[MatchedPeakPid] == peak.pid]
+                for df in dfs:
+                    if df is not None:
+                        for peak in currentPeaks:
+                            matchedResult = df.loc[df[MatchedPeakPid] == peak.pid]
+                            if matchedResult.shape[0] > 0:
+                                toSelectDfs.append(matchedResult)
+                            referenceResult = df.loc[df[ReferencePeakPid] == peak.pid]
+                            if referenceResult.shape[0] > 0:
+                                toSelectDfs.append(referenceResult)
 
-                        if matchedResult.shape[0] > 0:
-                            toSelectDfs.append(matchedResult)
-                        referenceResult = df.loc[df[ReferencePeakPid] == peak.pid]
-                        if referenceResult.shape[0] > 0:
-                            toSelectDfs.append(referenceResult)
+                if len(toSelectDfs)>0:
+                    spectra = []
+                    toSelectDf = pd.concat(toSelectDfs).drop_duplicates()
+                    peaksPids = toSelectDf[ReferencePeakPid].values
+                    peaks = []
+                    for peaksPid in peaksPids:
+                        peak = self.project.getByPid(peaksPid)
+                        if peak is not None:
+                            spectra.append(peak.peakList.spectrum)
+                            peaks.append(peak)
+                    spectra = list(set(spectra))
 
-            if len(toSelectDfs)>0:
-                spectraPids = []
-                toSelectDf = pd.concat(toSelectDfs).drop_duplicates()
-                peaksPids = toSelectDf[ReferencePeakPid].values
-                for peaksPid in peaksPids:
-                    peak = self.project.getByPid(peaksPid)
-                    if peak is not None:
-                        spectraPids.append(peak.peakList.spectrum.pid)
-                spectraPids = list(set(spectraPids))
-                print('PIDS: ',spectraPids)
-                print(peaksPids)
+                    self.silentCurrentPeaksSelection = True
+                    self.current.peaks = peaks+currentPeaks
+                    spectraPids = [sp.pid for sp in spectra]
+                    self._selectRowsOnTable(self.hitTable, spectraPids, doCallback=True, scrollToSelection=True)
+                    self._selectRowsOnTable(self.matchingTable, peaksPids, doCallback=False, scrollToSelection=True)
 
         else:
             self.hitTable.clearSelection()
             self.matchingTable.clearSelection()
+
+        self.silentCurrentPeaksSelection = False
+
+    @staticmethod
+    def _selectRowsOnTable(table, values, doCallback=False, scrollToSelection=True):
+        model = table.model()
+        selectionModel = table.selectionModel()
+        selectionModel.clearSelection()
+        rows = []
+        for value in values:
+            for i in table.items:
+                if i.text() == value:
+                    row = i.row()
+                    rows.append(row)
+        if len(rows)>0:
+            rows.sort(key=lambda c: int(c))
+            rowIndex = model.index(rows[0], 0)
+            table.setCurrentIndex(rowIndex)
+
+            for row in rows[1:]:
+                rowIndex = model.index(row, 0)
+                selectionModel.select(rowIndex, selectionModel.Select | selectionModel.Rows)
+
+            if scrollToSelection and not table._scrollOverride:
+                table.scrollToSelectedIndex()
+
+            if doCallback:
+                table._selectionTableCallback(None)
+
 
     def _displaySpectra(self, spectra):
         '''

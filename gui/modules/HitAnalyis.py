@@ -31,13 +31,13 @@ from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.LinearRegionsPlot import LinearRegionsPlot
 from ccpn.ui.gui.widgets.Column import ColumnClass, Column
-
+from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.modules.PeakTable import PeakListTableWidget
 from ccpn.ui.gui.modules.PeakTable import PeakListTableWidget as pltw
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.Frame import Frame
-from ccpn.ui.gui.widgets.Button import Button
+from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Spacer import Spacer
 from functools import partial
@@ -53,7 +53,8 @@ from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown
 import pandas as pd
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import Matches1Dname, PeakMatches1D, ReferenceMatches1D, ReferenceName, SpectrumHitName\
     , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName, ReferencePeakPid, MatchedPeakPid
-
+from ccpn.core.lib.ContextManagers import undoStackBlocking, notificationBlanking, \
+    BlankedPartial, undoBlock, notificationEchoBlocking
 
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
@@ -66,7 +67,7 @@ hitsModule._setSpectrumHitTable(hits)
 
 Qt = QtCore.Qt
 Qkeys = QtGui.QKeySequence
-
+CURRENT = 'Current'
 ListWidgetHeaderColor = QtGui.QColor('Red')
 
 
@@ -207,8 +208,11 @@ class HitsAnalysis(CcpnModule):
             referencePeaks.append(referencePeak)
         self.silentCurrentPeaksSelection = True
         self.current.peaks = referencePeaks+matchedPeaks
-        if self.current.strip and not self.current.strip.isDeleted:
-            self._navigateToPeakPosition(self.current.strip, referencePeaks[-1])
+        strips = self._getStrips()
+        for strip in strips:
+            if strip:
+                self._navigateToPeakPosition(strip, referencePeaks[-1])
+
 
 
     def singleMatchTableActionCallback(self, data):
@@ -218,17 +222,6 @@ class HitsAnalysis(CcpnModule):
         print('not implemented yet')
 
 
-    def _actionTargetPeakCallback(self, *data):
-        peaks = self.targetPeakTable.getSelectedObjects()
-        if len(peaks)>0:
-            if self.current.strip:
-                self._navigateToPeakPosition(self.current.strip, peaks[0])
-
-    def _actionReferencePeakCallback(self, *data):
-        peaks = self.referencePeakTable.getSelectedObjects()
-        if len(peaks)>0:
-            if self.current.strip:
-                self._navigateToPeakPosition(self.current.strip, peaks[0])
 
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
@@ -287,7 +280,54 @@ class HitsAnalysis(CcpnModule):
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(20, 20, 20, 20)
+        self._splitWidget = Frame(self.settingsWidget, grid=(0, 0), setLayout=True, vPolicy='minimumExpanding')
 
+        self._tickLisWidget = Frame(self._splitWidget, grid=(0, 1), setLayout=True, vPolicy='minimum')
+
+        self.displaysWidget = ListCompoundWidget(self._splitWidget,
+                                                 grid=(0, 0), vAlign='top', stretch=(0, 0), hAlign='left',
+                                                 vPolicy='maximum',
+                                                 orientation='left',
+                                                 labelText='Display(s):',
+                                                 tipText='SpectrumDisplay modules to respond to double-click',
+                                                 texts= [display.pid for display in
+                                                                self.application.ui.mainWindow.spectrumDisplays],
+                                                 defaults=[0]
+                                                 )
+        self.displaysWidget.setPreSelect(self._fillDisplayWidget)
+
+    def _getDisplays(self):
+        """
+        Return the selected display in the setting listWidget
+        """
+        displays = []
+        # check for valid displays
+        gids = self.displaysWidget.getTexts()
+        if len(gids) == 0: return  []
+        displays = [self.application.getByGid(gid) for gid in gids]
+        if len(displays)>0:
+            return displays
+        else:
+            MessageDialog.showWarning('No Display(s)', 'Open or select a Display')
+
+
+    def _getStrips(self):
+        displays = self._getDisplays()
+        strips = []
+        for display in displays:
+            if display is not None:
+                if len(display.strips)>0:
+                    strip = display.strips[-1]
+                    if not strip.isDeleted:
+                        strips.append(strip)
+
+        return strips
+
+
+
+    def _fillDisplayWidget(self):
+        ll = ['> select-to-add <'] +  [display.pid for display in self.mainWindow.spectrumDisplays]
+        self.displaysWidget.pulldownList.setData(texts=ll)
 
     def _hitSelectionTableCallback(self, data):
         """
@@ -307,7 +347,7 @@ class HitsAnalysis(CcpnModule):
         self._displaySpectra(references+matchedSpectra)
         peakLists = [pl for sp in references for pl in sp.peakLists]
         self._colourTableFromPeaks(self.matchingTable, peakLists)
-        self.current.peaks = []
+
 
 
     def _populateSingleMatchesTable(self, references):
@@ -416,12 +456,14 @@ class HitsAnalysis(CcpnModule):
         '''
         display reference and match on display
         '''
-        strip = self.current.strip
-        if strip and not strip.isDeleted:
-            strip._clear()
-            for sp in spectra:
-                if sp is not None:
-                    strip.spectrumDisplay.displaySpectrum(sp)
+        strips = self._getStrips()
+        with notificationEchoBlocking():
+            for strip in strips:
+                if strip:
+                    strip._clear()
+                    for sp in spectra:
+                        if sp is not None:
+                            strip.spectrumDisplay.displaySpectrum(sp)
 
     def _closeModule(self):
         self._currentPeaksNotifier.unRegister()

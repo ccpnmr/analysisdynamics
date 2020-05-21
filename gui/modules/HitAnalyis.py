@@ -307,6 +307,8 @@ class HitsAnalysis(CcpnModule):
         self._displaySpectra(references+matchedSpectra)
         peakLists = [pl for sp in references for pl in sp.peakLists]
         self._colourTableFromPeaks(self.matchingTable, peakLists)
+        self.current.peaks = []
+
 
     def _populateSingleMatchesTable(self, references):
         '''

@@ -218,7 +218,7 @@ def matchHitToReference_old(spectrumHit, referenceSpectra, limitRange=0.01, refP
     return hits
 
 # new Matching style
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, ReferencePeakPid, MatchedPeakPid\
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, ReferencePeakListPid, MatchedPeakPid\
     , ShiftedOverTolerance, ReferencePeakPosition, ReferencePeakHeight, ReferencePeakVolume, ReferencePeakLw, MatchedPeakPosition\
     ,MatchedPeakHeight, MatchedPeakVolume, MatchedPeakLw, DeltaShift, PeakMerit, MatchScore, Similarity
 
@@ -323,6 +323,7 @@ def matchReferenceToTarget(reference, target,
                             setattr(referencePeak, matchedFlag, True) # set flags so in next iteration is skipped
                             # fill dataFrame
                             peakRow[MatchedPeakPid] = bestTargetMatch.pid
+                            peakRow[ReferencePeakListPid] = referencePeak.peakList.pid
                             peakRow[ReferencePeakPosition] = round(referencePeak.position[0],3)
                             peakRow[MatchedPeakPosition] =round(bestTargetMatch.position[0],3)
                             peakRow[PeakMerit] = round(bestTargetMatch.figureOfMerit,3)

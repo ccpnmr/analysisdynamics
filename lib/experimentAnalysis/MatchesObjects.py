@@ -262,6 +262,7 @@ class PeakMatches1D(MatchesDataFrame):
         # pids
         (ReferencePeakPid, None),
         (MatchedPeakPid, None),
+        (ReferencePeakListPid, None),
                                             ))
 
     def __init__(self, *args, **kwargs):

@@ -305,6 +305,8 @@ class HitsAnalysis(CcpnModule):
 
         self._populateSingleMatchesTable(references)
         self._displaySpectra(references+matchedSpectra)
+        peakLists = [pl for sp in references for pl in sp.peakLists]
+        self._colourTableFromPeaks(self.matchingTable, peakLists)
 
     def _populateSingleMatchesTable(self, references):
         '''
@@ -315,15 +317,16 @@ class HitsAnalysis(CcpnModule):
             if reference is not None:
                 df = self._getDataFrameFromKey(key=reference.pid)
                 dfs.append(df)
-        matchesDf = pd.concat(dfs)
-        self._setReferenceMatchesTable(matchesDf)
+        if len(dfs)>0:
+            matchesDf = pd.concat(dfs)
+            self._setReferenceMatchesTable(matchesDf)
 
     def _currentPeaksNotifierCallback(self, *args):
-
+        referencesDF = self._getDataFrameFromKey(Matches1Dname)
         currentPeaks = list(self.current.peaks)
         if len(currentPeaks) > 0:
             if not self.silentCurrentPeaksSelection:
-                toSelectDfs = []
+                peaksPids = []
                 dfs = [df for key, df in self._getDataFramesDict().parameters.items() if key != Matches1Dname]
 
                 for df in dfs:
@@ -331,28 +334,35 @@ class HitsAnalysis(CcpnModule):
                         for peak in currentPeaks:
                             matchedResult = df.loc[df[MatchedPeakPid] == peak.pid]
                             if matchedResult.shape[0] > 0:
-                                toSelectDfs.append(matchedResult)
+                                r = list(matchedResult[ReferencePeakPid].values)
+                                m = list(matchedResult[MatchedPeakPid].values)
+                                peaksPids.extend(r+m)
                             referenceResult = df.loc[df[ReferencePeakPid] == peak.pid]
                             if referenceResult.shape[0] > 0:
-                                toSelectDfs.append(referenceResult)
+                                r = list(referenceResult[ReferencePeakPid].values)
+                                m = list(referenceResult[MatchedPeakPid].values)
+                                peaksPids.extend(r + m)
 
-                if len(toSelectDfs)>0:
-                    spectra = []
-                    toSelectDf = pd.concat(toSelectDfs).drop_duplicates()
-                    peaksPids = toSelectDf[ReferencePeakPid].values
-                    peaks = []
-                    for peaksPid in peaksPids:
-                        peak = self.project.getByPid(peaksPid)
-                        if peak is not None:
+                spectra = []
+                selectPeaks = []
+                addToCurrentPeaks = []
+                for peakPid in list(set(peaksPids)):
+                    peak = self.project.getByPid(peakPid)
+                    if peak is not None:
+                        if peak.peakList.spectrum.pid in referencesDF.index:
                             spectra.append(peak.peakList.spectrum)
-                            peaks.append(peak)
-                    spectra = list(set(spectra))
+                            selectPeaks.append(peak)
+                    addToCurrentPeaks.append(peak)
 
-                    self.silentCurrentPeaksSelection = True
-                    self.current.peaks = peaks+currentPeaks
-                    spectraPids = [sp.pid for sp in spectra]
-                    self._selectRowsOnTable(self.hitTable, spectraPids, doCallback=True, scrollToSelection=True)
-                    self._selectRowsOnTable(self.matchingTable, peaksPids, doCallback=False, scrollToSelection=True)
+                spectra = list(set(spectra))
+                self.silentCurrentPeaksSelection = True
+
+                spectraPids = [sp.pid for sp in spectra]
+                peakPids = [p.pid for p in selectPeaks]
+                # print(spectraPids, peaksPids)
+                self._selectRowsOnTable(self.hitTable, spectraPids, doCallback=True, scrollToSelection=True)
+                self._selectRowsOnTable(self.matchingTable, peakPids, doCallback=False, scrollToSelection=True)
+                self.current.peaks = addToCurrentPeaks + currentPeaks
 
         else:
             self.hitTable.clearSelection()
@@ -371,6 +381,7 @@ class HitsAnalysis(CcpnModule):
                 if i.text() == value:
                     row = i.row()
                     rows.append(row)
+        rows = list(set(rows))
         if len(rows)>0:
             rows.sort(key=lambda c: int(c))
             rowIndex = model.index(rows[0], 0)
@@ -386,6 +397,18 @@ class HitsAnalysis(CcpnModule):
             if doCallback:
                 table._selectionTableCallback(None)
 
+    def _colourTableFromPeaks(self, table, peakLists):
+
+        for peakList in peakLists:
+            for i in table.items:
+                if i.text() == peakList.pid:
+                    i.setValue('')
+                    colourCode = peakList.symbolColour
+                    colour = QtGui.QColor(colourCode)
+                    i.setBackground(colour)
+
+
+
 
     def _displaySpectra(self, spectra):
         '''
@@ -398,6 +421,9 @@ class HitsAnalysis(CcpnModule):
                 if sp is not None:
                     strip.spectrumDisplay.displaySpectrum(sp)
 
+    def _closeModule(self):
+        self._currentPeaksNotifier.unRegister()
+        super()._closeModule()
 
 # if __name__ == '__main__':
 #     from ccpn.ui.gui.widgets.Application import TestApplication

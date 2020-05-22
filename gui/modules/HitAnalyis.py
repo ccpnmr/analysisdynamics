@@ -314,7 +314,7 @@ class HitsAnalysis(CcpnModule):
         for gid in gids:
             if gid == LASTDISPLAY:
                 availableDisplays =  self.mainWindow.spectrumDisplays
-                if len(availableDisplays)>1:
+                if len(availableDisplays)>0:
                     displays.append(availableDisplays[-1])
             else:
                 display = self.application.getByGid(gid)
@@ -343,7 +343,10 @@ class HitsAnalysis(CcpnModule):
         """
         selection callback
         """
-        print('DATA', data)
+        # self.project.blankNotification()
+        # self.current.peaks = []
+        # self.project.unblankNotification()
+
         self.hitTable._selectOverride = True
         selectedRows = self.hitTable.getSelectedRows()
 
@@ -359,6 +362,7 @@ class HitsAnalysis(CcpnModule):
         self._displaySpectra(references+matchedSpectra)
         peakLists = [pl for sp in references for pl in sp.peakLists]
         self._colourTableFromPeaks(self.matchingTable, peakLists)
+
 
 
     def _populateSingleMatchesTable(self, references):

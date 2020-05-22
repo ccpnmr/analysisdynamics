@@ -131,9 +131,10 @@ class HitsAnalysis(CcpnModule):
         self.hitTable = GuiTable(self._tableSplitter, mainWindow=self.mainWindow,
                                  multiSelect=True,
                                  selectionCallback=self._hitSelectionTableCallback,
-                                 actionCallback=self._openSpectrumHitOnNewDiplay,
+                                 actionCallback=None,
                                  grid=(tableFrameRow, 0)) #, vAlign='t',hPolicy='expanding', vPolicy='expanding')
 
+        self.hitTable._selectOverride = True
         tableFrameRow +=1
         # self.matchingTableLabel = Label(self._tableSplitter, text='Single Scores', vAlign='t', grid=(tableFrameRow, 0))
         self.matchingTable = GuiTable(self._tableSplitter, mainWindow=self.mainWindow,
@@ -141,7 +142,7 @@ class HitsAnalysis(CcpnModule):
                                  multiSelect=True,
                                  actionCallback=self.singleMatchTableActionCallback,
                                  grid=(tableFrameRow, 0),)# vAlign='t', vPolicy='expanding', hPolicy='expanding')
-
+        self.matchingTable._selectOverride = True
         self._tableSplitter.addWidget(self.hitTable)
         self._tableSplitter.addWidget(self.matchingTable)
 
@@ -197,7 +198,7 @@ class HitsAnalysis(CcpnModule):
         '''
         set current peaks
         '''
-
+        self.matchingTable._selectOverride = True
         selectedRows = self.matchingTable.getSelectedRows()
         referencePeaks = []
         matchedPeaks = []
@@ -211,7 +212,8 @@ class HitsAnalysis(CcpnModule):
         strips = self._getStrips()
         for strip in strips:
             if strip:
-                self._navigateToPeakPosition(strip, referencePeaks[-1])
+                if len(referencePeaks)>0:
+                    self._navigateToPeakPosition(strip, referencePeaks[-1])
 
 
 
@@ -246,8 +248,8 @@ class HitsAnalysis(CcpnModule):
 
     def _setReferenceMatchesTable(self, df=None):
         "Sets the SpectrumHitTable."
-        if df is None:
-            self.matchingTable.clear()
+
+        self.matchingTable.clear()
 
         if df is not None:
                 strDf = df.astype(str)
@@ -333,8 +335,9 @@ class HitsAnalysis(CcpnModule):
         """
         selection callback
         """
-
+        self.hitTable._selectOverride = True
         selectedRows = self.hitTable.getSelectedRows()
+
         references = []
         matchedSpectra= []
         for row in selectedRows:
@@ -405,12 +408,12 @@ class HitsAnalysis(CcpnModule):
                 self._selectRowsOnTable(self.hitTable, spectraPids, doCallback=True, scrollToSelection=True)
                 self._selectRowsOnTable(self.matchingTable, peakPids, doCallback=False, scrollToSelection=True)
                 self.current.peaks = addToCurrentPeaks + currentPeaks
-
+            self.silentCurrentPeaksSelection = False
         else:
             self.hitTable.clearSelection()
             self.matchingTable.clearSelection()
 
-        self.silentCurrentPeaksSelection = False
+
 
     @staticmethod
     def _selectRowsOnTable(table, values, doCallback=False, scrollToSelection=True):
@@ -448,9 +451,6 @@ class HitsAnalysis(CcpnModule):
                     colourCode = peakList.symbolColour
                     colour = QtGui.QColor(colourCode)
                     i.setBackground(colour)
-
-
-
 
     def _displaySpectra(self, spectra):
         '''

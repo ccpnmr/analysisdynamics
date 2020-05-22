@@ -24,7 +24,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
-from ccpn.ui.gui.widgets.ButtonList import ButtonList
+from ccpn.util.Logging import getLogger
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets.Icon import Icon
@@ -67,7 +67,7 @@ hitsModule._setSpectrumHitTable(hits)
 
 Qt = QtCore.Qt
 Qkeys = QtGui.QKeySequence
-CURRENT = 'Current'
+LASTDISPLAY = 'Last Opened'
 ListWidgetHeaderColor = QtGui.QColor('Red')
 
 
@@ -129,7 +129,7 @@ class HitsAnalysis(CcpnModule):
         # self.hitTableLabel = Label(self._tableSplitter, text='Total Scores', vAlign='t', grid=(tableFrameRow, 0))
         tableFrameRow +=1
         self.hitTable = GuiTable(self._tableSplitter, mainWindow=self.mainWindow,
-                                 multiSelect=True,
+                                 multiSelect=True, enableMouseMoveEvent = False,
                                  selectionCallback=self._hitSelectionTableCallback,
                                  actionCallback=None,
                                  grid=(tableFrameRow, 0)) #, vAlign='t',hPolicy='expanding', vPolicy='expanding')
@@ -139,7 +139,7 @@ class HitsAnalysis(CcpnModule):
         # self.matchingTableLabel = Label(self._tableSplitter, text='Single Scores', vAlign='t', grid=(tableFrameRow, 0))
         self.matchingTable = GuiTable(self._tableSplitter, mainWindow=self.mainWindow,
                                  selectionCallback=self.singleMatchTableSelectionCallback,
-                                 multiSelect=True,
+                                 multiSelect=True, enableMouseMoveEvent = False,
                                  actionCallback=self.singleMatchTableActionCallback,
                                  grid=(tableFrameRow, 0),)# vAlign='t', vPolicy='expanding', hPolicy='expanding')
         self.matchingTable._selectOverride = True
@@ -292,9 +292,9 @@ class HitsAnalysis(CcpnModule):
                                                  orientation='left',
                                                  labelText='Display(s):',
                                                  tipText='SpectrumDisplay modules to respond to double-click',
-                                                 texts= [display.pid for display in
+                                                 texts= [LASTDISPLAY] + [display.pid for display in
                                                                 self.application.ui.mainWindow.spectrumDisplays],
-                                                 defaults=[0]
+                                                 defaults=[LASTDISPLAY]
                                                  )
         self.displaysWidget.setPreSelect(self._fillDisplayWidget)
 
@@ -305,12 +305,21 @@ class HitsAnalysis(CcpnModule):
         displays = []
         # check for valid displays
         gids = self.displaysWidget.getTexts()
-        if len(gids) == 0: return  []
-        displays = [self.application.getByGid(gid) for gid in gids]
-        if len(displays)>0:
-            return displays
-        else:
-            MessageDialog.showWarning('No Display(s)', 'Open or select a Display')
+
+        if len(gids) == 0:
+
+            getLogger().warning('No Display(s). Open or select a Display')
+            return []
+
+        for gid in gids:
+            if gid == LASTDISPLAY:
+                availableDisplays =  self.mainWindow.spectrumDisplays
+                if len(availableDisplays)>1:
+                    displays.append(availableDisplays[-1])
+            else:
+                display = self.application.getByGid(gid)
+                displays.append(display)
+        return list(set(displays))
 
 
     def _getStrips(self):
@@ -326,15 +335,15 @@ class HitsAnalysis(CcpnModule):
         return strips
 
 
-
     def _fillDisplayWidget(self):
-        ll = ['> select-to-add <'] +  [display.pid for display in self.mainWindow.spectrumDisplays]
+        ll = ['> select-to-add <'] + [LASTDISPLAY] + [display.pid for display in self.mainWindow.spectrumDisplays]
         self.displaysWidget.pulldownList.setData(texts=ll)
 
     def _hitSelectionTableCallback(self, data):
         """
         selection callback
         """
+        print('DATA', data)
         self.hitTable._selectOverride = True
         selectedRows = self.hitTable.getSelectedRows()
 
@@ -350,7 +359,6 @@ class HitsAnalysis(CcpnModule):
         self._displaySpectra(references+matchedSpectra)
         peakLists = [pl for sp in references for pl in sp.peakLists]
         self._colourTableFromPeaks(self.matchingTable, peakLists)
-
 
 
     def _populateSingleMatchesTable(self, references):

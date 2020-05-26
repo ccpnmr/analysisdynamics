@@ -360,8 +360,9 @@ class HitsAnalysis(CcpnModule):
 
         self._populateSingleMatchesTable(references)
         self._displaySpectra(references+matchedSpectra)
-        peakLists = [pl for sp in references for pl in sp.peakLists]
-        self._colourTableFromPeaks(self.matchingTable, peakLists)
+        if all(references): #todo change and store the colour codes
+            peakLists = [pl for sp in references for pl in sp.peakLists]
+            self._colourTableFromPeaks(self.matchingTable, peakLists)
 
 
 
@@ -370,6 +371,7 @@ class HitsAnalysis(CcpnModule):
         get table from dataset.data parameters for the relative pid
         '''
         dfs = []
+        # todo change to pass in the pid list and not the object list
         for reference in references:
             if reference is not None:
                 df = self._getDataFrameFromKey(key=reference.pid)
@@ -481,22 +483,3 @@ class HitsAnalysis(CcpnModule):
         self._currentPeaksNotifier.unRegister()
         super()._closeModule()
 
-# if __name__ == '__main__':
-#     from ccpn.ui.gui.widgets.Application import TestApplication
-#     from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
-#
-#
-#     app = TestApplication()
-#
-#     win = QtWidgets.QMainWindow()
-#
-#     moduleArea = CcpnModuleArea(mainWindow=None, )
-#     module = HitsAnalysis(mainWindow=None)
-#     moduleArea.addModule(module)
-#
-#     win.setCentralWidget(moduleArea)
-#     win.resize(1000, 500)
-#     win.setWindowTitle('Testing %s' % module.moduleName)
-#     win.show()
-#
-#     app.start()

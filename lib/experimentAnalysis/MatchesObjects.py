@@ -132,30 +132,30 @@ class MatchesDataFrame(pd.DataFrame):
 
 #  1D namespaces for creating the Screening MatchesDataFrame obj
 
-Pid = 'Pid'
-ReferenceName = 'Reference'                              # -> Str   | name of the spectrum used as reference
-SpectrumHitName = 'SpectrumHit'                          # -> Str   | name of the spectrum used to identified the hits. Like STDs of sample with target
-ReferencePeakListName = 'ReferencePeakList'              # -> Str   | name of the peakList used for calculating the peak Matches
-SpectrumHitPid = SpectrumHitName+'_'+Pid                 # -> Str   | Pid needed for getting the ccpn object
-ReferencePid = ReferenceName+'_'+Pid                     # -> Str   | Pid needed for getting the ccpn object
-ReferencePeakListPid = ReferencePeakListName+'_'+Pid     # -> Str   | Pid needed for getting the ccpn object
-SampleName = 'SampleName'                                # -> Str   | name of the sample
-ExperimentTypeName = 'ExperimentType'                    # -> Str   | name of ccpn ExperimentType
-RelativeScore = 'RelativeScore'                          # -> Float | relative score per each reference spectrum identified as hit.
-NormalisedScore = 'NormalisedScore'                      # -> Float | relative score per each reference spectrum identified as hit.
-ReferenceTotalScore = 'TotalScore'                       # -> Float | tot score per each reference spectrum identified as hit.
-SpectrumHitMerit = 'SpectrumHitMerit'                    # -> Float | score like efficiency for each spectrumHit/sample
-ReferenceMerit = 'ReferenceMerit'                        # -> float | score from peak Merits
-ReferenceTotalPeaksCount = 'ReferencePeakCount'          # -> Int   | tot count of peak per each reference spectrum identified as hit.
-ReferenceLevel = 'Level'                                 # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
-OtherExpHits = 'Others'                                  # -> str   | Other experiment types the reference has appeared to be a hit.
-SNR = 'SNR'                                              # -> Float | signal-to-noise ration for the spectrumHit
-MatchesScore = 'MatchesScore'                            # -> Float | score  each reference to the hit
-ControlVsTarget = 'ControlVsTarget'                      # -> Float | score  absolute percentage changes between control and target
-ReferencePeakPositions = 'PeakPositions'                 # -> list  | list of reference 1D peak position
-DeltaPositions = 'DeltaPositions'                        # -> list  | list of Delta positions between reference peak and target peak
-ReferencePeakMerits = 'PeakMerits'                       # -> list  | list of single figure of merits
-Matches1Dname = 'matches1D'                              # -> str   |  key identifier for Data object
+Pid = 'Pids'
+ReferenceName = 'References'                              # -> Str   | name of the spectrum used as reference
+SpectrumHitName = 'SpectrumHits'                          # -> Str   | name of the spectrum used to identified the hits. Like STDs of sample with target
+ReferencePeakListName = 'Reference\nPeakLists'            # -> Str   | name of the peakList used for calculating the peak Matches
+SpectrumHitPid = SpectrumHitName+'_'+Pid                  # -> Str   | Pid needed for getting the ccpn object
+ReferencePid = ReferenceName+'_'+Pid                      # -> Str   | Pid needed for getting the ccpn object
+ReferencePeakListPid = ReferencePeakListName+'_'+Pid      # -> Str   | Pid needed for getting the ccpn object
+SampleName = 'SampleNames'                                # -> Str   | name of the sample
+ExperimentTypeName = 'ExperimentTypes'                    # -> Str   | name of ccpn ExperimentType
+RelativeScore = 'RelativeScores'                          # -> Float | relative score per each reference spectrum identified as hit.
+NormalisedScore = 'NormalisedScores'                      # -> Float | relative score per each reference spectrum identified as hit.
+ReferenceTotalScore = 'TotalScores'                       # -> Float | tot score per each reference spectrum identified as hit.
+SpectrumHitMerit = 'SpectrumHit\nMerits'                  # -> Float | score like efficiency for each spectrumHit/sample
+ReferenceMerit = 'ReferenceMerits'                        # -> float | score from peak Merits
+ReferenceTotalPeaksCount = 'Reference\nPeakCounts'        # -> Int   | tot count of peak per each reference spectrum identified as hit.
+ReferenceLevel = 'Levels'                                 # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
+OtherExpHits = 'Others'                                   # -> str   | Other experiment types the reference has appeared to be a hit.
+SNR = 'SNRs'                                              # -> Float | signal-to-noise ration for the spectrumHit
+MatchesScore = 'MatchesScores'                            # -> Float | score  each reference to the hit
+ControlVsTarget = 'ControlVsTargets'                      # -> Float | score  absolute percentage changes between control and target
+ReferencePeakPositions = 'AllPeak\nPositions'             # -> list  | list of reference 1D peak position
+DeltaPositions = 'AllDelta\nPositions'                    # -> list  | list of Delta positions between reference peak and target peak
+ReferencePeakMerits = 'AllPeak\nMerits'                   # -> list  | list of single figure of merits
+Matches1Dname = 'matches1D'                               # -> str   |  key identifier for Data object
 
 class ReferenceMatches1D(MatchesDataFrame):
     """
@@ -219,21 +219,22 @@ class ReferenceMatches1D(MatchesDataFrame):
 ########################################################################################################################
 
 
-ReferencePeakPid = 'ReferencePeak_'+Pid             # -> Str   | peak pid
-MatchedPeakPid = 'MatchedPeak_'+Pid                 # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
-ShiftedOverTolerance = 'ShiftedOverTolerance'       # -> Bool  | when the matched peak has shifted over a given tolerance
-ReferencePeakPosition = 'ReferencePeakPos'          # -> Float | position of the reference peak
-ReferencePeakHeight = 'ReferencePeakHeight'         # -> Float | Height of the reference peak
-ReferencePeakVolume = 'ReferencePeakVol'            # -> Float | Volume of the reference peak
-ReferencePeakLw = 'ReferencePeakLw'                 # -> Float | Lw of the reference peak
-MatchedPeakPosition = 'MatchedPeakPos'              # -> Float | position of the matched peak
-MatchedPeakHeight = 'MatchedPeakHeight'             # -> Float | Height of the matched peak
-MatchedPeakVolume = 'MatchedPeakVol'                # -> Float | Volume of the matched peak
-MatchedPeakLw = 'MatchedPeakLw'                     # -> Float | Lw of the matched peak
-DeltaShift = 'DeltaShift'                           # -> Float | deltas in positions
-PeakMerit = 'PeakMerit'                             # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW
-MatchScore = 'MatchScore'                           # -> Float | single peak matching score
-Similarity = 'LineShapeSimilarity'                  # -> Float | similarity score based on the lineshape calculation mode
+ReferencePeakPid = 'ReferencePeak_'+Pid                     # -> Str   | peak pid
+MatchedPeakPid = 'MatchedPeak_'+Pid                         # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
+ShiftedOverTolerance = 'ShiftedOver\nTolerances'            # -> Bool  | when the matched peak has shifted over a given tolerance
+ReferencePeakPosition = 'Reference\nPeakPositions'          # -> Float | position of the reference peak
+ReferencePeakHeight = 'Reference\nPeakHeights'              # -> Float | Height of the reference peak
+ReferencePeakVolume = 'Reference\nPeakVolumes'              # -> Float | Volume of the reference peak
+ReferencePeakLw = 'Reference\nPeakLWs'                      # -> Float | Lw of the reference peak
+MatchedPeakPosition = 'Matched\nPeakPositions'              # -> Float | position of the matched peak
+MatchedPeakHeight = 'Matched\nPeakHeights'                  # -> Float | Height of the matched peak
+MatchedPeakVolume = 'Matched\nPeakVolumes'                  # -> Float | Volume of the matched peak
+MatchedPeakLw = 'Matched\nPeakLWs'                          # -> Float | Lw of the matched peak
+DeltaShift = 'DeltaShifts'                                  # -> Float | deltas in positions
+AbsDeltaShift = '|DeltaShifts|'                             # -> Float | abs deltas in positions
+PeakMerit = 'PeakMerits'                                    # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW
+MatchScore = 'MatchScores'                                  # -> Float | single peak matching score
+Similarity = 'LineShape\nSimilarities'                      # -> Float | similarity score based on the lineshape calculation mode
 
 
 class PeakMatches1D(MatchesDataFrame):
@@ -255,6 +256,7 @@ class PeakMatches1D(MatchesDataFrame):
         (MatchedPeakPosition, None),
         (PeakMerit, None),
         (DeltaShift, None),
+        (AbsDeltaShift, None),
         (MatchScore, None),
         (Similarity, None),
         (ShiftedOverTolerance, False),

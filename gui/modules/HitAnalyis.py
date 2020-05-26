@@ -44,9 +44,6 @@ from functools import partial
 from ccpn.core.SpectrumHit import SpectrumHitPeakList
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.ui.gui.widgets.GuiTable import GuiTable
-from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame, DeltaPositions, ReferencePeakPositions,\
-    ExperimentTypeName,SpectrumHitFigureOfMerit, ReferenceLevel, ReferencePid, SpectrumHitPid
-# from ccpn.ui.gui.widgets.tableTest import DataFrameWidget
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown
@@ -351,14 +348,17 @@ class HitsAnalysis(CcpnModule):
         selectedRows = self.hitTable.getSelectedRows()
 
         references = []
+        referencePids = []
         matchedSpectra= []
         for row in selectedRows:
             spectrumHit = self._getSelectedObject(self.hitTable, row, SpectrumHitPid)
             reference = self._getSelectedObject(self.hitTable, row, ReferencePid)
+            referencePid = self._getSelectedValueForHeader(self.hitTable, row, ReferencePid)
             matchedSpectra.append(spectrumHit)
             references.append(reference)
+            referencePids.append(referencePid)
 
-        self._populateSingleMatchesTable(references)
+        self._populateSingleMatchesTable(referencePids)
         self._displaySpectra(references+matchedSpectra)
         if all(references): #todo change and store the colour codes
             peakLists = [pl for sp in references for pl in sp.peakLists]
@@ -366,15 +366,15 @@ class HitsAnalysis(CcpnModule):
 
 
 
-    def _populateSingleMatchesTable(self, references):
+    def _populateSingleMatchesTable(self, spectraPids):
         '''
         get table from dataset.data parameters for the relative pid
         '''
         dfs = []
         # todo change to pass in the pid list and not the object list
-        for reference in references:
-            if reference is not None:
-                df = self._getDataFrameFromKey(key=reference.pid)
+        for spectrumPid in spectraPids:
+            if spectrumPid is not None:
+                df = self._getDataFrameFromKey(key=spectrumPid)
                 dfs.append(df)
         if len(dfs)>0:
             matchesDf = pd.concat(dfs)

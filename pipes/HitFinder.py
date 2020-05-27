@@ -94,6 +94,12 @@ def populateReferenceMatchesDF(project, referenceMatches1D, peakMatchesDFs):
             referenceMatches1DRow[ReferenceTotalScore] = referenceMeritScore
             referenceMatches1DRow[ReferenceTotalPeaksCount] = len(peakMatchesDf)
 
+    # set a total normalised score based on each reference score
+    # _norm(referenceMatches1D[ReferenceTotalScore]) * 100
+    # set a score per spectrumHit based on the total of each reference for the sample
+    referenceMatches1D[SpectrumHitMerit] = referenceMatches1D[ReferenceTotalScore].groupby(
+        referenceMatches1D[SampleName]).transform('sum')
+
 ########################################################################################################################
 ##########################################     GUI PIPE    #############################################################
 ########################################################################################################################

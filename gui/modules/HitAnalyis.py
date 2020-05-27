@@ -123,31 +123,41 @@ class HitsAnalysis(CcpnModule):
         self.tablesFrame.getLayout().addWidget(self._tableSplitter, 0, 0)
 
         tableFrameRow = 0
-        # self.hitTableLabel = Label(self._tableSplitter, text='Total Scores', vAlign='t', grid=(tableFrameRow, 0))
-        tableFrameRow +=1
-        self.hitTable = GuiTable(self._tableSplitter, mainWindow=self.mainWindow,
+        self.firstTableFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(tableFrameRow, 0))
+        self.hitTableLabel = Label(self.firstTableFrame, text='Total Scores', vAlign='t', grid=(0, 0))
+        self.hitTable = GuiTable(self.firstTableFrame, mainWindow=self.mainWindow,
                                  multiSelect=True, enableMouseMoveEvent = False,
                                  selectionCallback=self._hitSelectionTableCallback,
                                  actionCallback=None,
-                                 grid=(tableFrameRow, 0)) #, vAlign='t',hPolicy='expanding', vPolicy='expanding')
+                                 vAlign='top', hAlign='left',
+                                 vPolicy='fixed',
+                                 grid=(1, 0)) #, vAlign='t',hPolicy='expanding', vPolicy='expanding')
 
         self.hitTable._selectOverride = True
+        # self.hitTable.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+
         tableFrameRow +=1
-        # self.matchingTableLabel = Label(self._tableSplitter, text='Single Scores', vAlign='t', grid=(tableFrameRow, 0))
-        self.matchingTable = GuiTable(self._tableSplitter, mainWindow=self.mainWindow,
+        self.secondTableFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(tableFrameRow, 0))
+        self.matchingTableLabel = Label(self.secondTableFrame, text='Single Scores', vAlign='t', grid=(0, 0))
+        self.matchingTable = GuiTable(self.secondTableFrame, mainWindow=self.mainWindow,
                                  selectionCallback=self.singleMatchTableSelectionCallback,
                                  multiSelect=True, enableMouseMoveEvent = False,
                                  actionCallback=self.singleMatchTableActionCallback,
-                                 grid=(tableFrameRow, 0),)# vAlign='t', vPolicy='expanding', hPolicy='expanding')
+                                 vAlign='top', hAlign='left',
+                                 vPolicy='fixed',
+                                 grid=(1, 0),)# vAlign='t', vPolicy='expanding', hPolicy='expanding')
         self.matchingTable._selectOverride = True
-        self._tableSplitter.addWidget(self.hitTable)
-        self._tableSplitter.addWidget(self.matchingTable)
+        self._tableSplitter.addWidget(self.firstTableFrame)
+        self._tableSplitter.addWidget(self.secondTableFrame)
 
         self.hitTable.setMinimumHeight(100)
+        self.matchingTable.setMinimumHeight(100)
+        self._tableSplitter.setStretchFactor(1,1)
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.tablesFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
-        # self.hitTableFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
-        # self.matchingTableFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.firstTableFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.secondTableFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.mainWidget.setContentsMargins(20, 20, 20, 20)
 
     def _createMarksOnPeakHits(self):
         if self._markHitPositions:
@@ -279,21 +289,20 @@ class HitsAnalysis(CcpnModule):
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(20, 20, 20, 20)
-        self._splitWidget = Frame(self.settingsWidget, grid=(0, 0), setLayout=True, vPolicy='minimumExpanding')
-
-        self._tickLisWidget = Frame(self._splitWidget, grid=(0, 1), setLayout=True, vPolicy='minimum')
-
-        self.displaysWidget = ListCompoundWidget(self._splitWidget,
-                                                 grid=(0, 0), vAlign='top', stretch=(0, 0), hAlign='left',
-                                                 vPolicy='maximum',
-                                                 orientation='left',
-                                                 labelText='Display(s):',
+        row = 0
+        self.displayLabel = Label(self.settingsWidget, 'Show on display(s)', grid=(row, 0))
+        self.displaysWidget = ListCompoundWidget(self.settingsWidget,
+                                                 grid=(row, 1), vAlign='top', hAlign='left',
+                                                 vPolicy='minimum', orientation='top',
+                                                 labelText='', # don't use this label, offsets the layout
                                                  tipText='SpectrumDisplay modules to respond to double-click',
                                                  texts= [LASTDISPLAY] + [display.pid for display in
                                                                 self.application.ui.mainWindow.spectrumDisplays],
                                                  defaults=[LASTDISPLAY]
                                                  )
+        self.displaysWidget.setMaximumHeight(100)
         self.displaysWidget.setPreSelect(self._fillDisplayWidget)
+        row +=1
 
     def _getDisplays(self):
         """

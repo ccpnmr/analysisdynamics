@@ -35,7 +35,7 @@ from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference, matchReferenceToTarget
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import ReferenceName, SpectrumHitName\
     , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName,\
-    MatchedPeakPid, PeakMerit, ReferenceMerit, SpectrumHitMerit, ReferenceTotalPeaksCount
+    MatchedPeakPid, SingleScore, ReferenceTotalScore, SpectrumHitMerit, ReferenceTotalPeaksCount
 
 
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
@@ -88,10 +88,10 @@ def populateReferenceMatchesDF(project, referenceMatches1D, peakMatchesDFs):
         reference = project.getByPid(peakMatchesDf.parameterDataKey)
         if reference:
             referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
-            referenceMerits = peakMatchesDf[PeakMerit].values
+            referenceMerits = peakMatchesDf[SingleScore].values
             merits = np.array([x for x in referenceMerits if x is not None])
             referenceMeritScore = merits.sum() or 0
-            referenceMatches1DRow[ReferenceMerit] = referenceMeritScore
+            referenceMatches1DRow[ReferenceTotalScore] = referenceMeritScore
             referenceMatches1DRow[ReferenceTotalPeaksCount] = len(peakMatchesDf)
 
 ########################################################################################################################

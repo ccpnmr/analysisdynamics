@@ -141,17 +141,13 @@ ReferencePid = ReferenceName+'_'+Pid                      # -> Str   | Pid neede
 ReferencePeakListPid = ReferencePeakListName+'_'+Pid      # -> Str   | Pid needed for getting the ccpn object
 SampleName = 'SampleNames'                                # -> Str   | name of the sample
 ExperimentTypeName = 'ExperimentTypes'                    # -> Str   | name of ccpn ExperimentType
-RelativeScore = 'RelativeScores'                          # -> Float | relative score per each reference spectrum identified as hit.
-NormalisedScore = 'NormalisedScores'                      # -> Float | relative score per each reference spectrum identified as hit.
-ReferenceTotalScore = 'TotalScores'                       # -> Float | tot score per each reference spectrum identified as hit.
-SpectrumHitMerit = 'SpectrumHit\nMerits'                  # -> Float | score like efficiency for each spectrumHit/sample
-ReferenceMerit = 'ReferenceMerits'                        # -> float | score from peak Merits
+SpectrumHitMerit = 'SpectrumHit\nTotalScores'             # -> Float | score like efficiency for each spectrumHit/sample
+ReferenceTotalScore = 'Reference\nTotalScores'            # -> float | score from peak Merits
 ReferenceTotalPeaksCount = 'Reference\nPeakCounts'        # -> Int   | tot count of peak per each reference spectrum identified as hit.
 ReferenceLevel = 'Levels'                                 # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
 OtherExpHits = 'Others'                                   # -> str   | Other experiment types the reference has appeared to be a hit.
 SNR = 'SNRs'                                              # -> Float | signal-to-noise ration for the spectrumHit
 MatchesScore = 'MatchesScores'                            # -> Float | score  each reference to the hit
-ControlVsTarget = 'ControlVsTargets'                      # -> Float | score  absolute percentage changes between control and target
 ReferencePeakPositions = 'AllPeak\nPositions'             # -> list  | list of reference 1D peak position
 DeltaPositions = 'AllDelta\nPositions'                    # -> list  | list of Delta positions between reference peak and target peak
 ReferencePeakMerits = 'AllPeak\nMerits'                   # -> list  | list of single figure of merits
@@ -174,7 +170,7 @@ class ReferenceMatches1D(MatchesDataFrame):
 
         # Basics info
         (ReferenceName, ''),
-        (ReferenceMerit, None),
+        (ReferenceTotalScore, None),
         (SpectrumHitName, ''),
         (SpectrumHitMerit, None),
         (SampleName, ''),
@@ -185,8 +181,6 @@ class ReferenceMatches1D(MatchesDataFrame):
         (ReferenceTotalPeaksCount, None),
         (ReferenceLevel, None),
         (OtherExpHits, None),
-        (NormalisedScore, None),
-        (RelativeScore, None),
         (MatchesScore, None),
 
         # lists of values
@@ -232,7 +226,7 @@ MatchedPeakVolume = 'Matched\nPeakVolumes'                  # -> Float | Volume 
 MatchedPeakLw = 'Matched\nPeakLWs'                          # -> Float | Lw of the matched peak
 DeltaShift = 'DeltaShifts'                                  # -> Float | deltas in positions
 AbsDeltaShift = '|DeltaShifts|'                             # -> Float | abs deltas in positions
-PeakMerit = 'PeakMerits'                                    # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW
+SingleScore = 'SingleScore'                                 # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW
 MatchScore = 'MatchScores'                                  # -> Float | single peak matching score
 Similarity = 'LineShape\nSimilarities'                      # -> Float | similarity score based on the lineshape calculation mode
 
@@ -242,8 +236,8 @@ class PeakMatches1D(MatchesDataFrame):
 
     Pandas dataFrame (df) object containing reserved namespaces for 1D peak matches used in
     AnalysisScreen.
-    This dataFrame is stored in a Data object as parameter. N.B. Data are DataSets children.
-    This dataFrame is used for populating a sub Table in the HitAnalysis module
+    This dataFrame is stored in a Data object as a parameter. N.B. Data are DataSets children.
+    This dataFrame is used for populating a sub Table in the HitAnalysis module.
 
     """
 
@@ -254,7 +248,7 @@ class PeakMatches1D(MatchesDataFrame):
         # scores
         (ReferencePeakPosition, None),
         (MatchedPeakPosition, None),
-        (PeakMerit, None),
+        (SingleScore, None),
         (DeltaShift, None),
         (AbsDeltaShift, None),
         (MatchScore, None),
@@ -294,7 +288,7 @@ def _testMatches1D():
     for i in range(10):
         newRow = df.getRowTemplate()
         newRow[ReferenceName] = 'ReferenceName_' + str(i)
-        newRow[ReferenceMerit] = randint(10)
+        newRow[ReferenceTotalScore] = randint(10)
         newRow[SpectrumHitName] = 'SpectrumHitName_' + str(i)
         newRow[SpectrumHitMerit] = randint(10)
         newRow[SampleName] = 'SampleName_' + str(i)
@@ -305,8 +299,6 @@ def _testMatches1D():
         newRow[ReferenceTotalPeaksCount] = randint(10)
         newRow[ReferenceLevel] = randint(10)
         newRow[OtherExpHits] = randint(10)
-        newRow[NormalisedScore] = randint(10)
-        newRow[RelativeScore] = randint(10)
         newRow[MatchesScore] = randint(10)
 
         # lists of values
@@ -317,7 +309,7 @@ def _testMatches1D():
         # pids
         newRow[SpectrumHitPid] = 'SpectrumHitPid_' + str(i)
         newRow[ReferencePid] = 'SpectrumHitPid_' + str(i)
-        newRow[ReferenceMerit] = randint(10)
+        newRow[ReferenceTotalScore] = randint(10)
         df.loc[i] = newRow
     return df
 

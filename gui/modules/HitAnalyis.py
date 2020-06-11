@@ -303,6 +303,8 @@ class HitsAnalysis(CcpnModule):
         self.displaysWidget.setMaximumHeight(100)
         self.displaysWidget.setPreSelect(self._fillDisplayWidget)
         row +=1
+        self.displayControlSpectraLabel = Label(self.settingsWidget, 'Show Control Spectra', grid=(row, 0))
+        self._displayControlSpectraCheckBox = CheckBox(self.settingsWidget, checked=True,  grid=(row, 1))
 
     def _getDisplays(self):
         """
@@ -368,7 +370,14 @@ class HitsAnalysis(CcpnModule):
             referencePids.append(referencePid)
 
         self._populateSingleMatchesTable(referencePids)
-        self._displaySpectra(references+matchedSpectra)
+        # quick hack to get control spectra as well as target spectra
+        controlSpectra = []
+        if self._displayControlSpectraCheckBox.get():
+            for reference in references:
+                if len(reference.referenceSubstance.sampleComponents)>0:
+                    controlSpectra.extend(reference.referenceSubstance.sampleComponents[0].sample.spectra)
+        samplesSpectra = list(set(controlSpectra+matchedSpectra))
+        self._displaySpectra(references+samplesSpectra)
         if all(references): #todo change and store the colour codes
             peakLists = [pl for sp in references for pl in sp.peakLists]
             self._colourTableFromPeaks(self.matchingTable, peakLists)

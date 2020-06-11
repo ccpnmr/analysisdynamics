@@ -147,6 +147,7 @@ class HitsAnalysis(CcpnModule):
                                  vPolicy='fixed',
                                  grid=(1, 0),)# vAlign='t', vPolicy='expanding', hPolicy='expanding')
         self.matchingTable._selectOverride = True
+        self._selectDefaultFirstRow = True  # select the first row on matching table as default
         self._tableSplitter.addWidget(self.firstTableFrame)
         self._tableSplitter.addWidget(self.secondTableFrame)
 
@@ -383,6 +384,9 @@ class HitsAnalysis(CcpnModule):
             self._colourTableFromPeaks(self.matchingTable, peakLists)
 
 
+        if self._selectDefaultFirstRow:
+            self._selectRowsOnTable(self.matchingTable, rows=[0], doCallback=True, scrollToSelection=True)
+
 
     def _populateSingleMatchesTable(self, spectraPids):
         '''
@@ -437,10 +441,12 @@ class HitsAnalysis(CcpnModule):
                 spectraPids = [sp.pid for sp in spectra]
                 peakPids = [p.pid for p in selectPeaks]
                 # print(spectraPids, peaksPids)
+                self._selectDefaultFirstRow=False
                 self._selectRowsOnTable(self.hitTable, spectraPids, doCallback=True, scrollToSelection=True)
                 self._selectRowsOnTable(self.matchingTable, peakPids, doCallback=False, scrollToSelection=True)
                 self.current.peaks = addToCurrentPeaks + currentPeaks
             self.silentCurrentPeaksSelection = False
+            self._selectDefaultFirstRow = True
         else:
             self.hitTable.clearSelection()
             self.matchingTable.clearSelection()
@@ -448,11 +454,11 @@ class HitsAnalysis(CcpnModule):
 
 
     @staticmethod
-    def _selectRowsOnTable(table, values, doCallback=False, scrollToSelection=True):
+    def _selectRowsOnTable(table, values=[], rows=[], doCallback=False, scrollToSelection=True):
         model = table.model()
         selectionModel = table.selectionModel()
         selectionModel.clearSelection()
-        rows = []
+        rows = rows
         for value in values:
             for i in table.items:
                 if i.text() == value:

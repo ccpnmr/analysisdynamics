@@ -46,20 +46,19 @@ from ccpn.core.lib.Notifiers import Notifier
 from ccpn.ui.gui.widgets.GuiTable import GuiTable
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
-from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown
+from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown,_PulldownABC
 import pandas as pd
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import Matches1Dname, PeakMatches1D, ReferenceMatches1D, ReferenceName, SpectrumHitName\
-    , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName, ReferencePeakPid, MatchedPeakPid
+    , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName, Reference_PeakPid
 from ccpn.core.lib.ContextManagers import undoStackBlocking, notificationBlanking, \
     BlankedPartial, undoBlock, notificationEchoBlocking
+from collections import OrderedDict as odict
+from ccpn.ui.gui.widgets.Column import ColumnClass
 
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
 hitsModule = mainWindow.moduleArea.modules[moduleName]
-hitsTable = hitsModule.hitTable
-hits = hitsToDataFrame(project, project.spectrumHits, roiLeft=[6,10], roiRight=[0,6], roundPositionDecimals=3)
 
-hitsModule._setSpectrumHitTable(hits)
 '''
 
 Qt = QtCore.Qt
@@ -67,31 +66,53 @@ Qkeys = QtGui.QKeySequence
 LASTDISPLAY = 'Last Opened'
 ListWidgetHeaderColor = QtGui.QColor('Red')
 
+# Reference Table
+
+
+def getReferenceColumns(self):
+    "get columns for initialisation of table"
+    columns = ColumnClass([('#', None, '', None, None),
+                           ('Reference', None, '', None, None),
+                           ('Reference \nTot Score', None, '', None, None),
+                           ('SpectrumHit', None, '', None, None),
+                           ('SpectrumHit \nTot Score', None, '', None, None),
+                           ('Sample Name', None, '', None, None),
+                           ('% Matched Peaks', None, '', None, None),
+                           ('Matching \nConfidence', None, '', None, None),
+                           ('Confirmed', None, '', None, None),
+                           ('Reference Pid', None, '', None, None),
+                           ])
+
+    return columns
+
 
 class HitsAnalysis(CcpnModule):
     includeSettingsWidget = True
     maxSettingsState = 2
     settingsPosition = 'left'
-    className = 'ScreeningHits'
+    className = 'HitAnalysis'
 
     def __init__(self, mainWindow, name='Hit Analysis', **kwds):
         super(HitsAnalysis, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
+        self.project = None
+        self.mainWindow = None
+        self.application = None
 
-        self.mainWindow = mainWindow
-        self.project = self.mainWindow.project
-        self.application = self.mainWindow.application
-        self.moduleArea = self.mainWindow.moduleArea
-        self.preferences = self.application.preferences
-        self.current = self.application.current
+        if mainWindow:
+            self.mainWindow = mainWindow
+            self.project = self.mainWindow.project
+            self.application = self.mainWindow.application
+            self.moduleArea = self.mainWindow.moduleArea
+            self.preferences = self.application.preferences
+            self.current = self.application.current
 
+
+            self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
+                                                  callback=self._currentPeaksNotifierCallback, onceOnly=True)
+            self.silentCurrentPeaksSelection = True
         self._createWidgets()
         self._createSettingsWidgets()
-
-        self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
-                                              callback=self._currentPeaksNotifierCallback, onceOnly=True)
-        self.silentCurrentPeaksSelection = True
-
 
     def _createWidgets(self):
 
@@ -104,16 +125,20 @@ class HitsAnalysis(CcpnModule):
 
 
     def _addMainWidgets(self):
-        self._datasetsListPulldown = DataSetPulldown(parent=self.mainWidget,
-                                                  grid=(0, 0),
-                                                  # gridSpan=(0, 1),
-                                                mainWindow=self.mainWindow, default=None,
-                                                minimumWidths=(0, 100),
-                                                showSelectName=True,
-                                                sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
-                                                callback=self._setSpectrumHitTableFromDSPulldown,
-                                                )
-
+        self._datasetsListPulldown = PulldownList(parent=self.mainWidget,
+                                                     grid=(0, 0),)
+        # self._datasetsListPulldown = DataSetPulldown(parent=self.mainWidget,
+        #                                              grid=(0, 0),
+        #                                              # gridSpan=(0, 1),
+        #                                              mainWindow=self.mainWindow, default=None,
+        #                                              minimumWidths=(0, 100),
+        #                                              showSelectName=True,
+        #                                              sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+        #                                              callback=self._setSpectrumHitTableFromDSPulldown,
+        #                                              )
+        displayHitbyLabel = Label(self.mainWidget, 'Display by:', grid=(0, 1),)
+        displayHitby = RadioButtons(self.mainWidget, ['Samples', 'Substances'], selectedInd=1, exclusive=True,
+                                    callback=None, grid=(0, 2))
         self._datasetsListPulldown.setMaximumHeight(50)
 
         # add a splitter
@@ -211,7 +236,7 @@ class HitsAnalysis(CcpnModule):
         referencePeaks = []
         matchedPeaks = []
         for row in selectedRows:
-            referencePeak = self._getSelectedObject(self.matchingTable, row, ReferencePeakPid)
+            referencePeak = self._getSelectedObject(self.matchingTable, row, Reference_PeakPid)
             matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
             matchedPeaks.append(matchedPeak)
             referencePeaks.append(referencePeak)
@@ -227,7 +252,7 @@ class HitsAnalysis(CcpnModule):
 
     def singleMatchTableActionCallback(self, data):
         row = data.get('row')
-        referencePeak = self._getSelectedObject(self.matchingTable, row, ReferencePeakPid)
+        referencePeak = self._getSelectedObject(self.matchingTable, row, Reference_PeakPid)
         matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
         print('not implemented yet')
 
@@ -292,17 +317,17 @@ class HitsAnalysis(CcpnModule):
         self.settingsWidget.setContentsMargins(20, 20, 20, 20)
         row = 0
         self.displayLabel = Label(self.settingsWidget, 'Show on display(s)', grid=(row, 0))
-        self.displaysWidget = ListCompoundWidget(self.settingsWidget,
-                                                 grid=(row, 1), vAlign='top', hAlign='left',
-                                                 vPolicy='minimum', orientation='top',
-                                                 labelText='', # don't use this label, offsets the layout
-                                                 tipText='SpectrumDisplay modules to respond to double-click',
-                                                 texts= [LASTDISPLAY] + [display.pid for display in
-                                                                self.application.ui.mainWindow.spectrumDisplays],
-                                                 defaults=[LASTDISPLAY]
-                                                 )
-        self.displaysWidget.setMaximumHeight(100)
-        self.displaysWidget.setPreSelect(self._fillDisplayWidget)
+        # self.displaysWidget = ListCompoundWidget(self.settingsWidget,
+        #                                          grid=(row, 1), vAlign='top', hAlign='left',
+        #                                          vPolicy='minimum', orientation='top',
+        #                                          labelText='', # don't use this label, offsets the layout
+        #                                          tipText='SpectrumDisplay modules to respond to double-click',
+        #                                          texts= [LASTDISPLAY] + [display.pid for display in
+        #                                                         self.application.ui.mainWindow.spectrumDisplays],
+        #                                          defaults=[LASTDISPLAY]
+        #                                          )
+        # self.displaysWidget.setMaximumHeight(100)
+        # self.displaysWidget.setPreSelect(self._fillDisplayWidget)
         row +=1
         self.displayControlSpectraLabel = Label(self.settingsWidget, 'Show Control Spectra', grid=(row, 0))
         self._displayControlSpectraCheckBox = CheckBox(self.settingsWidget, checked=True,  grid=(row, 1))
@@ -403,6 +428,7 @@ class HitsAnalysis(CcpnModule):
             self._setReferenceMatchesTable(matchesDf)
 
     def _currentPeaksNotifierCallback(self, *args):
+        return
         referencesDF = self._getDataFrameFromKey(Matches1Dname)
         currentPeaks = list(self.current.peaks)
         if len(currentPeaks) > 0:
@@ -415,12 +441,12 @@ class HitsAnalysis(CcpnModule):
                         for peak in currentPeaks:
                             matchedResult = df.loc[df[MatchedPeakPid] == peak.pid]
                             if matchedResult.shape[0] > 0:
-                                r = list(matchedResult[ReferencePeakPid].values)
+                                r = list(matchedResult[Reference_PeakPid].values)
                                 m = list(matchedResult[MatchedPeakPid].values)
                                 peaksPids.extend(r+m)
-                            referenceResult = df.loc[df[ReferencePeakPid] == peak.pid]
+                            referenceResult = df.loc[df[Reference_PeakPid] == peak.pid]
                             if referenceResult.shape[0] > 0:
-                                r = list(referenceResult[ReferencePeakPid].values)
+                                r = list(referenceResult[Reference_PeakPid].values)
                                 m = list(referenceResult[MatchedPeakPid].values)
                                 peaksPids.extend(r + m)
 
@@ -507,3 +533,16 @@ class HitsAnalysis(CcpnModule):
         self._currentPeaksNotifier.unRegister()
         super()._closeModule()
 
+
+if __name__ == '__main__':
+    from ccpn.ui.gui.widgets.Application import TestApplication
+    from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
+    app = TestApplication()
+    win = QtWidgets.QMainWindow()
+    moduleArea = CcpnModuleArea(mainWindow=None, )
+    m = HitsAnalysis(mainWindow=None)
+    moduleArea.addModule(m)
+    win.setCentralWidget(moduleArea)
+    win.resize(1000, 500)
+    win.show()
+    app.start()

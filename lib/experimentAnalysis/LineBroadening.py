@@ -43,25 +43,6 @@ def _getPeaksObj(spectrum, peakListIndex=0):
     return peaks
 
 
-# - compare area for the peak
-# def comparePeakArea(areaA, areaB, minimalDiff):
-#   '''
-#
-#   :param areaA: Reference peak Area -> float
-#   :param areaB: Target peak Area -> float
-#   :param minimalDiff: threshold of difference
-#   :return: the diff of PeakB-PeakA if greater then minimalDiff
-#   'that means that there has been a Broadening event of the area'
-#   '''
-#   if areaA is not None and areaB is not None:
-#     diff = areaB - areaA
-#     if abs(diff) >= minimalDiff:
-#       if diff > 0:
-#         return INCREASED, diff
-#       else:
-#         return DECREASED, diff
-#   return BELOWTRESHOLD, 0
-
 def comparePeakArea(areaA, areaB, minimalDiff):
     '''
 
@@ -108,20 +89,3 @@ def findBroadenedPeaks(controlSpectrum, targetSpectrum, minimalDiff=0.5, limitRa
                     peakHits.append(match)
 
     return peakHits
-
-# def matchHitToReference(spectrumHit, referenceSpectra, limitRange=0.01, peakListIndex=1):
-#   '''
-#
-#   :param targetHitSpectrum: spectrum calculated as hit (peak linewhidths changed compared to its control)
-#   :param referenceSpectra: list of reference spectra. Eg mixture or single reference spectrum
-#   :return: matches of the hit peak to the references
-#   '''
-#
-#   hits = []
-#   if referenceSpectra:
-#     for referenceSpectrum in referenceSpectra:
-#       matches = matchPeaks(reference=referenceSpectrum, spectrumB=spectrumHit, limitRange=limitRange,
-#                               peakListIndex=peakListIndex)
-#       hits.append(matches)
-#
-#   return hits

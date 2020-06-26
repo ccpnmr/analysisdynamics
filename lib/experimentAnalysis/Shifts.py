@@ -27,44 +27,17 @@ def _getShift(ref_x, ref_y, target_y):
 
 
 
-#
-#
-# dx = .1
-# unknown_shift = .03 * np.random.random() * dx
-#
-# X1  = np.arange(0,2*np.pi,dx)  #some X values
-# X2  = X1 + unknown_shift
-#
-# Y1 = yvals1(X1)
-# Y2 = yvals2(X2) # shifted Y
-#
-# print("Unknown shift: ", unknown_shift)
-# print("Found   shift: ", found_shift)
-# print ("Percent error: ", abs((unknown_shift-found_shift)/unknown_shift))
-
-target =   [0, 0, 0, 1, 2, 3, 2, 1, 0, 0]
-compound = [0, 0,  1, 2, 3, 2, 1, 0, 0, 0]
-
-# Y2 += .1*np.random.normal(size=X1.shape)  # now with noise
-
-x_target = np.arange(len(target))
-y_target = np.array(target)
-
-x_compound = np.arange(len(compound))
-y_compound = np.array(compound)
-
-
-
-s = _getShift(x_target, y_target, y_compound)
-
-
-print(s)
-plt.plot(y_target)
-plt.plot(y_compound)
-
-
-
-
-plt.legend(("target", "compound",))
-
-plt.show()
+def _test():
+    target =   [0, 0, 0, 1, 2, 3, 2, 1, 0, 0]
+    compound = [0, 0,  1, 2, 3, 2, 1, 0, 0, 0]
+    # Y2 += .1*np.random.normal(size=X1.shape)  # now with noise
+    x_target = np.arange(len(target))
+    y_target = np.array(target)
+    x_compound = np.arange(len(compound))
+    y_compound = np.array(compound)
+    s = _getShift(x_target, y_target, y_compound)
+    print(s)
+    plt.plot(y_target)
+    plt.plot(y_compound)
+    plt.legend(("target", "compound",))
+    plt.show()

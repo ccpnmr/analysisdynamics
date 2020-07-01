@@ -34,18 +34,9 @@ from ccpn.util.Logging import getLogger
 import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchReferenceToTarget
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (PeakMatches1D, Target_PeakPosition,
-                                                                       Target_PeakHeight, Target_PeakVolume,
-                                                                       Target_PeakLw, Control_PeakPosition,
-                                                                       Control_PeakHeight, Control_PeakVolume,
-                                                                       Control_PeakLw, Reference_DeltaShift,
-                                                                       Reference_AbsDeltaShift,
-                                                                       ControlTarget_DeltaShift,
-                                                                       ControlTarget_AbsDeltaShift,
-                                                                       SingleScore, MatchScore, Similarity,
-                                                                       ShiftedOverTolerance, Reference_PeakPid,
-                                                                       Control_PeakPid, Target_PeakPid,
-                                                                       Target_PeakListPid)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D
+import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
+from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, percentageChange, simplePercentageChange
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
 import numpy as np
 import pandas as pd
@@ -91,20 +82,28 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup):
 
         for i, (controlPeak, targetPeak) in enumerate(zip(controlPeakList.peaks, targetPeakList.peaks)):
             pdRow = peakMatches1D.getRowTemplate()
-            pdRow[Control_PeakPid] = controlPeak.pid
-            pdRow[Control_PeakPosition] = controlPeak.position[0]
-            pdRow[Control_PeakHeight] = controlPeak.height
-            pdRow[Control_PeakLw] = controlPeak.lineWidths[0]
-            pdRow[Control_PeakVolume] = controlPeak.volume
+            pdRow[mv.Control_Pid] = controlPeak.peakList.spectrum.pid
+            pdRow[mv.Control_PeakPid] = controlPeak.pid
+            pdRow[mv.Control_PeakPosition] = controlPeak.position[0]
+            pdRow[mv.Control_PeakHeight] = controlPeak.height
+            pdRow[mv.Control_PeakLw] = controlPeak.lineWidths[0]
+            pdRow[mv.Control_PeakVolume] = controlPeak.volume
 
-            pdRow[Target_PeakPid] = targetPeak.pid
-            pdRow[Target_PeakPosition] = targetPeak.position[0]
-            pdRow[Target_PeakHeight] = targetPeak.height
-            pdRow[Target_PeakLw] = targetPeak.lineWidths[0]
-            pdRow[Target_PeakVolume] = targetPeak.volume
-            pdRow[Target_PeakListPid] = targetPeak.peakList.pid
+            pdRow[mv.Target_Pid] = targetPeak.peakList.spectrum.pid
+            pdRow[mv.Target_PeakPid] = targetPeak.pid
+            pdRow[mv.Target_PeakPosition] = targetPeak.position[0]
+            pdRow[mv.Target_PeakHeight] = targetPeak.height
+            pdRow[mv.Target_PeakLw] = targetPeak.lineWidths[0]
+            pdRow[mv.Target_PeakVolume] = targetPeak.volume
+            pdRow[mv.Target_PeakListPid] = targetPeak.peakList.pid
+
+            pdRow[mv.SpectrumHit_Name] = targetSpectrum.name # spectrumHit Info ( from targetSpectrum)
+            pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
+            if targetSpectrum.sample:
+                pdRow[mv.Sample_Name] = targetSpectrum.sample.name
+            # defaultScore % intensity change
+            pdRow[mv.SpectrumHit_PeakDeltaScore] = simplePercentageChange(controlPeak.height, targetPeak.height)
             peakMatches1D.loc[i] = pdRow  # add row to df
-
 
         # find matches to refs
         references = _getReferencesFromSample(targetSpectrum)
@@ -127,7 +126,7 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup):
             refMatches.append(refPeakMatches1D)
     # peakMatches1D = peakMatches1D.dropna(axis=1, how="all")
     allmatchesPd = pd.concat(refMatches)
-    mm = peakMatches1D.merge(allmatchesPd, on=[Target_PeakPid], how="left", suffixes=['_remove', ''])
+    mm = peakMatches1D.merge(allmatchesPd, on=[mv.Target_PeakPid], how="left", suffixes=['_remove', ''])
     mm = mm.drop([x for x in mm.columns if '_remove' in x], axis=1) #remove duplicated from the merge (if any).
     mm.__class__ = PeakMatches1D
     mm._applyID()

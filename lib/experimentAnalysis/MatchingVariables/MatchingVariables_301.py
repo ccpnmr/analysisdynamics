@@ -1,0 +1,100 @@
+#=========================================================================================
+# Licence, Reference and Credits
+#=========================================================================================
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
+                 "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
+                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+#=========================================================================================
+# Last code modification
+#=========================================================================================
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2020-05-15 09:32:25 +0000 (Fri, May 15, 2020) $"
+__version__ = "$Revision: 3.0.1 $"
+#=========================================================================================
+# Created
+#=========================================================================================
+__author__ = "$Author: Luca Mureddu $"
+__date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
+#=========================================================================================
+# Start of code
+#=========================================================================================
+
+
+
+#  1D namespaces for creating the Screening MatchesDataFrame obj
+
+## Prefixes
+Reference_ = 'Reference_'                                 # Prefix: Used to create and query headers, e.g. when un-linking matches
+Control_ = 'Control_'                                     # Prefix: Used to create and query headers when un-linking matches
+Target_ = 'Target_'                                       # Prefix: Used to create and query headers when un-linking matches
+Sample_ = 'Sample_'
+SpectrumHit_ = 'SpectrumHit_'
+ExperimentType_ = 'ExperimentType_'
+
+## Suffixes
+Name = 'Name'
+Pid = 'Pid'
+SNR = 'SNR'
+PeakList = 'PeakList'
+Peak = 'Peak'
+Matches1Dname = 'matches1D'                               # -> str   |  key identifier for Data object
+_ID = '_ID'                                               # -> str.  | Private. Used to create a unique row identifier
+Height = 'Height'
+LW = 'LW'
+Volume = 'Volume'
+Position = 'Position'
+
+## References
+Reference_Name = Reference_ + Name                        # -> Str   | name of the reference spectrum
+Reference_Pid = Reference_ + Pid                          # -> Str   |
+Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
+Reference_PeakHeight = Reference_+Peak+Height             # -> Float | Height of the reference peak
+Reference_PeakVolume = Reference_+Peak+Volume             # -> Float | Volume of the reference peak
+Reference_PeakLw = Reference_+Peak+LW                     # -> Float | Lw of the reference peak
+Reference_Level = Reference_+'Level'                      # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
+Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList pid used for the reference spectrum. Used to group the dataframe
+Reference_PeakPid = Reference_ +Peak+Pid                  # -> Str   | peak pid for the reference Peak
+Reference_MatchedStatus = Reference_+'MatchedStatus'      # -> Float | percentage of matched peaks
+Reference_DeltaShift = Reference_+'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
+Reference_AbsDeltaShift = Reference_+'|DeltaShift|'       # -> Float | abs deltas in positions
+# Reference_PeakDeltaScore = Reference_+'DeltaScore'        # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
+# Reference_PeakMatchScore = Reference_+'MatchScore'        # -> Float | single peak matching score between the reference peak and the control/target peak
+Reference_DeltaScore = Reference_+'DeltaScore'            # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
+Reference_MatchScore = Reference_+'MatchScore'            # -> Float | single peak matching score between the reference peak and the control/target peak
+Reference_Similarity = Reference_+'LineShapeSimilaritiy'  # -> Float | similarity score based on the lineshape calculation mode between the reference peak and the control/target peak
+Reference_ShiftedOverTolerance = Reference_+'ShiftedOverTolerance'   # -> Bool  | when the matched (reference-control/target) peak has shifted over a given tolerance
+Reference_isConfirmed = Reference_ +'isConfirmed'         # -> Bool  | if the reference spectrum is a confirmed match
+Reference_PeakIsConfirmed = Reference_ +Peak+'isConfirmed'# -> Bool  | if the reference peak is a confirmed match
+
+## Target
+Target_PeakPosition = Target_+Peak+Position               # -> Float | position of the target peak
+Target_PeakHeight = Target_+Peak+Height                   # -> Float | Height of the target peak
+Target_PeakVolume = Target_+Peak+Volume                 # -> Float | Volume of the target peak
+Target_PeakLw = Target_+Peak+LW                           # -> Float | Lw of the target peak
+Target_SNR = Target_+SNR                                  # -> Float | SNR of the target peak
+Target_Pid = Target_+Pid                                  # -> Str   | pid for the target spectrum where a peak has been matched to the reference Peak
+Target_PeakPid = Target_+Peak+Pid                         # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
+Target_PeakListPid = Control_+PeakList+Pid                # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
+
+## Control
+Control_PeakPosition = Control_+Peak+Position             # -> Float | position of the control peak
+Control_PeakHeight = Control_+Peak+Height                 # -> Float | Height of the control peak
+Control_PeakVolume = Control_+Peak+Volume                 # -> Float | Volume of the control peak
+Control_PeakLw = Control_+Peak+LW                         # -> Float | Lw of the control peak
+Control_SNR = Control_+SNR                                # -> Float | SNR of the control peak
+Control_PeakPid = Control_+Peak+Pid                       # -> Str   | peak pid for the control spectrum peak which has been matched to the reference Peak
+Control_Pid = Control_+Pid                                # -> Str   | pid for the control spectrum  which has been matched to the reference Peak
+
+## SpectrumHit
+SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit
+SpectrumHit_PeakDeltaScore = SpectrumHit_+Peak+'DeltaScore'     # -> Float | control/target peak delta change
+SpectrumHit_PeakDeltaShift = SpectrumHit_+Peak+'DeltaShift'     # -> Float | deltas in positions between the reference peak and the control/target peak
+SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'|DeltaShift|'# -> Float | abs deltas in positions
+SpectrumHit_DeltaScore = SpectrumHit_+'DeltaScore'        # -> Float | total control/target  delta change
+
+## others
+Sample_Name = Sample_+Name                                # -> Str   |
+ExperimentType_Name = ExperimentType_+Name                # -> Str   |

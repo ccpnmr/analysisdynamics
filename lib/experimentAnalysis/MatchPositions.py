@@ -218,12 +218,8 @@ def matchHitToReference_old(spectrumHit, referenceSpectra, limitRange=0.01, refP
     return hits
 
 # new Matching style
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (PeakMatches1D, Target_PeakPosition,
-                                                                       Reference_DeltaShift, Reference_AbsDeltaShift,
-                                                                       Reference_PeakPosition, MatchScore, Similarity,
-                                                                       ShiftedOverTolerance, Reference_PeakPid,
-                                                                       Reference_PeakListPid, Target_PeakPid
-                                                                       )
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D
+import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 
 def _compareTwoPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01, limTargetPeak=0.01, engine='spearmanr'):
     similarity = 0
@@ -325,16 +321,17 @@ def matchReferenceToTarget(reference, target,
                             setattr(bestTargetMatch, matchedFlag, True)
                             setattr(referencePeak, matchedFlag, True) # set flags so in next iteration is skipped
                             # fill dataFrame
-                            peakRow[Target_PeakPid] = bestTargetMatch.pid # this is used to merge with the control/target dataframe
-                            peakRow[Reference_PeakListPid] = referencePeak.peakList.pid
-                            peakRow[Reference_PeakPid] = referencePeak.pid
-                            peakRow[Reference_PeakPosition] = referencePeak.position[0]
-                            peakRow[Target_PeakPosition] = bestTargetMatch.position[0]
-                            peakRow[Reference_DeltaShift] = round(deltaShifts[idx],3)
-                            peakRow[Reference_AbsDeltaShift] = round(abs(deltaShifts[idx]), 3)
-                            peakRow[MatchScore] = None # check score for assignment
-                            peakRow[Similarity] = round(similarities[idx],3)
-                            peakRow[ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange
+                            peakRow[mv.Target_PeakPid] = bestTargetMatch.pid # this is used to merge with the control/target dataframe
+                            peakRow[mv.Reference_Pid] = referencePeak.peakList.spectrum.pid
+                            peakRow[mv.Reference_PeakListPid] = referencePeak.peakList.pid
+                            peakRow[mv.Reference_PeakPid] = referencePeak.pid
+                            peakRow[mv.Reference_PeakPosition] = referencePeak.position[0]
+                            peakRow[mv.Target_PeakPosition] = bestTargetMatch.position[0]
+                            peakRow[mv.Reference_DeltaShift] = round(deltaShifts[idx],3)
+                            peakRow[mv.Reference_AbsDeltaShift] = round(abs(deltaShifts[idx]), 3)
+                            peakRow[mv.Reference_MatchScore] = None # check score for assignment
+                            peakRow[mv.Reference_Similarity] = round(similarities[idx],3)
+                            peakRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange
                             if len(peakCount)>0: # peaks are being matched so step down looping through the reference peaks. Only loop the non matched ones.
                                 peakCount.pop(-1)
                                 continue

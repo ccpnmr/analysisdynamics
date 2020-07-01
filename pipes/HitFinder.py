@@ -33,9 +33,7 @@ from ccpn.util.Logging import getLogger
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference, matchReferenceToTarget
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import ReferenceName, SpectrumHitName\
-    , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName,\
-     SingleScore, ReferenceTotalScore, SpectrumHitMerit, ReferenceTotalPeaksCount
+import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import ReferenceMatches1D
 import numpy as np

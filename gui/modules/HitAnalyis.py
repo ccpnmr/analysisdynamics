@@ -48,8 +48,7 @@ from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown,_PulldownABC
 import pandas as pd
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import Matches1Dname, PeakMatches1D, ReferenceMatches1D, ReferenceName, SpectrumHitName\
-    , ReferencePeakListName, SpectrumHitPid, ReferencePid, ReferencePeakListPid, SampleName, ExperimentTypeName, Reference_PeakPid
+import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.core.lib.ContextManagers import undoStackBlocking, notificationBlanking, \
     BlankedPartial, undoBlock, notificationEchoBlocking
 from collections import OrderedDict as odict
@@ -222,15 +221,19 @@ class HitsAnalysis(CcpnModule):
         from ccpn.ui.gui.lib.MenuActions import _openItemObject
         row = data.get('row')
 
-        spectrumHit = self._getSelectedObject(self.hitTable, row, SpectrumHitPid)
-        spectrum = self._getSelectedObject(self.hitTable, row, ReferencePid)
-        if spectrum and spectrumHit:
-            _openItemObject(self.mainWindow, [spectrumHit, spectrum])
+        return
+        # TODO
+        # spectrumHit = self._getSelectedObject(self.hitTable, row, mv.SpectrumHit_Pid)
+        # spectrum = self._getSelectedObject(self.hitTable, row, mv.Reference_Pid)
+        # if spectrum and spectrumHit:
+        #     _openItemObject(self.mainWindow, [spectrumHit, spectrum])
 
     def singleMatchTableSelectionCallback(self, data):
         '''
         set current peaks
         '''
+        return
+        # TODO
         self.matchingTable._selectOverride = True
         selectedRows = self.matchingTable.getSelectedRows()
         referencePeaks = []
@@ -251,6 +254,8 @@ class HitsAnalysis(CcpnModule):
 
 
     def singleMatchTableActionCallback(self, data):
+        return
+        # TODO
         row = data.get('row')
         referencePeak = self._getSelectedObject(self.matchingTable, row, Reference_PeakPid)
         matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
@@ -308,7 +313,9 @@ class HitsAnalysis(CcpnModule):
                 return df
 
     def _setSpectrumHitTableFromDSPulldown(self, *args):
-        df = self._getDataFrameFromKey(key=Matches1Dname)
+        # TODO
+        return
+        df = self._getDataFrameFromKey(key=mv.Matches1Dname)
         self.matchingTable.clear()
         self.hitTable.clear()
         self._setSpectrumHitTable(df)
@@ -380,6 +387,8 @@ class HitsAnalysis(CcpnModule):
         # self.project.blankNotification()
         # self.current.peaks = []
         # self.project.unblankNotification()
+        # TODO
+        return
 
         self.hitTable._selectOverride = True
         selectedRows = self.hitTable.getSelectedRows()
@@ -417,6 +426,8 @@ class HitsAnalysis(CcpnModule):
         '''
         get table from dataset.data parameters for the relative pid
         '''
+        # TODO
+        return
         dfs = []
         # todo change to pass in the pid list and not the object list
         for spectrumPid in spectraPids:
@@ -428,6 +439,7 @@ class HitsAnalysis(CcpnModule):
             self._setReferenceMatchesTable(matchesDf)
 
     def _currentPeaksNotifierCallback(self, *args):
+        # TODO
         return
         referencesDF = self._getDataFrameFromKey(Matches1Dname)
         currentPeaks = list(self.current.peaks)

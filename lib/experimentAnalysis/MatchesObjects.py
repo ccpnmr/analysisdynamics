@@ -30,10 +30,12 @@ from ccpn.util import Sorting
 from ccpn.util.ListFromString import listFromString
 from functools import partial
 from ccpn.core.lib.ContextManagers import undoStackBlocking, undoBlock, notificationBlanking
+from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, _weightedScore, _normaliseArray,\
+    simplePercentageChange, percentageChange, efficiencies
+import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 import collections
 import numpy as np
 from functools import reduce, wraps
-import time
 import decorator
 
 def _type(theType):
@@ -153,33 +155,10 @@ class MatchesDataFrame(pd.DataFrame):
 
 
 
-
 ########################################################################################################################
-################################################ Reference Matches 1D###################################################
+################################################ Reference Matches 1D ##################################################
 ########################################################################################################################
 
-#  1D namespaces for creating the Screening MatchesDataFrame obj
-
-Pid = 'Pids'
-ReferenceName = 'References'                              # -> Str   | name of the spectrum used as reference
-SpectrumHitName = 'SpectrumHits'                          # -> Str   | name of the spectrum used to identified the hits. Like STDs of sample with target
-ReferencePeakListName = 'Reference\nPeakLists'            # -> Str   | name of the peakList used for calculating the peak Matches
-SpectrumHitPid = SpectrumHitName+'_'+Pid                  # -> Str   | Pid needed for getting the ccpn object
-ReferencePid = ReferenceName+'_'+Pid                      # -> Str   | Pid needed for getting the ccpn object
-ReferencePeakListPid = ReferencePeakListName+'_'+Pid      # -> Str   | Pid needed for getting the ccpn object
-SampleName = 'SampleNames'                                # -> Str   | name of the sample
-ExperimentTypeName = 'ExperimentTypes'                    # -> Str   | name of ccpn ExperimentType
-SpectrumHitMerit = 'SpectrumHit\nTotalScores'             # -> Float | score like efficiency for each spectrumHit/sample
-ReferenceTotalScore = 'Reference\nTotalScores'            # -> float | score from peak Merits
-ReferenceTotalPeaksCount = 'Reference\nPeakCounts'        # -> Int   | tot count of peak per each reference spectrum identified as hit.
-ReferenceLevel = 'Levels'                                 # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
-OtherExpHits = 'Others'                                   # -> str   | Other experiment types the reference has appeared to be a hit.
-SNR = 'SNRs'                                              # -> Float | signal-to-noise ration for the spectrumHit
-MatchesScore = 'MatchesScores'                            # -> Float | score  each reference to the hit
-ReferencePeakPositions = 'AllPeak\nPositions'             # -> list  | list of reference 1D peak position
-DeltaPositions = 'AllDelta\nPositions'                    # -> list  | list of Delta positions between reference peak and target peak
-ReferencePeakMerits = 'AllPeak\nMerits'                   # -> list  | list of single figure of merits
-Matches1Dname = 'matches1D'                               # -> str   |  key identifier for Data object
 
 class ReferenceMatches1D(MatchesDataFrame):
     """
@@ -192,34 +171,28 @@ class ReferenceMatches1D(MatchesDataFrame):
 
     """
 
-    parameterDataKey = Matches1Dname
+    parameterDataKey = mv.Matches1Dname
 
     _reservedColumns = collections.OrderedDict((
 
         # Basics info
-        (ReferenceName, ''),
-        (ReferenceTotalScore, None),
-        (SpectrumHitName, ''),
-        (SpectrumHitMerit, None),
-        (SampleName, ''),
-        (ExperimentTypeName, ''),
+        (mv.Reference_Name, ''),
+        (mv.Reference_DeltaScore, None),
+        (mv.SpectrumHit_Name, ''),
+        (mv.SpectrumHit_DeltaScore, None),
+        (mv.Sample_Name, ''),
+        (mv.ExperimentType_Name, ''),
 
         # more scores
-        (SNR, None),
-        (ReferenceTotalPeaksCount, None),
-        (ReferenceLevel, None),
-        (OtherExpHits, None),
-        (MatchesScore, None),
-
-        # lists of values
-        (ReferencePeakPositions, None),
-        (ReferencePeakMerits, None),
-        (DeltaPositions, None),
+        (mv.SNR, None),
+        (mv.Reference_isConfirmed, None),
+        (mv.Reference_MatchedStatus, None),
+        (mv.Reference_Level, None),
+        (mv.Reference_MatchScore, None),
 
         # pids
-        (SpectrumHitPid, None),
-        (ReferencePid, None),
-        (ReferencePeakListPid, None),
+        (mv.Reference_Pid, None),
+        (mv.Reference_PeakListPid, None),
 
     ))
 
@@ -231,53 +204,14 @@ class ReferenceMatches1D(MatchesDataFrame):
         # Add all rows to the DF from the reference  Pids.
         for idx, reference in enumerate(references):
             newRowDF = self.getRowTemplate()
-            newRowDF[ReferencePid] = reference.pid
+            newRowDF[mv.Reference_Pid] = reference.pid
             self.loc[idx] = newRowDF
-        self.set_index(ReferencePid, inplace=True, drop=False)
+        self.set_index(mv.Reference_Pid, inplace=True, drop=False)
 
 
 ########################################################################################################################
 ########################################## PeakMatches1D ###############################################################
 ########################################################################################################################
-Reference_ = 'Reference_'                                 # Prefix: Used to create and query headers, e.g. when un-linking matches
-Control_ = 'Control_'                                     # Prefix: Used to create and query headers when un-linking matches
-Target_ = 'Target_'                                       # Prefix: Used to create and query headers when un-linking matches
-Peak = 'Peak'
-PeakList = 'PeakList'
-_ID = '_ID'                                               # -> str.  | Private. Used to create a unique row identifier
-Reference_PeakPid = Reference_ + Pid                      # -> Str   | peak pid for the reference Peak
-Control_PeakPid = Control_+Pid                            # -> Str   | peak pid for the contral spectrum peak which has been matched to the reference Peak
-Target_PeakPid = Target_+Pid                              # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
-Target_PeakListPid = Control_+PeakList+Pid                # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
-Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList pid used for the reference spectrum. Used to group the dataframe
-
-
-##
-Reference_PeakPosition = Reference_+'PeakPositions'       # -> Float | position of the reference peak
-Reference_PeakHeight = Reference_+'PeakHeights'           # -> Float | Height of the reference peak
-Reference_PeakVolume = Reference_+'PeakVolumes'           # -> Float | Volume of the reference peak
-Reference_PeakLw = Reference_+'PeakLWs'                   # -> Float | Lw of the reference peak
-##
-Target_PeakPosition = Target_+'PeakPositions'             # -> Float | position of the target peak
-Target_PeakHeight = Target_+'PeakHeights'                 # -> Float | Height of the target peak
-Target_PeakVolume = Target_+'PeakVolumes'                 # -> Float | Volume of the target peak
-Target_PeakLw = Target_+'PeakLWs'                         # -> Float | Lw of the target peak
-##
-Control_PeakPosition = Control_+'PeakPositions'           # -> Float | position of the control peak
-Control_PeakHeight = Control_+'PeakHeights'               # -> Float | Height of the control peak
-Control_PeakVolume = Control_+'PeakVolumes'               # -> Float | Volume of the control peak
-Control_PeakLw = Control_+'PeakLWs'                       # -> Float | Lw of the control peak
-
-## scores ## --> calculated 'on-the-fly'
-Reference_DeltaShift = Reference_+'DeltaShifts'             # -> Float | deltas in positions between the reference peak and the control/target peak
-Reference_AbsDeltaShift = Reference_+'|DeltaShifts|'        # -> Float | abs deltas in positions
-ControlTarget_DeltaShift = 'ControlTarget_DeltaShifts'      # -> Float | deltas in positions between the reference peak and the control/target peak
-ControlTarget_AbsDeltaShift = '|ControlTarget_DeltaShifts|' # -> Float | abs deltas in positions
-SingleScore = Reference_+'SingleScore'                      # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
-MatchScore = Reference_+'MatchScores'                       # -> Float | single peak matching score between the reference peak and the control/target peak
-Similarity = Reference_+'LineShapeSimilarities'             # -> Float | similarity score based on the lineshape calculation mode between the reference peak and the control/target peak
-ShiftedOverTolerance = Reference_+'ShiftedOverTolerances'   # -> Bool  | when the matched (reference-control/target) peak has shifted over a given tolerance
-
 
 class PeakMatches1D(MatchesDataFrame):
     """
@@ -288,41 +222,50 @@ class PeakMatches1D(MatchesDataFrame):
 
     """
 
-    parameterDataKey = 'PeakMatches1D' # it will be dynamically assigned from the pid
-
     _reservedColumns = collections.OrderedDict((
 
         # peaks
-        (Reference_PeakPosition, None),
-        (Reference_PeakHeight, None),
-        (Reference_PeakVolume, None),
-        (Reference_PeakLw, None),
-        (Target_PeakPosition, None),
-        (Target_PeakHeight, None),
-        (Target_PeakVolume, None),
-        (Target_PeakLw, None),
-        (Control_PeakPosition, None),
-        (Control_PeakHeight, None),
-        (Control_PeakVolume, None),
-        (Control_PeakLw, None),
+        (mv.Reference_PeakPosition, None),
+        (mv.Reference_PeakHeight, None),
+        (mv.Reference_PeakVolume, None),
+        (mv.Reference_PeakLw, None),
+        (mv.Reference_PeakIsConfirmed, None),
+        (mv.Target_PeakPosition, None),
+        (mv.Target_PeakHeight, None),
+        (mv.Target_PeakVolume, None),
+        (mv.Target_PeakLw, None),
+        (mv.Control_PeakPosition, None),
+        (mv.Control_PeakHeight, None),
+        (mv.Control_PeakVolume, None),
+        (mv.Control_PeakLw, None),
         # scores
-        (Reference_DeltaShift, None),
-        (Reference_AbsDeltaShift, None),
-        (ControlTarget_DeltaShift, None),
-        (ControlTarget_AbsDeltaShift, None),
-        (SingleScore, None),
-        (MatchScore, None),
-        (Similarity, None),
-        (ShiftedOverTolerance, None),
+        (mv.Reference_DeltaShift, None),
+        (mv.Reference_AbsDeltaShift, None),
+        (mv.SpectrumHit_PeakDeltaShift, None),
+        (mv.SpectrumHit_PeakDeltaScore, None),
+        (mv.Reference_DeltaScore, None),
+        (mv.Reference_MatchScore, None),
+        (mv.Reference_Similarity, None),
+        (mv.Reference_ShiftedOverTolerance, None),
         # pids
-        (Reference_PeakPid, None),
-        (Control_PeakPid, None),
-        (Target_PeakPid, None),
-        (Reference_PeakListPid, None),
-        (Target_PeakListPid, None),
+        (mv.Reference_PeakPid, None),
+        (mv.Control_PeakPid, None),
+        (mv.Target_PeakPid, None),
+        (mv.Reference_PeakListPid, None),
+        (mv.Reference_Pid, None),
+        (mv.Control_Pid, None),
+        (mv.Target_Pid, None),
+        (mv.Target_PeakListPid, None),
+        (mv.Sample_Name, None),
+        (mv.SpectrumHit_Name, None),
+        (mv.ExperimentType_Name, None),
+
         # ID
-        (_ID, None),
-                                            ))
+        (mv._ID, None),
+         ))
+
+    parameterDataKey = 'PeakMatches1D' # it will be dynamically assigned from the pid
+
 
     def __init__(self, *args, **kwargs):
         columns = self._reservedColumns
@@ -334,15 +277,15 @@ class PeakMatches1D(MatchesDataFrame):
         '''
         :return: DF with an unique ID for each row.
         '''
-        self[_ID] = self[_ID].apply(_getID, args=[self[_ID].values,])
+        self[mv._ID] = self[mv._ID].apply(_getID, args=[self[mv._ID].values,])
 
     def _setIndexFromPids(self, referencePeaks):
         # Add all rows to the DF from the reference peaks Pids.
         for idx, referencePeak in enumerate(referencePeaks):
             newRowDF = self.getRowTemplate()
-            newRowDF[Reference_PeakPid] = referencePeak.pid
+            newRowDF[mv.Reference_PeakPid] = referencePeak.pid
             self.loc[idx] = newRowDF
-        self.set_index(Reference_PeakPid, inplace=True, drop=False)
+        self.set_index(mv.Reference_PeakPid, inplace=True, drop=False)
 
     def _getColumnsByPrefix(self, prefix:str):
         '''
@@ -353,133 +296,270 @@ class PeakMatches1D(MatchesDataFrame):
         return columns
 
 
-    def unlinkReference(self, index):
-        '''
-        remove all values relative to the reference peak in a selected row
-        :return: df same shape but without the reference columns.
-
-        '''
-        df = self
-        referenceColumns = df._getColumnsByPrefix(Reference_)
-        df.set_index(df[_ID], inplace=True, drop=False)
-        row = df.getRowByIndex(index)
-        newRow = row.copy()
-        df = df.drop(index)  # remove the old row
-        newRow[referenceColumns] = [''] * len(referenceColumns) # clear the reference values
-        df = df.append(newRow, ignore_index=False) # insert the new row(s) in the main df
-        df.__class__ = PeakMatches1D
-        return df
-
-
-    def getRowsFromPids(self, refPeakPid=None, targetPeakPid=None, controlPeakPid=None):
-        '''
-        get a masked df where just the selected pids are present
-        :return: masked df
-
-        '''
-        df = self
-        df.set_index(df[_ID], inplace=True, drop=False)
-        masks = []
-        for header, value in zip([Reference_PeakPid, Target_PeakPid, Control_PeakPid ],
-                                 [refPeakPid, targetPeakPid, controlPeakPid]):
-            if value is not None:
-                masks.append(df[header] == value)
-        masks = []
-        for header, value in zip([Reference_PeakPid, Target_PeakPid, Control_PeakPid],
-                                 [refPeakPid, targetPeakPid, controlPeakPid]):
-            if value is not None:
-                masks.append([header, value])
-        if len(masks)==0: return PeakMatches1D()
-        masked = [(df[masks[i][0]] == masks[i][1]) for i in range(len(masks))]
-        mask = reduce(np.logical_and, masked)
-        indices = df.index[mask].tolist()
-        maskedRows = df[mask]
-        maskedRows.__class__ = PeakMatches1D
-        return maskedRows
-
-    def linkReferenceByPid(self, index, refPeakPid, project=None, targetPeakPid=None, controlPeakPid=None):
-        '''
-        adds the reference peak Pid to a selected row.
-        If project and peaks are found within, it will also add the peak properties.
-        :param index: the _ID value. unique identifier for the row
-        :param refPeakPid:  reference peak pid
-        :param targetPeakPid: target PeakPid to link to the reference
-        :param controlPeakPid: target PeakPid to link to the reference
-        :return: amended dataFrame
-        '''
-        df = self
-        referenceColumns = df._getColumnsByPrefix(Reference_)
-        df.set_index(df[_ID], inplace=True, drop=False)
-        row = df.getRowByIndex(index)
-        row = row.copy() # needes to be a copy to modify it, or will get warnings.
-        df = df.drop(index) # remove the old row
-        row[referenceColumns] = ['']*len(referenceColumns)
-        row[Reference_PeakPid] = refPeakPid # modify it
-        # fill properties:
-        if project:
-            refPeak = project.getByPid(refPeakPid)
-            if refPeak:
-                row[Reference_PeakListPid] = refPeak.peakList.pid
-                row[Reference_PeakPosition] = refPeak.position[0]
-                row[Reference_PeakHeight] = refPeak.height
-                row[Reference_PeakVolume] = refPeak.volume
-                row[Reference_PeakLw] = refPeak.lineWidths[0]
-
-        df = df.append(row, ignore_index=False)  # insert the new row(s) in the main df
-        df.__class__ = PeakMatches1D
-        return df
-
-
-
-
-
-
-
-
 
 ########################################################################################################################
 ######################################## run-time calculations #########################################################
 ########################################################################################################################
 
-def _applayFuncToDf(df, header1:str, header2:str, resultHeader:str, func) -> pd.DataFrame:
+def unlinkReference(df, index):
+    '''
+    remove all values relative to the reference peak in a selected row
+    :return: df same shape but without the reference columns.
+
+    '''
+    referenceColumns = df._getColumnsByPrefix(mv.Reference_)
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    row = df.getRowByIndex(index)
+    newRow = row.copy()
+    df = df.drop(index)  # remove the old row
+    newRow[referenceColumns] = [''] * len(referenceColumns) # clear the reference values
+    df = df.append(newRow, ignore_index=False) # insert the new row(s) in the main df
+    df.__class__ = PeakMatches1D
+    return df
+
+
+
+
+def linkReferenceByPid(df, index, refPeakPid, project=None, targetPeakPid=None, controlPeakPid=None):
+    '''
+    adds the reference peak Pid to a selected row.
+    If project and peaks are found within, it will also add the peak properties.
+    :param index: the _ID value. unique identifier for the row
+    :param refPeakPid:  reference peak pid
+    :param targetPeakPid: target PeakPid to link to the reference
+    :param controlPeakPid: target PeakPid to link to the reference
+    :return: amended dataFrame
+    '''
+
+    referenceColumns = df._getColumnsByPrefix(mv.Reference_)
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    row = df.getRowByIndex(index)
+    row = row.copy() # needes to be a copy to modify it, or will get warnings.
+    df = df.drop(index) # remove the old row
+    row[referenceColumns] = ['']*len(referenceColumns)
+    row[mv.Reference_PeakPid] = refPeakPid # modify it
+    # fill properties:
+    if project:
+        refPeak = project.getByPid(refPeakPid)
+        if refPeak:
+            row[mv.Reference_PeakListPid] = refPeak.peakList.pid
+            row[mv.Reference_PeakPosition] = refPeak.position[0]
+            row[mv.Reference_PeakHeight] = refPeak.height
+            row[mv.Reference_PeakVolume] = refPeak.volume
+            row[mv.Reference_PeakLw] = refPeak.lineWidths[0]
+
+    df = df.append(row, ignore_index=False)  # insert the new row(s) in the main df
+    df.__class__ = PeakMatches1D
+    return df
+
+def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None):
+    '''
+    get a masked df where just the selected pids are present
+    :return: masked df
+
+    '''
+
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    masks = []
+    for header, value in zip([mv.Reference_PeakPid, mv.Target_PeakPid, mv.Control_PeakPid ],
+                             [refPeakPid, targetPeakPid, controlPeakPid]):
+        if value is not None:
+            masks.append(df[header] == value)
+    masks = []
+    for header, value in zip([mv.Reference_PeakPid, mv.Target_PeakPid, mv.Control_PeakPid],
+                             [refPeakPid, targetPeakPid, controlPeakPid]):
+        if value is not None:
+            masks.append([header, value])
+    if len(masks)==0: return PeakMatches1D()
+    masked = [(df[masks[i][0]] == masks[i][1]) for i in range(len(masks))]
+    mask = reduce(np.logical_and, masked)
+    indices = df.index[mask].tolist()
+    maskedRows = df[mask]
+    maskedRows.__class__ = PeakMatches1D
+    return maskedRows
+
+def _onReferencePeakChange(df, referencePeak, useTargetPeakForDeltaShift=True, rebuildAll=True):
+    '''
+    # find all rows where the peak pid is present
+    # replace old value with new value
+    # recalculate scores
+    :param df:
+    :param peak:
+    :param rebuildAll:
+    :return: amended df
+    '''
+    # fixme
+    maskedDf = getRowsFromPids(df, referencePeak.pid)
+    referenceColumns = df._getColumnsByPrefix(mv.Reference_)
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    for index, row in df.iterrows():
+        row = row.copy()  # needes to be a copy to modify it, or will get warnings.
+        df = df.drop(index)  # remove the old row
+        row[referenceColumns] = [''] * len(referenceColumns)
+        row[mv.Reference_PeakPid] = referencePeak.pid  # modify it
+        # fill properties:
+        row[mv.Reference_PeakListPid] = referencePeak.peakList.pid
+        row[mv.Reference_PeakPosition] = referencePeak.position[0]
+        row[mv.Reference_PeakHeight] = referencePeak.height
+        row[mv.Reference_PeakVolume] = referencePeak.volume
+        row[mv.Reference_PeakLw] = referencePeak.lineWidths[0]
+        if useTargetPeakForDeltaShift:
+            row[mv.Reference_DeltaShift] = row[mv.Reference_PeakPosition] - row[mv.Target_PeakPosition].round(3)
+            row[mv.Reference_AbsDeltaShift] = row[mv.Reference_DeltaShift].abs()
+        df = df.append(row, ignore_index=False)  # insert the new row(s) in the main df
+    df.__class__ = PeakMatches1D
+    return df
+
+def _onObjectDeletion(df, object):
+    '''
+    # find all rows where the object pid is present
+    # delete object properties from row
+    # recalculate scores
+    :param df:
+    :return: amended df
+    '''
+
+
+def _getDFforReference(df, referencePid):
+    '''
+    :param referencePid:
+    :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
+    '''
+    return df[df[mv.Reference_Pid] == referencePid]
+
+def _applyReferenceScoreCalcMode(referenceDf, referenceScoreCalcMode='sum'):
+    '''
+
+    :param referenceDf: series containing floats relative to a score.
+    :param referenceScoreCalcMode: str. one of:  min, max, std, mean, sum
+    :return: a float or None
+    '''
+    if referenceScoreCalcMode in ['min', 'max', 'std', 'mean', 'sum']:
+        func = getattr(referenceDf, referenceScoreCalcMode)
+        if func is not None:
+            return func()
+    if referenceScoreCalcMode == 'weighted':
+        return _weightedScore(referenceDf.values)
+
+
+def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow,  project,
+                                 referenceDeltaScoreCalcMode='sum'):
+
+    referenceMatches1DRow[mv.Reference_Name] = reference.name
+    referenceMatches1DRow[mv.Reference_DeltaScore] = _applyReferenceScoreCalcMode(
+        referenceDf[mv.SpectrumHit_PeakDeltaScore], referenceDeltaScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
+    referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
+    if len(referenceDf[mv.SpectrumHit_Name].values) > 0:
+        referenceMatches1DRow[mv.SpectrumHit_Name] = referenceDf[mv.SpectrumHit_Name].values[0]
+    if len(referenceDf[mv.Sample_Name].values) > 0:
+        referenceMatches1DRow[mv.Sample_Name] = referenceDf[mv.Sample_Name].values[0]
+    if len(referenceDf[mv.ExperimentType_Name].values) > 0:
+        referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
+
+
+
+def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMode='sum', scaleDeltaScores=False):
+    '''
+
+    :param df: PeakMaches1D. main df containing all the info from an automated calculation
+    :param references: spectra used as references in the screening calculation
+    :param project:
+    :param referenceDeltaScoreCalcMode: method to use for calculating the total score for a reference based on single
+                                        matched peaks to the control/target deltaScore
+    :param scaleDeltaScores: rescale to have values 0-1
+    :return:
+    '''
+    df.__class__ = PeakMatches1D
+
+    referenceMatches1D = ReferenceMatches1D()
+    referenceMatches1D._setIndexFromPids(references)
+
+    for reference in references:
+        # filter input DF by reference pid (if not any matches and the reference not in DF, then append empty rows)
+        referenceDf = _getDFforReference(df, reference.pid)
+        referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
+        _updateReferenceDFfromMainDF(reference=reference, referenceDf=referenceDf,
+                                     referenceMatches1DRow=referenceMatches1DRow,  project=project,
+                                     referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
+                                     )
+
+    if scaleDeltaScores:
+        scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_DeltaScore].values)
+        referenceMatches1D[mv.Reference_DeltaScore] = scaledValues
+
+    return referenceMatches1D
+
+
+def _calculatePercPeakMatch(df, project):
+    '''
+    :param df:
+    :param peaks:
+    :return:  float. calculate how many peaks they have been matched out of the total available in the peaklist
+    '''
+    peakListPids = df[mv.Reference_PeakListPid].values
+    if len(peakListPids)>0:
+        peakList = project.getByPid(peakListPids[0])
+        if peakList:
+            peaks = peakList.peaks
+            availPeaks = len(peaks)
+            foundMatches = len(df[mv.Reference_PeakPid].unique())
+            if foundMatches == 0: return 0.0
+            return foundMatches/availPeaks
+    return 0.0
+
+
+def _applyFuncToDf(df, header1:str, header2:str, resultHeader:str, func) -> pd.DataFrame:
     '''
 
     :param df: pd.DataFrame. the dataframe of interest, E.G. PeakMatches1D
     :param header1: str. header name for the column containing the first array. E.G. controlPeak heights
     :param header2: str. header name for the column containing the second array. E.G. targetPeak heights
     :param resultHeader: str. header name where to add the results. existing header or will create a new one.
-    :param func: the function to apply to the arrays to get the desired result. E.G. percentageChange.
+    :param func: the function to apply to the arrays to get the desired result. E.G. percentageChange. The function must take two args.
     :return: df
     '''
     if pd.Series([header1, header2]).isin(df.columns).all():
         df[resultHeader] = func(df[header1], df[header2])
     return df
 
-def _recalculateSingleScore(df):
+def reCalculateDeltaScores(df, header1, header2, func):
     '''
-    calculate the score for each pair control/target peak property (e.g. height).
+    Recalculates the single peak deltaScore based on the column values in header1 and header2.
+    :param df:
+    :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
+    :param header2: str. same as header1
+    :param func: callable. One of [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    :return: the amended df
     '''
+    allowedFuncs = [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    if func in allowedFuncs:
+        df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakDeltaScore, func)
     return df
 
-def _reCalculateReferenceScore(df):
+def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=simpleRatio):
     '''
-    calculate the score for each reference spectrum if any of its peak has been matched to the control/target peak.
-    mode: any of 'height','lw','volume'
+    Recalculates the single peak deltaScore based on the peak property.
+    :param df:
+    :param mode: str. One of: mv.Height/LW/Volume
+    :param useControlAsFirstArg: bool. if the Peak property of the Control spectrum will be used as first argument
+                                in the calculation equation
+    :param func: callable. One of [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    :return: the amended df
     '''
-    return df
-
-def _reCalculateSampleScore(df):
-    '''
-    calculate the total score for each sample based on the singleScore control/target.
-    mode: any of 'height','lw','volume'
-    '''
-    return df
-
-def _linkSingleScoreToReferencePeak(df):
-    '''
-    link the singleScore from the pair control/target peak property (e.g. height change) and give this value to
-    each reference peak that has been matched. This will be then used for calculating the reference total score.
-    '''
+    modes = {
+             mv.Height: (mv.Control_PeakHeight, mv.Target_PeakHeight),
+             mv.LW: (mv.Control_PeakLw, mv.Target_PeakLw),
+             mv.Volume: (mv.Control_PeakVolume, mv.Target_PeakVolume)
+            }
+    if mode not in modes:
+        getLogger().warn('Mode not available. use one of: "%s". ' % ', '.join(list(modes.keys())))
+        return df
+    header1, header2 = modes.get(mode)
+    if useControlAsFirstArg:
+        df = reCalculateDeltaScores(df, header1, header2, func)
+    else:
+        df = reCalculateDeltaScores(df, header2, header1, func)
     return df
 
 def _reCalculateReferenceMatchingStatus(df):
@@ -497,4 +577,4 @@ def _getID(value, currrentValues):
     shortID = str(id).split('-')[-1]
     while shortID in currrentValues:
         shortID = _getID(value, currrentValues)
-    return shortID
+    return str(shortID)

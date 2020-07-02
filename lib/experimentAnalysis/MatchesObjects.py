@@ -317,9 +317,6 @@ def unlinkReference(df, index):
     df.__class__ = PeakMatches1D
     return df
 
-
-
-
 def linkReferenceByPid(df, index, refPeakPid, project=None, targetPeakPid=None, controlPeakPid=None):
     '''
     adds the reference peak Pid to a selected row.
@@ -388,7 +385,6 @@ def _onReferencePeakChange(df, referencePeak, useTargetPeakForDeltaShift=True, r
     :param rebuildAll:
     :return: amended df
     '''
-    # fixme
     maskedDf = getRowsFromPids(df, referencePeak.pid)
     referenceColumns = df._getColumnsByPrefix(mv.Reference_)
     df.set_index(df[mv._ID], inplace=True, drop=False)
@@ -419,7 +415,6 @@ def _onObjectDeletion(df, object):
     :return: amended df
     '''
 
-
 def _getDFforReference(df, referencePid):
     '''
     :param referencePid:
@@ -441,7 +436,6 @@ def _applyReferenceScoreCalcMode(referenceDf, referenceScoreCalcMode='sum'):
     if referenceScoreCalcMode == 'weighted':
         return _weightedScore(referenceDf.values)
 
-
 def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow,  project,
                                  referenceDeltaScoreCalcMode='sum'):
 
@@ -456,8 +450,6 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
         referenceMatches1DRow[mv.Sample_Name] = referenceDf[mv.Sample_Name].values[0]
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
-
-
 
 def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMode='sum', scaleDeltaScores=False):
     '''
@@ -490,7 +482,6 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
 
     return referenceMatches1D
 
-
 def _calculatePercPeakMatch(df, project):
     '''
     :param df:
@@ -507,7 +498,6 @@ def _calculatePercPeakMatch(df, project):
             if foundMatches == 0: return 0.0
             return foundMatches/availPeaks
     return 0.0
-
 
 def _applyFuncToDf(df, header1:str, header2:str, resultHeader:str, func) -> pd.DataFrame:
     '''
@@ -567,7 +557,6 @@ def _reCalculateReferenceMatchingStatus(df):
     calculate how many peak for reference spectrum has been matched to the control/target peak.
     '''
     return df
-
 
 def _getID(value, currrentValues):
     import uuid

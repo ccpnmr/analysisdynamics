@@ -23,7 +23,6 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 #=========================================================================================
 
 
-
 #  1D namespaces for creating the Screening MatchesDataFrame obj
 
 ## Prefixes
@@ -33,6 +32,7 @@ Target_ = 'Target_'                                       # Prefix: Used to crea
 Sample_ = 'Sample_'
 SpectrumHit_ = 'SpectrumHit_'
 ExperimentType_ = 'ExperimentType_'
+Serial = 'Serial_'
 
 ## Suffixes
 Name = 'Name'
@@ -40,12 +40,15 @@ Pid = 'Pid'
 SNR = 'SNR'
 PeakList = 'PeakList'
 Peak = 'Peak'
-Matches1Dname = 'matches1D'                               # -> str   |  key identifier for Data object
+Matches1Dname = 'matches1D'
+DSkey = 'MatchingDataSet'                                 # -> str   | Private. key identifier for Data object including uuid
 _ID = '_ID'                                               # -> str.  | Private. Used to create a unique row identifier
 Height = 'Height'
 LW = 'LW'
 Volume = 'Volume'
 Position = 'Position'
+Delta = '\u0394'
+Score = 'Score'
 
 ## References
 Reference_Name = Reference_ + Name                        # -> Str   | name of the reference spectrum
@@ -60,9 +63,8 @@ Reference_PeakPid = Reference_ +Peak+Pid                  # -> Str   | peak pid 
 Reference_MatchedStatus = Reference_+'MatchedStatus'      # -> Float | percentage of matched peaks
 Reference_DeltaShift = Reference_+'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
 Reference_AbsDeltaShift = Reference_+'|DeltaShift|'       # -> Float | abs deltas in positions
-# Reference_PeakDeltaScore = Reference_+'DeltaScore'        # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
-# Reference_PeakMatchScore = Reference_+'MatchScore'        # -> Float | single peak matching score between the reference peak and the control/target peak
-Reference_DeltaScore = Reference_+'DeltaScore'            # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
+Reference_PeakMatchScore = Reference_+Peak+'MatchScore'   # -> Float | single peak matching score between the reference peak and the control/target peak
+Reference_Score = Reference_ + 'Score'                    # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
 Reference_MatchScore = Reference_+'MatchScore'            # -> Float | single peak matching score between the reference peak and the control/target peak
 Reference_Similarity = Reference_+'LineShapeSimilaritiy'  # -> Float | similarity score based on the lineshape calculation mode between the reference peak and the control/target peak
 Reference_ShiftedOverTolerance = Reference_+'ShiftedOverTolerance'   # -> Bool  | when the matched (reference-control/target) peak has shifted over a given tolerance
@@ -90,11 +92,30 @@ Control_Pid = Control_+Pid                                # -> Str   | pid for t
 
 ## SpectrumHit
 SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit
-SpectrumHit_PeakDeltaScore = SpectrumHit_+Peak+'DeltaScore'     # -> Float | control/target peak delta change
+SpectrumHit_PeakScore = SpectrumHit_+Peak+Score     # -> Float | control/target peak delta change
 SpectrumHit_PeakDeltaShift = SpectrumHit_+Peak+'DeltaShift'     # -> Float | deltas in positions between the reference peak and the control/target peak
 SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'|DeltaShift|'# -> Float | abs deltas in positions
-SpectrumHit_DeltaScore = SpectrumHit_+'DeltaScore'        # -> Float | total control/target  delta change
+SpectrumHit_Score = SpectrumHit_ +Score           # -> Float | total control/target  delta change
 
 ## others
 Sample_Name = Sample_+Name                                # -> Str   |
 ExperimentType_Name = ExperimentType_+Name                # -> Str   |
+
+
+######## Used in GUI TABLES ##########
+
+_RefPeakPosition = 'Reference \n'+Position
+_ControlPeakPosition = 'Control \n'+Position
+_ControlPeakHeight = 'Control \n'+Height
+_ControlPeakLW = 'Control \n'+LW
+_ControlPeakVolume = 'Control \n'+Volume
+
+_TargetPeakPosition = 'Target \n'+Position
+_TargetPeakHeight = 'Target \n'+Height
+_TargetPeakLW = 'Target \n'+LW
+_TargetPeakVolume = 'Target \n'+Volume
+
+_RTDeltaShift = 'Reference/Target \n'+Delta+'Shift'
+_CTDeltaShift = 'Control/Target \n'+Delta+'Shift'
+_AbsRTDeltaShift = '|%s|'%_RTDeltaShift
+_AbsCTDeltaShift = '|%s|'%_CTDeltaShift

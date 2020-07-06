@@ -34,7 +34,7 @@ from ccpn.util.Logging import getLogger
 import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchReferenceToTarget
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, _newDSfromDF
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, percentageChange, simplePercentageChange
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
@@ -102,7 +102,7 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup):
             if targetSpectrum.sample:
                 pdRow[mv.Sample_Name] = targetSpectrum.sample.name
             # defaultScore % intensity change
-            pdRow[mv.SpectrumHit_PeakDeltaScore] = simplePercentageChange(controlPeak.height, targetPeak.height)
+            pdRow[mv.SpectrumHit_PeakScore] = simplePercentageChange(controlPeak.height, targetPeak.height)
             peakMatches1D.loc[i] = pdRow  # add row to df
 
         # find matches to refs
@@ -207,9 +207,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 # create dataset
                 date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
                 runName = self.pipeline.pipelineName + '_' + date
-                dataSet = self.project.newDataSet(title=runName)
-                ccpnData = dataSet.newData(name='Hits', attachedObjectPid=dataSet.pid)
-                ccpnData.setParameter('Hits', peakMatches1D)
+                dataset =  _newDSfromDF(peakMatches1D, self.project, runName)
                 return spectra
 
 SetupScreeningDatasetPipe.register()  # Registers the pipe in the pipeline

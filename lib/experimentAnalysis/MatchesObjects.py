@@ -177,9 +177,9 @@ class ReferenceMatches1D(MatchesDataFrame):
 
         # Basics info
         (mv.Reference_Name, ''),
-        (mv.Reference_DeltaScore, None),
+        (mv.Reference_Score, None),
         (mv.SpectrumHit_Name, ''),
-        (mv.SpectrumHit_DeltaScore, None),
+        (mv.SpectrumHit_Score, None),
         (mv.Sample_Name, ''),
         (mv.ExperimentType_Name, ''),
 
@@ -242,8 +242,8 @@ class PeakMatches1D(MatchesDataFrame):
         (mv.Reference_DeltaShift, None),
         (mv.Reference_AbsDeltaShift, None),
         (mv.SpectrumHit_PeakDeltaShift, None),
-        (mv.SpectrumHit_PeakDeltaScore, None),
-        (mv.Reference_DeltaScore, None),
+        (mv.SpectrumHit_PeakScore, None),
+        (mv.Reference_Score, None),
         (mv.Reference_MatchScore, None),
         (mv.Reference_Similarity, None),
         (mv.Reference_ShiftedOverTolerance, None),
@@ -440,8 +440,8 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
                                  referenceDeltaScoreCalcMode='sum'):
 
     referenceMatches1DRow[mv.Reference_Name] = reference.name
-    referenceMatches1DRow[mv.Reference_DeltaScore] = _applyReferenceScoreCalcMode(
-        referenceDf[mv.SpectrumHit_PeakDeltaScore], referenceDeltaScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_Score] = _applyReferenceScoreCalcMode(
+        referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
     if len(referenceDf[mv.SpectrumHit_Name].values) > 0:
@@ -477,8 +477,8 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
                                      )
 
     if scaleDeltaScores:
-        scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_DeltaScore].values)
-        referenceMatches1D[mv.Reference_DeltaScore] = scaledValues
+        scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
+        referenceMatches1D[mv.Reference_Score] = scaledValues
 
     return referenceMatches1D
 
@@ -524,7 +524,7 @@ def reCalculateDeltaScores(df, header1, header2, func):
     '''
     allowedFuncs = [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
     if func in allowedFuncs:
-        df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakDeltaScore, func)
+        df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakScore, func)
     return df
 
 def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=simpleRatio):
@@ -567,3 +567,36 @@ def _getID(value, currrentValues):
     while shortID in currrentValues:
         shortID = _getID(value, currrentValues)
     return str(shortID)
+
+
+#### TODO: convert this in a subclass of Dataset (e.g. Structure Ensemble)?
+
+def newMatchingDataSet(project, name):
+    dataFrame = PeakMatches1D()
+    return _newDSfromDF(dataFrame, project, name)
+
+def getDataFrameFromMatchingDataset(dataset):
+    '''
+    Get a screening matching Dataframe from a ccpn Dataset.
+    The dataFrame containing the Matching Pandas DataFrame is stored in the Data object of a dataset.
+    Data is named with the uuid defined in the MatchingVariable file.
+    The actual dataframe is stored in the Data dict and retrieved with the dataset uuid.
+    '''
+    if dataset:
+        data = dataset.getData(dataset.uuid)
+        if data:
+            df = data.parameters.get(dataset.uuid)
+            if isinstance(df, pd.DataFrame):
+                return df
+
+def _newDSfromDF(dataFrame, project, dsName):
+    dataSet = project.newDataSet(title=dsName, uuid=mv.DSkey)
+    ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
+    ccpnData.setParameter(dataSet.uuid, dataFrame)
+    return dataSet
+
+def _getMatchingDataSets(project):
+    '''
+    :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
+    '''
+    return [ds for ds in project.dataSets if ds.uuid == mv.DSkey]

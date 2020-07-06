@@ -43,7 +43,7 @@ from ccpn.ui.gui.widgets.Spacer import Spacer
 from functools import partial
 from ccpn.core.SpectrumHit import SpectrumHitPeakList
 from ccpn.core.lib.Notifiers import Notifier
-from ccpn.ui.gui.widgets.GuiTable import GuiTable
+from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _setValueByHeader
 from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown,_PulldownABC
@@ -51,7 +51,7 @@ import pandas as pd
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.core.lib.ContextManagers import undoStackBlocking, notificationBlanking, \
     BlankedPartial, undoBlock, notificationEchoBlocking
-from collections import OrderedDict as odict
+from collections import OrderedDict as od
 from ccpn.ui.gui.widgets.Column import ColumnClass
 
 '''
@@ -60,29 +60,149 @@ hitsModule = mainWindow.moduleArea.modules[moduleName]
 
 '''
 
-Qt = QtCore.Qt
-Qkeys = QtGui.QKeySequence
 LASTDISPLAY = 'Last Opened'
-ListWidgetHeaderColor = QtGui.QColor('Red')
 
-# Reference Table
+class ReferenceTable(GuiTable):
+    """
+    Table containing reference information. Scores and values are calculated on the fly from the main dataframe
+    stored in datasets.
+    """
+    className = 'ReferenceTable'
+    OBJECT = 'object'
+    TABLE = 'table'
 
+    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
+        self.mainWindow = mainWindow
+        self.dataFrameObject = None
 
-def getReferenceColumns(self):
-    "get columns for initialisation of table"
-    columns = ColumnClass([('#', None, '', None, None),
-                           ('Reference', None, '', None, None),
-                           ('Reference \nTot Score', None, '', None, None),
-                           ('SpectrumHit', None, '', None, None),
-                           ('SpectrumHit \nTot Score', None, '', None, None),
-                           ('Sample Name', None, '', None, None),
-                           ('% Matched Peaks', None, '', None, None),
-                           ('Matching \nConfidence', None, '', None, None),
-                           ('Confirmed', None, '', None, None),
-                           ('Reference Pid', None, '', None, None),
-                           ])
+        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
+                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
+                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+        self.moduleParent = moduleParent
+        self.df = dataFrame
+        self.columns = ColumnClass([
+            ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
+            ('Reference', lambda row: _getValueByHeader(row, mv.Reference_Name), '', None, None),
+            ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, None),
+            ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
+            ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, None),
+            ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
+            ('% Matched \nPeaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, None),
+            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
+            ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
+                        lambda row, value: _setValueByHeader(row, mv.Reference_isConfirmed, value), None),
+            (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
+            ])
+        self._hiddenColumns = [mv.Reference_Pid]
+        self.dfo = self.getDataFromFrame(table=self, df= self.df, colDefs = self.columns,  hiddenColumns= self._hiddenColumns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
-    return columns
+    def selection(self, *args):
+        print('selection')
+
+    def action(self, *args):
+        print('action')
+
+    def actionCheckBox(self, *args):
+        print('checkBox changed', args)
+
+class SampleTable(GuiTable):
+    """
+    Table containing sample information. Scores and values are calculated on the fly from the main dataframe
+    stored in datasets.
+    """
+
+    className = 'SampleTable'
+    OBJECT = 'object'
+    TABLE = 'table'
+
+    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
+        self.mainWindow = mainWindow
+        self.dataFrameObject = None
+
+        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
+                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
+                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+        self.moduleParent = moduleParent
+        self.df = dataFrame
+        self.columns = ColumnClass([
+            ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
+            ('Sample', lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
+            ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
+            ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, None),
+            ])
+        self._hiddenColumns = []
+        self.dfo = self.getDataFromFrame(table=self, df= self.df, colDefs = self.columns,  hiddenColumns= self._hiddenColumns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+
+    def selection(self, *args):
+        print('selection')
+
+    def action(self, *args):
+        print('action')
+
+    def actionCheckBox(self, *args):
+        print('checkBox changed', args)
+
+class SingleMatchPeakTable(GuiTable):
+    """
+    Table containing reference/control and target single peak information.
+    Scores and values are calculated on the fly from the main dataframe stored in datasets.
+    """
+    className = 'SingleMatchPeakTable'
+    OBJECT = 'object'
+    TABLE = 'table'
+
+    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
+        self.mainWindow = mainWindow
+        self.dataFrameObject = None
+
+        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
+                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
+                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+        self.moduleParent = moduleParent
+        self.df = dataFrame
+        self.columns = ColumnClass([
+            (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, None),
+            (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, None),
+            (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, None),
+
+            (mv._ControlPeakHeight, lambda row: _getValueByHeader(row, mv.Control_PeakHeight), '', None, None),
+            (mv._TargetPeakHeight, lambda row: _getValueByHeader(row, mv.Target_PeakHeight), '', None, None),
+
+            (mv._ControlPeakLW, lambda row: _getValueByHeader(row, mv.Control_PeakLw), '', None, None),
+            (mv._TargetPeakLW, lambda row: _getValueByHeader(row, mv.Target_PeakLw), '', None, None),
+
+            (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, None),
+            (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, None),
+
+            (mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, None),
+            (mv._RTDeltaShift, None, '', None, None),
+            (mv._AbsRTDeltaShift, None, '', None, None),
+            (mv._CTDeltaShift, None, '', None, None),
+            (mv._AbsCTDeltaShift, None, '', None, None),
+            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
+            ('PeakList \n colour', None, '', None, None),
+            ])
+
+        self._hiddenColumns = [
+            mv._ControlPeakPosition, mv._TargetPeakPosition,
+            mv._ControlPeakHeight, mv._TargetPeakHeight,
+            mv._ControlPeakLW, mv._TargetPeakLW,
+            mv._ControlPeakVolume, mv._TargetPeakVolume,
+            mv._AbsRTDeltaShift, mv._AbsCTDeltaShift
+            ]
+        self.dfo = self.getDataFromFrame(table=self, df= self.df, colDefs = self.columns,  hiddenColumns= self._hiddenColumns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+
+    def selection(self, *args):
+        print('selection')
+
+    def action(self, *args):
+        print('action')
+
+    def actionCheckBox(self, *args):
+        print('checkBox changed', args)
 
 
 class HitsAnalysis(CcpnModule):
@@ -105,8 +225,6 @@ class HitsAnalysis(CcpnModule):
             self.moduleArea = self.mainWindow.moduleArea
             self.preferences = self.application.preferences
             self.current = self.application.current
-
-
             self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
                                                   callback=self._currentPeaksNotifierCallback, onceOnly=True)
             self.silentCurrentPeaksSelection = True
@@ -149,13 +267,9 @@ class HitsAnalysis(CcpnModule):
         tableFrameRow = 0
         self.firstTableFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(tableFrameRow, 0))
         self.hitTableLabel = Label(self.firstTableFrame, text='Total Scores', vAlign='t', grid=(0, 0))
-        self.hitTable = GuiTable(self.firstTableFrame, mainWindow=self.mainWindow,
-                                 multiSelect=True, enableMouseMoveEvent = False,
-                                 selectionCallback=self._hitSelectionTableCallback,
-                                 actionCallback=None,
-                                 vAlign='top', hAlign='left',
-                                 vPolicy='fixed',
-                                 grid=(1, 0)) #, vAlign='t',hPolicy='expanding', vPolicy='expanding')
+        self.hitTable = ReferenceTable(self.firstTableFrame, mainWindow=self.mainWindow,
+                                       dataFrame=pd.DataFrame(), moduleParent =self )
+
 
         self.hitTable._selectOverride = True
         # self.hitTable.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
@@ -163,13 +277,9 @@ class HitsAnalysis(CcpnModule):
         tableFrameRow +=1
         self.secondTableFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(tableFrameRow, 0))
         self.matchingTableLabel = Label(self.secondTableFrame, text='Single Scores', vAlign='t', grid=(0, 0))
-        self.matchingTable = GuiTable(self.secondTableFrame, mainWindow=self.mainWindow,
-                                 selectionCallback=self.singleMatchTableSelectionCallback,
-                                 multiSelect=True, enableMouseMoveEvent = False,
-                                 actionCallback=self.singleMatchTableActionCallback,
-                                 vAlign='top', hAlign='left',
-                                 vPolicy='fixed',
-                                 grid=(1, 0),)# vAlign='t', vPolicy='expanding', hPolicy='expanding')
+        self.matchingTable = SingleMatchPeakTable(self.secondTableFrame, mainWindow=self.mainWindow,
+                                                  dataFrame=pd.DataFrame(), moduleParent=self,
+                                                  grid=(1, 0),)
         self.matchingTable._selectOverride = True
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
         self._tableSplitter.addWidget(self.firstTableFrame)
@@ -305,12 +415,6 @@ class HitsAnalysis(CcpnModule):
                 return datum
 
 
-    def _getDataFrameFromKey(self, key, dataset=None):
-        dd = self._getDataFramesDict(dataset)
-        if dd:
-            df = dd.parameters.get(key)
-            if isinstance(df, pd.DataFrame):
-                return df
 
     def _setSpectrumHitTableFromDSPulldown(self, *args):
         # TODO

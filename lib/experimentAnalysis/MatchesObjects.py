@@ -176,6 +176,8 @@ class ReferenceMatches1D(MatchesDataFrame):
     _reservedColumns = collections.OrderedDict((
 
         # Basics info
+
+        (mv.Serial, ''),
         (mv.Reference_Name, ''),
         (mv.Reference_Score, None),
         (mv.SpectrumHit_Name, ''),
@@ -243,7 +245,7 @@ class PeakMatches1D(MatchesDataFrame):
         (mv.Reference_AbsDeltaShift, None),
         (mv.SpectrumHit_PeakDeltaShift, None),
         (mv.SpectrumHit_PeakScore, None),
-        (mv.Reference_Score, None),
+        (mv.Reference_PeakMatchScore, None),
         (mv.Reference_MatchScore, None),
         (mv.Reference_Similarity, None),
         (mv.Reference_ShiftedOverTolerance, None),
@@ -479,7 +481,7 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
     if scaleDeltaScores:
         scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
         referenceMatches1D[mv.Reference_Score] = scaledValues
-
+    referenceMatches1D[mv.Serial] = np.arange(1, len(references)+1)
     return referenceMatches1D
 
 def _calculatePercPeakMatch(df, project):
@@ -595,7 +597,7 @@ def _newDSfromDF(dataFrame, project, dsName):
     ccpnData.setParameter(dataSet.uuid, dataFrame)
     return dataSet
 
-def _getMatchingDataSets(project):
+def _getScreeningDataSets(project):
     '''
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
     '''

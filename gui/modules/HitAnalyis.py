@@ -34,7 +34,7 @@ from ccpn.ui.gui.widgets.Column import ColumnClass, Column
 from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.modules.PeakTable import PeakListTableWidget
-from ccpn.ui.gui.modules.PeakTable import PeakListTableWidget as pltw
+from ccpn.core.DataSet import DataSet
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.Frame import Frame
 from ccpn.ui.gui.widgets import MessageDialog
@@ -54,6 +54,9 @@ from ccpn.core.lib.ContextManagers import undoStackBlocking, notificationBlankin
 from collections import OrderedDict as od
 from ccpn.ui.gui.widgets.Column import ColumnClass
 
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import _getScreeningDataSets,\
+    getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D
+
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
 hitsModule = mainWindow.moduleArea.modules[moduleName]
@@ -61,6 +64,8 @@ hitsModule = mainWindow.moduleArea.modules[moduleName]
 '''
 
 LASTDISPLAY = 'Last Opened'
+NEW = 'New'
+
 
 class ReferenceTable(GuiTable):
     """
@@ -76,10 +81,11 @@ class ReferenceTable(GuiTable):
         self.dataFrameObject = None
 
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
+                            setLayout=True, autoResize=True, multiSelect=True,
+                            enableMouseMoveEvent=False,
+                            selectionCallback=self.selection,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
-        self.df = dataFrame
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             ('Reference', lambda row: _getValueByHeader(row, mv.Reference_Name), '', None, None),
@@ -94,11 +100,22 @@ class ReferenceTable(GuiTable):
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             ])
         self._hiddenColumns = [mv.Reference_Pid]
-        self.dfo = self.getDataFromFrame(table=self, df= self.df, colDefs = self.columns,  hiddenColumns= self._hiddenColumns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+        self._dataFrame = dataFrame
+        # self.build(dataFrame)
 
     def selection(self, *args):
-        print('selection')
+        selectedSeries = self.getSelectedObjects()
+        _mainData = self.moduleParent.data
+        referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
+        # print('referencePids', selectedSeries)
+        dfs = []
+        for pid in referencePids:
+            matchingData = _getDFforReference(_mainData, pid)
+            if matchingData is not None:
+                dfs.append(matchingData)
+        matchingDataFrame = pd.concat(dfs)
+        targetTable = self.moduleParent.matchingTable
+        targetTable.dataFrame = matchingDataFrame
 
     def action(self, *args):
         print('action')
@@ -106,43 +123,21 @@ class ReferenceTable(GuiTable):
     def actionCheckBox(self, *args):
         print('checkBox changed', args)
 
-class SampleTable(GuiTable):
-    """
-    Table containing sample information. Scores and values are calculated on the fly from the main dataframe
-    stored in datasets.
-    """
+    @property
+    def dataFrame(self):
+        return self._dataFrame
 
-    className = 'SampleTable'
-    OBJECT = 'object'
-    TABLE = 'table'
+    @dataFrame.setter
+    def dataFrame(self, dataFrame):
+        self._dataFrame = dataFrame
+        self.build(dataFrame)
 
-    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
-        self.mainWindow = mainWindow
-        self.dataFrameObject = None
-
-        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
-                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
-        self.moduleParent = moduleParent
-        self.df = dataFrame
-        self.columns = ColumnClass([
-            ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-            ('Sample', lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, None),
-            ])
-        self._hiddenColumns = []
-        self.dfo = self.getDataFromFrame(table=self, df= self.df, colDefs = self.columns,  hiddenColumns= self._hiddenColumns)
+    def build(self, dataFrame):
+        self.clear()
+        self.moduleParent.matchingTable.clear()
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
+                                         hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
-
-    def selection(self, *args):
-        print('selection')
-
-    def action(self, *args):
-        print('action')
-
-    def actionCheckBox(self, *args):
-        print('checkBox changed', args)
 
 class SingleMatchPeakTable(GuiTable):
     """
@@ -159,9 +154,9 @@ class SingleMatchPeakTable(GuiTable):
 
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
+                            enableMouseMoveEvent=False,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
-        self.df = dataFrame
         self.columns = ColumnClass([
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, None),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, None),
@@ -182,27 +177,56 @@ class SingleMatchPeakTable(GuiTable):
             (mv._CTDeltaShift, None, '', None, None),
             (mv._AbsCTDeltaShift, None, '', None, None),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
+            # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
             ('PeakList \n colour', None, '', None, None),
+            (mv._ID, lambda row: _getValueByHeader(row, mv._ID), '', None, None),
             ])
 
         self._hiddenColumns = [
-            mv._ControlPeakPosition, mv._TargetPeakPosition,
+            # mv._ControlPeakPosition, mv._TargetPeakPosition,
             mv._ControlPeakHeight, mv._TargetPeakHeight,
             mv._ControlPeakLW, mv._TargetPeakLW,
             mv._ControlPeakVolume, mv._TargetPeakVolume,
-            mv._AbsRTDeltaShift, mv._AbsCTDeltaShift
+            mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
             ]
-        self.dfo = self.getDataFromFrame(table=self, df= self.df, colDefs = self.columns,  hiddenColumns= self._hiddenColumns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+        self._dataFrame = dataFrame
+        # self.build(dataFrame)
 
     def selection(self, *args):
-        print('selection')
+        selectedSeries = self.getSelectedObjects()
+
+
+        _mainData = self.moduleParent.data
+        _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
+        _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
+        for index in _ids:
+            row = _mainData.getRowByIndex(index)
+            referencePeakPid = row[mv.Reference_PeakPid]
+            controlPeakPid = row[mv.Control_PeakPid]
+            targetPeakPid = row[mv.Target_PeakPid]
+            self.moduleParent.current.peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
+            break # allow only one selection for the moment
+
 
     def action(self, *args):
         print('action')
 
     def actionCheckBox(self, *args):
         print('checkBox changed', args)
+
+    @property
+    def dataFrame(self):
+        return self._dataFrame
+
+    @dataFrame.setter
+    def dataFrame(self, dataFrame):
+        self._dataFrame = dataFrame
+        self.build(dataFrame)
+
+    def build(self, dataFrame):
+        self.clear()
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns, hiddenColumns=self._hiddenColumns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
 
 class HitsAnalysis(CcpnModule):
@@ -228,31 +252,50 @@ class HitsAnalysis(CcpnModule):
             self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
                                                   callback=self._currentPeaksNotifierCallback, onceOnly=True)
             self.silentCurrentPeaksSelection = True
-        self._createWidgets()
+        self._addMainWidgets()
         self._createSettingsWidgets()
 
-    def _createWidgets(self):
-
-        self._addMainWidgets()
-
+        self._data = None
         if self.project:
-            if len(self.project.dataSets)>0:
-                ds = self.project.dataSets
-                self._datasetsListPulldown.selectFirstItem()
+            datasets = _getScreeningDataSets(self.project)
+            self._datasetsListPulldown.setData(texts=[x.title for x in datasets], headerText='Empty',headerEnabled=True,
+                                               objects=datasets, )
+
+    ###### main dataset
+
+    @property
+    def data(self):
+        return self._data
+
+    @data.setter
+    def data(self, dataFrame):
+        self._data = dataFrame
+        self._buildReferenceTable()
+
+    def _buildReferenceTable(self):
+        referencePids = self.data[mv.Reference_Pid].unique()
+        if self.project:
+            references = [self.project.getByPid(x) for x in referencePids if x is not None]
+            referenceDF = buildReferencesDataFrame(self.data, references, self.project,
+                                                   referenceDeltaScoreCalcMode='sum',
+                                                   scaleDeltaScores=False)
+            self.hitTable.dataFrame = referenceDF
+
+    def _setDataFromPulldown(self, *args):
+        selectedObject = self._datasetsListPulldown.getObject()
+        if selectedObject == 'Empty':
+            self.data = PeakMatches1D()
+            return
+        if selectedObject is not None:
+            df = getDataFrameFromMatchingDataset(selectedObject)
+            self.data = df
 
 
     def _addMainWidgets(self):
         self._datasetsListPulldown = PulldownList(parent=self.mainWidget,
-                                                     grid=(0, 0),)
-        # self._datasetsListPulldown = DataSetPulldown(parent=self.mainWidget,
-        #                                              grid=(0, 0),
-        #                                              # gridSpan=(0, 1),
-        #                                              mainWindow=self.mainWindow, default=None,
-        #                                              minimumWidths=(0, 100),
-        #                                              showSelectName=True,
-        #                                              sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
-        #                                              callback=self._setSpectrumHitTableFromDSPulldown,
-        #                                              )
+                                                  callback=self._setDataFromPulldown,
+                                                  grid=(0, 0))
+
         displayHitbyLabel = Label(self.mainWidget, 'Display by:', grid=(0, 1),)
         displayHitby = RadioButtons(self.mainWidget, ['Samples', 'Substances'], selectedInd=1, exclusive=True,
                                     callback=None, grid=(0, 2))
@@ -657,6 +700,14 @@ if __name__ == '__main__':
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysis(mainWindow=None)
+    p = '/Users/luca/Desktop/rdf.xlsx'
+    sdf = pd.read_excel(p)
+    p = '/Users/luca/Desktop/refdf.xlsx'
+    refdf = pd.read_excel(p)
+
+    m.hitTable.dataFrame = sdf
+    m.matchingTable.dataFrame = refdf
+
     moduleArea.addModule(m)
     win.setCentralWidget(moduleArea)
     win.resize(1000, 500)

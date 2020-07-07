@@ -22,40 +22,31 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 # Start of code
 #=========================================================================================
 
+
+######## gui/ui imports
 from PyQt5 import QtCore, QtGui, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
-from ccpn.util.Logging import getLogger
 from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.CompoundView import CompoundView
-from ccpn.ui.gui.widgets.Icon import Icon
+from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
-from ccpn.ui.gui.widgets.LinearRegionsPlot import LinearRegionsPlot
-from ccpn.ui.gui.widgets.Column import ColumnClass, Column
 from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
-from ccpn.ui.gui.widgets.ListWidget import ListWidget
-from ccpn.ui.gui.modules.PeakTable import PeakListTableWidget
-from ccpn.core.DataSet import DataSet
-from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.Frame import Frame
-from ccpn.ui.gui.widgets import MessageDialog
+from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
-from ccpn.ui.gui.widgets.Spacer import Spacer
-from functools import partial
-from ccpn.core.SpectrumHit import SpectrumHitPeakList
-from ccpn.core.lib.Notifiers import Notifier
+from ccpn.ui.gui.widgets.HLine import HLine
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _setValueByHeader
-from ccpn.util.Common import makeIterableList
 from ccpn.ui.gui.widgets.Splitter import Splitter
-from ccpn.ui.gui.widgets.PulldownListsForObjects import DataSetPulldown,_PulldownABC
-import pandas as pd
-import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.core.lib.ContextManagers import undoStackBlocking, notificationBlanking, \
-    BlankedPartial, undoBlock, notificationEchoBlocking
-from collections import OrderedDict as od
 from ccpn.ui.gui.widgets.Column import ColumnClass
+from ccpn.ui.gui.widgets.Tabs import Tabs
+######## core imports
+import pandas as pd
+from ccpn.util.Logging import getLogger
+from ccpn.core.lib.Notifiers import Notifier
+from ccpn.core.lib.ContextManagers import notificationEchoBlocking
+import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
 
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import _getScreeningDataSets,\
-    getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D
 
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
@@ -89,12 +80,12 @@ class ReferenceTable(GuiTable):
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             ('Reference', lambda row: _getValueByHeader(row, mv.Reference_Name), '', None, None),
-            ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, None),
+            ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.3f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, None),
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('% Matched \nPeaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, None),
-            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
+            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, '%0.3f'),
             ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
                         lambda row, value: _setValueByHeader(row, mv.Reference_isConfirmed, value), None),
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
@@ -107,7 +98,6 @@ class ReferenceTable(GuiTable):
         selectedSeries = self.getSelectedObjects()
         _mainData = self.moduleParent.data
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
-        # print('referencePids', selectedSeries)
         dfs = []
         for pid in referencePids:
             matchingData = _getDFforReference(_mainData, pid)
@@ -158,32 +148,32 @@ class SingleMatchPeakTable(GuiTable):
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
-            (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, None),
-            (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, None),
-            (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, None),
+            (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.3f'),
+            (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.3f'),
+            (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.3f'),
 
-            (mv._ControlPeakHeight, lambda row: _getValueByHeader(row, mv.Control_PeakHeight), '', None, None),
-            (mv._TargetPeakHeight, lambda row: _getValueByHeader(row, mv.Target_PeakHeight), '', None, None),
+            (mv._ControlPeakHeight, lambda row: _getValueByHeader(row, mv.Control_PeakHeight), '', None, '%0.3f'),
+            (mv._TargetPeakHeight, lambda row: _getValueByHeader(row, mv.Target_PeakHeight), '', None, '%0.3f'),
 
-            (mv._ControlPeakLW, lambda row: _getValueByHeader(row, mv.Control_PeakLw), '', None, None),
-            (mv._TargetPeakLW, lambda row: _getValueByHeader(row, mv.Target_PeakLw), '', None, None),
+            (mv._ControlPeakLW, lambda row: _getValueByHeader(row, mv.Control_PeakLw), '', None, '%0.3f'),
+            (mv._TargetPeakLW, lambda row: _getValueByHeader(row, mv.Target_PeakLw), '', None, '%0.3f'),
 
-            (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, None),
-            (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, None),
+            (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, '%0.3f'),
+            (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.3f'),
 
-            (mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, None),
-            (mv._RTDeltaShift, None, '', None, None),
-            (mv._AbsRTDeltaShift, None, '', None, None),
-            (mv._CTDeltaShift, None, '', None, None),
-            (mv._AbsCTDeltaShift, None, '', None, None),
-            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
+            (mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.3f'),
+            (mv._RTDeltaShift, None, '', None, '%0.3f'),
+            (mv._AbsRTDeltaShift, None, '', None, '%0.3f'),
+            (mv._CTDeltaShift, None, '', None, '%0.3f'),
+            (mv._AbsCTDeltaShift, None, '', None, '%0.3f'),
+            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, '%0.3f'),
             # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
             ('PeakList \n colour', None, '', None, None),
             (mv._ID, lambda row: _getValueByHeader(row, mv._ID), '', None, None),
             ])
 
         self._hiddenColumns = [
-            # mv._ControlPeakPosition, mv._TargetPeakPosition,
+            mv._ControlPeakPosition, mv._TargetPeakPosition,
             mv._ControlPeakHeight, mv._TargetPeakHeight,
             mv._ControlPeakLW, mv._TargetPeakLW,
             mv._ControlPeakVolume, mv._TargetPeakVolume,
@@ -277,8 +267,8 @@ class HitsAnalysis(CcpnModule):
         if self.project:
             references = [self.project.getByPid(x) for x in referencePids if x is not None]
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
-                                                   referenceDeltaScoreCalcMode='sum',
-                                                   scaleDeltaScores=False)
+                                                   referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
+                                                   scaleDeltaScores=self.scaleTotScore.get())
             self.hitTable.dataFrame = referenceDF
 
     def _setDataFromPulldown(self, *args):
@@ -296,10 +286,10 @@ class HitsAnalysis(CcpnModule):
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 0))
 
-        displayHitbyLabel = Label(self.mainWidget, 'Display by:', grid=(0, 1),)
-        displayHitby = RadioButtons(self.mainWidget, ['Samples', 'Substances'], selectedInd=1, exclusive=True,
-                                    callback=None, grid=(0, 2))
-        self._datasetsListPulldown.setMaximumHeight(50)
+        # displayHitbyLabel = Label(self.mainWidget, 'Display by:', grid=(0, 1),)
+        # displayHitby = RadioButtons(self.mainWidget, ['Samples', 'Substances'], selectedInd=1, exclusive=True,
+        #                             callback=None, grid=(0, 2))
+        # self._datasetsListPulldown.setMaximumHeight(50)
 
         # add a splitter
         self.tablesFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(1, 0))
@@ -358,7 +348,6 @@ class HitsAnalysis(CcpnModule):
         return obj
 
     @staticmethod
-
     def _getSelectedValueForHeader(table, row, headerName):
         '''
         :param headerName: PID Str header name as in dataFrame
@@ -467,24 +456,96 @@ class HitsAnalysis(CcpnModule):
         self.hitTable.clear()
         self._setSpectrumHitTable(df)
 
-    def _createSettingsWidgets(self):
-        self.settingsWidget.setContentsMargins(20, 20, 20, 20)
+    def _setSettingsGuiWidgets(self, pw):
         row = 0
-        self.displayLabel = Label(self.settingsWidget, 'Show on display(s)', grid=(row, 0))
-        # self.displaysWidget = ListCompoundWidget(self.settingsWidget,
-        #                                          grid=(row, 1), vAlign='top', hAlign='left',
-        #                                          vPolicy='minimum', orientation='top',
-        #                                          labelText='', # don't use this label, offsets the layout
-        #                                          tipText='SpectrumDisplay modules to respond to double-click',
-        #                                          texts= [LASTDISPLAY] + [display.pid for display in
-        #                                                         self.application.ui.mainWindow.spectrumDisplays],
-        #                                          defaults=[LASTDISPLAY]
-        #                                          )
-        # self.displaysWidget.setMaximumHeight(100)
-        # self.displaysWidget.setPreSelect(self._fillDisplayWidget)
+        self.displayLabel = Label(pw, 'Show on display(s)', grid=(row, 0))
+        self.displaysWidget = ListCompoundWidget(pw,
+                                                 grid=(row, 1), vAlign='top', hAlign='left',
+                                                 vPolicy='minimum', orientation='top',
+                                                 labelText='', # don't use this label, offsets the layout
+                                                 tipText='SpectrumDisplay modules to respond to double-click',
+                                                 texts= [LASTDISPLAY], # + [display.pid for display in
+                                                                # self.application.ui.mainWindow.spectrumDisplays],
+                                                 defaults=[LASTDISPLAY]
+                                                 )
+        self.displaysWidget.setMaximumHeight(100)
+        self.displaysWidget.setPreSelect(self._fillDisplayWidget)
         row +=1
-        self.displayControlSpectraLabel = Label(self.settingsWidget, 'Show Control Spectra', grid=(row, 0))
-        self._displayControlSpectraCheckBox = CheckBox(self.settingsWidget, checked=True,  grid=(row, 1))
+        self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra', grid=(row, 0))
+        self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
+
+    def _update(self):
+        mode = self.calculationModeOptions.get()
+        engine =  self.calculationEngineOptions.get()
+        ucaf =  not self.invertValues.get()
+        if engine == mv.Other:
+            func = self.otherCalculationEngineOptions.get()
+        else:
+            func = CalculationEngines.get(engine)
+        newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
+
+        self.data = newData
+
+    def _setCalculationWidgets(self, pw):
+        row = 0
+
+        self.calculationModeLabel = Label(pw, 'Mode', grid=(row, 0))
+        self.calculationModeOptions = RadioButtons(pw, texts=[mv.Height, mv.LW, mv.Volume],
+                                                   direction='v', callback=self._update, grid=(row, 1))
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
+
+        row += 1
+        self.valueslabel = Label(pw, 'Values', grid=(row, 0))
+        self.valuesWidget = Label(pw, 'V1 -> Control; V2-> Target', grid=(row, 1))
+
+        row += 1
+        self.calculationEngineLabel = Label(pw, 'Engine', grid=(row, 0))
+        self.calculationEngineOptions = RadioButtons(pw, texts=list(CalculationEngines.keys())+[mv.Other],
+                                                   direction='v',
+                                                     callback=self._update, grid=(row, 1))
+        row += 1
+        self.invertValuesLabel = Label(pw, 'Invert V1 <-> V2', grid=(row, 0))
+        self.invertValues = CheckBox(pw, checked=False,  callback=self._update, tipText='Use V2 as Control Value', grid=(row, 1))
+
+        row += 1
+        self.otherCalculationEngineLabel = Label(pw, 'Other', grid=(row, 0))
+        self.otherCalculationEngineOptions = LineEdit(pw, backgroundText='abs(V1)/abs(V2)', grid=(row, 1))
+        self.otherCalculationEngineOptions.editingFinished.connect(self._update)
+
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+
+        row += 1
+        self.totalScoreLabel = Label(pw, 'Reference Score', grid=(row, 0))
+        self.totalScoreOptions = RadioButtons(pw, texts=mv.CalcOptions,
+                                                         callback=self._update,
+                                                         # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
+                                                         selectedInd=-1,
+                                                         direction='v', grid=(row, 1))
+        row += 1
+        self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
+        self.scaleTotScore = CheckBox(pw, checked=False,  callback=self._update, grid=(row, 1))
+
+    def _createSettingsWidgets(self):
+        self.settingsWidget.setContentsMargins(5, 5, 5, 5)
+
+        self.settingsTabWidget = Tabs(self.settingsWidget, setLayout=True, grid=(0, 0))
+        ## 1 Tab
+        self.calculationFrame = Frame(self.settingsWidget, setLayout=True )
+        self.calculationFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.settingsTabWidget.addTab(self.calculationFrame, 'Calculation')
+        self._setCalculationWidgets(self.calculationFrame)
+
+        ## 2 Tab
+        self.settingsGuiFrame = Frame(self.settingsWidget, setLayout=True)
+        self.settingsTabWidget.addTab(self.settingsGuiFrame, 'Interface')
+        self.settingsGuiFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self._setSettingsGuiWidgets(self.settingsGuiFrame)
+        
+
 
     def _getDisplays(self):
         """

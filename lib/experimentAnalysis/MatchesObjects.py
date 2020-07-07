@@ -31,7 +31,7 @@ from ccpn.util.ListFromString import listFromString
 from functools import partial
 from ccpn.core.lib.ContextManagers import undoStackBlocking, undoBlock, notificationBlanking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, _weightedScore, _normaliseArray,\
-    simplePercentageChange, percentageChange, efficiencies
+    simplePercentageChange, percentageChange, efficiencies, CalculationEngines
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 import collections
 import numpy as np
@@ -524,9 +524,31 @@ def reCalculateDeltaScores(df, header1, header2, func):
     :param func: callable. One of [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
     :return: the amended df
     '''
-    allowedFuncs = [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    allowedFuncs = list(CalculationEngines.values())
     if func in allowedFuncs:
         df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakScore, func)
+    return df
+
+def reCalculateDeltaScoresFromEval(df, header1, header2, text):
+    '''
+    Recalculates the single peak deltaScore based on the column values in header1 and header2 and an eval text.
+    :param df:
+    :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
+    :param header2: str. same as header1
+    :param func: callable. One of [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    :return: the amended df
+    '''
+    V1 = df[header1]
+    V2 = df[header2]
+
+    try:
+        if pd.Series([header1, header2]).isin(df.columns).all():
+            result = eval(str(text).upper())
+            df[mv.SpectrumHit_PeakScore] = result
+    except Exception as err:
+        getLogger().warn('Function not understood: %s. Use a Python syntax and the variables'
+                         ' V1 and V2 for the Control and Target peak property. Error: %s' %(text, err))
+
     return df
 
 def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=simpleRatio):
@@ -548,6 +570,9 @@ def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True
         getLogger().warn('Mode not available. use one of: "%s". ' % ', '.join(list(modes.keys())))
         return df
     header1, header2 = modes.get(mode)
+    if isinstance(func, str):
+        df = reCalculateDeltaScoresFromEval(df, header1, header2, func)
+        return df
     if useControlAsFirstArg:
         df = reCalculateDeltaScores(df, header1, header2, func)
     else:
@@ -602,3 +627,4 @@ def _getScreeningDataSets(project):
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
     '''
     return [ds for ds in project.dataSets if ds.uuid == mv.DSkey]
+

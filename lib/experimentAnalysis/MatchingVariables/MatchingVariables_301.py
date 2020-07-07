@@ -119,3 +119,10 @@ _RTDeltaShift = 'Reference/Target \n'+Delta+'Shift'
 _CTDeltaShift = 'Control/Target \n'+Delta+'Shift'
 _AbsRTDeltaShift = '|%s|'%_RTDeltaShift
 _AbsCTDeltaShift = '|%s|'%_CTDeltaShift
+
+####### used in Hit Analyis module settings
+Other = 'Other'
+
+
+CalcOptions = ['min', 'max', 'std', 'mean', 'sum']
+

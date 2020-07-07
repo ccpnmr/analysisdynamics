@@ -4,25 +4,33 @@
 import numpy as np
 from numba import jit
 
-def simpleRatio(v1, v2):
+SimpleRatioLabel = 'V2/V1'
+def simpleRatio(v1, v2, ):
     """
-    |𝑉1|/|𝑉2|
+    V1/𝑉2
     """
-    return abs(v1)/abs(v2)
 
+    # if v1 == 0: return 0
+    return v2/v1
+
+SimplePercentageChangeLabel = '|V2-V1|/V1'
 def simplePercentageChange(v1, v2):
     """
-    |𝑉2-V1|/|V1|
+    |𝑉2-V1|/V1
     """
-    c = abs(v2-v1)/abs(v1)
+    # if v1 == 0: return 0
+    c = abs(v2-v1)/v1
     return c
 
+PercentageChangeLabel = '|V2-V1|/(|V1+V2|/2)'
 def percentageChange(v1, v2):
     """
-    |𝑉1−𝑉2|/[(𝑉1+𝑉2)/2]
+    |𝑉2−𝑉1|/[(𝑉1+𝑉2)/2]
     """
-    n = abs(v1-v2)
-    d = (v1+v2)/2
+
+    n = abs(v2-v1)
+    d = (abs(v1+v2))/2
+    # if d == 0: return 0
     return n/d
 
 def efficiencies(off, on):
@@ -52,3 +60,11 @@ def _normaliseArray(array):
     except ZeroDivisionError:
         print('Normalisation Error')
     return z
+
+from collections import OrderedDict as od
+
+CalculationEngines = od([
+                        (SimpleRatioLabel, simpleRatio),
+                        (SimplePercentageChangeLabel, simplePercentageChange),
+                        (PercentageChangeLabel, percentageChange)
+                        ])

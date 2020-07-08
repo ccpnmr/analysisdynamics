@@ -258,6 +258,7 @@ class PeakMatches1D(MatchesDataFrame):
         (mv.Control_Pid, None),
         (mv.Target_Pid, None),
         (mv.Target_PeakListPid, None),
+        (mv.Control_PeakListPid, None),   
         (mv.Sample_Name, None),
         (mv.SpectrumHit_Name, None),
         (mv.ExperimentType_Name, None),
@@ -303,53 +304,45 @@ class PeakMatches1D(MatchesDataFrame):
 ######################################## run-time calculations #########################################################
 ########################################################################################################################
 
-def unlinkReferencePeak(df, index):
+def replacePeak(df, index, newPeakPid, project, columnPrefix):
     '''
-    remove all values relative to the reference peak in a selected row
-    :return: df same shape but without the reference columns.
-
-    '''
-    referenceColumns = df._getColumnsByPrefix(mv.Reference_)
-    df.set_index(df[mv._ID], inplace=True, drop=False)
-    row = df.getRowByIndex(index)
-    newRow = row.copy()
-    df = df.drop(index)  # remove the old row
-    newRow[referenceColumns] = [''] * len(referenceColumns) # clear the reference values
-    df = df.append(newRow, ignore_index=False) # insert the new row(s) in the main df
-    df.__class__ = PeakMatches1D
-    return df
-
-def linkReferenceByPid(df, index, refPeakPid, project=None, targetPeakPid=None, controlPeakPid=None):
-    '''
-    adds the reference peak Pid to a selected row.
-    If project and peaks are found within, it will also add the peak properties.
+    :param df: the main dataFrame
     :param index: the _ID value. unique identifier for the row
-    :param refPeakPid:  reference peak pid
-    :param targetPeakPid: target PeakPid to link to the reference
-    :param controlPeakPid: target PeakPid to link to the reference
-    :return: amended dataFrame
+    :param newPeakPid: pid if None, will just remove the information.
+    :param project: project object
+    :param columnPrefix: te column prefix for the relative peak to replace. E.g. given in
+                        Reference_ will wipe all info relative to the reference peak...
+    :return: amended dataFrame. NB: scores are not automatically recalculated. Use rebuild functions.
     '''
-
-    referenceColumns = df._getColumnsByPrefix(mv.Reference_)
+    columns = df._getColumnsByPrefix(columnPrefix)
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    row = df.getRowByIndex(index)
-    row = row.copy() # needes to be a copy to modify it, or will get warnings.
-    df = df.drop(index) # remove the old row
-    row[referenceColumns] = ['']*len(referenceColumns)
-    row[mv.Reference_PeakPid] = refPeakPid # modify it
-    # fill properties:
-    if project:
-        refPeak = project.getByPid(refPeakPid)
-        if refPeak:
-            row[mv.Reference_PeakListPid] = refPeak.peakList.pid
-            row[mv.Reference_PeakPosition] = refPeak.position[0]
-            row[mv.Reference_PeakHeight] = refPeak.height
-            row[mv.Reference_PeakVolume] = refPeak.volume
-            row[mv.Reference_PeakLw] = refPeak.lineWidths[0]
-
-    df = df.append(row, ignore_index=False)  # insert the new row(s) in the main df
+    df.loc[index, columns] = ['']*len(columns) # clean all info for columns containing the prefix
+    if project: # update properties
+        newPeak = project.getByPid(newPeakPid)
+        if newPeak:
+            df.loc[index, columnPrefix+mv.Pid] = newPeak.peakList.spectrum.pid
+            df.loc[index, columnPrefix+mv.PeakList+mv.Pid] = newPeak.peakList.pid
+            df.loc[index, columnPrefix+mv.Peak + mv.Pid] = newPeak.pid
+            df.loc[index, columnPrefix+mv.Peak+mv.Position] = newPeak.position[0]
+            df.loc[index, columnPrefix+mv.Peak+mv.Height] = newPeak.height
+            df.loc[index, columnPrefix+mv.Peak+mv.Volume] = newPeak.volume
+            df.loc[index, columnPrefix+mv.Peak+mv.LW] = newPeak.lineWidths[0]
     df.__class__ = PeakMatches1D
     return df
+
+def setReferenceConfirmed(df, referencePid, state):
+    '''
+    :param df: the main dataFrame
+    :param referencePid: pid
+    :param state: Bool
+    :return: amended dataFrame.
+    '''
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    dfRef = _getDFforReference(df, referencePid)
+    indexes = dfRef[mv._ID]
+    df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state] * len(indexes)
+    return df
+
 
 def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None):
     '''
@@ -408,14 +401,6 @@ def _onReferencePeakChange(df, referencePeak, useTargetPeakForDeltaShift=True, r
     df.__class__ = PeakMatches1D
     return df
 
-def _onObjectDeletion(df, object):
-    '''
-    # find all rows where the object pid is present
-    # delete object properties from row
-    # recalculate scores
-    :param df:
-    :return: amended df
-    '''
 
 def _getDFforReference(df, referencePid):
     '''

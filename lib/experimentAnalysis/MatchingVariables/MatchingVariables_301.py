@@ -51,15 +51,18 @@ Delta = '\u0394'
 Score = 'Score'
 
 ## References
-Reference_Name = Reference_ + Name                        # -> Str   | name of the reference spectrum
-Reference_Pid = Reference_ + Pid                          # -> Str   |
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
 Reference_PeakHeight = Reference_+Peak+Height             # -> Float | Height of the reference peak
 Reference_PeakVolume = Reference_+Peak+Volume             # -> Float | Volume of the reference peak
 Reference_PeakLw = Reference_+Peak+LW                     # -> Float | Lw of the reference peak
-Reference_Level = Reference_+'Level'                      # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
-Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList pid used for the reference spectrum. Used to group the dataframe
+Reference_PeakSNR = Reference_+Peak+SNR                   # -> Float | SNR of the reference peak
 Reference_PeakPid = Reference_ +Peak+Pid                  # -> Str   | peak pid for the reference Peak
+Reference_Pid = Reference_ + Pid                          # -> Str   |
+Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList pid used for the reference spectrum. Used to group the dataframe
+
+## Reference More properties
+Reference_Name = Reference_ + Name                        # -> Str   | name of the reference spectrum
+Reference_Level = Reference_+'Level'                      # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
 Reference_MatchedStatus = Reference_+'MatchedStatus'      # -> Float | percentage of matched peaks
 Reference_DeltaShift = Reference_+'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
 Reference_AbsDeltaShift = Reference_+'|DeltaShift|'       # -> Float | abs deltas in positions
@@ -74,21 +77,22 @@ Reference_PeakIsConfirmed = Reference_ +Peak+'isConfirmed'# -> Bool  | if the re
 ## Target
 Target_PeakPosition = Target_+Peak+Position               # -> Float | position of the target peak
 Target_PeakHeight = Target_+Peak+Height                   # -> Float | Height of the target peak
-Target_PeakVolume = Target_+Peak+Volume                 # -> Float | Volume of the target peak
+Target_PeakVolume = Target_+Peak+Volume                   # -> Float | Volume of the target peak
 Target_PeakLw = Target_+Peak+LW                           # -> Float | Lw of the target peak
-Target_SNR = Target_+SNR                                  # -> Float | SNR of the target peak
-Target_Pid = Target_+Pid                                  # -> Str   | pid for the target spectrum where a peak has been matched to the reference Peak
+Target_SNR = Target_+Peak+SNR                                  # -> Float | SNR of the target peak
 Target_PeakPid = Target_+Peak+Pid                         # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
-Target_PeakListPid = Control_+PeakList+Pid                # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
+Target_Pid = Target_+Pid                                  # -> Str   | pid for the target spectrum where a peak has been matched to the reference Peak
+Target_PeakListPid = Target_+PeakList+Pid                 # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
 
 ## Control
 Control_PeakPosition = Control_+Peak+Position             # -> Float | position of the control peak
 Control_PeakHeight = Control_+Peak+Height                 # -> Float | Height of the control peak
 Control_PeakVolume = Control_+Peak+Volume                 # -> Float | Volume of the control peak
 Control_PeakLw = Control_+Peak+LW                         # -> Float | Lw of the control peak
-Control_SNR = Control_+SNR                                # -> Float | SNR of the control peak
+Control_SNR = Control_+Peak+SNR                           # -> Float | SNR of the control peak
 Control_PeakPid = Control_+Peak+Pid                       # -> Str   | peak pid for the control spectrum peak which has been matched to the reference Peak
 Control_Pid = Control_+Pid                                # -> Str   | pid for the control spectrum  which has been matched to the reference Peak
+Control_PeakListPid = Control_+PeakList+Pid
 
 ## SpectrumHit
 SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit

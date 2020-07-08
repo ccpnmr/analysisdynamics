@@ -42,6 +42,7 @@ from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.Tabs import Tabs
 from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.widgets.Menu import Menu
+from ccpn.ui.gui.widgets import MessageDialog
 
 ######## core imports
 import pandas as pd
@@ -49,7 +50,7 @@ from ccpn.util.Logging import getLogger
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (linkReferenceByPid, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
 
 
@@ -133,13 +134,11 @@ class ReferenceTable(GuiTable):
 
     def actionCheckBox(self, data):
        state = data.get('checked')
+       rowItem = data.get('rowItem')
        row = data.get('object')
        referencePid = row[mv.Reference_Pid]
+       df = setReferenceConfirmed(self.moduleParent.data, referencePid, state)
 
-       dfRef = _getDFforReference(self.moduleParent.data, referencePid)
-
-       # print('sas',state, dfRef[mv.Reference_PeakIsConfirmed])
-        #todo change state on df
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
@@ -318,7 +317,9 @@ class ListWidgetPair(Widget):
             for p in v:
                 listWidget.addItem(p)
 
+
     def _itemDroppedOnLeft(self, data):
+        cancel = 'Cancel'
         onleftTexts = self.leftList.getTexts()
         droppedPeakPid = None
         if len(data)>0:
@@ -329,16 +330,23 @@ class ListWidgetPair(Widget):
                     droppedPeakPid = rls[-1]
                     # droppedPeak = self.parentModule.project.getByPid(rtext)
         self.leftList._removeDuplicate()
-        #Temporary Hack allow only referencePeak to be replaced.
+        prefix_ = MessageDialog.showMulti(title='Dropping %s'%droppedPeakPid,
+                                          message='Drop in the category: '
+                                          , texts=[mv.Reference_, mv.Control_, mv.Target_, cancel])
+        if prefix_ == cancel :
+            return
+
         selectedMatchingSeries = self.parentModule.matchingTable.getSelectedObjects()
         if selectedMatchingSeries:
             if len(selectedMatchingSeries)>0:
                 selectedRow = selectedMatchingSeries[0]
                 _ID = selectedRow[mv._ID]
-                newData = linkReferenceByPid(self.parentModule.data,
-                                                 _ID, droppedPeakPid, project=self.parentModule.project)
+
+                newData = replacePeak(df=self.parentModule.data, index=_ID, newPeakPid=droppedPeakPid,
+                                    project=self.parentModule.project, columnPrefix=prefix_)
 
                 self.parentModule.data = newData
+                self.parentModule._update()
 
 
     def _addCurrentPeaksToRight(self):

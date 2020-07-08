@@ -40,13 +40,16 @@ from ccpn.ui.gui.widgets.Column import ColumnClass
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.Tabs import Tabs
+from ccpn.ui.gui.widgets.Widget import Widget
+from ccpn.ui.gui.widgets.Menu import Menu
+
 ######## core imports
 import pandas as pd
 from ccpn.util.Logging import getLogger
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (linkReferenceByPid, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
 
 
@@ -153,7 +156,7 @@ class ReferenceTable(GuiTable):
 
     def build(self, dataFrame):
         self.clear()
-        self.moduleParent.matchingTable.clear()
+        self.moduleParent.matchingTable.clean()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
@@ -220,7 +223,7 @@ class SingleMatchPeakTable(GuiTable):
         _mainData = self.moduleParent.data
         _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
-        self.moduleParent.pidListWidget.clear()
+        self.moduleParent.listWidgetPair.clear()
         for index in _ids:
             row = _mainData.getRowByIndex(index)
             referencePeakPid = row[mv.Reference_PeakPid]
@@ -228,12 +231,12 @@ class SingleMatchPeakTable(GuiTable):
             targetPeakPid = row[mv.Target_PeakPid]
             peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
             self.moduleParent.current.peaks = peaks
-            self.moduleParent.pidListWidget.setObjects(peaks)
+            self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
             break # allow only one selection for the moment
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
-        self.moduleParent.pidListWidget.setObjects([])
+        self.moduleParent.listWidgetPair.clear()
 
     def action(self, *args):
         print('action')
@@ -249,7 +252,7 @@ class SingleMatchPeakTable(GuiTable):
             GuiTable.mousePressEvent(self, event)
 
     def clearSelection(self):
-        self.moduleParent.pidListWidget.clear()
+        self.moduleParent.listWidgetPair.clear()
         self.selectionModel().clearSelection()
 
     @property
@@ -266,6 +269,110 @@ class SingleMatchPeakTable(GuiTable):
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns, hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
+
+
+class ListWidgetPair(Widget):
+    """
+    Define a pair of listWidgets such that information can be cpoied from one side
+    to the other and vise-versa
+    """
+
+    def __init__(self, parent, parentModule, **kwds):
+        """
+        """
+        Widget.__init__(self, parent, setLayout = True, **kwds)
+        self.parentModule = parentModule
+        self.leftLabel = Label(self, 'Matches', grid= (0, 0))
+        self.rightLabel = Label(self, 'Current peaks', grid=(0, 1))
+        self.leftList = ListWidget(self, multiSelect=False, acceptDrops=True, sortOnDrop=False,
+                                   allowDuplicates=False, grid=(1, 0),)
+        self.rightList = ListWidget(self, multiSelect=False, contextMenu=False, acceptDrops=True, sortOnDrop=False,
+                                    grid=(1, 1),)
+
+        # set the drop source
+        self.leftList.dropSource = self.rightList
+        self.leftList.dropped.connect(self._itemDroppedOnLeft)
+        # self.rightList.dropSource = self.leftList
+        self.leftList.setSelectContextMenu()
+        self.rightList.setSelectContextMenu()
+        self.leftList.setContextMenu(self._leftContextMenu)
+
+        # self.leftList.itemDoubleClicked.connect(self._moveRight)
+        # self.rightList.itemDoubleClicked.connect(self._moveLeft)
+    
+    def _addPeaksToList(self, listWidget, peaks):
+        from collections import defaultdict
+        d = defaultdict(list)
+        groups = []
+        for peak in peaks:
+            if peak is not None:
+                sgs = peak.peakList.spectrum.spectrumGroups
+                if len(sgs)>0:
+                    groups.append((sgs[0].name, peak.pid))
+        for k, v in groups:
+            d[k].append(v)
+        for k, v in d.items():
+            header = QtWidgets.QListWidgetItem(k)
+            header.setFlags(QtCore.Qt.NoItemFlags)
+            listWidget.addItem(header)
+            for p in v:
+                listWidget.addItem(p)
+
+    def _itemDroppedOnLeft(self, data):
+        onleftTexts = self.leftList.getTexts()
+        droppedPeakPid = None
+        if len(data)>0:
+            source = data[0].get('source')
+            if isinstance(source, ListWidget):
+                rls = self.rightList.getSelectedTexts()
+                if len(rls)>0:
+                    droppedPeakPid = rls[-1]
+                    # droppedPeak = self.parentModule.project.getByPid(rtext)
+        self.leftList._removeDuplicate()
+        #Temporary Hack allow only referencePeak to be replaced.
+        selectedMatchingSeries = self.parentModule.matchingTable.getSelectedObjects()
+        if selectedMatchingSeries:
+            if len(selectedMatchingSeries)>0:
+                selectedRow = selectedMatchingSeries[0]
+                _ID = selectedRow[mv._ID]
+                newData = linkReferenceByPid(self.parentModule.data,
+                                                 _ID, droppedPeakPid, project=self.parentModule.project)
+
+                self.parentModule.data = newData
+
+
+    def _addCurrentPeaksToRight(self):
+        self.rightList.clear()
+        peaks = self.parentModule.current.peaks
+        self._addPeaksToList(self.rightList, peaks)
+        
+
+    def _leftContextMenu(self):
+        contextMenu = Menu('', self, isFloatWidget=True)
+        contextMenu.addItem("Replace", callback=None)
+        contextMenu.addSeparator()
+        contextMenu.addItem("Remove selected", callback=None)
+        contextMenu.addItem("Remove all", callback=self._clearLeft)
+        return contextMenu
+
+    def _removeFromLeft(self):
+        self.leftList.removeItem()
+        #todo do action
+
+    def _clearLeft(self):
+        self.leftList.clear()
+        #todo do action
+
+    def _leftInputDataHeaderLabel(self):
+        # color = QtGui.QColor('green')
+        header = QtWidgets.QListWidgetItem('Pids')
+        header.setFlags(QtCore.Qt.NoItemFlags)
+        # header.setBackground(color)
+        return header
+
+    def clear(self):
+        self.leftList.clear()
+        self.rightList.clear()
 
 class HitsAnalysis(CcpnModule):
     includeSettingsWidget = True
@@ -313,7 +420,8 @@ class HitsAnalysis(CcpnModule):
     def _buildReferenceTable(self):
         referencePids = self.data[mv.Reference_Pid].unique()
         if self.project:
-            references = [self.project.getByPid(x) for x in referencePids if x is not None]
+            _references = [self.project.getByPid(x) for x in referencePids if x is not None]
+            references = [x for x in _references if x is not None]
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
                                                    scaleDeltaScores=self.scaleTotScore.get())
@@ -389,12 +497,16 @@ class HitsAnalysis(CcpnModule):
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
 
-        self.matchingTableLabel = Label(self.bottomLeftSubFrame, text='Matches', vAlign='t', grid=(0, 0))
+        self.matchingTableLabel = Label(self.bottomLeftSubFrame, text='Single scores', vAlign='t', grid=(0, 0))
         self.matchingTable = SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                   dataFrame=pd.DataFrame(), moduleParent=self,grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self.pidListWidget = ListWidget(self.bottomRightFrame, grid=(0,0))
-        self.linkingButtons = ButtonList(self.bottomRightFrame, texts=['Add from current','Unlink all'],
+
+        #editing widgets
+
+        self.listWidgetPair = ListWidgetPair(self.bottomRightFrame, parentModule=self, grid=(0,0))
+        # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
+        self.linkingButtons = ButtonList(self.bottomRightFrame, texts=['Add row','Remove row'],
                                          callbacks=[None, None],
                                          grid=(1,0))
 
@@ -450,33 +562,11 @@ class HitsAnalysis(CcpnModule):
         '''
         return
         # TODO
-        self.matchingTable._selectOverride = True
-        selectedRows = self.matchingTable.getSelectedRows()
-        referencePeaks = []
-        matchedPeaks = []
-        for row in selectedRows:
-            referencePeak = self._getSelectedObject(self.matchingTable, row, Reference_PeakPid)
-            matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
-            matchedPeaks.append(matchedPeak)
-            referencePeaks.append(referencePeak)
-        self.silentCurrentPeaksSelection = True
-        self.current.peaks = referencePeaks+matchedPeaks
         strips = self._getStrips()
         for strip in strips:
             if strip:
                 if len(referencePeaks)>0:
                     self._navigateToPeakPosition(strip, referencePeaks[-1])
-
-
-
-    def singleMatchTableActionCallback(self, data):
-        return
-        # TODO
-        row = data.get('row')
-        referencePeak = self._getSelectedObject(self.matchingTable, row, Reference_PeakPid)
-        matchedPeak = self._getSelectedObject(self.matchingTable, row, MatchedPeakPid)
-        print('not implemented yet')
-
 
 
     def _navigateToPeakPosition(self, strip, peak):
@@ -487,38 +577,6 @@ class HitsAnalysis(CcpnModule):
                 widths = _getCurrentZoomRatio(strip.viewRange())
                 navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
 
-
-    def _setSpectrumHitTable(self, df=None):
-        "Sets the SpectrumHitTable."
-        if df is None:
-            self.hitTable.clear()
-
-        if df is not None:
-            strDf = df.astype(str)
-            self.hitTable.setData(strDf)
-            # if len(df)>0:
-            #     self.hitTable.selectIndex(0)
-
-
-    def _setReferenceMatchesTable(self, df=None):
-        "Sets the SpectrumHitTable."
-
-        self.matchingTable.clear()
-
-        if df is not None:
-                strDf = df.astype(str)
-                self.matchingTable.setData(strDf)
-                # if len(df)==1:
-                #     self.matchingTable.selectIndex(0)
-
-    def _getDataFramesDict(self, dataset=None):
-        if dataset is None:
-            dataset = self._datasetsListPulldown.getSelectedObject()
-        if dataset:
-            # get the first data
-            if len(dataset.data)>0:
-                datum = dataset.data[0]
-                return datum
 
 
     def _setSettingsGuiWidgets(self, pw):
@@ -542,7 +600,7 @@ class HitsAnalysis(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
 
     def _update(self):
-        self.pidListWidget.clear()
+        self.listWidgetPair.clear()
         mode = self.calculationModeOptions.get()
         engine =  self.calculationEngineOptions.get()
         ucaf =  not self.invertValues.get()
@@ -701,25 +759,9 @@ class HitsAnalysis(CcpnModule):
             self._selectRowsOnTable(self.matchingTable, rows=[0], doCallback=True, scrollToSelection=True)
 
 
-    def _populateSingleMatchesTable(self, spectraPids):
-        '''
-        get table from dataset.data parameters for the relative pid
-        '''
-        # TODO
-        return
-        dfs = []
-        # todo change to pass in the pid list and not the object list
-        for spectrumPid in spectraPids:
-            if spectrumPid is not None:
-                df = self._getDataFrameFromKey(key=spectrumPid)
-                dfs.append(df)
-        if len(dfs)>0:
-            matchesDf = pd.concat(dfs)
-            self._setReferenceMatchesTable(matchesDf)
-
     def _currentPeaksNotifierCallback(self, *args):
         # TODO
-        return
+        self.listWidgetPair._addCurrentPeaksToRight()
 
 
 

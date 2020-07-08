@@ -303,7 +303,7 @@ class PeakMatches1D(MatchesDataFrame):
 ######################################## run-time calculations #########################################################
 ########################################################################################################################
 
-def unlinkReference(df, index):
+def unlinkReferencePeak(df, index):
     '''
     remove all values relative to the reference peak in a selected row
     :return: df same shape but without the reference columns.

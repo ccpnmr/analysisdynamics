@@ -37,6 +37,8 @@ from ccpn.ui.gui.widgets.HLine import HLine
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _setValueByHeader
 from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.Column import ColumnClass
+from ccpn.ui.gui.widgets.ListWidget import ListWidget
+from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.Tabs import Tabs
 ######## core imports
 import pandas as pd
@@ -92,7 +94,22 @@ class ReferenceTable(GuiTable):
             ])
         self._hiddenColumns = [mv.Reference_Pid]
         self._dataFrame = dataFrame
+        self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
+        self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
+        self.setMinimumHeight(100)
+        self._selectOverride = True # otherwise very odd behaviour
         # self.build(dataFrame)
+
+    def mousePressEvent(self, event):
+        if self.itemAt(event.pos()) is None:
+            self.clearSelection()
+            return
+        else:
+            GuiTable.mousePressEvent(self, event)
+
+    def clearSelection(self):
+        self.moduleParent.matchingTable.clean()
+        self.selectionModel().clearSelection()
 
     def selection(self, *args):
         selectedSeries = self.getSelectedObjects()
@@ -104,14 +121,26 @@ class ReferenceTable(GuiTable):
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
-        targetTable = self.moduleParent.matchingTable
-        targetTable.dataFrame = matchingDataFrame
+        matchingTable = self.moduleParent.matchingTable
+        matchingTable.dataFrame = matchingDataFrame
+        matchingTable.selectIndex(0, doCallback=True)
 
     def action(self, *args):
         print('action')
 
-    def actionCheckBox(self, *args):
-        print('checkBox changed', args)
+    def actionCheckBox(self, data):
+       state = data.get('checked')
+       row = data.get('object')
+       referencePid = row[mv.Reference_Pid]
+
+       dfRef = _getDFforReference(self.moduleParent.data, referencePid)
+
+       # print('sas',state, dfRef[mv.Reference_PeakIsConfirmed])
+        #todo change state on df
+
+    def clean(self):
+        self.dataFrame = pd.DataFrame()
+        self.moduleParent.matchingTable.clean()
 
     @property
     def dataFrame(self):
@@ -143,7 +172,7 @@ class SingleMatchPeakTable(GuiTable):
         self.dataFrameObject = None
 
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
+                            setLayout=True, autoResize=True, multiSelect=False,  selectionCallback=self.selection,
                             enableMouseMoveEvent=False,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
@@ -181,28 +210,47 @@ class SingleMatchPeakTable(GuiTable):
             ]
         self._dataFrame = dataFrame
         # self.build(dataFrame)
+        self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
+        self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
+        self.setMinimumHeight(100)
+        self._selectOverride = True
 
     def selection(self, *args):
         selectedSeries = self.getSelectedObjects()
-
-
         _mainData = self.moduleParent.data
         _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
+        self.moduleParent.pidListWidget.clear()
         for index in _ids:
             row = _mainData.getRowByIndex(index)
             referencePeakPid = row[mv.Reference_PeakPid]
             controlPeakPid = row[mv.Control_PeakPid]
             targetPeakPid = row[mv.Target_PeakPid]
-            self.moduleParent.current.peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
+            peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
+            self.moduleParent.current.peaks = peaks
+            self.moduleParent.pidListWidget.setObjects(peaks)
             break # allow only one selection for the moment
 
+    def clean(self):
+        self.dataFrame = pd.DataFrame()
+        self.moduleParent.pidListWidget.setObjects([])
 
     def action(self, *args):
         print('action')
 
     def actionCheckBox(self, *args):
         print('checkBox changed', args)
+
+    def mousePressEvent(self, event):
+        if self.itemAt(event.pos()) is None:
+            self.clearSelection()
+            return
+        else:
+            GuiTable.mousePressEvent(self, event)
+
+    def clearSelection(self):
+        self.moduleParent.pidListWidget.clear()
+        self.selectionModel().clearSelection()
 
     @property
     def dataFrame(self):
@@ -225,7 +273,7 @@ class HitsAnalysis(CcpnModule):
     settingsPosition = 'left'
     className = 'HitAnalysis'
 
-    def __init__(self, mainWindow, name='Hit Analysis', **kwds):
+    def __init__(self, mainWindow, name='Hit Analysis (beta)', **kwds):
         super(HitsAnalysis, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None
@@ -242,7 +290,7 @@ class HitsAnalysis(CcpnModule):
             self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
                                                   callback=self._currentPeaksNotifierCallback, onceOnly=True)
             self.silentCurrentPeaksSelection = True
-        self._addMainWidgets()
+        self._setSplitters()
         self._createSettingsWidgets()
 
         self._data = None
@@ -281,51 +329,77 @@ class HitsAnalysis(CcpnModule):
             self.data = df
 
 
-    def _addMainWidgets(self):
-        self._datasetsListPulldown = PulldownList(parent=self.mainWidget,
+    def _setSplitters(self):
+
+        self.hPlotsTableSplitter = Splitter()  # Horizontal
+        self.vBarTableSplitter = Splitter(horizontal=False)  # Vertical
+        self.hPlotsTableSplitterBottom = Splitter()  # Horizontal
+        
+        #### top left widgets
+        self.topLeftFrame =  Frame(self.mainWidget, setLayout=True)
+        #### top right widgets
+        self.topRighTabtwidget = Tabs(self.mainWidget, setLayout=True)
+        self.topRightFrame = Frame(self.mainWidget, setLayout=True)
+        self.topRighTabtwidget.addTab(self.topRightFrame, 'Scores')
+
+        ##### bottom left widgets
+        self.bottomLeftFrame = Frame(self.mainWidget, setLayout=True)
+        # bottom right
+        self.bottomRightFrame = Frame(self.mainWidget, setLayout=True)
+
+        self.hPlotsTableSplitter.addWidget(self.topLeftFrame)
+        self.hPlotsTableSplitter.addWidget(self.topRighTabtwidget)
+        self.hPlotsTableSplitter.setStretchFactor(0, 1)
+
+        self.hPlotsTableSplitterBottom.addWidget(self.bottomLeftFrame)
+        self.hPlotsTableSplitterBottom.addWidget(self.bottomRightFrame)
+        self.hPlotsTableSplitterBottom.setStretchFactor(1, 0)
+
+        self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # Fundamental! keep this order
+        self.vBarTableSplitter.addWidget(self.hPlotsTableSplitterBottom)
+        self.vBarTableSplitter.setStretchFactor(0, 1)
+        self.mainWidget.getLayout().addWidget(self.vBarTableSplitter)
+        self.mainWidget.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
+        self._addWorkingWidgets()
+
+        self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.topLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.bottomLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.bottomRightFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+
+
+
+
+
+    def _addWorkingWidgets(self):
+
+        self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
+        self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
+
+        self._datasetsListPulldown = PulldownList(parent=self.topLeftSubFrame,
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 0))
 
-        # displayHitbyLabel = Label(self.mainWidget, 'Display by:', grid=(0, 1),)
-        # displayHitby = RadioButtons(self.mainWidget, ['Samples', 'Substances'], selectedInd=1, exclusive=True,
-        #                             callback=None, grid=(0, 2))
-        # self._datasetsListPulldown.setMaximumHeight(50)
-
-        # add a splitter
-        self.tablesFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(1, 0))
-        self._tableSplitter = Splitter(self, setLayout=True, horizontal=False)
-        # self._tableSplitter.setChildrenCollapsible(False)
-        self.tablesFrame.getLayout().addWidget(self._tableSplitter, 0, 0)
-
-        tableFrameRow = 0
-        self.firstTableFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(tableFrameRow, 0))
-        self.hitTableLabel = Label(self.firstTableFrame, text='Total Scores', vAlign='t', grid=(0, 0))
-        self.hitTable = ReferenceTable(self.firstTableFrame, mainWindow=self.mainWindow,
-                                       dataFrame=pd.DataFrame(), moduleParent =self )
+        # self.hitTableLabel = Label(self.topLeftFrame, text='Total Scores', vAlign='t', grid=(1, 0))
+        self.hitTable = ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                       dataFrame=pd.DataFrame(), moduleParent =self,
+                                       grid=(0, 0))
 
 
-        self.hitTable._selectOverride = True
-        # self.hitTable.setSizePolicy(QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Fixed)
+        self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
+        self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
 
-        tableFrameRow +=1
-        self.secondTableFrame = Frame(self.mainWidget, setLayout=True, showBorder=False, grid=(tableFrameRow, 0))
-        self.matchingTableLabel = Label(self.secondTableFrame, text='Single Scores', vAlign='t', grid=(0, 0))
-        self.matchingTable = SingleMatchPeakTable(self.secondTableFrame, mainWindow=self.mainWindow,
-                                                  dataFrame=pd.DataFrame(), moduleParent=self,
-                                                  grid=(1, 0),)
-        self.matchingTable._selectOverride = True
+        self.matchingTableLabel = Label(self.bottomLeftSubFrame, text='Matches', vAlign='t', grid=(0, 0))
+        self.matchingTable = SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
+                                                  dataFrame=pd.DataFrame(), moduleParent=self,grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self._tableSplitter.addWidget(self.firstTableFrame)
-        self._tableSplitter.addWidget(self.secondTableFrame)
+        self.pidListWidget = ListWidget(self.bottomRightFrame, grid=(0,0))
+        self.linkingButtons = ButtonList(self.bottomRightFrame, texts=['Add from current','Unlink all'],
+                                         callbacks=[None, None],
+                                         grid=(1,0))
 
-        self.hitTable.setMinimumHeight(100)
-        self.matchingTable.setMinimumHeight(100)
-        self._tableSplitter.setStretchFactor(1,1)
-        self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
-        self.tablesFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
-        self.firstTableFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
-        self.secondTableFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
-        self.mainWidget.setContentsMargins(20, 20, 20, 20)
+
+
 
     def _createMarksOnPeakHits(self):
         if self._markHitPositions:
@@ -447,15 +521,6 @@ class HitsAnalysis(CcpnModule):
                 return datum
 
 
-
-    def _setSpectrumHitTableFromDSPulldown(self, *args):
-        # TODO
-        return
-        df = self._getDataFrameFromKey(key=mv.Matches1Dname)
-        self.matchingTable.clear()
-        self.hitTable.clear()
-        self._setSpectrumHitTable(df)
-
     def _setSettingsGuiWidgets(self, pw):
         row = 0
         self.displayLabel = Label(pw, 'Show on display(s)', grid=(row, 0))
@@ -477,6 +542,7 @@ class HitsAnalysis(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
 
     def _update(self):
+        self.pidListWidget.clear()
         mode = self.calculationModeOptions.get()
         engine =  self.calculationEngineOptions.get()
         ucaf =  not self.invertValues.get()
@@ -487,6 +553,11 @@ class HitsAnalysis(CcpnModule):
         newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
 
         self.data = newData
+
+    def _cleanData(self):
+        self.data = PeakMatches1D()
+
+
 
     def _setCalculationWidgets(self, pw):
         row = 0
@@ -649,53 +720,6 @@ class HitsAnalysis(CcpnModule):
     def _currentPeaksNotifierCallback(self, *args):
         # TODO
         return
-        referencesDF = self._getDataFrameFromKey(Matches1Dname)
-        currentPeaks = list(self.current.peaks)
-        if len(currentPeaks) > 0:
-            if not self.silentCurrentPeaksSelection:
-                peaksPids = []
-                dfs = [df for key, df in self._getDataFramesDict().parameters.items() if key != Matches1Dname]
-
-                for df in dfs:
-                    if df is not None:
-                        for peak in currentPeaks:
-                            matchedResult = df.loc[df[MatchedPeakPid] == peak.pid]
-                            if matchedResult.shape[0] > 0:
-                                r = list(matchedResult[Reference_PeakPid].values)
-                                m = list(matchedResult[MatchedPeakPid].values)
-                                peaksPids.extend(r+m)
-                            referenceResult = df.loc[df[Reference_PeakPid] == peak.pid]
-                            if referenceResult.shape[0] > 0:
-                                r = list(referenceResult[Reference_PeakPid].values)
-                                m = list(referenceResult[MatchedPeakPid].values)
-                                peaksPids.extend(r + m)
-
-                spectra = []
-                selectPeaks = []
-                addToCurrentPeaks = []
-                for peakPid in list(set(peaksPids)):
-                    peak = self.project.getByPid(peakPid)
-                    if peak is not None:
-                        if peak.peakList.spectrum.pid in referencesDF.index:
-                            spectra.append(peak.peakList.spectrum)
-                            selectPeaks.append(peak)
-                    addToCurrentPeaks.append(peak)
-
-                spectra = list(set(spectra))
-                self.silentCurrentPeaksSelection = True
-
-                spectraPids = [sp.pid for sp in spectra]
-                peakPids = [p.pid for p in selectPeaks]
-                # print(spectraPids, peaksPids)
-                self._selectDefaultFirstRow=False
-                self._selectRowsOnTable(self.hitTable, spectraPids, doCallback=True, scrollToSelection=True)
-                self._selectRowsOnTable(self.matchingTable, peakPids, doCallback=False, scrollToSelection=True)
-                self.current.peaks = addToCurrentPeaks + currentPeaks
-            self.silentCurrentPeaksSelection = False
-            self._selectDefaultFirstRow = True
-        else:
-            self.hitTable.clearSelection()
-            self.matchingTable.clearSelection()
 
 
 

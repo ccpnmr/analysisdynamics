@@ -47,10 +47,11 @@ from ccpn.ui.gui.widgets import MessageDialog
 ######## core imports
 import pandas as pd
 from ccpn.util.Logging import getLogger
+from ccpn.core.Peak import Peak
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_pidIsInDf, _updatePeakOnDF, setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
 from collections import OrderedDict as od
 
@@ -193,10 +194,10 @@ class SingleMatchPeakTable(GuiTable):
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.3f'),
 
             (mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.3f'),
-            (mv._RTDeltaShift, None, '', None, '%0.3f'),
-            (mv._AbsRTDeltaShift, None, '', None, '%0.3f'),
-            (mv._CTDeltaShift, None, '', None, '%0.3f'),
-            (mv._AbsCTDeltaShift, None, '', None, '%0.3f'),
+            (mv._RTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift), '', None, '%0.3f'),
+            (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.3f'),
+            (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.3f'),
+            (mv._AbsCTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift), '', None, '%0.3f'),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, '%0.3f'),
             # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
             ('PeakList \n colour', None, '', None, None),
@@ -444,6 +445,11 @@ class HitsAnalysis(CcpnModule):
             self.current = self.application.current
             self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
                                                   callback=self._currentPeaksNotifierCallback, onceOnly=True)
+            self._peakChangeNotifier = Notifier(self.project,
+                                                [Notifier.CHANGE],
+                                                targetName=Peak.__name__,
+                                                onceOnly=True,
+                                                callback=self._peakChanged)
             self.silentCurrentPeaksSelection = True
         self._setSplitters()
         self._createSettingsWidgets()
@@ -466,7 +472,8 @@ class HitsAnalysis(CcpnModule):
         self._buildReferenceTable()
 
     def _buildReferenceTable(self):
-        referencePids = self.data[mv.Reference_Pid].unique()
+        referencePids = self.data[mv.Reference_Pid].dropna().unique()
+
         if self.project:
             _references = [self.project.getByPid(x) for x in referencePids if x is not None]
             references = [x for x in _references if x is not None]
@@ -641,6 +648,10 @@ class HitsAnalysis(CcpnModule):
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
+        row += 1
+        self.updateLabel = Label(pw, 'Auto-Update on Peak change', grid=(row, 0))
+        self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
+        row += 1
 
     def _update(self):
         self.listWidgetPair.clear()
@@ -806,7 +817,13 @@ class HitsAnalysis(CcpnModule):
         # TODO
         self.listWidgetPair._addCurrentPeaksToRight()
 
-
+    def _peakChanged(self, data):
+        if self.updateOnPeakChangeCheckBox.get():
+            peak = data[Notifier.OBJECT]
+            if peak and not peak.isDeleted and _pidIsInDf(self.data, peak.pid):
+                df = _updatePeakOnDF(self.data, peak.pid, self.project, recalculateDeltaShifts=True)
+                self.data = df
+                self._update()
 
     @staticmethod
     def _selectRowsOnTable(table, values=[], rows=[], doCallback=False, scrollToSelection=True):

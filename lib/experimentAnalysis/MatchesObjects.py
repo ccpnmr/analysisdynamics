@@ -221,7 +221,8 @@ class PeakMatches1D(MatchesDataFrame):
     Pandas dataFrame (df) object containing reserved namespaces for 1D peak matches used in
     AnalysisScreen.
     This dataFrame is stored in a Data object as a parameter. N.B. Data are DataSets children.
-    This dataFrame is used for populating a sub Table in the HitAnalysis module.
+    This dataFrame is used for populating the HitAnalysis module.
+    Use function 'getDataFrameFromMatchingDataset' for accessing this df from a dataset.
 
     """
 
@@ -242,9 +243,10 @@ class PeakMatches1D(MatchesDataFrame):
         (mv.Control_PeakVolume, None),
         (mv.Control_PeakLw, None),
         # scores
-        (mv.Reference_DeltaShift, None),
-        (mv.Reference_AbsDeltaShift, None),
+        (mv.Reference_PeakDeltaShift, None),
+        (mv.Reference_PeakAbsDeltaShift, None),
         (mv.SpectrumHit_PeakDeltaShift, None),
+        (mv.SpectrumHit_PeakAbsDeltaShift, None),
         (mv.SpectrumHit_PeakScore, None),
         (mv.Reference_PeakMatchScore, None),
         (mv.Reference_MatchScore, None),
@@ -344,6 +346,17 @@ def setReferenceConfirmed(df, referencePid, state):
     df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state]*len(indexes)
     return df
 
+def getIndexesFromPid(df, pid):
+    '''
+    get indeces just the selected pid is present
+    :return: masked df
+    '''
+    indeces = df[df.isin([pid])].stack(0).reset_index()[mv._ID].values
+    return indeces
+
+
+def _pidIsInDf(df, pid):
+    return len(getIndexesFromPid(df, pid)) > 0
 
 def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None):
     '''
@@ -371,36 +384,50 @@ def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None
     maskedRows.__class__ = PeakMatches1D
     return maskedRows
 
-def _onReferencePeakChange(df, referencePeak, useTargetPeakForDeltaShift=True, rebuildAll=True):
+def recalculateDeltaShiftScores(df):
     '''
-    # find all rows where the peak pid is present
-    # replace old value with new value
-    # recalculate scores
-    :param df:
-    :param peak:
-    :param rebuildAll:
+    :param df: the main df PeakMatches1D
     :return: amended df
     '''
-    maskedDf = getRowsFromPids(df, referencePeak.pid)
-    referenceColumns = df._getColumnsByPrefix(mv.Reference_)
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    for index, row in df.iterrows():
-        row = row.copy()  # needes to be a copy to modify it, or will get warnings.
-        df = df.drop(index)  # remove the old row
-        row[referenceColumns] = [''] * len(referenceColumns)
-        row[mv.Reference_PeakPid] = referencePeak.pid  # modify it
-        # fill properties:
-        row[mv.Reference_PeakListPid] = referencePeak.peakList.pid
-        row[mv.Reference_PeakPosition] = referencePeak.position[0]
-        row[mv.Reference_PeakHeight] = referencePeak.height
-        row[mv.Reference_PeakVolume] = referencePeak.volume
-        row[mv.Reference_PeakLw] = referencePeak.lineWidths[0]
-        if useTargetPeakForDeltaShift:
-            row[mv.Reference_DeltaShift] = row[mv.Reference_PeakPosition] - row[mv.Target_PeakPosition].round(3)
-            row[mv.Reference_AbsDeltaShift] = row[mv.Reference_DeltaShift].abs()
-        df = df.append(row, ignore_index=False)  # insert the new row(s) in the main df
-    df.__class__ = PeakMatches1D
+    df[mv.Reference_PeakDeltaShift] = (df[mv.Reference_PeakPosition] - df[mv.Target_PeakPosition]).round(3)
+    df[mv.Reference_PeakAbsDeltaShift] = ((df[mv.Reference_PeakPosition] - df[mv.Target_PeakPosition]).round(3)).abs()
+    df[mv.SpectrumHit_PeakDeltaShift] = (df[mv.Control_PeakPosition] - df[mv.Target_PeakPosition]).round(3)
+    df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition] - df[mv.Target_PeakPosition]).round(3)).abs()
     return df
+
+def _getColumnPrefixesByPeakPid(df, peakPid):
+    '''
+    :param df: the main df PeakMatches1D
+    :param peakPid: str
+    :return: str, prefix_ as mv.References_
+    '''
+
+    columns = collections.OrderedDict([
+                                      (mv.Reference_, mv.Reference_PeakPid),
+                                      (mv.Target_, mv.Target_PeakPid),
+                                      (mv.Control_, mv.Control_PeakPid)
+                                      ])
+    prefixes = []
+    for prefix, columnName in columns.items():
+        if peakPid in df[columnName].values:
+            print('rere',prefix)
+            prefixes.append(prefix)
+    return list(set(prefixes))
+
+
+def _updatePeakOnDF(df, peakPid, project, recalculateDeltaShifts=True):
+    indexes = getIndexesFromPid(df, peakPid)
+    print(indexes)
+    columnPrefixes = _getColumnPrefixesByPeakPid(df, peakPid)
+    for columnPrefix in columnPrefixes:
+        for index in indexes:
+            df = replacePeak(df, index, peakPid, project, columnPrefix)
+    if recalculateDeltaShifts:
+       df = recalculateDeltaShiftScores(df)
+    return df
+
+
 
 
 def _getDFforReference(df, referencePid):

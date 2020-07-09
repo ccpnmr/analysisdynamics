@@ -327,8 +327,8 @@ def matchReferenceToTarget(reference, target,
                             peakRow[mv.Reference_PeakPid] = referencePeak.pid
                             peakRow[mv.Reference_PeakPosition] = referencePeak.position[0]
                             peakRow[mv.Target_PeakPosition] = bestTargetMatch.position[0]
-                            peakRow[mv.Reference_DeltaShift] = round(deltaShifts[idx],3)
-                            peakRow[mv.Reference_AbsDeltaShift] = round(abs(deltaShifts[idx]), 3)
+                            peakRow[mv.Reference_PeakDeltaShift] = round(deltaShifts[idx],3)
+                            peakRow[mv.Reference_PeakAbsDeltaShift] = round(abs(deltaShifts[idx]), 3)
                             peakRow[mv.Reference_MatchScore] = None # check score for assignment
                             peakRow[mv.Reference_Similarity] = round(similarities[idx],3)
                             peakRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange

@@ -64,8 +64,8 @@ Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList 
 Reference_Name = Reference_ + Name                        # -> Str   | name of the reference spectrum
 Reference_Level = Reference_+'Level'                      # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
 Reference_MatchedStatus = Reference_+'MatchedStatus'      # -> Float | percentage of matched peaks
-Reference_DeltaShift = Reference_+'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
-Reference_AbsDeltaShift = Reference_+'|DeltaShift|'       # -> Float | abs deltas in positions
+Reference_PeakDeltaShift = Reference_ + Peak + 'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
+Reference_PeakAbsDeltaShift = Reference_ + Peak + 'Abs_DeltaShift'       # -> Float | abs deltas in positions
 Reference_PeakMatchScore = Reference_+Peak+'MatchScore'   # -> Float | single peak matching score between the reference peak and the control/target peak
 Reference_Score = Reference_ + 'Score'                    # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
 Reference_MatchScore = Reference_+'MatchScore'            # -> Float | single peak matching score between the reference peak and the control/target peak
@@ -98,7 +98,7 @@ Control_PeakListPid = Control_+PeakList+Pid
 SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit
 SpectrumHit_PeakScore = SpectrumHit_+Peak+Score     # -> Float | control/target peak delta change
 SpectrumHit_PeakDeltaShift = SpectrumHit_+Peak+'DeltaShift'     # -> Float | deltas in positions between the reference peak and the control/target peak
-SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'|DeltaShift|'# -> Float | abs deltas in positions
+SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'Abs_DeltaShift'# -> Float | abs deltas in positions
 SpectrumHit_Score = SpectrumHit_ +Score           # -> Float | total control/target  delta change
 
 ## others

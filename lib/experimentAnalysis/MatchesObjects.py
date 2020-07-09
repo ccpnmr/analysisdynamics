@@ -390,10 +390,10 @@ def recalculateDeltaShiftScores(df):
     :return: amended df
     '''
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    df[mv.Reference_PeakDeltaShift] = (df[mv.Reference_PeakPosition] - df[mv.Target_PeakPosition]).round(3)
-    df[mv.Reference_PeakAbsDeltaShift] = ((df[mv.Reference_PeakPosition] - df[mv.Target_PeakPosition]).round(3)).abs()
-    df[mv.SpectrumHit_PeakDeltaShift] = (df[mv.Control_PeakPosition] - df[mv.Target_PeakPosition]).round(3)
-    df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition] - df[mv.Target_PeakPosition]).round(3)).abs()
+    df[mv.Reference_PeakDeltaShift] = (df[mv.Reference_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)
+    df[mv.Reference_PeakAbsDeltaShift] = ((df[mv.Reference_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
+    df[mv.SpectrumHit_PeakDeltaShift] = (df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)
+    df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
 def _getColumnPrefixesByPeakPid(df, peakPid):
@@ -411,14 +411,12 @@ def _getColumnPrefixesByPeakPid(df, peakPid):
     prefixes = []
     for prefix, columnName in columns.items():
         if peakPid in df[columnName].values:
-            print('rere',prefix)
             prefixes.append(prefix)
     return list(set(prefixes))
 
 
 def _updatePeakOnDF(df, peakPid, project, recalculateDeltaShifts=True):
     indexes = getIndexesFromPid(df, peakPid)
-    print(indexes)
     columnPrefixes = _getColumnPrefixesByPeakPid(df, peakPid)
     for columnPrefix in columnPrefixes:
         for index in indexes:

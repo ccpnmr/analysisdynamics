@@ -330,6 +330,7 @@ def matchReferenceToTarget(reference, target,
                             peakRow[mv.Reference_PeakDeltaShift] = round(deltaShifts[idx],3)
                             peakRow[mv.Reference_PeakAbsDeltaShift] = round(abs(deltaShifts[idx]), 3)
                             peakRow[mv.Reference_MatchScore] = None # check score for assignment
+                            peakRow[mv.Reference_PeakIsConfirmed] = False
                             peakRow[mv.Reference_Similarity] = round(similarities[idx],3)
                             peakRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange
                             if len(peakCount)>0: # peaks are being matched so step down looping through the reference peaks. Only loop the non matched ones.

@@ -51,7 +51,7 @@ from ccpn.core.Peak import Peak
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_pidIsInDf, _updatePeakOnDF, setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF, setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
 from collections import OrderedDict as od
 
@@ -663,6 +663,7 @@ class HitsAnalysis(CcpnModule):
         else:
             func = CalculationEngines.get(engine)
         newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
+        newData = recalculateDeltaShiftScores(newData)
 
         self.data = newData
 
@@ -818,6 +819,7 @@ class HitsAnalysis(CcpnModule):
         self.listWidgetPair._addCurrentPeaksToRight()
 
     def _peakChanged(self, data):
+
         if self.updateOnPeakChangeCheckBox.get():
             peak = data[Notifier.OBJECT]
             if peak and not peak.isDeleted and _pidIsInDf(self.data, peak.pid):

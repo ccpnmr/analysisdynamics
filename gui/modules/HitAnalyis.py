@@ -878,6 +878,7 @@ class HitsAnalysis(CcpnModule):
 
     def _closeModule(self):
         self._currentPeaksNotifier.unRegister()
+        self._peakChangeNotifier.unRegister()
         super()._closeModule()
 
 

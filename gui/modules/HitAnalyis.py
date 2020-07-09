@@ -64,6 +64,7 @@ hitsModule = mainWindow.moduleArea.modules[moduleName]
 
 LASTDISPLAY = 'Last Opened'
 NEW = 'New'
+DefaultMarkColour = '#EE82EE'
 
 
 class ReferenceTable(GuiTable):
@@ -218,6 +219,7 @@ class SingleMatchPeakTable(GuiTable):
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
         self._selectOverride = True
+        self._lastMark = None
 
     def selection(self, *args):
         selectedSeries = self.getSelectedObjects()
@@ -233,9 +235,29 @@ class SingleMatchPeakTable(GuiTable):
             peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
             self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
             self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
-            # self.moduleParent.current.peaks = peaks
+            referencePeak = self.moduleParent.project.getByPid(referencePeakPid)
+            self._navigateToPeakPositionInStrips(referencePeak)
+            if self.moduleParent.addMarOnSelectionCheckBox.get():
+                self._addMarkAtPeakPosition(referencePeak)
+
             break # allow only one selection for the moment
 
+    def _addMarkAtPeakPosition(self, peak):
+        if self._lastMark and not self._lastMark.isDeleted:
+            self._lastMark.delete()
+        with notificationEchoBlocking():
+            self._lastMark = self.moduleParent.project.newMark(colour=DefaultMarkColour,
+                                                           positions=peak.position,
+                                                           axisCodes=peak.axisCodes,
+                                                           style='simple',
+                                                           units=(),
+                                                           labels=(peak.peakList.spectrum.name,))
+
+    def _navigateToPeakPositionInStrips(self, peak):
+        strips = self.moduleParent._getStrips()
+        for strip in strips:
+            if strip:
+                self.moduleParent._navigateToPeakPosition(strip, peak)
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
@@ -571,40 +593,6 @@ class HitsAnalysis(CcpnModule):
         # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
 
 
-
-
-    def _createMarksOnPeakHits(self):
-        if self._markHitPositions:
-            self.project.deleteObjects(*self.project.marks)
-            for p in self.current.spectrumHit._getPeakHits():
-                self.project.newMark(colour=p.peakList.spectrum.sliceColour, positions=p.position,
-                                     axisCodes=p.peakList.spectrum.axisCodes)
-
-    @staticmethod
-    def _getSelectedObject(table, row, headerName):
-        '''
-        :param headerName: PID Str header name as in dataFrame
-        :return: object
-        '''
-        obj = None
-        for i in range(table.horizontalHeader().count()):
-            if table.horizontalHeaderItem(i).text() == headerName:
-                pid = table.item(row, i).text()
-                obj = table.project.getByPid(pid)
-        return obj
-
-    @staticmethod
-    def _getSelectedValueForHeader(table, row, headerName):
-        '''
-        :param headerName: PID Str header name as in dataFrame
-        :return: value
-        '''
-        text = None
-        for i in range(table.horizontalHeader().count()):
-            if table.horizontalHeaderItem(i).text() == headerName:
-                text = table.item(row, i).text()
-        return text
-
     def _openSpectrumHitOnNewDiplay(self, data):
         from ccpn.ui.gui.lib.MenuActions import _openItemObject
         row = data.get('row')
@@ -622,11 +610,7 @@ class HitsAnalysis(CcpnModule):
         '''
         return
         # TODO
-        strips = self._getStrips()
-        for strip in strips:
-            if strip:
-                if len(referencePeaks)>0:
-                    self._navigateToPeakPosition(strip, referencePeaks[-1])
+
 
 
     def _navigateToPeakPosition(self, strip, peak):
@@ -662,6 +646,10 @@ class HitsAnalysis(CcpnModule):
         self.updateLabel = Label(pw, 'Auto-Update on Peak change', grid=(row, 0))
         self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
         row += 1
+        self.addMarkLabel = Label(pw, 'Add mark on table selection', tipText='Add mark at the reference peak position',
+                                  grid=(row, 0))
+        self.addMarOnSelectionCheckBox = CheckBox(pw, checked=True, callback=self._addMarkSelectionCallback, grid=(row, 1))
+        row += 1
 
     def _update(self):
         self.listWidgetPair.clear()
@@ -680,6 +668,11 @@ class HitsAnalysis(CcpnModule):
     def _cleanData(self):
         self.data = PeakMatches1D()
 
+    def _addMarkSelectionCallback(self):
+        isChecked = self.addMarOnSelectionCheckBox.get()
+        if not isChecked:
+            if self.matchingTable._lastMark:
+                self.matchingTable._lastMark.delete()
 
 
     def _setCalculationWidgets(self, pw):

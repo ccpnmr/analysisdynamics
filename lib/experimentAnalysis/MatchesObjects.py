@@ -140,6 +140,7 @@ class MatchesDataFrame(pd.DataFrame):
         pass
 
     def removeRow(self, *args):
+        # use df.drop
         pass
 
     def deleteRowByValue(self, queryHeader:str, value):
@@ -316,13 +317,13 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
     '''
     columns = df._getColumnsByPrefix(columnPrefix)
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    df.loc[index, columns] = ['']*len(columns) # clean all info for columns containing the prefix
+    df.loc[index, columns] = [None]*len(columns) # clean all info for columns containing the prefix
     if project: # update properties
         newPeak = project.getByPid(newPeakPid)
         if newPeak:
             df.loc[index, columnPrefix+mv.Pid] = newPeak.peakList.spectrum.pid
             df.loc[index, columnPrefix+mv.PeakList+mv.Pid] = newPeak.peakList.pid
-            df.loc[index, columnPrefix+mv.Peak + mv.Pid] = newPeak.pid
+            df.loc[index, columnPrefix+mv.Peak+mv.Pid] = newPeak.pid
             df.loc[index, columnPrefix+mv.Peak+mv.Position] = newPeak.position[0]
             df.loc[index, columnPrefix+mv.Peak+mv.Height] = newPeak.height
             df.loc[index, columnPrefix+mv.Peak+mv.Volume] = newPeak.volume
@@ -340,7 +341,7 @@ def setReferenceConfirmed(df, referencePid, state):
     df.set_index(df[mv._ID], inplace=True, drop=False)
     dfRef = _getDFforReference(df, referencePid)
     indexes = dfRef[mv._ID]
-    df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state] * len(indexes)
+    df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state]*len(indexes)
     return df
 
 

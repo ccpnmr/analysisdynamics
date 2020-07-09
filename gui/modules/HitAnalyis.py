@@ -52,7 +52,7 @@ from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
-
+from collections import OrderedDict as od
 
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
@@ -254,6 +254,25 @@ class SingleMatchPeakTable(GuiTable):
         self.moduleParent.listWidgetPair.clear()
         self.selectionModel().clearSelection()
 
+    def getSelectedIDs(self):
+        selectedSeries = self.getSelectedObjects()
+        _mainData = self.moduleParent.data
+        _ids = [sel[mv._ID] for sel in selectedSeries]
+        _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
+        return _ids
+
+
+    def removeSelectedRows(self):
+        '''
+        remove all matches from the row(s)
+        '''
+        _ids = self.getSelectedIDs()
+        _mainData = self.moduleParent.data
+        _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
+        _mainData = _mainData.drop(index = _ids)
+        self.moduleParent.data = _mainData
+        self.moduleParent._update()
+
     @property
     def dataFrame(self):
         return self._dataFrame
@@ -276,25 +295,26 @@ class ListWidgetPair(Widget):
     to the other and vise-versa
     """
 
-    def __init__(self, parent, parentModule, **kwds):
+    def __init__(self, parent, moduleParent, **kwds):
         """
         """
         Widget.__init__(self, parent, setLayout = True, **kwds)
-        self.parentModule = parentModule
+        self.moduleParent = moduleParent
         self.leftLabel = Label(self, 'Matches', grid= (0, 0))
         self.rightLabel = Label(self, 'Current peaks', grid=(0, 1))
         self.leftList = ListWidget(self, multiSelect=False, acceptDrops=True, sortOnDrop=False,
                                    allowDuplicates=False, grid=(1, 0),)
-        self.rightList = ListWidget(self, multiSelect=False, contextMenu=False, acceptDrops=True, sortOnDrop=False,
+        self.rightList = ListWidget(self, multiSelect=False, contextMenu=True, acceptDrops=False, sortOnDrop=False,
                                     grid=(1, 1),)
 
         # set the drop source
         self.leftList.dropSource = self.rightList
         self.leftList.dropped.connect(self._itemDroppedOnLeft)
-        # self.rightList.dropSource = self.leftList
         self.leftList.setSelectContextMenu()
         self.rightList.setSelectContextMenu()
         self.leftList.setContextMenu(self._leftContextMenu)
+        self.rightList.setContextMenu(self._rightContextMenu)
+
 
         # self.leftList.itemDoubleClicked.connect(self._moveRight)
         # self.rightList.itemDoubleClicked.connect(self._moveLeft)
@@ -328,7 +348,7 @@ class ListWidgetPair(Widget):
                 rls = self.rightList.getSelectedTexts()
                 if len(rls)>0:
                     droppedPeakPid = rls[-1]
-                    # droppedPeak = self.parentModule.project.getByPid(rtext)
+                    # droppedPeak = self.moduleParent.project.getByPid(rtext)
         self.leftList._removeDuplicate()
         prefix_ = MessageDialog.showMulti(title='Dropping %s'%droppedPeakPid,
                                           message='Drop in the category: '
@@ -336,47 +356,67 @@ class ListWidgetPair(Widget):
         if prefix_ == cancel :
             return
 
-        selectedMatchingSeries = self.parentModule.matchingTable.getSelectedObjects()
+        selectedMatchingSeries = self.moduleParent.matchingTable.getSelectedObjects()
         if selectedMatchingSeries:
             if len(selectedMatchingSeries)>0:
                 selectedRow = selectedMatchingSeries[0]
                 _ID = selectedRow[mv._ID]
 
-                newData = replacePeak(df=self.parentModule.data, index=_ID, newPeakPid=droppedPeakPid,
-                                    project=self.parentModule.project, columnPrefix=prefix_)
+                newData = replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
+                                    project=self.moduleParent.project, columnPrefix=prefix_)
 
-                self.parentModule.data = newData
-                self.parentModule._update()
-
+                self.moduleParent.data = newData
+                self.moduleParent._update()
 
     def _addCurrentPeaksToRight(self):
         self.rightList.clear()
-        peaks = self.parentModule.current.peaks
+        peaks = self.moduleParent.current.peaks
         self._addPeaksToList(self.rightList, peaks)
-        
 
     def _leftContextMenu(self):
         contextMenu = Menu('', self, isFloatWidget=True)
-        contextMenu.addItem("Replace", callback=None)
-        contextMenu.addSeparator()
-        contextMenu.addItem("Remove selected", callback=None)
-        contextMenu.addItem("Remove all", callback=self._clearLeft)
+        contextMenu.addItem("Remove selected", callback=self._removeSelected)
+        contextMenu.addItem("Remove all", callback=self._removeAll)
         return contextMenu
 
-    def _removeFromLeft(self):
-        self.leftList.removeItem()
-        #todo do action
+    def _rightContextMenu(self):
+        contextMenu = Menu('', self, isFloatWidget=True)
+        contextMenu.addItem("Find Matches in tables", callback=self._selectMatching)
+        return contextMenu
 
-    def _clearLeft(self):
+    def _selectMatching(self):
+        MessageDialog.showNotImplementedMessage()
+
+
+    def _removeSelected(self):
+        '''
+        remove selected item from matches
+        '''
+        selected = self.leftList.getSelectedTexts()
+        if len(selected)>0:
+            pid = selected[-1] #should be  single selection only
+            selectedSeries = self.moduleParent.matchingTable.getSelectedObjects()
+            _mainData = self.moduleParent.data
+            _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
+            _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
+            for index in _ids:
+                row = _mainData.getRowByIndex(index)
+                columns = od([(mv.Reference_, mv.Reference_PeakPid),
+                           (mv.Target_, mv.Target_PeakPid),
+                           (mv.Control_, mv.Control_PeakPid)])
+                for prefix, columnName in columns.items():
+                    if row[columnName] == pid:
+                        newData = replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
+                                              project=self.moduleParent.project, columnPrefix=prefix)
+                        self.moduleParent.data = newData
+                        break
+                break
+            self.moduleParent._update()
+
+
+    def _removeAll(self):
         self.leftList.clear()
-        #todo do action
-
-    def _leftInputDataHeaderLabel(self):
-        # color = QtGui.QColor('green')
-        header = QtWidgets.QListWidgetItem('Pids')
-        header.setFlags(QtCore.Qt.NoItemFlags)
-        # header.setBackground(color)
-        return header
+        self.moduleParent.matchingTable.removeSelectedRows()
 
     def clear(self):
         self.leftList.clear()
@@ -484,9 +524,6 @@ class HitsAnalysis(CcpnModule):
         self.bottomRightFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
 
 
-
-
-
     def _addWorkingWidgets(self):
 
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
@@ -510,13 +547,11 @@ class HitsAnalysis(CcpnModule):
                                                   dataFrame=pd.DataFrame(), moduleParent=self,grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
 
-        #editing widgets
-
-        self.listWidgetPair = ListWidgetPair(self.bottomRightFrame, parentModule=self, grid=(0,0))
-        # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
-        self.linkingButtons = ButtonList(self.bottomRightFrame, texts=['Add row','Remove row'],
-                                         callbacks=[None, None],
+        self.matchingTableButtons = ButtonList(self.bottomLeftSubFrameTable, texts=['Add row','Remove row'],
+                                         callbacks=[None, self.matchingTable.removeSelectedRows],
                                          grid=(1,0))
+        self.listWidgetPair = ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0,0))
+        # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
 
 
 

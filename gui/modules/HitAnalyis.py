@@ -51,9 +51,10 @@ from ccpn.core.Peak import Peak
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF, setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_getColumnPrefixesByPeakPid, recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF, setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
 from collections import OrderedDict as od
+from collections import defaultdict
 
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
@@ -230,9 +231,11 @@ class SingleMatchPeakTable(GuiTable):
             controlPeakPid = row[mv.Control_PeakPid]
             targetPeakPid = row[mv.Target_PeakPid]
             peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
-            self.moduleParent.current.peaks = peaks
             self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
+            self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
+            # self.moduleParent.current.peaks = peaks
             break # allow only one selection for the moment
+
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
@@ -303,25 +306,22 @@ class ListWidgetPair(Widget):
         self.moduleParent = moduleParent
         self.leftLabel = Label(self, 'Matches', grid= (0, 0))
         self.rightLabel = Label(self, 'Current peaks', grid=(0, 1))
-        self.leftList = ListWidget(self, multiSelect=False, acceptDrops=True, sortOnDrop=False,
-                                   allowDuplicates=False, grid=(1, 0),)
+        self.leftList = ListWidget(self, multiSelect=True, acceptDrops=True, sortOnDrop=False,
+                                   allowDuplicates=False, callback=self._leftSelection, grid=(1, 0),)
         self.rightList = ListWidget(self, multiSelect=False, contextMenu=True, acceptDrops=False, sortOnDrop=False,
                                     grid=(1, 1),)
 
         # set the drop source
         self.leftList.dropSource = self.rightList
         self.leftList.dropped.connect(self._itemDroppedOnLeft)
+        self.leftList.itemSelectionChanged.connect(self._leftSelection)
         self.leftList.setSelectContextMenu()
         self.rightList.setSelectContextMenu()
         self.leftList.setContextMenu(self._leftContextMenu)
         self.rightList.setContextMenu(self._rightContextMenu)
-
-
-        # self.leftList.itemDoubleClicked.connect(self._moveRight)
-        # self.rightList.itemDoubleClicked.connect(self._moveLeft)
     
     def _addPeaksToList(self, listWidget, peaks):
-        from collections import defaultdict
+        listWidget.clear()
         d = defaultdict(list)
         groups = []
         for peak in peaks:
@@ -393,26 +393,33 @@ class ListWidgetPair(Widget):
         '''
         remove selected item from matches
         '''
-        selected = self.leftList.getSelectedTexts()
-        if len(selected)>0:
-            pid = selected[-1] #should be  single selection only
+        pids = self.leftList.getSelectedTexts()
+
+        for pid in pids:
             selectedSeries = self.moduleParent.matchingTable.getSelectedObjects()
-            _mainData = self.moduleParent.data
-            _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
-            _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
-            for index in _ids:
-                row = _mainData.getRowByIndex(index)
-                columns = od([(mv.Reference_, mv.Reference_PeakPid),
-                           (mv.Target_, mv.Target_PeakPid),
-                           (mv.Control_, mv.Control_PeakPid)])
-                for prefix, columnName in columns.items():
-                    if row[columnName] == pid:
-                        newData = replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
-                                              project=self.moduleParent.project, columnPrefix=prefix)
-                        self.moduleParent.data = newData
-                        break
-                break
-            self.moduleParent._update()
+            if selectedSeries is not None:
+                _mainData = self.moduleParent.data
+                _ids = [sel[mv._ID] for sel in selectedSeries]
+                _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
+                for index in _ids:
+                    row = _mainData.getRowByIndex(index)
+                    columns = od([(mv.Reference_, mv.Reference_PeakPid),
+                               (mv.Target_, mv.Target_PeakPid),
+                               (mv.Control_, mv.Control_PeakPid)])
+                    for prefix, columnName in columns.items():
+                        if row[columnName] == pid:
+                            newData = replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
+                                                  project=self.moduleParent.project, columnPrefix=prefix)
+                            self.moduleParent.data = newData
+                            break
+                    break
+        self.moduleParent._update()
+
+    def _leftSelection(self):
+        pids =  self.leftList.getSelectedTexts()
+        peaks = [self.moduleParent.project.getByPid(x) for x in pids]
+        print(peaks, 'LEFT')
+        self.moduleParent.current.peaks = peaks
 
 
     def _removeAll(self):
@@ -443,8 +450,11 @@ class HitsAnalysis(CcpnModule):
             self.moduleArea = self.mainWindow.moduleArea
             self.preferences = self.application.preferences
             self.current = self.application.current
-            self._currentPeaksNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
-                                                  callback=self._currentPeaksNotifierCallback, onceOnly=True)
+            self._currentPeaksNotifier = Notifier(self.current,
+                                                  [Notifier.CURRENT],
+                                                  targetName='peaks',
+                                                  callback=self._currentPeaksNotifierCallback,
+                                                  onceOnly=True)
             self._peakChangeNotifier = Notifier(self.project,
                                                 [Notifier.CHANGE],
                                                 targetName=Peak.__name__,
@@ -815,8 +825,15 @@ class HitsAnalysis(CcpnModule):
 
 
     def _currentPeaksNotifierCallback(self, *args):
-        # TODO
-        self.listWidgetPair._addCurrentPeaksToRight()
+        peaks = self.current.peaks
+        peaks = [x for x in peaks if x is not None]
+        # self.listWidgetPair._addPeaksToList(self.listWidgetPair.leftList, peaks)
+        if len(peaks)>0:
+            self.listWidgetPair._addPeaksToList(self.listWidgetPair.rightList, peaks)
+            self.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
+        else:
+            self.listWidgetPair.leftList.clearSelection()
+            self.listWidgetPair.rightList.clear()
 
     def _peakChanged(self, data):
 

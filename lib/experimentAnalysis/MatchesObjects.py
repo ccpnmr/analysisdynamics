@@ -348,7 +348,7 @@ def setReferenceConfirmed(df, referencePid, state):
 
 def getIndexesFromPid(df, pid):
     '''
-    get indeces just the selected pid is present
+    get indeces the selected pid is present
     :return: masked df
     '''
     indeces = df[df.isin([pid])].stack(0).reset_index()[mv._ID].values

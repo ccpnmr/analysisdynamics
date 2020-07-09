@@ -196,6 +196,8 @@ class ReferenceMatches1D(MatchesDataFrame):
         # pids
         (mv.Reference_Pid, None),
         (mv.Reference_PeakListPid, None),
+        (mv.Control_Pid, None),
+        (mv.Target_Pid, None)
 
     ))
 
@@ -457,6 +459,10 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
+    if len(referenceDf[mv.Control_Pid].values) > 0:
+        referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]
+    if len(referenceDf[mv.Target_Pid].values) > 0:
+        referenceMatches1DRow[mv.Target_Pid] = referenceDf[mv.Target_Pid].values[0]
     if len(referenceDf[mv.SpectrumHit_Name].values) > 0:
         referenceMatches1DRow[mv.SpectrumHit_Name] = referenceDf[mv.SpectrumHit_Name].values[0]
     if len(referenceDf[mv.Sample_Name].values) > 0:

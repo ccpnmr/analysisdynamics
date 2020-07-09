@@ -98,8 +98,11 @@ class ReferenceTable(GuiTable):
             ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
                         lambda row, value: _setValueByHeader(row, mv.Reference_isConfirmed, value), None),
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
+            (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
+            (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             ])
-        self._hiddenColumns = [mv.Reference_Pid]
+
+        self._hiddenColumns = [mv.Reference_Pid, mv.Control_Pid, mv.Target_Pid]
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -131,6 +134,23 @@ class ReferenceTable(GuiTable):
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         matchingTable.selectIndex(0, doCallback=True)
+        self._displaySpectraOnSelection()
+
+    def _displaySpectraOnSelection(self):
+        selectedSeries = self.getSelectedObjects()
+
+        referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
+        controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
+        targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
+        references = [self.moduleParent.project.getByPid(x) for x in referencePids]
+        controls = [self.moduleParent.project.getByPid(x) for x in controlPids]
+        targets =  [self.moduleParent.project.getByPid(x) for x in targetPids]
+        spectra = references+targets
+        if self.moduleParent._displayControlSpectraCheckBox.get():
+            spectra.extend(controls)
+        self.moduleParent._displaySpectra(spectra)
+
+
 
     def action(self, *args):
         print('action')
@@ -440,7 +460,6 @@ class ListWidgetPair(Widget):
     def _leftSelection(self):
         pids =  self.leftList.getSelectedTexts()
         peaks = [self.moduleParent.project.getByPid(x) for x in pids]
-        print(peaks, 'LEFT')
         self.moduleParent.current.peaks = peaks
 
 
@@ -638,8 +657,11 @@ class HitsAnalysis(CcpnModule):
         self.displaysWidget.setMaximumHeight(100)
         self.displaysWidget.setPreSelect(self._fillDisplayWidget)
         row +=1
-        self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra', grid=(row, 0))
+        self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra on selection', grid=(row, 0))
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
+        row += 1
+        self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
+        self.stackSpectraCheckBox = CheckBox(pw, checked=True, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
         row += 1
@@ -770,51 +792,9 @@ class HitsAnalysis(CcpnModule):
 
         return strips
 
-
     def _fillDisplayWidget(self):
         ll = ['> select-to-add <'] + [LASTDISPLAY] + [display.pid for display in self.mainWindow.spectrumDisplays]
         self.displaysWidget.pulldownList.setData(texts=ll)
-
-    def _hitSelectionTableCallback(self, data):
-        """
-        selection callback
-        """
-        # self.project.blankNotification()
-        # self.current.peaks = []
-        # self.project.unblankNotification()
-        # TODO
-        return
-
-        self.hitTable._selectOverride = True
-        selectedRows = self.hitTable.getSelectedRows()
-
-        references = []
-        referencePids = []
-        matchedSpectra= []
-        for row in selectedRows:
-            spectrumHit = self._getSelectedObject(self.hitTable, row, SpectrumHitPid)
-            reference = self._getSelectedObject(self.hitTable, row, ReferencePid)
-            referencePid = self._getSelectedValueForHeader(self.hitTable, row, ReferencePid)
-            matchedSpectra.append(spectrumHit)
-            references.append(reference)
-            referencePids.append(referencePid)
-
-        self._populateSingleMatchesTable(referencePids)
-        # quick hack to get control spectra as well as target spectra
-        controlSpectra = []
-        if self._displayControlSpectraCheckBox.get():
-            for reference in references:
-                if len(reference.referenceSubstance.sampleComponents)>0:
-                    controlSpectra.extend(reference.referenceSubstance.sampleComponents[0].sample.spectra)
-        samplesSpectra = list(set(controlSpectra+matchedSpectra))
-        self._displaySpectra(references+samplesSpectra)
-        if all(references): #todo change and store the colour codes
-            peakLists = [pl for sp in references for pl in sp.peakLists]
-            self._colourTableFromPeaks(self.matchingTable, peakLists)
-
-
-        if self._selectDefaultFirstRow:
-            self._selectRowsOnTable(self.matchingTable, rows=[0], doCallback=True, scrollToSelection=True)
 
 
     def _currentPeaksNotifierCallback(self, *args):
@@ -886,6 +866,15 @@ class HitsAnalysis(CcpnModule):
                     for sp in spectra:
                         if sp is not None:
                             strip.spectrumDisplay.displaySpectrum(sp)
+                    self._setStackModeCallback()
+
+    def _setStackModeCallback(self):
+        '''
+        '''
+        strips = self._getStrips()
+        for strip in strips:
+            state = self.stackSpectraCheckBox.get()
+            strip.setStackingMode(state)
 
     def _closeModule(self):
         self._currentPeaksNotifier.unRegister()

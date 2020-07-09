@@ -43,6 +43,7 @@ from ccpn.ui.gui.widgets.Tabs import Tabs
 from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets import MessageDialog
+from ccpn.ui.gui.lib.MenuActions import _openItemObject
 
 ######## core imports
 import pandas as pd
@@ -66,6 +67,33 @@ LASTDISPLAY = 'Last Opened'
 NEW = 'New'
 DefaultMarkColour = '#EE82EE'
 
+
+
+def _selectRowsOnTable(table, values=[], rows=None, doCallback=False, scrollToSelection=True):
+    model = table.model()
+    selectionModel = table.selectionModel()
+    selectionModel.clearSelection()
+    rows =  rows or []
+    for value in values:
+        for i in table.items:
+            if i.text() == value:
+                row = i.row()
+                rows.append(row)
+    rows = list(set(rows))
+    if len(rows) > 0:
+        rows.sort(key=lambda c: int(c))
+        rowIndex = model.index(rows[0], 0)
+        table.setCurrentIndex(rowIndex)
+
+        for row in rows[1:]:
+            rowIndex = model.index(row, 0)
+            selectionModel.select(rowIndex, selectionModel.Select | selectionModel.Rows)
+
+        if scrollToSelection and not table._scrollOverride:
+            table.scrollToSelectedIndex()
+
+        if doCallback:
+            table._selectionTableCallback(None)
 
 class ReferenceTable(GuiTable):
     """
@@ -137,23 +165,33 @@ class ReferenceTable(GuiTable):
         self._displaySpectraOnSelection()
 
     def _displaySpectraOnSelection(self):
-        selectedSeries = self.getSelectedObjects()
+        references, controls, targets = self._getSpectraFromSelection()
+        spectra = references + targets
+        if self.moduleParent._displayControlSpectraCheckBox.get():
+            spectra.extend(controls)
+        self.moduleParent._displaySpectra(spectra)
 
+    def _getSpectraFromSelection(self):
+
+        selectedSeries = self.getSelectedObjects()
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         references = [self.moduleParent.project.getByPid(x) for x in referencePids]
         controls = [self.moduleParent.project.getByPid(x) for x in controlPids]
-        targets =  [self.moduleParent.project.getByPid(x) for x in targetPids]
-        spectra = references+targets
-        if self.moduleParent._displayControlSpectraCheckBox.get():
-            spectra.extend(controls)
-        self.moduleParent._displaySpectra(spectra)
+        targets = [self.moduleParent.project.getByPid(x) for x in targetPids]
+        return references, controls, targets
+
+    def _getSelectedReferencePids(self):
+        selectedSeries = self.getSelectedObjects()
+        if selectedSeries is not None:
+            return [sel[mv.Reference_Pid] for sel in selectedSeries]
+        return []
 
 
 
     def action(self, *args):
-        print('action')
+        MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
        state = data.get('checked')
@@ -262,6 +300,13 @@ class SingleMatchPeakTable(GuiTable):
 
             break # allow only one selection for the moment
 
+    def _getSelectedIDs(self):
+        selectedSeries = self.getSelectedObjects()
+        if selectedSeries is not None:
+            return [sel[mv._ID] for sel in selectedSeries]
+        return []
+
+
     def _addMarkAtPeakPosition(self, peak):
         if self._lastMark and not self._lastMark.isDeleted:
             self._lastMark.delete()
@@ -284,10 +329,10 @@ class SingleMatchPeakTable(GuiTable):
         self.moduleParent.listWidgetPair.clear()
 
     def action(self, *args):
-        print('action')
+        MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, *args):
-        print('checkBox changed', args)
+        MessageDialog.showNotImplementedMessage()
 
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
@@ -531,7 +576,12 @@ class HitsAnalysis(CcpnModule):
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
                                                    scaleDeltaScores=self.scaleTotScore.get())
-            self.hitTable.dataFrame = referenceDF
+            _lastSelectedPids = self.hitTable._getSelectedReferencePids()
+            _lastSelectedIDs = self.matchingTable._getSelectedIDs()
+            self.hitTable.dataFrame = referenceDF #the actual rebuild
+            _selectRowsOnTable(self.hitTable, values=_lastSelectedPids, doCallback=True)
+            if len(_lastSelectedIDs)>0:
+                _selectRowsOnTable(self.matchingTable, values=_lastSelectedIDs[-1:], doCallback=True)
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
@@ -612,35 +662,12 @@ class HitsAnalysis(CcpnModule):
         # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
 
 
-    def _openSpectrumHitOnNewDiplay(self, data):
-        from ccpn.ui.gui.lib.MenuActions import _openItemObject
-        row = data.get('row')
-
-        return
-        # TODO
-        # spectrumHit = self._getSelectedObject(self.hitTable, row, mv.SpectrumHit_Pid)
-        # spectrum = self._getSelectedObject(self.hitTable, row, mv.Reference_Pid)
-        # if spectrum and spectrumHit:
-        #     _openItemObject(self.mainWindow, [spectrumHit, spectrum])
-
-    def singleMatchTableSelectionCallback(self, data):
-        '''
-        set current peaks
-        '''
-        return
-        # TODO
-
-
-
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
-
         if strip is not None:
             if peak is not None:
                 widths = _getCurrentZoomRatio(strip.viewRange())
                 navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
-
-
 
     def _setSettingsGuiWidgets(self, pw):
         row = 0
@@ -661,7 +688,7 @@ class HitsAnalysis(CcpnModule):
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
         row += 1
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
-        self.stackSpectraCheckBox = CheckBox(pw, checked=True, callback=self._setStackModeCallback, grid=(row, 1))
+        self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
         row += 1
@@ -753,8 +780,6 @@ class HitsAnalysis(CcpnModule):
         self.settingsTabWidget.addTab(self.settingsGuiFrame, 'Interface')
         self.settingsGuiFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self._setSettingsGuiWidgets(self.settingsGuiFrame)
-        
-
 
     def _getDisplays(self):
         """
@@ -817,32 +842,7 @@ class HitsAnalysis(CcpnModule):
                 self.data = df
                 self._update()
 
-    @staticmethod
-    def _selectRowsOnTable(table, values=[], rows=[], doCallback=False, scrollToSelection=True):
-        model = table.model()
-        selectionModel = table.selectionModel()
-        selectionModel.clearSelection()
-        rows = rows
-        for value in values:
-            for i in table.items:
-                if i.text() == value:
-                    row = i.row()
-                    rows.append(row)
-        rows = list(set(rows))
-        if len(rows)>0:
-            rows.sort(key=lambda c: int(c))
-            rowIndex = model.index(rows[0], 0)
-            table.setCurrentIndex(rowIndex)
 
-            for row in rows[1:]:
-                rowIndex = model.index(row, 0)
-                selectionModel.select(rowIndex, selectionModel.Select | selectionModel.Rows)
-
-            if scrollToSelection and not table._scrollOverride:
-                table.scrollToSelectedIndex()
-
-            if doCallback:
-                table._selectionTableCallback(None)
 
     def _colourTableFromPeaks(self, table, peakLists):
 

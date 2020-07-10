@@ -437,7 +437,6 @@ class SingleMatchPeakTable(GuiTable):
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns, hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
         if not dataFrame.empty:
-            print('dfsfdd')
             _colourTableByValue(self, dataFrame[mv.Reference_Colour], removeValueFromTable=True)
 
 

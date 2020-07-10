@@ -43,16 +43,33 @@ from ccpn.ui.gui.widgets.Tabs import Tabs
 from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.ui.gui.lib.MenuActions import _openItemObject
+from ccpn.ui.gui.widgets.BarGraphWidget import BarGraphWidget
+from ccpn.ui.gui.widgets.CustomExportDialog import CustomExportDialog
+from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
+from ccpn.ui.gui.widgets.BarGraph import CustomViewBox
+from ccpn.ui.gui.widgets.Font import Font
+from ccpn.ui.gui.lib.mouseEvents import (leftMouse, shiftLeftMouse, controlLeftMouse, controlShiftLeftMouse, \
+                                        middleMouse, shiftMiddleMouse, controlMiddleMouse, controlShiftMiddleMouse, \
+                                        rightMouse, shiftRightMouse, controlRightMouse, controlShiftRightMouse)
+from ccpn.ui.gui.guiSettings import (autoCorrectHexColour, getColours, CCPNGLWIDGET_HEXBACKGROUND, \
+                                    GUISTRIP_PIVOT, DIVIDER, CCPNGLWIDGET_SELECTAREA, CCPNGLWIDGET_HIGHLIGHT,
+                                    MEDIUM_BLUE, CCPNGLWIDGET_GRID, CCPNGLWIDGET_LABELLING)
+from ccpn.util.Colour import hexToRgb, rgbaRatioToHex
+import pyqtgraph as pg
 
 ######## core imports
+import numpy as np
 import pandas as pd
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_getColumnPrefixesByPeakPid, recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF, setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode, _getScreeningDataSets, getDataFrameFromMatchingDataset, buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_getColumnPrefixesByPeakPid,
+                                            recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
+                                            setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
+                                            _getScreeningDataSets, getDataFrameFromMatchingDataset,
+                                            buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
 from collections import OrderedDict as od
 from collections import defaultdict
@@ -66,6 +83,24 @@ hitsModule = mainWindow.moduleArea.modules[moduleName]
 LASTDISPLAY = 'Last Opened'
 NEW = 'New'
 DefaultMarkColour = '#EE82EE'
+DefaultThreshould = 0.0
+_SelectPeaksToAdd = 'Select any peaks to add to list.'
+_SelectMatchesToAdd = 'Select any matching row to add to list.'
+_DragAndDropOnto = 'Drag&Drop onto left to replace a peak.'
+
+# colours
+BackgroundColour = getColours()[CCPNGLWIDGET_HEXBACKGROUND]
+OriginAxes = pg.functions.mkPen(hexToRgb(getColours()[GUISTRIP_PIVOT]), width=1, style=QtCore.Qt.DashLine)
+FittingLine = pg.functions.mkPen(hexToRgb(getColours()[DIVIDER]), width=0.5, style=QtCore.Qt.DashLine)
+SelectedPoint = pg.functions.mkPen(rgbaRatioToHex(*getColours()[CCPNGLWIDGET_HIGHLIGHT]), width=4)
+SelectedLabel = pg.functions.mkBrush(rgbaRatioToHex(*getColours()[CCPNGLWIDGET_HIGHLIGHT]), width=4)
+c =rgbaRatioToHex(*getColours()[CCPNGLWIDGET_LABELLING])
+GridPen = pg.functions.mkPen(c, width=2, style=QtCore.Qt.SolidLine)
+GridFont = Font('Helvetica', 16, bold=True)
+
+DEFAULTSPACING = (5, 5)
+TABMARGINS = (1, 10, 10, 1)  # l, t, r, b
+ZEROMARGINS = (0, 0, 0, 0)  # l, t, r, b
 
 
 
@@ -76,9 +111,12 @@ def _selectRowsOnTable(table, values=[], rows=None, doCallback=False, scrollToSe
     rows =  rows or []
     for value in values:
         for i in table.items:
-            if i.text() == value:
-                row = i.row()
-                rows.append(row)
+            try:
+                if i.text() == value:
+                    row = i.row()
+                    rows.append(row)
+            except Exception as e:
+                print('Error in selecting a table row. ',e)
     rows = list(set(rows))
     if len(rows) > 0:
         rows.sort(key=lambda c: int(c))
@@ -213,6 +251,7 @@ class ReferenceTable(GuiTable):
     def dataFrame(self, dataFrame):
         self._dataFrame = dataFrame
         self.build(dataFrame)
+        self.moduleParent._updateBarGraphWidget()
 
     def build(self, dataFrame):
         self.clear()
@@ -292,7 +331,7 @@ class SingleMatchPeakTable(GuiTable):
             targetPeakPid = row[mv.Target_PeakPid]
             peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
             self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
-            self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
+            self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
             referencePeak = self.moduleParent.project.getByPid(referencePeakPid)
             self._navigateToPeakPositionInStrips(referencePeak)
             if self.moduleParent.addMarOnSelectionCheckBox.get():
@@ -391,7 +430,7 @@ class ListWidgetPair(Widget):
         """
         Widget.__init__(self, parent, setLayout = True, **kwds)
         self.moduleParent = moduleParent
-        self.leftLabel = Label(self, 'Matches', grid= (0, 0))
+        self.leftLabel = Label(self, 'Matching peaks', grid= (0, 0))
         self.rightLabel = Label(self, 'Current peaks', grid=(0, 1))
         self.leftList = ListWidget(self, multiSelect=True, acceptDrops=True, sortOnDrop=False,
                                    allowDuplicates=False, callback=self._leftSelection, grid=(1, 0),)
@@ -407,8 +446,11 @@ class ListWidgetPair(Widget):
         self.leftList.setContextMenu(self._leftContextMenu)
         self.rightList.setContextMenu(self._rightContextMenu)
     
-    def _addPeaksToList(self, listWidget, peaks):
+    def _addPeaksToList(self, listWidget, peaks, headerMsg=None):
         listWidget.clear()
+        if headerMsg:
+            self._addHeader(listWidget,_DragAndDropOnto)
+
         d = defaultdict(list)
         groups = []
         for peak in peaks:
@@ -425,6 +467,10 @@ class ListWidgetPair(Widget):
             for p in v:
                 listWidget.addItem(p)
 
+    def _addHeader(self, listWidget, msg):
+        header = QtWidgets.QListWidgetItem(msg)
+        header.setFlags(QtCore.Qt.NoItemFlags)
+        listWidget.addItem(header)
 
     def _itemDroppedOnLeft(self, data):
         cancel = 'Cancel'
@@ -455,11 +501,6 @@ class ListWidgetPair(Widget):
 
                 self.moduleParent.data = newData
                 self.moduleParent._update()
-
-    def _addCurrentPeaksToRight(self):
-        self.rightList.clear()
-        peaks = self.moduleParent.current.peaks
-        self._addPeaksToList(self.rightList, peaks)
 
     def _leftContextMenu(self):
         contextMenu = Menu('', self, isFloatWidget=True)
@@ -515,6 +556,9 @@ class ListWidgetPair(Widget):
     def clear(self):
         self.leftList.clear()
         self.rightList.clear()
+        self._addHeader(self.rightList, _SelectPeaksToAdd)
+        self._addHeader(self.leftList, _SelectMatchesToAdd)
+
 
 class HitsAnalysis(CcpnModule):
     includeSettingsWidget = True
@@ -604,7 +648,7 @@ class HitsAnalysis(CcpnModule):
         #### top right widgets
         self.topRighTabtwidget = Tabs(self.mainWidget, setLayout=True)
         self.topRightFrame = Frame(self.mainWidget, setLayout=True)
-        self.topRighTabtwidget.addTab(self.topRightFrame, 'Scores')
+        self.topRighTabtwidget.addTab(self.topRightFrame, 'References Scores')
 
         ##### bottom left widgets
         self.bottomLeftFrame = Frame(self.mainWidget, setLayout=True)
@@ -646,6 +690,7 @@ class HitsAnalysis(CcpnModule):
                                        dataFrame=pd.DataFrame(), moduleParent =self,
                                        grid=(0, 0))
 
+        self._setupPlotWidgets()
 
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
@@ -699,6 +744,43 @@ class HitsAnalysis(CcpnModule):
                                   grid=(row, 0))
         self.addMarOnSelectionCheckBox = CheckBox(pw, checked=True, callback=self._addMarkSelectionCallback, grid=(row, 1))
         row += 1
+
+    def _setupPlotWidgets(self):
+        self.barGraphWidget = BarGraphWidget(self.topRightFrame, application=self.application,
+                                             backgroundColour=BackgroundColour, grid=(0,0))
+
+    def _setBarGraphWidget(self):
+        ### barGraph Widget Plot setup
+        self.barGraphWidget.setViewBoxLimits(0, None, 0, None)
+        self.barGraphWidget.xLine.setPos(DefaultThreshould)
+        self.barGraphWidget.xLine.sigPositionChangeFinished.connect(self._threshouldLineMoved)
+        self.barGraphWidget.customViewBox.mouseClickEvent = self._viewboxMouseClickEvent
+        self.barGraphWidget.customViewBox.selectAboveThreshold = self._selectNmrResiduesAboveThreshold
+        self.barGraphWidget.plotWidget.plotItem.getAxis('bottom').setPen(GridPen)
+        self.barGraphWidget.plotWidget.plotItem.getAxis('left').setPen(GridPen)
+        self.barGraphWidget.plotWidget.plotItem.getAxis('bottom').tickFont = GridFont
+        self.barGraphWidget.plotWidget.plotItem.getAxis('left').tickFont = GridFont
+
+    def _getObjectsByPids(self, pids):
+        objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]
+        return objs
+
+    def _updateBarGraphWidget(self):
+        # test
+        # objs = self._getObjectsByPids(self.hitTable.dataFrame[mv.Reference_Pid].values)
+        self.barGraphWidget._lineMoved(aboveX=self.hitTable.dataFrame[mv.Serial].values,
+                                       aboveY=self.hitTable.dataFrame[mv.Reference_Score].values,
+                                       aboveObjects=[],
+                                       belowX=[],
+                                       belowY=[],
+                                       belowObjects=[],
+                                       belowBrush='r',
+                                       aboveBrush='g',
+                                       disappearedX=[],
+                                       disappearedY=[],
+                                       disappearedObjects=[],
+                                       disappearedBrush='y',
+                                       )
 
     def _update(self):
         self.listWidgetPair.clear()
@@ -825,13 +907,13 @@ class HitsAnalysis(CcpnModule):
     def _currentPeaksNotifierCallback(self, *args):
         peaks = self.current.peaks
         peaks = [x for x in peaks if x is not None]
-        # self.listWidgetPair._addPeaksToList(self.listWidgetPair.leftList, peaks)
         if len(peaks)>0:
-            self.listWidgetPair._addPeaksToList(self.listWidgetPair.rightList, peaks)
+            self.listWidgetPair._addPeaksToList(self.listWidgetPair.rightList, peaks, _DragAndDropOnto)
             self.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
         else:
             self.listWidgetPair.leftList.clearSelection()
             self.listWidgetPair.rightList.clear()
+            self.listWidgetPair._addHeader(self.listWidgetPair.rightList, _SelectPeaksToAdd)
 
     def _peakChanged(self, data):
 
@@ -889,13 +971,12 @@ if __name__ == '__main__':
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysis(mainWindow=None)
-    p = '/Users/luca/Desktop/rdf.xlsx'
-    sdf = pd.read_excel(p)
-    p = '/Users/luca/Desktop/refdf.xlsx'
-    refdf = pd.read_excel(p)
+    p = '/Users/luca/Desktop/df.xlsx'
+    df = pd.read_excel(p)
 
-    m.hitTable.dataFrame = sdf
-    m.matchingTable.dataFrame = refdf
+
+    m.data= df
+    # m.matchingTable.dataFrame = df
 
     moduleArea.addModule(m)
     win.setCentralWidget(moduleArea)

@@ -43,7 +43,9 @@ from ccpn.ui.gui.widgets.Tabs import Tabs
 from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.ui.gui.widgets.BarGraphWidget import BarGraphWidget
+from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects,
+                                                BelowX, BelowY, BelowBrush, BelowObjects,
+                                                DisappearedX, DisappearedY, DisappearedBrush, DisappearedObjects)
 from ccpn.ui.gui.widgets.CustomExportDialog import CustomExportDialog
 from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
 from ccpn.ui.gui.widgets.BarGraph import CustomViewBox
@@ -85,7 +87,7 @@ hitsModule = mainWindow.moduleArea.modules[moduleName]
 LASTDISPLAY = 'Last Opened'
 NEW = 'New'
 DefaultMarkColour = '#EE82EE'
-DefaultThreshould = 0.0
+DefaultThreshould = 5.0
 _SelectPeaksToAdd = 'Select any peaks to add to list.'
 _SelectMatchesToAdd = 'Select any matching row to add to list.'
 _DragAndDropOnto = 'Drag&Drop onto left to replace a peak.'
@@ -97,8 +99,8 @@ FittingLine = pg.functions.mkPen(hexToRgb(getColours()[DIVIDER]), width=0.5, sty
 SelectedPoint = pg.functions.mkPen(rgbaRatioToHex(*getColours()[CCPNGLWIDGET_HIGHLIGHT]), width=4)
 SelectedLabel = pg.functions.mkBrush(rgbaRatioToHex(*getColours()[CCPNGLWIDGET_HIGHLIGHT]), width=4)
 c =rgbaRatioToHex(*getColours()[CCPNGLWIDGET_LABELLING])
-GridPen = pg.functions.mkPen(c, width=2, style=QtCore.Qt.SolidLine)
-GridFont = Font('Helvetica', 16, bold=True)
+GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
+GridFont = Font('Helvetica', 12, bold=False)
 
 DEFAULTSPACING = (5, 5)
 TABMARGINS = (1, 10, 10, 1)  # l, t, r, b
@@ -267,7 +269,7 @@ class ReferenceTable(GuiTable):
     def dataFrame(self, dataFrame):
         self._dataFrame = dataFrame
         self.build(dataFrame)
-        self.moduleParent._updateBarGraphWidget()
+        self.moduleParent.barGraphWidget._updateBarGraph()
 
     def build(self, dataFrame):
         self.clear()
@@ -439,8 +441,6 @@ class SingleMatchPeakTable(GuiTable):
         if not dataFrame.empty:
             _colourTableByValue(self, dataFrame[mv.Reference_Colour], removeValueFromTable=True)
 
-
-
 class ListWidgetPair(Widget):
     """
     Define a pair of listWidgets such that information can be cpoied from one side
@@ -581,6 +581,67 @@ class ListWidgetPair(Widget):
         self._addHeader(self.rightList, _SelectPeaksToAdd)
         self._addHeader(self.leftList, _SelectMatchesToAdd)
 
+class HitBarGraphWidget(BarGraphWidget):
+
+    def __init__(self, parent, application, moduleParent, **kwds):
+        super().__init__(parent, application=application, **kwds)
+        self.moduleParent = moduleParent
+        self.setViewBoxLimits(0, None, 0, None)
+        self.xLine.setPos(DefaultThreshould)
+        self.xLine.sigPositionChangeFinished.connect(self._threshouldLineMoved)
+        self.customViewBox.mouseClickEvent = self._viewboxMouseClickEvent
+        self.customViewBox.selectAboveThreshold = self._selectAboveThreshold
+        self.plotWidget.plotItem.getAxis('bottom').setPen(GridPen)
+        self.plotWidget.plotItem.getAxis('left').setPen(GridPen)
+        self.plotWidget.plotItem.getAxis('bottom').tickFont = GridFont
+        self.plotWidget.plotItem.getAxis('left').tickFont = GridFont
+        self.plotWidget.plotItem.setLabel('bottom', 'Reference #')
+        self.plotWidget.plotItem.setLabel('left', 'Reference Score')
+
+
+    def _updateDataValues(self, threshold=None):
+        if not threshold:
+            threshold = self.xLine.pos().y()
+        df = self.moduleParent.hitTable.dataFrame
+        dd = self._dataDict
+        if not df.empty:
+            aboveCond = (df[mv.Reference_Score] > threshold) & (df[mv.Reference_isConfirmed] == True)
+            belowCond = (df[mv.Reference_Score] < threshold) & (df[mv.Reference_isConfirmed] == True)
+            notConfirmedCond = df[mv.Reference_isConfirmed] == False
+            pidsAboveThr = (df[mv.Reference_Pid][aboveCond]).values
+            pidsBelowThr = (df[mv.Reference_Pid][belowCond]).values
+            pidsNotConfirm = (df[mv.Reference_Pid][notConfirmedCond]).values
+            dd.update({AboveObjects : self.moduleParent._getObjectsByPids(pidsAboveThr)})
+            dd.update({BelowObjects : self.moduleParent._getObjectsByPids(pidsBelowThr)})
+            dd.update({DisappearedObjects :  self.moduleParent._getObjectsByPids(pidsNotConfirm)})
+            dd.update({AboveY : (df[mv.Reference_Score][aboveCond]).values})
+            dd.update({BelowY : (df[mv.Reference_Score][belowCond]).values})
+            dd.update({DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
+            dd.update({AboveX :  (df[mv.Serial][aboveCond]).values})
+            dd.update({BelowX : (df[mv.Serial][belowCond]).values})
+            dd.update({DisappearedX : (df[mv.Serial][notConfirmedCond]).values})
+        return dd
+
+    def _threshouldLineMoved(self):
+        self._updateBarGraph()
+
+    def _updateBarGraph(self):
+        dd = self._updateDataValues()
+        self._lineMoved(**dd)
+
+    def _selectAboveThreshold(self):
+        MessageDialog.showNotImplementedMessage()
+
+    def _viewboxMouseClickEvent(self, event):
+        if event.button() == QtCore.Qt.RightButton:
+            event.accept()
+            self.customViewBox._raiseContextMenu(event)
+            self.customViewBox._resetBoxes()
+
+        elif event.button() == QtCore.Qt.LeftButton:
+            self.customViewBox._resetBoxes()
+            # TODO : deal with current
+            event.accept()
 
 class HitsAnalysis(CcpnModule):
     includeSettingsWidget = True
@@ -768,41 +829,16 @@ class HitsAnalysis(CcpnModule):
         row += 1
 
     def _setupPlotWidgets(self):
-        self.barGraphWidget = BarGraphWidget(self.topRightFrame, application=self.application,
+        self.barGraphWidget = HitBarGraphWidget(self.topRightFrame, application=self.application, moduleParent=self,
                                              backgroundColour=BackgroundColour, grid=(0,0))
 
-    def _setBarGraphWidget(self):
-        ### barGraph Widget Plot setup
-        self.barGraphWidget.setViewBoxLimits(0, None, 0, None)
-        self.barGraphWidget.xLine.setPos(DefaultThreshould)
-        self.barGraphWidget.xLine.sigPositionChangeFinished.connect(self._threshouldLineMoved)
-        self.barGraphWidget.customViewBox.mouseClickEvent = self._viewboxMouseClickEvent
-        self.barGraphWidget.customViewBox.selectAboveThreshold = self._selectNmrResiduesAboveThreshold
-        self.barGraphWidget.plotWidget.plotItem.getAxis('bottom').setPen(GridPen)
-        self.barGraphWidget.plotWidget.plotItem.getAxis('left').setPen(GridPen)
-        self.barGraphWidget.plotWidget.plotItem.getAxis('bottom').tickFont = GridFont
-        self.barGraphWidget.plotWidget.plotItem.getAxis('left').tickFont = GridFont
+
 
     def _getObjectsByPids(self, pids):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]
         return objs
 
-    def _updateBarGraphWidget(self):
-        # test
-        # objs = self._getObjectsByPids(self.hitTable.dataFrame[mv.Reference_Pid].values)
-        self.barGraphWidget._lineMoved(aboveX=self.hitTable.dataFrame[mv.Serial].values,
-                                       aboveY=self.hitTable.dataFrame[mv.Reference_Score].values,
-                                       aboveObjects=[],
-                                       belowX=[],
-                                       belowY=[],
-                                       belowObjects=[],
-                                       belowBrush='r',
-                                       aboveBrush='g',
-                                       disappearedX=[],
-                                       disappearedY=[],
-                                       disappearedObjects=[],
-                                       disappearedBrush='y',
-                                       )
+
 
     def _update(self):
         self.listWidgetPair.clear()

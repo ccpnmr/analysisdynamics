@@ -62,6 +62,8 @@ import numpy as np
 import pandas as pd
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
+from ccpn.core.PeakList import PeakList
+from ccpn.core.Spectrum import Spectrum
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
@@ -132,6 +134,20 @@ def _selectRowsOnTable(table, values=[], rows=None, doCallback=False, scrollToSe
 
         if doCallback:
             table._selectionTableCallback(None)
+
+def _colourTableByValue(table, values, removeValueFromTable=True):
+    # values = {'pid': 'colourCode'}
+    for value in values:
+        try:
+            for i in table.items:
+                if i.text() == value:
+                    if removeValueFromTable:
+                        i.setValue('')
+                    colour = QtGui.QColor(value)
+                    i.setBackground(colour)
+        except Exception as e:
+            getLogger().debug('Error setting colour on table row.',e)
+
 
 class ReferenceTable(GuiTable):
     """
@@ -299,7 +315,10 @@ class SingleMatchPeakTable(GuiTable):
             (mv._AbsCTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift), '', None, '%0.3f'),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, '%0.3f'),
             # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
-            ('PeakList \n colour', None, '', None, None),
+            ('Reference \n colour', lambda row: _getValueByHeader(row, mv.Reference_Colour), '', None, None),
+            (mv.Reference_Pid, lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
+            (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
+            (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv._ID, lambda row: _getValueByHeader(row, mv._ID), '', None, None),
             ])
 
@@ -309,6 +328,7 @@ class SingleMatchPeakTable(GuiTable):
             mv._ControlPeakLW, mv._TargetPeakLW,
             mv._ControlPeakVolume, mv._TargetPeakVolume,
             mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
+            mv.Reference_Pid, mv.Control_Pid, mv.Target_Pid
             ]
         self._dataFrame = dataFrame
         # self.build(dataFrame)
@@ -416,6 +436,9 @@ class SingleMatchPeakTable(GuiTable):
         self.clear()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns, hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+        if not dataFrame.empty:
+            print('dfsfdd')
+            _colourTableByValue(self, dataFrame[mv.Reference_Colour], removeValueFromTable=True)
 
 
 
@@ -925,9 +948,19 @@ class HitsAnalysis(CcpnModule):
                 self._update()
 
 
+    def _getObjectColoursDict(self, pids):
+        objs = self._getObjectsByPids(pids)
+        dd = od()
+        for obj in objs:
+            if isinstance(obj, Spectrum):
+                dd[obj.pid] = obj.sliceColour
+            if isinstance(obj, PeakList):
+                dd[obj.pid] = obj.symbolColour
+
+        return dd
+
 
     def _colourTableFromPeaks(self, table, peakLists):
-
         for peakList in peakLists:
             for i in table.items:
                 if i.text() == peakList.pid:

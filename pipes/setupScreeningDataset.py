@@ -88,6 +88,7 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup):
             pdRow[mv.Control_PeakHeight] = controlPeak.height
             pdRow[mv.Control_PeakLw] = controlPeak.lineWidths[0]
             pdRow[mv.Control_PeakVolume] = controlPeak.volume
+            pdRow[mv.Control_Colour] = controlPeak.peakList.spectrum.sliceColour
 
             pdRow[mv.Target_Pid] = targetPeak.peakList.spectrum.pid
             pdRow[mv.Target_PeakPid] = targetPeak.pid
@@ -96,6 +97,7 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup):
             pdRow[mv.Target_PeakLw] = targetPeak.lineWidths[0]
             pdRow[mv.Target_PeakVolume] = targetPeak.volume
             pdRow[mv.Target_PeakListPid] = targetPeak.peakList.pid
+            pdRow[mv.Target_Colour] = targetPeak.peakList.spectrum.sliceColour
 
             pdRow[mv.SpectrumHit_Name] = targetSpectrum.name # spectrumHit Info ( from targetSpectrum)
             pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType

@@ -197,7 +197,10 @@ class ReferenceMatches1D(MatchesDataFrame):
         (mv.Reference_Pid, None),
         (mv.Reference_PeakListPid, None),
         (mv.Control_Pid, None),
-        (mv.Target_Pid, None)
+        (mv.Target_Pid, None),
+
+        # others
+        (mv.Reference_Colour, None),
 
     ))
 
@@ -267,7 +270,10 @@ class PeakMatches1D(MatchesDataFrame):
         (mv.Sample_Name, None),
         (mv.SpectrumHit_Name, None),
         (mv.ExperimentType_Name, None),
-
+        # others
+        (mv.Reference_Colour, None),
+        (mv.Control_Colour, None),
+        (mv.Target_Colour, None),
         # ID
         (mv._ID, None),
          ))
@@ -326,6 +332,7 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
         newPeak = project.getByPid(newPeakPid)
         if newPeak:
             df.loc[index, columnPrefix+mv.Pid] = newPeak.peakList.spectrum.pid
+            df.loc[index, columnPrefix + mv.Colour] = newPeak.peakList.spectrum.sliceColour
             df.loc[index, columnPrefix+mv.PeakList+mv.Pid] = newPeak.peakList.pid
             df.loc[index, columnPrefix+mv.Peak+mv.Pid] = newPeak.pid
             df.loc[index, columnPrefix+mv.Peak+mv.Position] = newPeak.position[0]

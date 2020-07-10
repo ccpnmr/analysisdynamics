@@ -49,6 +49,7 @@ Volume = 'Volume'
 Position = 'Position'
 Delta = '\u0394'
 Score = 'Score'
+Colour = 'Colour'
 
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
@@ -59,6 +60,7 @@ Reference_PeakSNR = Reference_+Peak+SNR                   # -> Float | SNR of th
 Reference_PeakPid = Reference_ +Peak+Pid                  # -> Str   | peak pid for the reference Peak
 Reference_Pid = Reference_ + Pid                          # -> Str   |
 Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList pid used for the reference spectrum. Used to group the dataframe
+Reference_Colour = Reference_ + Colour                    # -> Str   |
 
 ## Reference More properties
 Reference_Name = Reference_ + Name                        # -> Str   | name of the reference spectrum
@@ -83,6 +85,7 @@ Target_SNR = Target_+Peak+SNR                                  # -> Float | SNR 
 Target_PeakPid = Target_+Peak+Pid                         # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
 Target_Pid = Target_+Pid                                  # -> Str   | pid for the target spectrum where a peak has been matched to the reference Peak
 Target_PeakListPid = Target_+PeakList+Pid                 # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
+Target_Colour = Target_ + Colour
 
 ## Control
 Control_PeakPosition = Control_+Peak+Position             # -> Float | position of the control peak
@@ -93,6 +96,7 @@ Control_SNR = Control_+Peak+SNR                           # -> Float | SNR of th
 Control_PeakPid = Control_+Peak+Pid                       # -> Str   | peak pid for the control spectrum peak which has been matched to the reference Peak
 Control_Pid = Control_+Pid                                # -> Str   | pid for the control spectrum  which has been matched to the reference Peak
 Control_PeakListPid = Control_+PeakList+Pid
+Control_Colour = Control_ + Colour
 
 ## SpectrumHit
 SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit

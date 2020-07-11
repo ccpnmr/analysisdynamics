@@ -636,6 +636,22 @@ class HitBarGraphWidget(BarGraphWidget):
     def _threshouldLineMoved(self):
         self._updateBarGraph()
 
+    def _changeThresholdLineColour(self, value):
+        colour = Colours.get(value)
+        pen = pg.functions.mkPen(hexToRgb(colour), width=0.5, style=QtCore.Qt.SolidLine)
+        self.xLine.setPen(pen)
+
+    def _setBarGraphDefaultThreshold(self):
+        sigma = self.moduleParent.defaultThresholdSpinBox.get()
+        v = _getReferenceScoreThreshold(self.moduleParent.hitTable.dataFrame, sigma)
+        if v is None:
+            v = DefaultThreshould
+        self.moduleParent.thresholdSpinBox.set(v)
+
+    def _updateThresholdLineValue(self, value):
+        self.xLine.setPos(value)
+        self._updateBarGraph()
+
     def _updateBarGraph(self, *args):
         dd = self._updateDataValues()
         self._lineMoved(**dd)
@@ -841,6 +857,7 @@ class HitsAnalysis(CcpnModule):
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
+        # BarGraph
         self.aboveThresholdColourLabel = Label(pw, text='Scores above threshold',
                                                grid=(row, 0))
         self.aboveThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
@@ -855,17 +872,17 @@ class HitsAnalysis(CcpnModule):
         self._setPulldownColour(self.notConfirmedThresholdColourBox, 'olive')
         row += 1
         self.thresholdLineColourLabel = Label(pw, text='Threshold line', grid=(row, 0))
-        self.thresholdLineColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph,
+        self.thresholdLineColourBox = PulldownList(pw, callback=self.barGraphWidget._changeThresholdLineColour,
                                                            grid=(row, 1))
         self._setPulldownColour(self.thresholdLineColourBox, 'black')
         row += 1
         self.thresholdLineValueLabel = Label(pw, text='Threshold value', grid=(row, 0))
         w = Widget(pw, setLayout=True, grid=(row,1))
         self.thresholdSpinBox = DoubleSpinbox(w, value=DefaultThreshould, step=0.01,
-                                              decimals=3, callback=self._updateThresholdLineValue,
+                                              decimals=3, callback=self.barGraphWidget._updateThresholdLineValue,
                                               tipText='Threshold value for barGraph',
                                               grid=(0, 0))
-        self.thresholdButton = Button(w, text='Default', callback=self._setBarGraphDefaultThreshold,
+        self.thresholdButton = Button(w, text='Default', callback=self.barGraphWidget._setBarGraphDefaultThreshold,
                                       tipText='Default: STD of deltas',
                                       grid=(0, 1))
         self.thresholdButton.setMaximumWidth(50)
@@ -887,19 +904,6 @@ class HitsAnalysis(CcpnModule):
         self.barGraphWidget = HitBarGraphWidget(self.topRightFrame, application=self.application, moduleParent=self,
                                              backgroundColour=BackgroundColour, grid=(0,0))
 
-    def _setBarGraphDefaultThreshold(self):
-        sigma = self.defaultThresholdSpinBox.get()
-        v = _getReferenceScoreThreshold(self.hitTable.dataFrame, sigma)
-        if v is None:
-            v = DefaultThreshould
-        print(v, '_setBarGraphDefaultThreshold')
-        self.thresholdSpinBox.set(v)
-
-    def _updateThresholdLineValue(self, value):
-        print('value')
-        if self.barGraphWidget:
-            self.barGraphWidget.xLine.setPos(value)
-            self.barGraphWidget._updateBarGraph()
 
     def _getObjectsByPids(self, pids):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]

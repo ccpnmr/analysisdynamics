@@ -41,6 +41,8 @@ from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.Tabs import Tabs
 from ccpn.ui.gui.widgets.Widget import Widget
+from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
+from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects,
@@ -71,7 +73,7 @@ from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_updateDataFrameinDataSet,
-                                            _getColumnPrefixesByPeakPid,
+                                            _getColumnPrefixesByPeakPid, _getReferenceScoreThreshold,
                                             recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
                                             setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
                                             _getScreeningDataSets, getDataFrameFromMatchingDataset,
@@ -90,6 +92,7 @@ LASTDISPLAY = 'Last Opened'
 NEW = 'New'
 DefaultMarkColour = '#EE82EE'
 DefaultThreshould = 5.0
+DefaultSigmaThreshould = 3
 _SelectPeaksToAdd = 'Select any peaks to add to list.'
 _SelectMatchesToAdd = 'Select any matching row to add to list.'
 _DragAndDropOnto = 'Drag&Drop onto left to replace a peak.'
@@ -850,6 +853,24 @@ class HitsAnalysis(CcpnModule):
         self.notConfirmedThresholdColourLabel = Label(pw, text='Scores not confirmed', grid=(row, 0))
         self.notConfirmedThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
         self._setPulldownColour(self.notConfirmedThresholdColourBox, 'olive')
+        row += 1
+        self.thresholdLineColourLabel = Label(pw, text='Threshold line', grid=(row, 0))
+        self.thresholdLineColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph,
+                                                           grid=(row, 1))
+        self._setPulldownColour(self.thresholdLineColourBox, 'black')
+        row += 1
+        self.thresholdLineValueLabel = Label(pw, text='Threshold value', grid=(row, 0))
+        w = Widget(pw, setLayout=True, grid=(row,1))
+        self.thresholdSpinBox = DoubleSpinbox(w, value=DefaultThreshould, step=0.01,
+                                              decimals=3, callback=self._updateThresholdLineValue,
+                                              tipText='Threshold value for barGraph',
+                                              grid=(0, 0))
+        self.thresholdButton = Button(w, text='Default', callback=self._setBarGraphDefaultThreshold,
+                                      tipText='Default: STD of deltas',
+                                      grid=(0, 1))
+        self.thresholdButton.setMaximumWidth(50)
+        v = self.thresholdSpinBox.get()
+        self.barGraphWidget.xLine.setPos(v)
 
     def _setPulldownColour(self, pulldownColour, colour='lime'):
 
@@ -866,7 +887,19 @@ class HitsAnalysis(CcpnModule):
         self.barGraphWidget = HitBarGraphWidget(self.topRightFrame, application=self.application, moduleParent=self,
                                              backgroundColour=BackgroundColour, grid=(0,0))
 
+    def _setBarGraphDefaultThreshold(self):
+        sigma = self.defaultThresholdSpinBox.get()
+        v = _getReferenceScoreThreshold(self.hitTable.dataFrame, sigma)
+        if v is None:
+            v = DefaultThreshould
+        print(v, '_setBarGraphDefaultThreshold')
+        self.thresholdSpinBox.set(v)
 
+    def _updateThresholdLineValue(self, value):
+        print('value')
+        if self.barGraphWidget:
+            self.barGraphWidget.xLine.setPos(value)
+            self.barGraphWidget._updateBarGraph()
 
     def _getObjectsByPids(self, pids):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]
@@ -938,6 +971,18 @@ class HitsAnalysis(CcpnModule):
         row += 1
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
         self.scaleTotScore = CheckBox(pw, checked=False,  callback=self._update, grid=(row, 1))
+        row += 1
+
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.defaultThresholdLineValueLabel = Label(pw, text='Default Threshold value', grid=(row, 0))
+        w = Widget(pw, setLayout=True, grid=(row, 1))
+        self.defaultThresholdSpinBox = DoubleSpinbox(w, value=DefaultSigmaThreshould, step=1,
+                                              decimals=2, callback=None,
+                                              tipText='Sigmas for calculating the threshold value in the BarGraph',
+                                              grid=(0, 0))
+        self.defaultThresholdSpinBoxLabel = Label(w, text='Sigma',grid=(0, 1))
+
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)

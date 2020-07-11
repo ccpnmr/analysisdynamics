@@ -603,6 +603,10 @@ def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True
         df = reCalculateDeltaScores(df, header2, header1, func)
     return df
 
+def _getReferenceScoreThreshold(referenceDF, _sigma = 3):
+    scores = referenceDF[mv.Reference_Score]
+    return _sigma * scores.std()
+
 def _reCalculateReferenceMatchingStatus(df):
     '''
     calculate how many peak for reference spectrum has been matched to the control/target peak.

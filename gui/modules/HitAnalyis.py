@@ -46,7 +46,7 @@ from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects,
-                                                BelowX, BelowY, BelowBrush, BelowObjects,
+                                                BelowX, BelowY, BelowBrush, BelowObjects,AllAboveObjects, AllBelowObjects,
                                                 DisappearedX, DisappearedY, DisappearedBrush, DisappearedObjects)
 from ccpn.ui.gui.widgets.CustomExportDialog import CustomExportDialog
 from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
@@ -225,6 +225,7 @@ class ReferenceTable(GuiTable):
         matchingTable.dataFrame = matchingDataFrame
         matchingTable.selectIndex(0, doCallback=True)
         self._displaySpectraOnSelection()
+        self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
 
     def _displaySpectraOnSelection(self):
         references, controls, targets = self._getSpectraFromSelection()
@@ -596,7 +597,7 @@ class HitBarGraphWidget(BarGraphWidget):
         self.setViewBoxLimits(0, None, 0, None)
         self.xLine.setPos(DefaultThreshould)
         self.xLine.sigPositionChangeFinished.connect(self._threshouldLineMoved)
-        self.customViewBox.mouseClickEvent = self._viewboxMouseClickEvent
+        self.customViewBox.mouseClickEvent = self._mouseClickEventHBG
         self.customViewBox.selectAboveThreshold = self._selectAboveThreshold
         self.plotWidget.plotItem.getAxis('bottom').setPen(GridPen)
         self.plotWidget.plotItem.getAxis('left').setPen(GridPen)
@@ -604,6 +605,7 @@ class HitBarGraphWidget(BarGraphWidget):
         self.plotWidget.plotItem.getAxis('left').tickFont = GridFont
         self.plotWidget.plotItem.setLabel('bottom', 'Reference #')
         self.plotWidget.plotItem.setLabel('left', 'Reference Score')
+        self.customViewBox.itemsSelected.connect(self.onItemsSelected)
 
 
     def _updateDataValues(self, threshold=None):
@@ -616,10 +618,13 @@ class HitBarGraphWidget(BarGraphWidget):
             aboveCond = (df[mv.Reference_Score] > threshold) & (df[mv.Reference_isConfirmed] == True)
             belowCond = (df[mv.Reference_Score] < threshold) & (df[mv.Reference_isConfirmed] == True)
             notConfirmedCond = df[mv.Reference_isConfirmed] == False
+            allAboveCond = df[mv.Reference_Score] > threshold
+            pidsAllAboveThr = (df[mv.Reference_Pid][allAboveCond]).values
             pidsAboveThr = (df[mv.Reference_Pid][aboveCond]).values
             pidsBelowThr = (df[mv.Reference_Pid][belowCond]).values
             pidsNotConfirm = (df[mv.Reference_Pid][notConfirmedCond]).values
             dd.update({AboveObjects : self.moduleParent._getObjectsByPids(pidsAboveThr)})
+            dd.update({AllAboveObjects: self.moduleParent._getObjectsByPids(pidsAllAboveThr)})
             dd.update({BelowObjects : self.moduleParent._getObjectsByPids(pidsBelowThr)})
             dd.update({DisappearedObjects :  self.moduleParent._getObjectsByPids(pidsNotConfirm)})
             dd.update({AboveY : (df[mv.Reference_Score][aboveCond]).values})
@@ -657,7 +662,66 @@ class HitBarGraphWidget(BarGraphWidget):
         self._lineMoved(**dd)
 
     def _selectAboveThreshold(self):
-        MessageDialog.showNotImplementedMessage()
+        dd = self._updateDataValues()
+        allAboveObjects = dd.get(AllAboveObjects)
+        self.onItemsSelected(data = allAboveObjects)
+
+    def selectLabelsByPids(self, pids, clearSelection=True):
+        if clearSelection:
+            self.customViewBox.clearSelection()
+        self.customViewBox._selectLabelsByTexts(pids)
+
+    def onItemsSelected(self, data):
+        pids = [o.pid for o in data]
+        self.customViewBox._selectLabelsByTexts(pids)
+        hitTable = self.moduleParent.hitTable
+        tableSelected = hitTable.getSelectedObjects() or []
+        selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
+        _selectRowsOnTable(hitTable, values=selectedTablePids+pids, doCallback=True, scrollToSelection=True)
+
+    def _addMenuItems(self):
+        menu = self.customViewBox._getContextMenu()
+        if menu:
+            lastAction= menu.actions()[-1]
+            ca = menu.addAction('Confirm All Above Threshold', self._confirmAllAboveThreshold)
+            ua = menu.addAction('Un-Confirm All', self._unconfirmAllCallback)
+            menu.insertActions(lastAction, [ca,ua])
+            menu.addSeparator()
+        return menu
+
+    def _raiseContextMenu(self, ev):
+        menu = self._addMenuItems()
+        menu.exec_(ev.screenPos().toPoint())
+
+    def _unconfirmAllCallback(self):
+        df = self.moduleParent.data
+        pids = self.moduleParent.hitTable.dataFrame[mv.Reference_Pid]
+        for pid in pids:
+            df = setReferenceConfirmed(df, pid, False)
+        self.moduleParent.data = df
+        self.moduleParent._update()
+
+    def _confirmAllAboveThreshold(self):
+        dd = self._updateDataValues()
+        allAboveObjects = dd.get(AllAboveObjects)
+        pids = [o.pid for o in allAboveObjects]
+        df = self.moduleParent.data
+        for pid in pids:
+            df = setReferenceConfirmed(df, pid, True)
+        self.moduleParent.data = df
+        self.moduleParent._update()
+
+
+    def _mouseClickEventHBG(self, event):
+        if event.button() == QtCore.Qt.RightButton:
+            self._raiseContextMenu(event)
+            self.customViewBox._resetBoxes()
+            event.accept()
+
+        elif event.button() == QtCore.Qt.LeftButton:
+            self.customViewBox._resetBoxes()
+            self.moduleParent.hitTable.clearSelection()
+            event.accept()
 
     def _viewboxMouseClickEvent(self, event):
         if event.button() == QtCore.Qt.RightButton:

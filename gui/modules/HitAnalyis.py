@@ -686,14 +686,25 @@ class HitBarGraphWidget(BarGraphWidget):
         if menu:
             lastAction= menu.actions()[-1]
             ca = menu.addAction('Confirm All Above Threshold', self._confirmAllAboveThreshold)
+            cs = menu.addAction('Confirm selected', self._confirmSelected)
             ua = menu.addAction('Un-Confirm All', self._unconfirmAllCallback)
-            menu.insertActions(lastAction, [ca,ua])
+            menu.insertActions(lastAction, [ca,cs,ua])
             menu.addSeparator()
         return menu
 
     def _raiseContextMenu(self, ev):
         menu = self._addMenuItems()
         menu.exec_(ev.screenPos().toPoint())
+
+    def _confirmSelected(self):
+        hitTable = self.moduleParent.hitTable
+        df = self.moduleParent.data
+        tableSelected = hitTable.getSelectedObjects() or []
+        selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
+        for pid in selectedTablePids:
+            df = setReferenceConfirmed(df, pid, True)
+        self.moduleParent.data = df
+        self.moduleParent._update()
 
     def _unconfirmAllCallback(self):
         df = self.moduleParent.data

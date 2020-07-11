@@ -238,7 +238,7 @@ class PeakMatches1D(MatchesDataFrame):
         (mv.Reference_PeakHeight, None),
         (mv.Reference_PeakVolume, None),
         (mv.Reference_PeakLw, None),
-        (mv.Reference_PeakIsConfirmed, None),
+        (mv.Reference_PeakIsConfirmed, False),
         (mv.Target_PeakPosition, None),
         (mv.Target_PeakHeight, None),
         (mv.Target_PeakVolume, None),
@@ -465,6 +465,7 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
     referenceMatches1DRow[mv.Reference_Score] = _applyReferenceScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
+    print(reference.name,  referenceDf[mv.Reference_PeakIsConfirmed].all(),'@@')
     referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
     if len(referenceDf[mv.Control_Pid].values) > 0:
         referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]
@@ -645,6 +646,13 @@ def _newDSfromDF(dataFrame, project, dsName):
     ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
     ccpnData.setParameter(dataSet.uuid, dataFrame)
     return dataSet
+
+def _updateDataFrameinDataSet(dataset, dataframe):
+    if dataset:
+        data = dataset.getData(dataset.uuid)
+        if data:
+            data.setParameter(dataset.uuid, dataframe)
+
 
 def _getScreeningDataSets(project):
     '''

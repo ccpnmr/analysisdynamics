@@ -56,10 +56,11 @@ from ccpn.ui.gui.lib.mouseEvents import (leftMouse, shiftLeftMouse, controlLeftM
 from ccpn.ui.gui.guiSettings import (autoCorrectHexColour, getColours, CCPNGLWIDGET_HEXBACKGROUND, \
                                     GUISTRIP_PIVOT, DIVIDER, CCPNGLWIDGET_SELECTAREA, CCPNGLWIDGET_HIGHLIGHT,
                                     MEDIUM_BLUE, CCPNGLWIDGET_GRID, CCPNGLWIDGET_LABELLING)
-from ccpn.util.Colour import hexToRgb, rgbaRatioToHex
+from ccpn.util.Colour import hexToRgb, spectrumColours, rgbaRatioToHex, _getRandomColours
 import pyqtgraph as pg
 
 ######## core imports
+import random
 import numpy as np
 import pandas as pd
 from ccpn.util.Logging import getLogger
@@ -69,7 +70,8 @@ from ccpn.core.Spectrum import Spectrum
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_getColumnPrefixesByPeakPid,
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_updateDataFrameinDataSet,
+                                            _getColumnPrefixesByPeakPid,
                                             recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
                                             setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
                                             _getScreeningDataSets, getDataFrameFromMatchingDataset,
@@ -101,6 +103,7 @@ SelectedLabel = pg.functions.mkBrush(rgbaRatioToHex(*getColours()[CCPNGLWIDGET_H
 c =rgbaRatioToHex(*getColours()[CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
+Colours =  {v: k for k, v in spectrumColours.items()}
 
 DEFAULTSPACING = (5, 5)
 TABMARGINS = (1, 10, 10, 1)  # l, t, r, b
@@ -180,7 +183,7 @@ class ReferenceTable(GuiTable):
             ('% Matched \nPeaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, None),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, '%0.3f'),
             ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
-                        lambda row, value: _setValueByHeader(row, mv.Reference_isConfirmed, value), None),
+                        None, None),
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
@@ -250,11 +253,16 @@ class ReferenceTable(GuiTable):
         MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
-       state = data.get('checked')
-       rowItem = data.get('rowItem')
-       row = data.get('object')
-       referencePid = row[mv.Reference_Pid]
-       df = setReferenceConfirmed(self.moduleParent.data, referencePid, state)
+        # return
+        itemCheckBox = data.get('rowItem')
+        state = data.get('checked')
+        row = data.get('object')
+        referencePid = row[mv.Reference_Pid]
+        print('stata', state, row[mv.Reference_Pid], )
+        df = setReferenceConfirmed(self.moduleParent.data, referencePid, state)
+        # print(df[mv.Reference_PeakIsConfirmed],'FDDCFD')
+        self.moduleParent.data = df
+        self.moduleParent._update()
 
 
     def clean(self):
@@ -604,6 +612,7 @@ class HitBarGraphWidget(BarGraphWidget):
             threshold = self.xLine.pos().y()
         df = self.moduleParent.hitTable.dataFrame
         dd = self._dataDict
+
         if not df.empty:
             aboveCond = (df[mv.Reference_Score] > threshold) & (df[mv.Reference_isConfirmed] == True)
             belowCond = (df[mv.Reference_Score] < threshold) & (df[mv.Reference_isConfirmed] == True)
@@ -620,12 +629,15 @@ class HitBarGraphWidget(BarGraphWidget):
             dd.update({AboveX :  (df[mv.Serial][aboveCond]).values})
             dd.update({BelowX : (df[mv.Serial][belowCond]).values})
             dd.update({DisappearedX : (df[mv.Serial][notConfirmedCond]).values})
+            dd.update({AboveBrush : Colours.get(self.moduleParent.aboveThresholdColourBox.getText())})
+            dd.update({BelowBrush :  Colours.get(self.moduleParent.belowThresholdColourBox.getText())})
+            dd.update({DisappearedBrush: Colours.get(self.moduleParent.notConfirmedThresholdColourBox.getText())})
         return dd
 
     def _threshouldLineMoved(self):
         self._updateBarGraph()
 
-    def _updateBarGraph(self):
+    def _updateBarGraph(self, *args):
         dd = self._updateDataValues()
         self._lineMoved(**dd)
 
@@ -678,6 +690,7 @@ class HitsAnalysis(CcpnModule):
         self._createSettingsWidgets()
 
         self._data = None
+        self._dataSet = None
         if self.project:
             datasets = _getScreeningDataSets(self.project)
             self._datasetsListPulldown.setData(texts=[x.title for x in datasets], headerText='Empty',headerEnabled=True,
@@ -693,6 +706,7 @@ class HitsAnalysis(CcpnModule):
     def data(self, dataFrame):
         self._data = dataFrame
         self._buildReferenceTable()
+        _updateDataFrameinDataSet(self._dataSet, dataFrame)
 
     def _buildReferenceTable(self):
         referencePids = self.data[mv.Reference_Pid].dropna().unique()
@@ -716,6 +730,7 @@ class HitsAnalysis(CcpnModule):
             self.data = PeakMatches1D()
             return
         if selectedObject is not None:
+            self._dataSet = selectedObject
             df = getDataFrameFromMatchingDataset(selectedObject)
             self.data = df
 
@@ -818,8 +833,6 @@ class HitsAnalysis(CcpnModule):
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
         self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
-        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
-        row += 1
         self.updateLabel = Label(pw, 'Auto-Update on Peak change', grid=(row, 0))
         self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
         row += 1
@@ -827,6 +840,31 @@ class HitsAnalysis(CcpnModule):
                                   grid=(row, 0))
         self.addMarOnSelectionCheckBox = CheckBox(pw, checked=True, callback=self._addMarkSelectionCallback, grid=(row, 1))
         row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.aboveThresholdColourLabel = Label(pw, text='Scores above threshold',
+                                               grid=(row, 0))
+        self.aboveThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
+        self._setPulldownColour(self.aboveThresholdColourBox, 'blue')
+        row += 1
+        self.belowThresholdColourLabel = Label(pw, text='Scores below threshold', grid=(row, 0))
+        self.belowThresholdColourBox = PulldownList(pw,callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
+        self._setPulldownColour(self.belowThresholdColourBox, 'chocolate') # !!
+        row += 1
+        self.notConfirmedThresholdColourLabel = Label(pw, text='Scores not confirmed', grid=(row, 0))
+        self.notConfirmedThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
+        self._setPulldownColour(self.notConfirmedThresholdColourBox, 'olive')
+
+    def _setPulldownColour(self, pulldownColour, colour='lime'):
+
+        for item in spectrumColours.items():
+            pix = QtGui.QPixmap(QtCore.QSize(20, 20))
+            pix.fill(QtGui.QColor(item[0]))
+            pulldownColour.addItem(icon=QtGui.QIcon(pix), text=item[1])
+        try:
+            pulldownColour.select(colour)
+        except:
+            pulldownColour.select(random.choice(pulldownColour.texts))
 
     def _setupPlotWidgets(self):
         self.barGraphWidget = HitBarGraphWidget(self.topRightFrame, application=self.application, moduleParent=self,

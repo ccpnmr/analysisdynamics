@@ -44,6 +44,7 @@ from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.Menu import Menu
+from ccpn.ui.gui.widgets.BarGraph import BarGraph
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects,
                                                 BelowX, BelowY, BelowBrush, BelowObjects,AllAboveObjects, AllBelowObjects,
@@ -593,6 +594,7 @@ class HitBarGraphWidget(BarGraphWidget):
 
     def __init__(self, parent, application, moduleParent, **kwds):
         super().__init__(parent, application=application, **kwds)
+        BarGraph.mouseClickEvent = self._barGraphClickEvent
         self.moduleParent = moduleParent
         self.setViewBoxLimits(0, None, 0, None)
         self.xLine.setPos(DefaultThreshould)
@@ -723,16 +725,31 @@ class HitBarGraphWidget(BarGraphWidget):
             self.moduleParent.hitTable.clearSelection()
             event.accept()
 
-    def _viewboxMouseClickEvent(self, event):
-        if event.button() == QtCore.Qt.RightButton:
-            event.accept()
-            self.customViewBox._raiseContextMenu(event)
-            self.customViewBox._resetBoxes()
+    def _barGraphClickEvent(self, event):
 
-        elif event.button() == QtCore.Qt.LeftButton:
-            self.customViewBox._resetBoxes()
-            # TODO : deal with current
-            event.accept()
+        position = int(event.pos().x())
+        hitTable = self.moduleParent.hitTable
+        df = hitTable.dataFrame
+        referencesPids = df[mv.Reference_Pid][df[mv.Serial] == position]
+
+        tableSelected = hitTable.getSelectedObjects() or []
+        selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
+
+
+        if len(referencesPids)>0:
+            if leftMouse(event):
+                _selectRowsOnTable(self.moduleParent.hitTable, referencesPids,  doCallback=True, scrollToSelection=True)
+                event.accept()
+
+            elif controlLeftMouse(event):
+                # Control-left-click;  add to selection
+                values = list(referencesPids.values)+ list(selectedTablePids)
+                _selectRowsOnTable(hitTable, values=values,
+                                   doCallback=True, scrollToSelection=True)
+                event.accept()
+            else:
+                event.ignore()
+
 
 class HitsAnalysis(CcpnModule):
     includeSettingsWidget = True

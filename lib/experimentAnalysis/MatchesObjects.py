@@ -465,7 +465,6 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
     referenceMatches1DRow[mv.Reference_Score] = _applyReferenceScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
-    print(reference.name,  referenceDf[mv.Reference_PeakIsConfirmed].all(),'@@')
     referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
     if len(referenceDf[mv.Control_Pid].values) > 0:
         referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]

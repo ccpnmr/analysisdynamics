@@ -253,14 +253,10 @@ class ReferenceTable(GuiTable):
         MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
-        # return
-        itemCheckBox = data.get('rowItem')
         state = data.get('checked')
         row = data.get('object')
         referencePid = row[mv.Reference_Pid]
-        print('stata', state, row[mv.Reference_Pid], )
         df = setReferenceConfirmed(self.moduleParent.data, referencePid, state)
-        # print(df[mv.Reference_PeakIsConfirmed],'FDDCFD')
         self.moduleParent.data = df
         self.moduleParent._update()
 

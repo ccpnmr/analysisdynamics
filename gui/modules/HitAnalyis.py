@@ -40,12 +40,15 @@ from ccpn.ui.gui.widgets.Column import ColumnClass
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.Tabs import Tabs
+from ccpn.ui.gui.widgets.ScrollArea import ScrollArea
 from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets.BarGraph import BarGraph
+from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets import MessageDialog
+from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects,
                                                 BelowX, BelowY, BelowBrush, BelowObjects,AllAboveObjects, AllBelowObjects,
                                                 DisappearedX, DisappearedY, DisappearedBrush, DisappearedObjects)
@@ -99,6 +102,7 @@ DefaultSigmaThreshould = 3
 _SelectPeaksToAdd = 'Select any peaks to add to list.'
 _SelectMatchesToAdd = 'Select any matching row to add to list.'
 _DragAndDropOnto = 'Drag&Drop onto left to replace a peak.'
+OtherPlots= 'Other Plots'
 
 # colours
 BackgroundColour = getColours()[CCPNGLWIDGET_HEXBACKGROUND]
@@ -229,6 +233,8 @@ class ReferenceTable(GuiTable):
         matchingTable.selectIndex(0, doCallback=True)
         self._displaySpectraOnSelection()
         self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
+        if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
+            self.moduleParent.otherPlotsWidget._displayMolecules()
 
     def _displaySpectraOnSelection(self):
         references, controls, targets = self._getSpectraFromSelection()
@@ -253,6 +259,11 @@ class ReferenceTable(GuiTable):
         if selectedSeries is not None:
             return [sel[mv.Reference_Pid] for sel in selectedSeries]
         return []
+
+    def _getSelectedReferences(self):
+        pids = self._getSelectedReferencePids()
+        objs = self.moduleParent._getObjectsByPids(pids)
+        return objs
 
 
 
@@ -594,7 +605,7 @@ class ListWidgetPair(Widget):
 
 class HitBarGraphWidget(BarGraphWidget):
 
-    def __init__(self, parent, application, moduleParent, **kwds):
+    def __init__(self, parent, application, moduleParent, leftLabel='',bottomLabel='', **kwds):
         super().__init__(parent, application=application, **kwds)
         BarGraph.mouseClickEvent = self._barGraphClickEvent
         self.moduleParent = moduleParent
@@ -607,8 +618,8 @@ class HitBarGraphWidget(BarGraphWidget):
         self.plotWidget.plotItem.getAxis('left').setPen(GridPen)
         self.plotWidget.plotItem.getAxis('bottom').tickFont = GridFont
         self.plotWidget.plotItem.getAxis('left').tickFont = GridFont
-        self.plotWidget.plotItem.setLabel('bottom', 'Reference #')
-        self.plotWidget.plotItem.setLabel('left', 'Reference Score')
+        self.plotWidget.plotItem.setLabel('bottom', bottomLabel)
+        self.plotWidget.plotItem.setLabel('left', leftLabel)
         self.customViewBox.itemsSelected.connect(self.onItemsSelected)
 
 
@@ -766,6 +777,81 @@ class HitBarGraphWidget(BarGraphWidget):
     def _clear(self):
         self._dataDict.clear()
         self._updateBarGraph()
+
+class ExtraPlots(Widget):
+    """
+
+    """
+
+    def __init__(self, parent, moduleParent, **kwds):
+        """
+        """
+        Widget.__init__(self, parent, setLayout = True, **kwds)
+        self.moduleParent = moduleParent
+
+
+        self.leftFrame = Frame(self, setLayout=True, grid=(0,0))
+        self.rightFrame = Frame(self, setLayout=True, grid=(0,1))
+
+        self.otherPlotsLabel = Label(self.leftFrame, 'Density plots', grid=(0,0))
+        self.otherPlotsButtonList = ButtonList(self.leftFrame,
+                                               texts=['Total Scores',
+                                                      'Reference/Target Delta shifts',
+                                                      'Control/Target Delta shifts',
+                                                      'Peaks S/N',
+                                                      'Custom...'],
+                                               callbacks=[None,
+                                                      None,
+                                                      None,
+                                                      None,
+                                                      None],
+                                               direction = 'v',
+                                               grid=(1,0)
+                                               )
+        self.otherPlotsButtonList.setEnabled(False)
+        self.leftFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+
+        self.referenceText = 'Molecular Viewer'
+        self.substanceDetailsLabel = Label(self.rightFrame, text=self.referenceText, grid=(0, 0))
+        self.compoundFrame = Frame(self.rightFrame, setLayout=True, grid=(1, 0))
+        self.scrollArea = ScrollArea(self, setLayout=True, grid=(0, 1))
+        self.scrollArea.setWidgetResizable(True)
+        self.scrollArea.setWidget(self.rightFrame)
+        self.rightFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
+
+
+    def _displayMolecules(self, references=None):
+        '''  displays the molecules on compoundViewers '''
+        if references is None:
+            references = self.moduleParent.hitTable._getSelectedReferences()
+        if len(references)>0:
+            self._deleteMoleculeViewers()
+            for i, spectrum in enumerate(references):
+                if spectrum.referenceSubstance is not None:
+                    smiles = spectrum.referenceSubstance.smiles
+                    if smiles is not None:
+                        w = Widget(self.compoundFrame, grid=(i+1, 0) , setLayout=True)
+                        l = Label(w, text=spectrum.name, grid=(0, 0))
+                        c = CompoundView(w, smiles=smiles, grid=(1, 0))
+                        # c.setMaximumWidth(180)
+                        c.resetView()
+
+    def _deleteMoleculeViewers(self):
+        ''' '''
+        layout = self.compoundFrame.getLayout()
+        items = [layout.itemAt(i) for i in range(layout.count())]
+        if len(items) > 0:
+            for item in items:
+                item.widget().deleteLater()
+
+    def _showMoleculeOnViewer(self, substance):
+        ''' Documentation '''
+
+        if substance is not None:
+            if substance.smiles is not None:
+                smiles = substance.smiles
+                self.compoundView.setSmiles(smiles)
+
 
 class _NotifierHandler():
 
@@ -983,8 +1069,14 @@ class HitsAnalysis(CcpnModule):
         self.topLeftFrame =  Frame(self.mainWidget, setLayout=True)
         #### top right widgets
         self.topRighTabtwidget = Tabs(self.mainWidget, setLayout=True)
-        self.topRightFrame = Frame(self.mainWidget, setLayout=True)
-        self.topRighTabtwidget.addTab(self.topRightFrame, 'References Scores')
+        self.tabOneFrame = Frame(self.mainWidget, setLayout=True)
+        self.topRighTabtwidget.addTab(self.tabOneFrame, 'References Scores')
+        self.tabTwoFrame = Frame(self.mainWidget, setLayout=True)
+        self.topRighTabtwidget.addTab(self.tabTwoFrame, 'Samples Scores')
+        self.topRighTabtwidget.setTabEnabled(1, False)
+        self.tabThreeFrame = Frame(self.mainWidget, setLayout=True)
+        self.topRighTabtwidget.addTab(self.tabThreeFrame, OtherPlots)
+
 
         ##### bottom left widgets
         self.bottomLeftFrame = Frame(self.mainWidget, setLayout=True)
@@ -1017,9 +1109,27 @@ class HitsAnalysis(CcpnModule):
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
 
+
+        self.runLabel = Label(self.topLeftSubFrame, text='Run:', vAlign='l', grid=(0, 0))
         self._datasetsListPulldown = PulldownList(parent=self.topLeftSubFrame,
                                                   callback=self._setDataFromPulldown,
-                                                  grid=(0, 0))
+                                                  grid=(0, 1))
+        self.modeLabel = Label(self.topLeftSubFrame, text='Mode:', vAlign='l', grid=(0, 2))
+        self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
+                                                  texts=['References', 'Samples'],
+                                                  callback=self._setTableMode,
+                                                  grid=(0, 3))
+        self.tableModeRadioButtons.setEnabled(False)
+        # self.updateButton = Button(parent=self.topLeftSubFrame,
+        #                                           text='',
+        #                                           icon= Icon('icons/update'),
+        #                                           callback=self._update,
+        #                                           grid=(0, 4))
+        # self.updateButton.setFixedHeight(25)
+        # self.updateButton.setFixedWidth(25)
+        self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
+
+
 
         # self.hitTableLabel = Label(self.topLeftFrame, text='Total Scores', vAlign='t', grid=(1, 0))
         self.hitTable = ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
@@ -1042,6 +1152,8 @@ class HitsAnalysis(CcpnModule):
         self.listWidgetPair = ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0,0))
         # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
 
+    def _setTableMode(self):
+        MessageDialog.showNotImplementedMessage()
 
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
@@ -1124,9 +1236,18 @@ class HitsAnalysis(CcpnModule):
             pulldownColour.select(random.choice(pulldownColour.texts))
 
     def _setupPlotWidgets(self):
-        self.barGraphWidget = HitBarGraphWidget(self.topRightFrame, application=self.application, moduleParent=self,
-                                             backgroundColour=BackgroundColour, grid=(0,0))
+        self.barGraphWidget = HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,
+                                                backgroundColour=BackgroundColour,
+                                                leftLabel='Reference Score',bottomLabel='Reference #', grid=(0,0))
+        self.sampleGraphWidget = HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
+                                                backgroundColour=BackgroundColour,
+                                                leftLabel='Sample Score',bottomLabel='Sample #', grid=(0, 0))
+        self.otherPlotsWidget = ExtraPlots(self.tabThreeFrame, moduleParent=self, grid=(0, 0))
+        self.topRighTabtwidget.tabBarClicked.connect(self._tabClicked)
 
+    def _tabClicked(self, _int):
+        if self.topRighTabtwidget.tabText(_int) == OtherPlots:
+            self.otherPlotsWidget._displayMolecules()
 
     def _getObjectsByPids(self, pids):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]

@@ -637,7 +637,7 @@ def getDataFrameFromMatchingDataset(dataset):
     Data is named with the uuid defined in the MatchingVariable file.
     The actual dataframe is stored in the Data dict and retrieved with the dataset uuid.
     '''
-    if dataset:
+    if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
         if data:
             df = data.parameters.get(dataset.uuid)
@@ -661,5 +661,5 @@ def _getScreeningDataSets(project):
     '''
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
     '''
-    return [ds for ds in project.dataSets if ds.uuid == mv.DSkey]
+    return [ds for ds in project.dataSets if ds.uuid == mv.DSkey if not ds.isDeleted]
 

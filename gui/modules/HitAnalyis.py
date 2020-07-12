@@ -65,9 +65,11 @@ import pyqtgraph as pg
 ######## core imports
 import random
 import numpy as np
+from functools import partial
 import pandas as pd
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
+from ccpn.core.DataSet import DataSet
 from ccpn.core.PeakList import PeakList
 from ccpn.core.Spectrum import Spectrum
 from ccpn.core.lib.Notifiers import Notifier
@@ -761,6 +763,134 @@ class HitBarGraphWidget(BarGraphWidget):
             else:
                 event.ignore()
 
+    def _clear(self):
+        self._dataDict.clear()
+        self._updateBarGraph()
+
+class _NotifierHandler():
+
+    _notifiers = {}
+
+    def __init__(self, guiModule, setup=True):
+        self.guiModule = guiModule
+        if setup:
+            self._setupNotifiers(guiModule)
+
+    @staticmethod
+    def _setupNotifiers(gm):
+
+        _NotifierHandler._notifiers.update({
+            'onCurrentPeak': Notifier(gm.current,
+                                      [Notifier.CURRENT],
+                                      targetName=Peak._currentAttributeName,
+                                      callback=partial(_NotifierHandler._onCurrentPeak, gm),
+                                      onceOnly=True),
+
+            'onDeletePeak': Notifier(gm.project,
+                                     [Notifier.DELETE],
+                                     targetName=Peak.className,
+                                     callback=partial(_NotifierHandler._peakDeleted, gm),
+                                     onceOnly=True),
+
+            'onCreatePeak': Notifier(gm.project,
+                                     [Notifier.CREATE],
+                                     targetName=Peak.className,
+                                     callback=partial(_NotifierHandler._peakCreated, gm),
+                                     onceOnly=True),
+
+            'onChangePeak': Notifier(gm.project,
+                                     [Notifier.CHANGE],
+                                     targetName=Peak.className,
+                                     callback=partial(_NotifierHandler._peakChanged, gm),
+                                     onceOnly=True),
+
+            'onCreateDataset': Notifier(gm.project,
+                                     [Notifier.CREATE],
+                                     targetName=DataSet.className,
+                                     callback=partial(_NotifierHandler._datasetCreated, gm),
+                                     onceOnly=True),
+
+            'onDeleteDataset': Notifier(gm.project,
+                                        [Notifier.DELETE],
+                                        targetName=DataSet.className,
+                                        callback=partial(_NotifierHandler._datasetDeleted, gm),
+                                        )
+
+        })
+
+
+    @staticmethod
+    def _unRegisterNotifiers():
+        for k,v in _NotifierHandler._notifiers.items():
+            if v is not None:
+                v.unRegister()
+
+    #### PEAKS ####
+    @staticmethod
+    def _onCurrentPeak(guiModule, data):
+        peaks = guiModule.current.peaks
+        peaks = [x for x in peaks if x is not None]
+        if len(peaks)>0:
+            guiModule.listWidgetPair._addPeaksToList(guiModule.listWidgetPair.rightList, peaks, _DragAndDropOnto)
+            guiModule.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
+        else:
+            guiModule.listWidgetPair.leftList.clearSelection()
+            guiModule.listWidgetPair.rightList.clear()
+            guiModule.listWidgetPair._addHeader(guiModule.listWidgetPair.rightList, _SelectPeaksToAdd)
+    
+    @staticmethod
+    def _peakChanged(guiModule, data):
+        if guiModule.updateOnPeakChangeCheckBox.get():
+            peak = data[Notifier.OBJECT]
+            if peak and not peak.isDeleted and _pidIsInDf(guiModule.data, peak.pid):
+                df = _updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
+                guiModule.data = df
+                guiModule._update()
+
+    @staticmethod
+    def _peakDeleted(guiModule, data):
+        '''
+        TODO remove peak in any places from the main dataset
+        check if the peak belongs to any of the peaklists in the dataframe
+        '''
+        print('_peakDeleted not implemeted', guiModule, data)
+
+    @staticmethod
+    def _peakCreated(guiModule, data):
+        '''
+        TODO add a row in the main dataset
+        check if the peak belongs to any of the peaklists in the dataframe
+        '''
+        print('_peakCreated', guiModule, data)
+
+    #### DATASETS ####
+    @staticmethod
+    def _datasetCreated(guiModule, data):
+        guiModule._updateDataSetPulldown()
+
+    @staticmethod
+    def _datasetDeleted(guiModule, data):
+        '''
+        TODO remove entry in pulldown
+        '''
+        deletedDataSet = data['object']
+        selectedDataSet = guiModule._datasetsListPulldown.get()
+        if deletedDataSet == selectedDataSet:
+            guiModule._cleanData()
+        datasets = [x for x in _getScreeningDataSets(guiModule.project) if x != deletedDataSet]
+        guiModule._updateDataSetPulldown(datasets, selectedDataSet)
+
+
+    #### SPECTRUM ####
+    @staticmethod
+    def _spectrumChanged(guiModule, data):
+        '''
+        TODO change spectrum property. This is dangerous one because we can't specify what has changed,
+        therefore difficult to say what we need to replace in the gui/dataframe
+        '''
+        getLogger().warn('_spectrumChanged not implemented')
+
+
 
 class HitsAnalysis(CcpnModule):
     includeSettingsWidget = True
@@ -782,26 +912,15 @@ class HitsAnalysis(CcpnModule):
             self.moduleArea = self.mainWindow.moduleArea
             self.preferences = self.application.preferences
             self.current = self.application.current
-            self._currentPeaksNotifier = Notifier(self.current,
-                                                  [Notifier.CURRENT],
-                                                  targetName='peaks',
-                                                  callback=self._currentPeaksNotifierCallback,
-                                                  onceOnly=True)
-            self._peakChangeNotifier = Notifier(self.project,
-                                                [Notifier.CHANGE],
-                                                targetName=Peak.__name__,
-                                                onceOnly=True,
-                                                callback=self._peakChanged)
-            self.silentCurrentPeaksSelection = True
+            self._notifierHandler = _NotifierHandler(guiModule=self, setup=True)
+
         self._setSplitters()
         self._createSettingsWidgets()
 
         self._data = None
         self._dataSet = None
         if self.project:
-            datasets = _getScreeningDataSets(self.project)
-            self._datasetsListPulldown.setData(texts=[x.title for x in datasets], headerText='Empty',headerEnabled=True,
-                                               objects=datasets, )
+            self._updateDataSetPulldown()
 
     ###### main dataset
 
@@ -840,6 +959,18 @@ class HitsAnalysis(CcpnModule):
             self._dataSet = selectedObject
             df = getDataFrameFromMatchingDataset(selectedObject)
             self.data = df
+
+    def _updateDataSetPulldown(self, datasets=None, selectObj=None):
+        if not datasets:
+            datasets = _getScreeningDataSets(self.project)
+        if not selectObj:
+            selectObj = self._datasetsListPulldown.getSelected()
+        self._datasetsListPulldown.setData(texts=[x.title for x in datasets],
+                                      headerText='Empty',
+                                      headerEnabled=True,
+                                      objects=datasets, )
+        self._datasetsListPulldown.select(selectObj)
+
 
 
     def _setSplitters(self):
@@ -1019,6 +1150,7 @@ class HitsAnalysis(CcpnModule):
 
     def _cleanData(self):
         self.data = PeakMatches1D()
+        self.barGraphWidget._clear()
 
     def _addMarkSelectionCallback(self):
         isChecked = self.addMarOnSelectionCheckBox.get()
@@ -1137,27 +1269,6 @@ class HitsAnalysis(CcpnModule):
         self.displaysWidget.pulldownList.setData(texts=ll)
 
 
-    def _currentPeaksNotifierCallback(self, *args):
-        peaks = self.current.peaks
-        peaks = [x for x in peaks if x is not None]
-        if len(peaks)>0:
-            self.listWidgetPair._addPeaksToList(self.listWidgetPair.rightList, peaks, _DragAndDropOnto)
-            self.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
-        else:
-            self.listWidgetPair.leftList.clearSelection()
-            self.listWidgetPair.rightList.clear()
-            self.listWidgetPair._addHeader(self.listWidgetPair.rightList, _SelectPeaksToAdd)
-
-    def _peakChanged(self, data):
-
-        if self.updateOnPeakChangeCheckBox.get():
-            peak = data[Notifier.OBJECT]
-            if peak and not peak.isDeleted and _pidIsInDf(self.data, peak.pid):
-                df = _updatePeakOnDF(self.data, peak.pid, self.project, recalculateDeltaShifts=True)
-                self.data = df
-                self._update()
-
-
     def _getObjectColoursDict(self, pids):
         objs = self._getObjectsByPids(pids)
         dd = od()
@@ -1168,7 +1279,6 @@ class HitsAnalysis(CcpnModule):
                 dd[obj.pid] = obj.symbolColour
 
         return dd
-
 
     def _colourTableFromPeaks(self, table, peakLists):
         for peakList in peakLists:
@@ -1202,9 +1312,11 @@ class HitsAnalysis(CcpnModule):
             strip.setStackingMode(state)
 
     def _closeModule(self):
-        self._currentPeaksNotifier.unRegister()
-        self._peakChangeNotifier.unRegister()
+        _NotifierHandler._unRegisterNotifiers()
         super()._closeModule()
+
+##### Notifiers callbacks
+
 
 
 if __name__ == '__main__':

@@ -55,6 +55,8 @@ def _weightedScore(values):
 
 def _normaliseArray(array):
     z = None
+    if array is None: return z
+    if len(array) == 0: return z
     try:
         z = (array-np.min(array))/(np.max(array)-np.min(array))
     except ZeroDivisionError:

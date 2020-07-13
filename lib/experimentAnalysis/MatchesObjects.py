@@ -367,16 +367,25 @@ def _addPeakToPeakMatches1D(df, newPeakPid, project, columnPrefix):
 
     if isinstance(df, PeakMatches1D):
         if not _pidIsInDf(df, newPeakPid):
-            peakMatches1D = PeakMatches1D()
-            pdRow = peakMatches1D.getRowTemplate()
-            df.append(pdRow, ignore_index=True)
+            emptyPeakMatches1D = PeakMatches1D()
+            newRow = emptyPeakMatches1D[columnPrefix+mv.Peak+mv.Pid] = [newPeakPid]
+            df = df.append(newRow, ignore_index=True)
+            df.__class__ = PeakMatches1D
             df._applyID()
+            df.set_index(df[mv._ID], inplace=True, drop=False)
             indexes = getIndexesFromPid(df, newPeakPid)
             if len(indexes)==1:
                 index = indexes[0]
                 df = replacePeak(df, index=index, newPeakPid=newPeakPid, project=project, columnPrefix=columnPrefix)
     return df
 
+def _addUnmatchedPeaksToDFfromPeakListPid(df, peakListPid, project, columnPrefix):
+    pl = project.getByPid(peakListPid)
+    if pl is not None and not pl.isDeleted:
+        for peak in pl.peaks:
+            if peak is not None and not pl.isDeleted:
+                df = _addPeakToPeakMatches1D(df, peak.pid, project, columnPrefix)
+    return df
 
 
 def _pidIsInDf(df, pid):

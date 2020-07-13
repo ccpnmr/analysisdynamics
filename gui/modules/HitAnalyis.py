@@ -68,8 +68,9 @@ import pyqtgraph as pg
 ######## core imports
 import random
 import numpy as np
-from functools import partial
 import pandas as pd
+from math import isnan
+from functools import partial
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
 from ccpn.core.DataSet import DataSet
@@ -79,6 +80,7 @@ from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_updateDataFrameinDataSet,
+                                            _addUnmatchedPeaksToDFfromPeakListPid,
                                             _getColumnPrefixesByPeakPid, _getReferenceScoreThreshold,
                                             recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
                                             setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
@@ -265,8 +267,6 @@ class ReferenceTable(GuiTable):
         objs = self.moduleParent._getObjectsByPids(pids)
         return objs
 
-
-
     def action(self, *args):
         MessageDialog.showNotImplementedMessage()
 
@@ -278,6 +278,13 @@ class ReferenceTable(GuiTable):
         self.moduleParent.data = df
         self.moduleParent._update()
 
+    def _addunMatchedPeaks(self):
+        df = self.moduleParent.data
+        columnPrefix = mv.Reference_
+        referencesPeakListPids = df[mv.Reference_PeakListPid].dropna().unique()
+        for pid in referencesPeakListPids:
+            df = _addUnmatchedPeaksToDFfromPeakListPid(df, pid, self.moduleParent.project, columnPrefix)
+        self.moduleParent.data = df
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
@@ -373,7 +380,10 @@ class SingleMatchPeakTable(GuiTable):
             referencePeakPid = row[mv.Reference_PeakPid]
             controlPeakPid = row[mv.Control_PeakPid]
             targetPeakPid = row[mv.Target_PeakPid]
-            peaks = [self.moduleParent.project.getByPid(x) for x in [referencePeakPid, controlPeakPid, targetPeakPid]]
+            pids = [referencePeakPid, controlPeakPid, targetPeakPid]
+            ll = [x for x in pids if type(x) != float or not isnan(x)] # need to remove first the np.NAN which is a float and not a None type and crashes if there are str!!
+            pids = [x for x in ll if x is not None ]
+            peaks = [self.moduleParent.project.getByPid(x) for x in pids]
             self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
             self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
             referencePeak = self.moduleParent.project.getByPid(referencePeakPid)
@@ -394,7 +404,8 @@ class SingleMatchPeakTable(GuiTable):
         if self._lastMark and not self._lastMark.isDeleted:
             self._lastMark.delete()
         with notificationEchoBlocking():
-            self._lastMark = self.moduleParent.project.newMark(colour=DefaultMarkColour,
+            c = peak.peakList.spectrum.sliceColour
+            self._lastMark = self.moduleParent.project.newMark(colour=c,
                                                            positions=peak.position,
                                                            axisCodes=peak.axisCodes,
                                                            style='simple',
@@ -1180,6 +1191,9 @@ class HitsAnalysis(CcpnModule):
         row +=1
         self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra on selection', grid=(row, 0))
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
+        row += 1
+        self._addUnmatchedPeaks = Label(pw, 'Show unmatched reference peaks', grid=(row, 0))
+        self._addUnmatchedPeaksCheckBox = CheckBox(pw, checked=False, callback=self.hitTable._addunMatchedPeaks, grid=(row, 1))
         row += 1
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
         self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))

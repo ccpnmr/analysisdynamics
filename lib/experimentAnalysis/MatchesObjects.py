@@ -216,6 +216,51 @@ class ReferenceMatches1D(MatchesDataFrame):
             self.loc[idx] = newRowDF
         self.set_index(mv.Reference_Pid, inplace=True, drop=False)
 
+########################################################################################################################
+################################################ Reference Matches 1D ##################################################
+########################################################################################################################
+
+
+class SamplesMatches1D(MatchesDataFrame):
+    """
+    Pandas dataFrame (df) object containing reserved namespaces for 1D peak matches used in
+    AnalysisScreen.
+    This dataFrame is stored in a Data object as parameter. N.B. Data are DataSets children.
+    This dataFrame is used for populating the table in the HitAnalysis module
+
+    """
+
+    parameterDataKey = mv.Matches1Dname
+
+    _reservedColumns = collections.OrderedDict((
+
+        # Basics info
+        (mv.Serial, ''),
+        (mv.SpectrumHit_Name, ''), # SpectrumHit -> as the target spectrum
+        (mv.SpectrumHit_Score, None),
+        (mv.Sample_Name, ''),
+        (mv.ExperimentType_Name, ''),
+
+        # more scores
+        (mv.SNR, None),
+
+        # pids
+        (mv.Control_Pid, None),
+        (mv.Target_Pid, None),
+
+    ))
+
+    def __init__(self, *args, **kwargs):
+        columns = self._reservedColumns
+        super().__init__(columns, *args, **kwargs)
+
+    def _setIndexFromPids(self, targetSpectra):
+        # Add all rows to the DF from the reference  Pids.
+        for idx, sp in enumerate(targetSpectra):
+            newRowDF = self.getRowTemplate()
+            newRowDF[mv.Target_Pid] = sp.pid
+            self.loc[idx] = newRowDF
+        self.set_index(mv.Target_Pid, inplace=True, drop=False)
 
 ########################################################################################################################
 ########################################## PeakMatches1D ###############################################################
@@ -270,6 +315,7 @@ class PeakMatches1D(MatchesDataFrame):
         (mv.Sample_Name, None),
         (mv.SpectrumHit_Name, None),
         (mv.ExperimentType_Name, None),
+        (mv.SpectrumHit_Score, None),
         # others
         (mv.Reference_Colour, None),
         (mv.Control_Colour, None),
@@ -466,25 +512,32 @@ def _getDFforReference(df, referencePid):
     '''
     return df[df[mv.Reference_Pid] == referencePid]
 
-def _applyReferenceScoreCalcMode(referenceDf, referenceScoreCalcMode='sum'):
+def _getDFforSpectrumPid(df, pid, columHeader):
+    '''
+    :param referencePid:
+    :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
+    '''
+    return df[df[columHeader] == pid]
+
+def _applyTotScoreCalcMode(series, totScoreCalcMode='sum'):
     '''
 
-    :param referenceDf: series containing floats relative to a score.
-    :param referenceScoreCalcMode: str. one of:  min, max, std, mean, sum
+    :param series: series containing floats relative to a score.
+    :param totScoreCalcMode: str. one of:  min, max, std, mean, sum
     :return: a float or None
     '''
-    if referenceScoreCalcMode in ['min', 'max', 'std', 'mean', 'sum']:
-        func = getattr(referenceDf, referenceScoreCalcMode)
+    if totScoreCalcMode in ['min', 'max', 'std', 'mean', 'sum']:
+        func = getattr(series, totScoreCalcMode)
         if func is not None:
             return func()
-    if referenceScoreCalcMode == 'weighted':
-        return _weightedScore(referenceDf.values)
+    if totScoreCalcMode == 'weighted':
+        return _weightedScore(series.values)
 
 def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow,  project,
                                  referenceDeltaScoreCalcMode='sum'):
 
     referenceMatches1DRow[mv.Reference_Name] = reference.name
-    referenceMatches1DRow[mv.Reference_Score] = _applyReferenceScoreCalcMode(
+    referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
@@ -528,7 +581,41 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
         scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
         referenceMatches1D[mv.Reference_Score] = scaledValues
     referenceMatches1D[mv.Serial] = np.arange(1, len(references)+1)
+
     return referenceMatches1D
+
+def _updateSampleDFfromMainDF(targetSpectrum, spectrumDf, sampleDf, sampleMatches1DRow,  project,
+                                 totScoreCalc='sum'):
+
+    sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrum.name
+    controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
+
+    if len(controlPids)>0:
+        sampleMatches1DRow[mv.Control_Pid] = controlPids[0]
+    if targetSpectrum.sample:
+        sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
+
+    sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore], totScoreCalc)
+
+
+def buildSamplesDataFrame(df, targetSpectra, project, totScoreCalc):
+    '''
+
+    '''
+    df.__class__ = PeakMatches1D
+
+    sampleMatches1D = SamplesMatches1D()
+    sampleMatches1D._setIndexFromPids(targetSpectra)
+
+    for sp in targetSpectra:
+        spDf = _getDFforSpectrumPid(df, sp.pid, mv.Target_Pid)
+        sampleMatches1DRow = sampleMatches1D.getRowByIndex(sp.pid)
+        _updateSampleDFfromMainDF(sp, spDf, sampleMatches1D, sampleMatches1DRow,  project,
+                                 totScoreCalc=totScoreCalc)
+
+    sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectra)+1)
+    return sampleMatches1D
+
 
 def _calculatePercPeakMatch(df, project):
     '''

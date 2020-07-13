@@ -72,6 +72,7 @@ import pandas as pd
 from math import isnan
 from functools import partial
 from ccpn.util.Logging import getLogger
+from ccpn.util.Common import makeIterableList
 from ccpn.core.Peak import Peak
 from ccpn.core.DataSet import DataSet
 from ccpn.core.PeakList import PeakList
@@ -80,13 +81,14 @@ from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_updateDataFrameinDataSet,
-                                            _addUnmatchedPeaksToDFfromPeakListPid,
-                                            _getColumnPrefixesByPeakPid, _getReferenceScoreThreshold,
+                                            _addUnmatchedPeaksToDFfromPeakListPid, buildSamplesDataFrame,
+                                            _getDFforSpectrumPid, _getReferenceScoreThreshold,
                                             recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
                                             setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
                                             _getScreeningDataSets, getDataFrameFromMatchingDataset,
                                             buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
 from collections import OrderedDict as od
 from collections import defaultdict
 
@@ -105,6 +107,12 @@ _SelectPeaksToAdd = 'Select any peaks to add to list.'
 _SelectMatchesToAdd = 'Select any matching row to add to list.'
 _DragAndDropOnto = 'Drag&Drop onto left to replace a peak.'
 OtherPlots= 'Other Plots'
+References = 'References'
+Samples = 'Samples'
+LastSelectedReferences = 'LastSelectedReferences'
+LastSelectedTargets = 'LastSelectedTargets'
+LastSelectedReferenceSingleMatchIDs = 'LastSelectedReferenceSingleMatchIDs'
+LastSelectedTargetSingleMatchIDs = 'LastSelectedReferenceTargetMatchIDs'
 
 # colours
 BackgroundColour = getColours()[CCPNGLWIDGET_HEXBACKGROUND]
@@ -190,7 +198,6 @@ class ReferenceTable(GuiTable):
             ('Reference', lambda row: _getValueByHeader(row, mv.Reference_Name), '', None, None),
             ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.3f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, None),
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('% Matched \nPeaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, None),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, '%0.3f'),
@@ -212,6 +219,7 @@ class ReferenceTable(GuiTable):
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
             self.clearSelection()
+            self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: []})
             return
         else:
             GuiTable.mousePressEvent(self, event)
@@ -232,17 +240,21 @@ class ReferenceTable(GuiTable):
         matchingDataFrame = pd.concat(dfs)
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
-        matchingTable.selectIndex(0, doCallback=True)
         self._displaySpectraOnSelection()
         self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
             self.moduleParent.otherPlotsWidget._displayMolecules()
 
+        self.moduleParent._lastTablesSelections.update({LastSelectedReferences: referencePids})
+
+
     def _displaySpectraOnSelection(self):
         references, controls, targets = self._getSpectraFromSelection()
-        spectra = references + targets
+        spectra = []
         if self.moduleParent._displayControlSpectraCheckBox.get():
-            spectra.extend(controls)
+            spectra += controls
+        spectra += targets
+        spectra += references
         self.moduleParent._displaySpectra(spectra)
 
     def _getSpectraFromSelection(self):
@@ -307,6 +319,133 @@ class ReferenceTable(GuiTable):
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
+
+
+class SampleTable(GuiTable):
+    """
+    Table containing Samples information. Scores and values are calculated on the fly from the main dataframe
+    stored in datasets.
+    """
+    className = 'SampleTable'
+    OBJECT = 'object'
+    TABLE = 'table'
+
+    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
+        self.mainWindow = mainWindow
+        self.dataFrameObject = None
+
+        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
+                            setLayout=True, autoResize=True, multiSelect=True,
+                            enableMouseMoveEvent=False,
+                            selectionCallback=self.selection,
+                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+        self.columns = ColumnClass([
+            ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
+            ('Sample', lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
+            ('SpectrumHit \n(Target spectrum)', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
+            ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.3f'),
+            ('% Matched \nPeaks', None, '', None, None),
+            (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
+            (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
+            ])
+        self.moduleParent = moduleParent
+
+        self._hiddenColumns = [mv.Control_Pid, mv.Target_Pid]
+        self._dataFrame = dataFrame
+        self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
+        self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
+        self.setMinimumHeight(100)
+        self._selectOverride = True # otherwise very odd behaviour
+
+    def mousePressEvent(self, event):
+        if self.itemAt(event.pos()) is None:
+            self.clearSelection()
+            self.moduleParent._lastTablesSelections.update({LastSelectedTargets: []})
+            return
+        else:
+            GuiTable.mousePressEvent(self, event)
+
+    def clearSelection(self):
+        self.moduleParent.matchingTable.clean()
+        self.selectionModel().clearSelection()
+
+    def _getSampleSpectraFromSelection(self):
+
+        selectedSeries = self.getSelectedObjects()
+        controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
+        targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
+        controls = [self.moduleParent.project.getByPid(x) for x in controlPids]
+        targets = [self.moduleParent.project.getByPid(x) for x in targetPids]
+        references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
+        references = makeIterableList(references)
+        return references, controls, targets
+
+    def selection(self, *args):
+        selectedSeries = self.getSelectedObjects()
+        targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
+        _mainData = self.moduleParent.data
+        self._displaySpectraOnSelection()
+        dfs = []
+        for pid in targetPids:
+            matchingData = _getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
+            if matchingData is not None:
+                dfs.append(matchingData)
+        matchingDataFrame = pd.concat(dfs)
+        matchingTable = self.moduleParent.matchingTable
+        matchingTable.dataFrame = matchingDataFrame
+        self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
+
+
+
+    def _displaySpectraOnSelection(self):
+        references, controls, targets = self._getSampleSpectraFromSelection()
+        spectra = []
+        if self.moduleParent._displayControlSpectraCheckBox.get():
+            spectra += controls
+        spectra += targets
+        spectra += references
+        self.moduleParent._displaySpectra(spectra)
+
+    def _getSpectraFromSelection(self):
+        pass
+
+    def _getSelectedTargetPids(self):
+        selectedSeries = self.getSelectedObjects()
+        if selectedSeries is not None:
+            return [sel[mv.Target_Pid] for sel in selectedSeries]
+        return []
+
+    def _getSelectedReferences(self):
+        pass
+
+    def action(self, *args):
+        MessageDialog.showNotImplementedMessage()
+
+    def actionCheckBox(self, data):
+        state = data.get('checked')
+        row = data.get('object')
+        pass
+
+    def clean(self):
+        self.dataFrame = pd.DataFrame()
+        self.moduleParent.matchingTable.clean()
+
+    @property
+    def dataFrame(self):
+        return self._dataFrame
+
+    @dataFrame.setter
+    def dataFrame(self, dataFrame):
+        self.build(dataFrame)
+        self.moduleParent.barGraphWidget._updateBarGraph()
+
+    def build(self, dataFrame):
+        self.clear()
+        self.moduleParent.matchingTable.clean()
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
+                                         hiddenColumns=self._hiddenColumns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+
 class SingleMatchPeakTable(GuiTable):
     """
     Table containing reference/control and target single peak information.
@@ -354,12 +493,12 @@ class SingleMatchPeakTable(GuiTable):
             ])
 
         self._hiddenColumns = [
-            mv._ControlPeakPosition, mv._TargetPeakPosition,
+            mv.Control_PeakPosition,
             mv._ControlPeakHeight, mv._TargetPeakHeight,
             mv._ControlPeakLW, mv._TargetPeakLW,
             mv._ControlPeakVolume, mv._TargetPeakVolume,
             mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
-            mv.Reference_Pid, mv.Control_Pid, mv.Target_Pid
+            mv.Control_Pid, mv.Target_Pid
             ]
         self._dataFrame = dataFrame
         # self.build(dataFrame)
@@ -386,12 +525,23 @@ class SingleMatchPeakTable(GuiTable):
             peaks = [self.moduleParent.project.getByPid(x) for x in pids]
             self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
             self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
-            referencePeak = self.moduleParent.project.getByPid(referencePeakPid)
-            self._navigateToPeakPositionInStrips(referencePeak)
-            if self.moduleParent.addMarOnSelectionCheckBox.get():
-                self._addMarkAtPeakPosition(referencePeak)
+            mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+            if mode == Samples:
+                usePeak = self.moduleParent.project.getByPid(targetPeakPid)
+            else:
+                usePeak  = self.moduleParent.project.getByPid(referencePeakPid)
 
-            break # allow only one selection for the moment
+            self._navigateToPeakPositionInStrips(usePeak)
+            if self.moduleParent.addMarOnSelectionCheckBox.get():
+                self._addMarkAtPeakPosition(usePeak)
+             # allow only one selection for the moment
+            # is it selecting from sample or reference tables:
+            mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+            if mode == Samples:
+                self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: [index]})
+            else:
+                self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: [index]})
+            break
 
     def _getSelectedIDs(self):
         selectedSeries = self.getSelectedObjects()
@@ -404,13 +554,14 @@ class SingleMatchPeakTable(GuiTable):
         if self._lastMark and not self._lastMark.isDeleted:
             self._lastMark.delete()
         with notificationEchoBlocking():
-            c = peak.peakList.spectrum.sliceColour
-            self._lastMark = self.moduleParent.project.newMark(colour=c,
-                                                           positions=peak.position,
-                                                           axisCodes=peak.axisCodes,
-                                                           style='simple',
-                                                           units=(),
-                                                           labels=(peak.peakList.spectrum.name,))
+            if isinstance(peak, Peak):
+                c = peak.peakList.spectrum.sliceColour
+                self._lastMark = self.moduleParent.project.newMark(colour=c,
+                                                               positions=peak.position,
+                                                               axisCodes=peak.axisCodes,
+                                                               style='simple',
+                                                               units=(),
+                                                               labels=(peak.peakList.spectrum.name,))
 
     def _navigateToPeakPositionInStrips(self, peak):
         strips = self.moduleParent._getStrips()
@@ -431,6 +582,11 @@ class SingleMatchPeakTable(GuiTable):
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
             self.clearSelection()
+            mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+            if mode == Samples:
+                self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: []})
+            else:
+                self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: []})
             return
         else:
             GuiTable.mousePressEvent(self, event)
@@ -703,6 +859,7 @@ class HitBarGraphWidget(BarGraphWidget):
         hitTable = self.moduleParent.hitTable
         tableSelected = hitTable.getSelectedObjects() or []
         selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
+        self.moduleParent.tableModeRadioButtons.set(References)
         _selectRowsOnTable(hitTable, values=selectedTablePids+pids, doCallback=True, scrollToSelection=True)
 
     def _addMenuItems(self):
@@ -773,12 +930,14 @@ class HitBarGraphWidget(BarGraphWidget):
 
         if len(referencesPids)>0:
             if leftMouse(event):
+                self.moduleParent.tableModeRadioButtons.set(References)
                 _selectRowsOnTable(self.moduleParent.hitTable, referencesPids,  doCallback=True, scrollToSelection=True)
                 event.accept()
 
             elif controlLeftMouse(event):
                 # Control-left-click;  add to selection
                 values = list(referencesPids.values)+ list(selectedTablePids)
+                self.moduleParent.tableModeRadioButtons.set(References)
                 _selectRowsOnTable(hitTable, values=values,
                                    doCallback=True, scrollToSelection=True)
                 event.accept()
@@ -989,7 +1148,6 @@ class _NotifierHandler():
         getLogger().warn('_spectrumChanged not implemented')
 
 
-
 class HitsAnalysis(CcpnModule):
     includeSettingsWidget = True
     maxSettingsState = 2
@@ -1012,7 +1170,7 @@ class HitsAnalysis(CcpnModule):
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self, setup=True)
 
-        self._setSplitters()
+        self._createMainWidgets()
         self._createSettingsWidgets()
 
         self._data = None
@@ -1030,6 +1188,8 @@ class HitsAnalysis(CcpnModule):
     def data(self, dataFrame):
         self._data = dataFrame
         self._buildReferenceTable()
+        self._buildSampleTable()
+        self._displayTableByMode()
         _updateDataFrameinDataSet(self._dataSet, dataFrame)
 
     def _buildReferenceTable(self):
@@ -1041,12 +1201,28 @@ class HitsAnalysis(CcpnModule):
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
                                                    scaleDeltaScores=self.scaleTotScore.get())
-            _lastSelectedPids = self.hitTable._getSelectedReferencePids()
-            _lastSelectedIDs = self.matchingTable._getSelectedIDs()
+
             self.hitTable.dataFrame = referenceDF #the actual rebuild
-            _selectRowsOnTable(self.hitTable, values=_lastSelectedPids, doCallback=True)
-            if len(_lastSelectedIDs)>0:
-                _selectRowsOnTable(self.matchingTable, values=_lastSelectedIDs[-1:], doCallback=True)
+
+            # if self.tableModeRadioButtons.getSelectedText() == References:
+            #     print('References shown. Need Selecting:')
+                # _selectRowsOnTable(self.hitTable, values=_lastSelectedPids, doCallback=True)
+                # _selectRowsOnTable(self.matchingTable, values=_lastSelectedIDs[-1:], doCallback=True)
+
+    def _buildSampleTable(self):
+        targetPids = self.data[mv.Target_Pid].dropna().unique()
+        if self.project:
+            _targetSpectra = [self.project.getByPid(x) for x in targetPids if x is not None]
+            targetSpectra = [x for x in _targetSpectra if x is not None]
+            sdf = buildSamplesDataFrame(self.data, targetSpectra, self.project, self.totalScoreOptions.get())
+            self.sampleTable.dataFrame = sdf  # the actual rebuild
+            # if self.tableModeRadioButtons.getSelectedText() == Samples:
+            #     print('sampleTable not hidden; Selecting:')
+                # _selectRowsOnTable(self.sampleTable, values=_lastSelectedSpectraPids, doCallback=True)
+                # _selectRowsOnTable(self.matchingTable, values=_lastSelectedIDs[-1:], doCallback=True)
+
+
+
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
@@ -1071,8 +1247,11 @@ class HitsAnalysis(CcpnModule):
 
 
 
-    def _setSplitters(self):
-
+    def _createMainWidgets(self):
+        self._lastTablesSelections = {LastSelectedReferences: [],
+                                      LastSelectedTargets: [],
+                                      LastSelectedReferenceSingleMatchIDs: [],
+                                      LastSelectedTargetSingleMatchIDs: []}
         self.hPlotsTableSplitter = Splitter()  # Horizontal
         self.vBarTableSplitter = Splitter(horizontal=False)  # Vertical
         self.hPlotsTableSplitterBottom = Splitter()  # Horizontal
@@ -1128,10 +1307,11 @@ class HitsAnalysis(CcpnModule):
                                                   grid=(0, 1))
         self.modeLabel = Label(self.topLeftSubFrame, text='Mode:', vAlign='l', grid=(0, 2))
         self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
-                                                  texts=['References', 'Samples'],
-                                                  callback=self._setTableMode,
+                                                  texts=[References, Samples],
+                                                  selectedInd=0,
+                                                  callback=self._displayTableByMode,
                                                   grid=(0, 3))
-        self.tableModeRadioButtons.setEnabled(False)
+        # self.tableModeRadioButtons.setEnabled(False)
         # self.updateButton = Button(parent=self.topLeftSubFrame,
         #                                           text='',
         #                                           icon= Icon('icons/update'),
@@ -1146,6 +1326,9 @@ class HitsAnalysis(CcpnModule):
         # self.hitTableLabel = Label(self.topLeftFrame, text='Total Scores', vAlign='t', grid=(1, 0))
         self.hitTable = ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                        dataFrame=pd.DataFrame(), moduleParent =self,
+                                       grid=(0, 0))
+        self.sampleTable = SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                       dataFrame=pd.DataFrame(), moduleParent=self,
                                        grid=(0, 0))
 
         self._setupPlotWidgets()
@@ -1163,9 +1346,32 @@ class HitsAnalysis(CcpnModule):
                                          grid=(1,0))
         self.listWidgetPair = ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0,0))
         # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
+        self._displayTableByMode()
 
-    def _setTableMode(self):
-        MessageDialog.showNotImplementedMessage()
+    # def _restoreTableSelections(self):
+
+
+    def _displayTableByMode(self):
+        mode = self.tableModeRadioButtons.getSelectedText()
+
+        if mode == Samples:
+            self.hitTable.hide()
+            self.sampleTable.show()
+            print('SAMPLE. SELECT',self._lastTablesSelections)
+            _selectRowsOnTable(self.sampleTable, values=self._lastTablesSelections.get(LastSelectedTargets), doCallback=True)
+            _selectRowsOnTable(self.matchingTable, values=self._lastTablesSelections.get(LastSelectedTargetSingleMatchIDs), doCallback=True)
+
+
+        else:
+            print('Reference. SELECT', self._lastTablesSelections)
+            self.hitTable.show()
+            self.sampleTable.hide()
+            _selectRowsOnTable(self.hitTable, values=self._lastTablesSelections.get(LastSelectedReferences),
+                              doCallback=True)
+            _selectRowsOnTable(self.matchingTable,
+                               values=self._lastTablesSelections.get(LastSelectedReferenceSingleMatchIDs),
+                               doCallback=True)
+
 
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
@@ -1326,7 +1532,7 @@ class HitsAnalysis(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
 
         row += 1
-        self.totalScoreLabel = Label(pw, 'Reference Score', grid=(row, 0))
+        self.totalScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
         self.totalScoreOptions = RadioButtons(pw, texts=mv.CalcOptions,
                                                          callback=self._update,
                                                          # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
@@ -1462,11 +1668,9 @@ if __name__ == '__main__':
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysis(mainWindow=None)
-    p = '/Users/luca/Desktop/df.xlsx'
-    df = pd.read_excel(p)
-
-
-    m.data= df
+    # p = '/Users/luca/Desktop/df.xlsx'
+    # df = pd.read_excel(p)
+    # m.data= df
     # m.matchingTable.dataFrame = df
 
     moduleArea.addModule(m)

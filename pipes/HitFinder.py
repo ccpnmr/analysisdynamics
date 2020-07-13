@@ -229,4 +229,4 @@ class HitFinder(SpectraPipe):
 
 
 
-HitFinder.register()  # Registers the pipe in the pipeline
+# HitFinder.register()  # Registers the pipe in the pipeline

@@ -137,4 +137,4 @@ class OutputHitsPipe(SpectraPipe):
         return spectra
 
 
-OutputHitsPipe.register()
+# OutputHitsPipe.register()

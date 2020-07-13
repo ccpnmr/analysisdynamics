@@ -186,4 +186,4 @@ class STDHitFinder(SpectraPipe):
         return targetHits
 
 
-STDHitFinder.register()  # Registers the pipe in the pipeline
+# STDHitFinder.register()  # Registers the pipe in the pipeline

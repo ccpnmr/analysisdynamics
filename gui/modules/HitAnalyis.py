@@ -806,6 +806,7 @@ class ExtraPlots(Widget):
                                                       None,
                                                       None],
                                                direction = 'v',
+                                               setMinimumWidth=False,
                                                grid=(1,0)
                                                )
         self.otherPlotsButtonList.setEnabled(False)

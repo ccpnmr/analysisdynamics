@@ -189,4 +189,4 @@ class  PeaksChangesPipe(SpectraPipe):
 
 
 
-PeaksChangesPipe.register()  # Registers the pipe in the pipeline
+# PeaksChangesPipe.register()  # Registers the pipe in the pipeline

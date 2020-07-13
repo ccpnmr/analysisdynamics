@@ -196,4 +196,4 @@ class WaterLogsyHitFinderPipe(SpectraPipe):
                     return matchedHit
 
 
-WaterLogsyHitFinderPipe.register()  # Registers the pipe in the pipeline
+# WaterLogsyHitFinderPipe.register()  # Registers the pipe in the pipeline

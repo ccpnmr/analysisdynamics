@@ -134,4 +134,4 @@ class STDEfficiencyPipe(SpectraPipe):
         return set(spectra)
 
 
-STDEfficiencyPipe.register()  # Registers the pipe in the pipeline
+# STDEfficiencyPipe.register()  # Registers the pipe in the pipeline

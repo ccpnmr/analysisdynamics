@@ -363,6 +363,21 @@ def getIndexesFromPid(df, pid):
     indeces = df[df.isin([pid])].stack(0).reset_index()[mv._ID].values
     return indeces
 
+def _addPeakToPeakMatches1D(df, newPeakPid, project, columnPrefix):
+
+    if isinstance(df, PeakMatches1D):
+        if not _pidIsInDf(df, newPeakPid):
+            peakMatches1D = PeakMatches1D()
+            pdRow = peakMatches1D.getRowTemplate()
+            df.append(pdRow, ignore_index=True)
+            df._applyID()
+            indexes = getIndexesFromPid(df, newPeakPid)
+            if len(indexes)==1:
+                index = indexes[0]
+                df = replacePeak(df, index=index, newPeakPid=newPeakPid, project=project, columnPrefix=columnPrefix)
+    return df
+
+
 
 def _pidIsInDf(df, pid):
     return len(getIndexesFromPid(df, pid)) > 0
@@ -433,8 +448,6 @@ def _updatePeakOnDF(df, peakPid, project, recalculateDeltaShifts=True):
     if recalculateDeltaShifts:
        df = recalculateDeltaShiftScores(df)
     return df
-
-
 
 
 def _getDFforReference(df, referencePid):

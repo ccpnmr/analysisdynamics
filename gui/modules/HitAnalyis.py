@@ -173,6 +173,15 @@ def _colourTableByValue(table, values, removeValueFromTable=True):
         except Exception as e:
             getLogger().debug('Error setting colour on table row.',e)
 
+def _setPulldownColour(pulldownColour, colour='lime'):
+    for item in spectrumColours.items():
+        pix = QtGui.QPixmap(QtCore.QSize(20, 20))
+        pix.fill(QtGui.QColor(item[0]))
+        pulldownColour.addItem(icon=QtGui.QIcon(pix), text=item[1])
+    try:
+        pulldownColour.select(colour)
+    except:
+        pulldownColour.select(random.choice(pulldownColour.texts))
 
 class ReferenceTable(GuiTable):
     """
@@ -219,7 +228,7 @@ class ReferenceTable(GuiTable):
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
             self.clearSelection()
-            self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: []})
+            self.moduleParent._lastTablesSelections.update({LastSelectedReferences: []})
             return
         else:
             GuiTable.mousePressEvent(self, event)
@@ -394,8 +403,6 @@ class SampleTable(GuiTable):
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
-
-
 
     def _displaySpectraOnSelection(self):
         references, controls, targets = self._getSampleSpectraFromSelection()
@@ -579,14 +586,16 @@ class SingleMatchPeakTable(GuiTable):
     def actionCheckBox(self, *args):
         MessageDialog.showNotImplementedMessage()
 
+    def _resetLastSelections(self):
+        mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+        if mode == Samples:
+            self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: []})
+        else:
+            self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: []})
+
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
             self.clearSelection()
-            mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
-            if mode == Samples:
-                self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: []})
-            else:
-                self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: []})
             return
         else:
             GuiTable.mousePressEvent(self, event)
@@ -594,6 +603,7 @@ class SingleMatchPeakTable(GuiTable):
     def clearSelection(self):
         self.moduleParent.listWidgetPair.clear()
         self.selectionModel().clearSelection()
+        self._resetLastSelections()
 
     def getSelectedIDs(self):
         selectedSeries = self.getSelectedObjects()
@@ -601,7 +611,6 @@ class SingleMatchPeakTable(GuiTable):
         _ids = [sel[mv._ID] for sel in selectedSeries]
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
         return _ids
-
 
     def removeSelectedRows(self):
         '''
@@ -727,7 +736,6 @@ class ListWidgetPair(Widget):
     def _selectMatching(self):
         MessageDialog.showNotImplementedMessage()
 
-
     def _removeSelected(self):
         '''
         remove selected item from matches
@@ -759,7 +767,6 @@ class ListWidgetPair(Widget):
         peaks = [self.moduleParent.project.getByPid(x) for x in pids]
         self.moduleParent.current.peaks = peaks
 
-
     def _removeAll(self):
         self.leftList.clear()
         self.moduleParent.matchingTable.removeSelectedRows()
@@ -789,7 +796,6 @@ class HitBarGraphWidget(BarGraphWidget):
         self.plotWidget.plotItem.setLabel('left', leftLabel)
         self.customViewBox.itemsSelected.connect(self.onItemsSelected)
 
-
     def _updateDataValues(self, threshold=None):
         if not threshold:
             threshold = self.xLine.pos().y()
@@ -812,7 +818,7 @@ class HitBarGraphWidget(BarGraphWidget):
             dd.update({AboveY : (df[mv.Reference_Score][aboveCond]).values})
             dd.update({BelowY : (df[mv.Reference_Score][belowCond]).values})
             dd.update({DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
-            dd.update({AboveX :  (df[mv.Serial][aboveCond]).values})
+            dd.update({AboveX : (df[mv.Serial][aboveCond]).values})
             dd.update({BelowX : (df[mv.Serial][belowCond]).values})
             dd.update({DisappearedX : (df[mv.Serial][notConfirmedCond]).values})
             dd.update({AboveBrush : Colours.get(self.moduleParent.aboveThresholdColourBox.getText())})
@@ -905,7 +911,6 @@ class HitBarGraphWidget(BarGraphWidget):
         self.moduleParent.data = df
         self.moduleParent._update()
 
-
     def _mouseClickEventHBG(self, event):
         if event.button() == QtCore.Qt.RightButton:
             self._raiseContextMenu(event)
@@ -923,17 +928,13 @@ class HitBarGraphWidget(BarGraphWidget):
         hitTable = self.moduleParent.hitTable
         df = hitTable.dataFrame
         referencesPids = df[mv.Reference_Pid][df[mv.Serial] == position]
-
         tableSelected = hitTable.getSelectedObjects() or []
         selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
-
-
         if len(referencesPids)>0:
             if leftMouse(event):
                 self.moduleParent.tableModeRadioButtons.set(References)
                 _selectRowsOnTable(self.moduleParent.hitTable, referencesPids,  doCallback=True, scrollToSelection=True)
                 event.accept()
-
             elif controlLeftMouse(event):
                 # Control-left-click;  add to selection
                 values = list(referencesPids.values)+ list(selectedTablePids)
@@ -952,17 +953,13 @@ class ExtraPlots(Widget):
     """
 
     """
-
     def __init__(self, parent, moduleParent, **kwds):
         """
         """
         Widget.__init__(self, parent, setLayout = True, **kwds)
         self.moduleParent = moduleParent
-
-
         self.leftFrame = Frame(self, setLayout=True, grid=(0,0))
         self.rightFrame = Frame(self, setLayout=True, grid=(0,1))
-
         self.otherPlotsLabel = Label(self.leftFrame, 'Density plots', grid=(0,0))
         self.otherPlotsButtonList = ButtonList(self.leftFrame,
                                                texts=['Total Scores',
@@ -981,7 +978,6 @@ class ExtraPlots(Widget):
                                                )
         self.otherPlotsButtonList.setEnabled(False)
         self.leftFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
-
         self.referenceText = 'Molecular Viewer'
         self.substanceDetailsLabel = Label(self.rightFrame, text=self.referenceText, grid=(0, 0))
         self.compoundFrame = Frame(self.rightFrame, setLayout=True, grid=(1, 0))
@@ -989,7 +985,6 @@ class ExtraPlots(Widget):
         self.scrollArea.setWidgetResizable(True)
         self.scrollArea.setWidget(self.rightFrame)
         self.rightFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
-
 
     def _displayMolecules(self, references=None):
         '''  displays the molecules on compoundViewers '''
@@ -1022,7 +1017,6 @@ class ExtraPlots(Widget):
             if substance.smiles is not None:
                 smiles = substance.smiles
                 self.compoundView.setSmiles(smiles)
-
 
 class _NotifierHandler():
 
@@ -1072,9 +1066,7 @@ class _NotifierHandler():
                                         targetName=DataSet.className,
                                         callback=partial(_NotifierHandler._datasetDeleted, gm),
                                         )
-
         })
-
 
     @staticmethod
     def _unRegisterNotifiers():
@@ -1110,7 +1102,7 @@ class _NotifierHandler():
         TODO remove peak in any places from the main dataset
         check if the peak belongs to any of the peaklists in the dataframe
         '''
-        print('_peakDeleted not implemeted', guiModule, data)
+        getLogger().warn('_peakDeleted notifier not implemeted')
 
     @staticmethod
     def _peakCreated(guiModule, data):
@@ -1118,7 +1110,7 @@ class _NotifierHandler():
         TODO add a row in the main dataset
         check if the peak belongs to any of the peaklists in the dataframe
         '''
-        print('_peakCreated', guiModule, data)
+        getLogger().warn('_peakCreated notifier not implemeted')
 
     #### DATASETS ####
     @staticmethod
@@ -1128,7 +1120,7 @@ class _NotifierHandler():
     @staticmethod
     def _datasetDeleted(guiModule, data):
         '''
-        TODO remove entry in pulldown
+        
         '''
         deletedDataSet = data['object']
         selectedDataSet = guiModule._datasetsListPulldown.get()
@@ -1145,7 +1137,7 @@ class _NotifierHandler():
         TODO change spectrum property. This is dangerous one because we can't specify what has changed,
         therefore difficult to say what we need to replace in the gui/dataframe
         '''
-        getLogger().warn('_spectrumChanged not implemented')
+        getLogger().warn('_spectrumChanged notifier not implemented')
 
 
 class HitsAnalysis(CcpnModule):
@@ -1186,6 +1178,10 @@ class HitsAnalysis(CcpnModule):
 
     @data.setter
     def data(self, dataFrame):
+        '''
+        :param dataFrame: Main PeakMatchs1D dataframe containing all information about the screening 
+        :return: sets data, and starts the (re)population of widgets.
+        '''
         self._data = dataFrame
         self._buildReferenceTable()
         self._buildSampleTable()
@@ -1221,9 +1217,6 @@ class HitsAnalysis(CcpnModule):
                 # _selectRowsOnTable(self.sampleTable, values=_lastSelectedSpectraPids, doCallback=True)
                 # _selectRowsOnTable(self.matchingTable, values=_lastSelectedIDs[-1:], doCallback=True)
 
-
-
-
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
         if selectedObject == 'Empty':
@@ -1245,8 +1238,6 @@ class HitsAnalysis(CcpnModule):
                                       objects=datasets, )
         self._datasetsListPulldown.select(selectObj)
 
-
-
     def _createMainWidgets(self):
         self._lastTablesSelections = {LastSelectedReferences: [],
                                       LastSelectedTargets: [],
@@ -1254,8 +1245,7 @@ class HitsAnalysis(CcpnModule):
                                       LastSelectedTargetSingleMatchIDs: []}
         self.hPlotsTableSplitter = Splitter()  # Horizontal
         self.vBarTableSplitter = Splitter(horizontal=False)  # Vertical
-        self.hPlotsTableSplitterBottom = Splitter()  # Horizontal
-        
+        self.hPlotsTableSplitterBottom = Splitter()  # Horizontal        
         #### top left widgets
         self.topLeftFrame =  Frame(self.mainWidget, setLayout=True)
         #### top right widgets
@@ -1267,40 +1257,30 @@ class HitsAnalysis(CcpnModule):
         self.topRighTabtwidget.setTabEnabled(1, False)
         self.tabThreeFrame = Frame(self.mainWidget, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabThreeFrame, OtherPlots)
-
-
         ##### bottom left widgets
         self.bottomLeftFrame = Frame(self.mainWidget, setLayout=True)
         # bottom right
         self.bottomRightFrame = Frame(self.mainWidget, setLayout=True)
-
         self.hPlotsTableSplitter.addWidget(self.topLeftFrame)
         self.hPlotsTableSplitter.addWidget(self.topRighTabtwidget)
         self.hPlotsTableSplitter.setStretchFactor(0, 1)
-
         self.hPlotsTableSplitterBottom.addWidget(self.bottomLeftFrame)
         self.hPlotsTableSplitterBottom.addWidget(self.bottomRightFrame)
         self.hPlotsTableSplitterBottom.setStretchFactor(1, 0)
-
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # Fundamental! keep this order
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitterBottom)
         self.vBarTableSplitter.setStretchFactor(0, 1)
         self.mainWidget.getLayout().addWidget(self.vBarTableSplitter)
         self.mainWidget.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
         self._addWorkingWidgets()
-
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.topLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.bottomLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.bottomRightFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
 
-
     def _addWorkingWidgets(self):
-
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
-
-
         self.runLabel = Label(self.topLeftSubFrame, text='Run:', vAlign='l', grid=(0, 0))
         self._datasetsListPulldown = PulldownList(parent=self.topLeftSubFrame,
                                                   callback=self._setDataFromPulldown,
@@ -1311,7 +1291,7 @@ class HitsAnalysis(CcpnModule):
                                                   selectedInd=0,
                                                   callback=self._displayTableByMode,
                                                   grid=(0, 3))
-        # self.tableModeRadioButtons.setEnabled(False)
+  
         # self.updateButton = Button(parent=self.topLeftSubFrame,
         #                                           text='',
         #                                           icon= Icon('icons/update'),
@@ -1321,8 +1301,6 @@ class HitsAnalysis(CcpnModule):
         # self.updateButton.setFixedWidth(25)
         self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
 
-
-
         # self.hitTableLabel = Label(self.topLeftFrame, text='Total Scores', vAlign='t', grid=(1, 0))
         self.hitTable = ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                        dataFrame=pd.DataFrame(), moduleParent =self,
@@ -1330,7 +1308,6 @@ class HitsAnalysis(CcpnModule):
         self.sampleTable = SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                        dataFrame=pd.DataFrame(), moduleParent=self,
                                        grid=(0, 0))
-
         self._setupPlotWidgets()
 
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
@@ -1348,30 +1325,29 @@ class HitsAnalysis(CcpnModule):
         # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
         self._displayTableByMode()
 
-    # def _restoreTableSelections(self):
-
-
     def _displayTableByMode(self):
         mode = self.tableModeRadioButtons.getSelectedText()
-
         if mode == Samples:
             self.hitTable.hide()
             self.sampleTable.show()
-            print('SAMPLE. SELECT',self._lastTablesSelections)
-            _selectRowsOnTable(self.sampleTable, values=self._lastTablesSelections.get(LastSelectedTargets), doCallback=True)
-            _selectRowsOnTable(self.matchingTable, values=self._lastTablesSelections.get(LastSelectedTargetSingleMatchIDs), doCallback=True)
+            lastSelectedSpPids = self._lastTablesSelections.get(LastSelectedTargets)
+            if len(lastSelectedSpPids)>0:
+                _selectRowsOnTable(self.sampleTable, values=lastSelectedSpPids, doCallback=True)
+                _selectRowsOnTable(self.matchingTable, values=self._lastTablesSelections.get(LastSelectedTargetSingleMatchIDs), doCallback=True)
+            else:
+                self.matchingTable.clean()
 
 
         else:
-            print('Reference. SELECT', self._lastTablesSelections)
             self.hitTable.show()
             self.sampleTable.hide()
-            _selectRowsOnTable(self.hitTable, values=self._lastTablesSelections.get(LastSelectedReferences),
-                              doCallback=True)
-            _selectRowsOnTable(self.matchingTable,
-                               values=self._lastTablesSelections.get(LastSelectedReferenceSingleMatchIDs),
-                               doCallback=True)
-
+            lastSelectedReferencesPids = self._lastTablesSelections.get(LastSelectedReferences)
+            if len(lastSelectedReferencesPids) > 0:
+                _selectRowsOnTable(self.hitTable, values=lastSelectedReferencesPids, doCallback=True)
+                _selectRowsOnTable(self.matchingTable,
+                                   values=self._lastTablesSelections.get(LastSelectedReferenceSingleMatchIDs),doCallback=True)
+            else:
+                self.matchingTable.clean()
 
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
@@ -1417,20 +1393,20 @@ class HitsAnalysis(CcpnModule):
         self.aboveThresholdColourLabel = Label(pw, text='Scores above threshold',
                                                grid=(row, 0))
         self.aboveThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        self._setPulldownColour(self.aboveThresholdColourBox, 'blue')
+        _setPulldownColour(self.aboveThresholdColourBox, 'blue')
         row += 1
         self.belowThresholdColourLabel = Label(pw, text='Scores below threshold', grid=(row, 0))
         self.belowThresholdColourBox = PulldownList(pw,callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        self._setPulldownColour(self.belowThresholdColourBox, 'chocolate') # !!
+        _setPulldownColour(self.belowThresholdColourBox, 'chocolate') # !!
         row += 1
         self.notConfirmedThresholdColourLabel = Label(pw, text='Scores not confirmed', grid=(row, 0))
         self.notConfirmedThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        self._setPulldownColour(self.notConfirmedThresholdColourBox, 'olive')
+        _setPulldownColour(self.notConfirmedThresholdColourBox, 'olive')
         row += 1
         self.thresholdLineColourLabel = Label(pw, text='Threshold line', grid=(row, 0))
         self.thresholdLineColourBox = PulldownList(pw, callback=self.barGraphWidget._changeThresholdLineColour,
                                                            grid=(row, 1))
-        self._setPulldownColour(self.thresholdLineColourBox, 'black')
+        _setPulldownColour(self.thresholdLineColourBox, 'black')
         row += 1
         self.thresholdLineValueLabel = Label(pw, text='Threshold value', grid=(row, 0))
         w = Widget(pw, setLayout=True, grid=(row,1))
@@ -1444,17 +1420,6 @@ class HitsAnalysis(CcpnModule):
         self.thresholdButton.setMaximumWidth(50)
         v = self.thresholdSpinBox.get()
         self.barGraphWidget.xLine.setPos(v)
-
-    def _setPulldownColour(self, pulldownColour, colour='lime'):
-
-        for item in spectrumColours.items():
-            pix = QtGui.QPixmap(QtCore.QSize(20, 20))
-            pix.fill(QtGui.QColor(item[0]))
-            pulldownColour.addItem(icon=QtGui.QIcon(pix), text=item[1])
-        try:
-            pulldownColour.select(colour)
-        except:
-            pulldownColour.select(random.choice(pulldownColour.texts))
 
     def _setupPlotWidgets(self):
         self.barGraphWidget = HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,

@@ -27,7 +27,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.CheckBoxes import CheckBoxes
+from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 
 #### NON GUI IMPORTS
 from ccpn.util.Logging import getLogger
@@ -61,13 +61,35 @@ Volume = 'Volume (experimental)'
 PeakProperties = [Height, LW, Volume]
 DefaultPeakProperty = Height
 
+## Widget variables and/or _kwargs keys
+ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
+Control_SpectrumGroup = 'Control_SpectrumGroup'
+Target_SpectrumGroup = 'Target_SpectrumGroup'
+SC_as_Refs = 'Use_SampleComponents_as_References'
+
+InitialMatchingTolerance = 'Initial_matching_tolerance(ppm)'
+MatchingStep = 'Increasing_matching_step(ppm)'
+FinalMatchingTolerance = 'Final_matching_tolerance(ppm)'
+ReferencePeakListIndex = 'Reference_PeakList'
+TargetPeakListIndex = 'Target_PeakList'
+
+## defaults
+
+DefaultReferencePeakListIndex = -1
+DefaultTargetPeakListIndex = -1
+DefaultInitialTolerance = 0.01
+DefaultMatchingStep = 0.01
+DefaultFinalTolerance = 1
+DefaultMatchTargetOnlyOnce=False
+DefaultMatchingEngine = 'ClosestChemicalShift'
+
 
 
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
 ########################################################################################################################
 
-def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup):
+def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, limitRange=0.01, maxLimitRange=1.0, step=0.01,):
 
     peakMatches1D = PeakMatches1D()
     refMatches = []
@@ -117,9 +139,9 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup):
             # match the peaks
             print('Matching reference %s to target %s' % (reference.pid, targetSpectrum.pid))
             refPeakMatches1D = matchReferenceToTarget(reference, targetSpectrum,
-                                                   limitRange=0.01,
-                                                   maxLimitRange=1,
-                                                   step=0.01,
+                                                   limitRange=limitRange,
+                                                   maxLimitRange=maxLimitRange,
+                                                   step=step,
                                                    matchTargetOnlyOnce=False,
                                                    matchingEngine='ClosestChemicalShift',
                                                    refPeakListIndex=-1,
@@ -155,15 +177,31 @@ class SetupScreeningDatasetGuiPipe(GuiPipe):
         self.indPeakListsLabel = Label(self.pipeFrame, PeakListIndice, grid=(row, 0))
         setattr(self, PeakListIndice, Label(self.pipeFrame, 'Last created (Default)', grid=(row, 1)))
 
-#         row += 1
-#         self.peakPropertyLabel = Label(self.pipeFrame, PeakProperty, grid=(row, 0))
-#         setattr(self, PeakProperty, CheckBoxes(self.pipeFrame, PeakProperties, selectAll=True, grid=(row, 1)))
+        # add experiment type
+        row += 1
+        minimumToleranceLabel = Label(self.pipeFrame, InitialMatchingTolerance, grid=(row, 0))
+        setattr(self, InitialMatchingTolerance, DoubleSpinbox(self.pipeFrame, value=DefaultInitialTolerance,
+                                                              step=DefaultMatchingStep, min=DefaultInitialTolerance,
+                                                              decimals=3,
+                                                              grid=(row, 1)))
+        row += 1
+        stepLabel = Label(self.pipeFrame, MatchingStep, grid=(row, 0))
+        setattr(self, MatchingStep, DoubleSpinbox(self.pipeFrame, value=DefaultMatchingStep,
+                                                  step=DefaultMatchingStep, min=DefaultMatchingStep, decimals=3,
+                                                  grid=(row, 1)))
+        row += 1
+        finalToleranceLabel = Label(self.pipeFrame, FinalMatchingTolerance, grid=(row, 0))
+        setattr(self, FinalMatchingTolerance, DoubleSpinbox(self.pipeFrame, value=DefaultFinalTolerance,
+                                                            step=DefaultMatchingStep, min=DefaultInitialTolerance,
+                                                            decimals=3,
+                                                            grid=(row, 1)))
+
+        # TODO add peakList index choice and engine method
 
         self._updateWidgets()
 
     def _updateWidgets(self):
-        self._setSpectrumGroupPullDowns(SGVarNames)
-
+        self._setSpectrumGroupPullDowns(SGVarNames, headerText='None', headerEnabled=True, )
 
 
 
@@ -185,8 +223,13 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 ControlSpectrumGroup: 'ControlSpectrumGroup.pid',  # this will be replaced by the SG pid in the gui
                 TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
                 PeakProperty: DefaultPeakProperty,
-                # PeakListIndice: DefaultPeakListIndice, not enabled yet, use default only
-               }
+                InitialMatchingTolerance: DefaultInitialTolerance,
+                MatchingStep: DefaultMatchingStep,
+                FinalMatchingTolerance:DefaultFinalTolerance,
+                TargetPeakListIndex:DefaultTargetPeakListIndex,
+                ReferencePeakListIndex:DefaultReferencePeakListIndex
+                }
+
 
     def runPipe(self, spectra):
         '''
@@ -197,6 +240,9 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
 
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
+        initialLimitRange = float(self._kwargs[InitialMatchingTolerance])
+        matchingStep = float(self._kwargs[MatchingStep])
+        maxLimitRange = float(self._kwargs[FinalMatchingTolerance])
 
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
@@ -205,7 +251,10 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                         '%s: Spectra count missmatched between SpectrumGroups. Pipe aborted ' % PipeName)
                     return spectra
 
-                peakMatches1D = _createMatchDF(controlSpectrumGroup, targetSpectrumGroup)
+                peakMatches1D = _createMatchDF(controlSpectrumGroup, targetSpectrumGroup,
+                                               limitRange=initialLimitRange,
+                                               maxLimitRange = maxLimitRange,
+                                               step=matchingStep)
                 # create dataset
                 date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
                 runName = self.pipeline.pipelineName + '_' + date

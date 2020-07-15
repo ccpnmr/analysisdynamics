@@ -81,11 +81,12 @@ Target_PeakPosition = Target_+Peak+Position               # -> Float | position 
 Target_PeakHeight = Target_+Peak+Height                   # -> Float | Height of the target peak
 Target_PeakVolume = Target_+Peak+Volume                   # -> Float | Volume of the target peak
 Target_PeakLw = Target_+Peak+LW                           # -> Float | Lw of the target peak
-Target_SNR = Target_+Peak+SNR                                  # -> Float | SNR of the target peak
+Target_PeakSNR = Target_ + Peak + SNR                             # -> Float | SNR of the target peak
 Target_PeakPid = Target_+Peak+Pid                         # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
 Target_Pid = Target_+Pid                                  # -> Str   | pid for the target spectrum where a peak has been matched to the reference Peak
 Target_PeakListPid = Target_+PeakList+Pid                 # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
 Target_Colour = Target_ + Colour
+Target_PeakClosestCount = Target_+Peak+'ClosestCount'
 
 ## Control
 Control_PeakPosition = Control_+Peak+Position             # -> Float | position of the control peak

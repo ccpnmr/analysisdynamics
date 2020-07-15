@@ -732,6 +732,67 @@ def _getID(value, currrentValues):
         shortID = _getID(value, currrentValues)
     return str(shortID)
 
+### used for calculating confidence of matching
+def _findClosestShifts(a, value, limit):
+    a = np.asarray(a)
+    shifts = abs(a)-value
+    i = abs(shifts) <= limit
+    result = abs(shifts)[i]
+    return result
+
+def _scoreClosest(closeShifts):
+    return len(closeShifts)
+    return closeShifts.sum()*len(closeShifts)
+
+def _calculateReferenceCloseShifts(dft, lim):
+    a = dft[mv.Reference_PeakPosition]
+    dft.set_index(dft[mv._ID], inplace=True, drop=False)
+    ixs = []
+    scores = []
+    for i, row in dft.iterrows():
+        refPos = row[mv.Reference_PeakPosition]
+        closeShifts = _findClosestShifts(a, refPos, lim)
+        score = _scoreClosest(closeShifts)
+        scores.append(score)
+        ixs.append(i)
+        dft.loc[i, mv.Reference_PeakMatchScore ] = score
+        print(i, score)
+    # dft.loc[ixs, mv.Reference_PeakMatchScore] = scores
+    for i, s in zip(ixs, scores):
+        print(i,s)
+    return dft
+
+def calculateClosestTargetPeaks(df, limit):
+    ndf = df.drop_duplicates(subset=mv.Target_PeakPid)
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    for i, v in ndf.iterrows():
+        a = ndf[mv.Target_PeakPosition].values
+        query  = v[mv.Target_PeakPosition]
+        r = np.where((a >= abs(query) - limit) & (a <= abs(query) + limit))
+        c = a[r]
+        pid = v[mv.Target_PeakPid]
+
+        if len(c) == 0 :
+            count = None
+        else:
+            count = len(c)-1
+        ixs = getIndexesFromPid(df, pid)
+        pidOccur = df.isin([pid]).sum(axis=0)[mv.Target_PeakPid]
+        if pidOccur is not None and count is not None:
+            score = abs(pidOccur)#+abs(count)
+        else:
+            score = None
+        print(pid, ixs, pidOccur, count)
+
+        df.loc[ixs, mv.Reference_PeakMatchScore] = score
+
+    # refTargetShift = _normaliseArray(df[mv.Reference_PeakAbsDeltaShift])
+    # contTargetShift = _normaliseArray(df[mv.SpectrumHit_PeakAbsDeltaShift])
+    nScores = 1 - _normaliseArray(df[mv.Reference_PeakMatchScore])
+
+    df.loc[:, mv.Reference_PeakMatchScore] = nScores
+    return df
+
 
 #### TODO: convert this in a subclass of Dataset (e.g. Structure Ensemble)?
 

@@ -59,7 +59,7 @@ from ccpn.ui.gui.widgets.Font import Font
 from ccpn.ui.gui.lib.mouseEvents import (leftMouse, shiftLeftMouse, controlLeftMouse, controlShiftLeftMouse, \
                                         middleMouse, shiftMiddleMouse, controlMiddleMouse, controlShiftMiddleMouse, \
                                         rightMouse, shiftRightMouse, controlRightMouse, controlShiftRightMouse)
-from ccpn.ui.gui.guiSettings import (autoCorrectHexColour, getColours, CCPNGLWIDGET_HEXBACKGROUND, \
+from ccpn.ui.gui.guiSettings import (autoCorrectHexColour, getColours, CCPNGLWIDGET_HEXBACKGROUND,CCPNGLWIDGET_BACKGROUND,\
                                     GUISTRIP_PIVOT, DIVIDER, CCPNGLWIDGET_SELECTAREA, CCPNGLWIDGET_HIGHLIGHT,
                                     MEDIUM_BLUE, CCPNGLWIDGET_GRID, CCPNGLWIDGET_LABELLING)
 from ccpn.util.Colour import hexToRgb, spectrumColours, rgbaRatioToHex, _getRandomColours
@@ -83,6 +83,7 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVari
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_updateDataFrameinDataSet,
                                             _addUnmatchedPeaksToDFfromPeakListPid, buildSamplesDataFrame,
                                             _getDFforSpectrumPid, _getReferenceScoreThreshold,
+                                            _calculateReferenceCloseShifts,
                                             recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
                                             setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
                                             _getScreeningDataSets, getDataFrameFromMatchingDataset,
@@ -235,9 +236,12 @@ class ReferenceTable(GuiTable):
 
     def clearSelection(self):
         self.moduleParent.matchingTable.clean()
+        self.moduleParent.current.peaks = []
         self.selectionModel().clearSelection()
 
     def selection(self, *args):
+        self.moduleParent.current.peaks = []
+        self.moduleParent.listWidgetPair.clear()
         selectedSeries = self.getSelectedObjects()
         _mainData = self.moduleParent.data
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
@@ -376,6 +380,7 @@ class SampleTable(GuiTable):
 
     def clearSelection(self):
         self.moduleParent.matchingTable.clean()
+        self.moduleParent.current.peaks = []
         self.selectionModel().clearSelection()
 
     def _getSampleSpectraFromSelection(self):
@@ -390,6 +395,8 @@ class SampleTable(GuiTable):
         return references, controls, targets
 
     def selection(self, *args):
+        self.moduleParent.current.peaks = []
+        self.moduleParent.listWidgetPair.clear()
         selectedSeries = self.getSelectedObjects()
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         _mainData = self.moduleParent.data
@@ -603,6 +610,7 @@ class SingleMatchPeakTable(GuiTable):
     def clearSelection(self):
         self.moduleParent.listWidgetPair.clear()
         self.selectionModel().clearSelection()
+        self.moduleParent.current.peaks = []
         self._resetLastSelections()
 
     def getSelectedIDs(self):
@@ -998,7 +1006,7 @@ class ExtraPlots(Widget):
                     if smiles is not None:
                         w = Widget(self.compoundFrame, grid=(i+1, 0) , setLayout=True)
                         l = Label(w, text=spectrum.name, grid=(0, 0))
-                        c = CompoundView(w, smiles=smiles, grid=(1, 0))
+                        c = CompoundView(w, smiles=smiles, preferences=self.moduleParent.preferences, grid=(1, 0))
                         # c.setMaximumWidth(180)
                         c.resetView()
 

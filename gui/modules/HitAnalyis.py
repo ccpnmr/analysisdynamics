@@ -184,6 +184,13 @@ def _setPulldownColour(pulldownColour, colour='lime'):
     except:
         pulldownColour.select(random.choice(pulldownColour.texts))
 
+def _getObjectsByPids_map(project, pids):
+    return list(filter(None, map(lambda x: project.getByPid(x), pids)))
+
+def _getObjectsByPids_lc(project, pids):
+    return  [project.getByPid(x) for x in pids if x is not None]
+
+
 class ReferenceTable(GuiTable):
     """
     Table containing reference information. Scores and values are calculated on the fly from the main dataframe

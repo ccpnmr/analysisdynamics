@@ -39,7 +39,8 @@ import numpy as np
 import inspect
 from ccpn.core.lib.peakUtils import _1Dregions
 from ccpn.AnalysisScreen.lib.experimentAnalysis.r2CalcutationMethods import correlateProfiles
-
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, _newDSfromDF, _getUniqueID
+from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simplePercentageChange
 currentFile = inspect.getfile(inspect.currentframe())
 
 
@@ -283,8 +284,7 @@ def matchReferenceToTarget(reference, target,
             _setMatchedFlag(referencePeaks, matchedFlag=matchedFlag, flagValue=False)
             _setMatchedFlag(targetPeaks, matchedFlag=matchedFlag, flagValue=False)
             # Add all rows to the DF from the reference peaks Pids.
-            peakMatches1D._setIndexFromPids(referencePeaks)
-            peakMatches1D.parameterDataKey = reference.pid
+            # peakMatches1D._setIndexFromPids(referencePeaks)
             peakCount = [i for i in range(len(referencePeaks))]
             while limit < maxLimit:
                 for i, referencePeak in enumerate(referencePeaks):
@@ -316,7 +316,7 @@ def matchReferenceToTarget(reference, target,
                                 idx = absSimilaritiesArray.argmax()  # get the highest similarities index
 
                             # get a new row from df and start to build a df
-                            peakRow = peakMatches1D.getRowByIndex(referencePeak.pid)
+                            peakRow = peakMatches1D.getRowTemplate()
                             bestTargetMatch = matchedTargetPeaks[idx]
                             setattr(bestTargetMatch, matchedFlag, True)
                             setattr(referencePeak, matchedFlag, True) # set flags so in next iteration is skipped
@@ -334,6 +334,7 @@ def matchReferenceToTarget(reference, target,
                             peakRow[mv.Reference_Similarity] = round(similarities[idx],3)
                             peakRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange
                             peakRow[mv.Reference_Colour] = referencePeak.peakList.spectrum.sliceColour
+                            peakMatches1D.loc[_getUniqueID()] = peakRow
                             if len(peakCount)>0: # peaks are being matched so step down looping through the reference peaks. Only loop the non matched ones.
                                 peakCount.pop(-1)
                                 continue
@@ -348,3 +349,92 @@ def matchReferenceToTarget(reference, target,
 
     return peakMatches1D
 
+def _updateDFRow(df, controlPeak, targetPeak, referencePeak, deltaShift, limitRange):
+    pdRow = df.getRowTemplate()
+    pdRow[mv.Reference_Pid] = referencePeak.peakList.spectrum.pid
+    pdRow[mv.Reference_PeakListPid] = referencePeak.peakList.pid
+    pdRow[mv.Reference_PeakPid] = referencePeak.pid
+    pdRow[mv.Reference_PeakPosition] = referencePeak.position[0]
+    pdRow[mv.Reference_PeakDeltaShift] = round(deltaShift, 3)
+    pdRow[mv.Reference_PeakAbsDeltaShift] = round(abs(deltaShift), 3)
+    pdRow[mv.Reference_MatchScore] = None  # check score for assignment
+    pdRow[mv.Reference_PeakIsConfirmed] = False
+    pdRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShift) > limitRange
+    pdRow[mv.Reference_Colour] = referencePeak.peakList.spectrum.sliceColour
+
+    targetSpectrum = targetPeak.peakList.spectrum
+    if controlPeak:
+        pdRow[mv.Control_Pid] = controlPeak.peakList.spectrum.pid
+        pdRow[mv.Control_PeakPid] = controlPeak.pid
+        pdRow[mv.Control_PeakPosition] = controlPeak.position[0]
+        pdRow[mv.Control_PeakHeight] = controlPeak.height
+        pdRow[mv.Control_PeakLw] = controlPeak.lineWidths[0]
+        pdRow[mv.Control_PeakVolume] = controlPeak.volume
+        pdRow[mv.Control_Colour] = controlPeak.peakList.spectrum.sliceColour
+
+    pdRow[mv.Target_Pid] = targetSpectrum.pid
+    pdRow[mv.Target_PeakPid] = targetPeak.pid
+    pdRow[mv.Target_PeakPosition] = targetPeak.position[0]
+    pdRow[mv.Target_PeakHeight] = targetPeak.height
+    pdRow[mv.Target_PeakLw] = targetPeak.lineWidths[0]
+    pdRow[mv.Target_PeakVolume] = targetPeak.volume
+    pdRow[mv.Target_PeakListPid] = targetPeak.peakList.pid
+    pdRow[mv.Target_Colour] = targetSpectrum.sliceColour
+
+    pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info ( from targetSpectrum)
+    pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
+    if targetSpectrum.sample:
+        pdRow[mv.Sample_Name] = targetSpectrum.sample.name
+    pdRow[mv.SpectrumHit_PeakScore] = simplePercentageChange(controlPeak.height, targetPeak.height)
+    _id = _getUniqueID()
+    pdRow[mv._ID] = _id
+    df.loc[_id] = pdRow  # add row to df
+    
+def matchReferenceToTargetPeak(df, reference, targetPeak, controlPeak=None,
+                           limitRange=0.01, maxLimitRange=2.00, step=0.01,
+                           matchTargetOnlyOnce=False, refPeakListIndex=-1):
+    '''
+    '''
+    
+    limit = limitRange
+    maxLimit = maxLimitRange
+    steps = 0
+    matchedFlag = '_matched'
+
+    if len(reference.peakLists) > refPeakListIndex and len(reference.peakLists)>0:
+        # start of the process
+        referencePeaks = reference.peakLists[refPeakListIndex].peaks
+        _setMatchedFlag(referencePeaks, matchedFlag=matchedFlag, flagValue=False)
+        _setMatchedFlag([targetPeak], matchedFlag=matchedFlag, flagValue=False)
+        # Add all rows to the DF from the reference peaks Pids.
+        
+        peakCount = [i for i in range(len(referencePeaks))]
+        while limit < maxLimit:
+            for i, referencePeak in enumerate(referencePeaks):
+                referencePosition = referencePeak.position[0]
+
+                if not getattr(referencePeak, matchedFlag, False):
+                    targetPeakPosition = targetPeak.position[0]
+                    deltaShift = referencePosition - targetPeakPosition
+                    if abs(deltaShift) < limit:
+                        # found the match
+                        setattr(targetPeak, matchedFlag, True)
+                        setattr(referencePeak, matchedFlag, True) # set flags so in next iteration is skipped
+                        # fill dataFrame
+                        _updateDFRow(df, controlPeak, targetPeak, referencePeak, deltaShift, limitRange)
+                        if len(peakCount)>0: # peaks are being matched so step down looping through the reference peaks. Only loop the non matched ones.
+                            peakCount.pop(-1)
+                            continue
+
+            limit += step # set an extra iteration step if needed
+            steps+=1
+
+            if not peakCount:
+                break
+        print('%s Unmatched reference peaks: %s' %(targetPeak.pid, sum([getattr(referencePeak, matchedFlag, False) for referencePeak in referencePeaks])))
+
+        _deleteMatchedFlag(referencePeaks, matchedFlag=matchedFlag)
+        _deleteMatchedFlag([targetPeak], matchedFlag=matchedFlag)
+
+
+    return df

@@ -49,7 +49,7 @@ from ccpn.ui.gui.widgets.BarGraph import BarGraph
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.Icon import Icon
-from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects,
+from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects, DrawLabels,
                                                 BelowX, BelowY, BelowBrush, BelowObjects,AllAboveObjects, AllBelowObjects,
                                                 DisappearedX, DisappearedY, DisappearedBrush, DisappearedObjects)
 from ccpn.ui.gui.widgets.CustomExportDialog import CustomExportDialog
@@ -207,7 +207,7 @@ class ReferenceTable(GuiTable):
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
-                            selectionCallback=self.selection,
+                            selectionCallback=self.selection,  _applyPostSort=False,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
@@ -357,7 +357,7 @@ class SampleTable(GuiTable):
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
-                            selectionCallback=self.selection,
+                            selectionCallback=self.selection,  _applyPostSort=False,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
@@ -482,7 +482,7 @@ class SingleMatchPeakTable(GuiTable):
 
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=False,  selectionCallback=self.selection,
-                            enableMouseMoveEvent=False,
+                            enableMouseMoveEvent=False, _applyPostSort=False,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
@@ -532,9 +532,11 @@ class SingleMatchPeakTable(GuiTable):
     def selection(self, *args):
         selectedSeries = self.getSelectedObjects()
         _mainData = self.moduleParent.data
-        _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
+        _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
         self.moduleParent.listWidgetPair.clear()
+        print('selection', _ids)
+
         for index in _ids:
             row = _mainData.getRowByIndex(index)
             referencePeakPid = row[mv.Reference_PeakPid]
@@ -839,6 +841,7 @@ class HitBarGraphWidget(BarGraphWidget):
             dd.update({AboveBrush : Colours.get(self.moduleParent.aboveThresholdColourBox.getText())})
             dd.update({BelowBrush :  Colours.get(self.moduleParent.belowThresholdColourBox.getText())})
             dd.update({DisappearedBrush: Colours.get(self.moduleParent.notConfirmedThresholdColourBox.getText())})
+            dd.update({DrawLabels: False})
         return dd
 
     def _threshouldLineMoved(self):
@@ -885,6 +888,9 @@ class HitBarGraphWidget(BarGraphWidget):
 
     def _addMenuItems(self):
         menu = self.customViewBox._getContextMenu()
+        self.customViewBox.labelsAction.setChecked(False)
+        self.customViewBox.labelsAction.setEnabled(False)
+        self.customViewBox.showAboveThresholdAction.setEnabled(False)
         if menu:
             lastAction= menu.actions()[-1]
             ca = menu.addAction('Confirm All Above Threshold', self._confirmAllAboveThreshold)

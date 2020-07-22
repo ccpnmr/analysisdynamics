@@ -34,7 +34,7 @@ from ccpn.util.Logging import getLogger
 import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchReferenceToTarget
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, _newDSfromDF
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, percentageChange, simplePercentageChange
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
@@ -127,7 +127,7 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, limitRange=0.01, m
                 pdRow[mv.Sample_Name] = targetSpectrum.sample.name
             # defaultScore % intensity change
             pdRow[mv.SpectrumHit_PeakScore] = simplePercentageChange(controlPeak.height, targetPeak.height)
-            peakMatches1D.loc[i] = pdRow  # add row to df
+            peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 
         # find matches to refs
         references = _getReferencesFromSample(targetSpectrum)

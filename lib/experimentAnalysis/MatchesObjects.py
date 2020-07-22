@@ -22,7 +22,7 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 # Start of code
 #=========================================================================================
 
-
+import uuid
 import typing
 import pandas as pd
 from ccpn.util.Logging import getLogger
@@ -722,15 +722,18 @@ def _reCalculateReferenceMatchingStatus(df):
     '''
     return df
 
+def _getUniqueID():
+    _id = uuid.uuid4()
+    shortID = str(_id).split('-')[-1]
+    return str(shortID)
+
 def _getID(value, currrentValues):
-    import uuid
     if not pd.isna(value):  # there is already an ID, don't change it.
         return value
-    id = uuid.uuid4()
-    shortID = str(id).split('-')[-1]
-    while shortID in currrentValues:
-        shortID = _getID(value, currrentValues)
-    return str(shortID)
+    _id = _getUniqueID()
+    while _id in currrentValues:
+        _id = _getID(value, currrentValues)
+    return str(_id)
 
 ### used for calculating confidence of matching
 def _findClosestShifts(a, value, limit):

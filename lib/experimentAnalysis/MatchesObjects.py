@@ -240,6 +240,7 @@ class SamplesMatches1D(MatchesDataFrame):
         (mv.SpectrumHit_Score, None),
         (mv.Sample_Name, ''),
         (mv.ExperimentType_Name, ''),
+        (mv.SpectrumHit_MatchedStatus, ''),
 
         # more scores
         (mv.SNR, None),
@@ -589,7 +590,7 @@ def _updateSampleDFfromMainDF(targetSpectrum, spectrumDf, sampleDf, sampleMatche
 
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrum.name
     controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
-
+    sampleMatches1DRow[mv.SpectrumHit_MatchedStatus] = _calculatePercPeakMatchSpectrumHit(spectrumDf, project)
     if len(controlPids)>0:
         sampleMatches1DRow[mv.Control_Pid] = controlPids[0]
     if targetSpectrum.sample:
@@ -614,8 +615,27 @@ def buildSamplesDataFrame(df, targetSpectra, project, totScoreCalc):
                                  totScoreCalc=totScoreCalc)
 
     sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectra)+1)
+
     return sampleMatches1D
 
+
+def _calculatePercPeakMatchSpectrumHit(df, project):
+    '''
+    :param df:
+    :param peaks:
+    :return:  float. calculate how many peaks they have been matched out of the total available in the peaklist
+    '''
+    peakListPids = df[mv.Target_PeakListPid].values
+    if len(peakListPids)>0:
+        peakList = project.getByPid(peakListPids[0])
+        if peakList:
+            peaks = peakList.peaks
+            availPeaks = len(peaks)
+            # foundMatches = len(df[mv.Reference_PeakPid].unique())
+            # if foundMatches == 0: return 0.0
+            return availPeaks
+            # return foundMatches/availPeaks
+    return 0.0
 
 def _calculatePercPeakMatch(df, project):
     '''
@@ -631,7 +651,8 @@ def _calculatePercPeakMatch(df, project):
             availPeaks = len(peaks)
             foundMatches = len(df[mv.Reference_PeakPid].unique())
             if foundMatches == 0: return 0.0
-            return foundMatches/availPeaks
+            return  availPeaks
+            # return foundMatches/availPeaks
     return 0.0
 
 def _applyFuncToDf(df, header1:str, header2:str, resultHeader:str, func) -> pd.DataFrame:

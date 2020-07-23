@@ -105,6 +105,7 @@ SpectrumHit_PeakScore = SpectrumHit_+Peak+Score     # -> Float | control/target 
 SpectrumHit_PeakDeltaShift = SpectrumHit_+Peak+'DeltaShift'     # -> Float | deltas in positions between the reference peak and the control/target peak
 SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'Abs_DeltaShift'# -> Float | abs deltas in positions
 SpectrumHit_Score = SpectrumHit_ +Score           # -> Float | total control/target  delta change
+SpectrumHit_MatchedStatus = SpectrumHit_+'MatchedStatus'      # -> Float | percentage of matched peaks
 
 ## others
 Sample_Name = Sample_+Name                                # -> Str   |

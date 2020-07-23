@@ -34,7 +34,7 @@ from ccpn.util.Logging import getLogger
 import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchReferenceToTarget
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID
+from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID, _pidIsInDf
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, percentageChange, simplePercentageChange
 from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
@@ -88,12 +88,17 @@ DefaultMatchingEngine = 'ClosestChemicalShift'
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
 ########################################################################################################################
+from tqdm import tqdm
 
 def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, limitRange=0.01, maxLimitRange=1.0, step=0.01,):
 
     peakMatches1D = PeakMatches1D()
     refMatches = []
-    for controlSpectrum, targetSpectrum in zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra):
+    allReferences = []
+    getLogger().info('Matching spectra')
+    for controlSpectrum, targetSpectrum in tqdm(zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra),
+                                                total=len(targetSpectrumGroup.spectra)):
+
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
@@ -137,7 +142,7 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, limitRange=0.01, m
 
         for reference in references:
             # match the peaks
-            print('Matching reference %s to target %s' % (reference.pid, targetSpectrum.pid))
+            # print('Matching reference %s to target %s' % (reference.pid, targetSpectrum.pid))
             refPeakMatches1D = matchReferenceToTarget(reference, targetSpectrum,
                                                    limitRange=limitRange,
                                                    maxLimitRange=maxLimitRange,
@@ -148,11 +153,26 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, limitRange=0.01, m
                                                    targetPeakListIndex=-1)
             refPeakMatches1D = refPeakMatches1D.dropna(axis=1, how="all")
             refMatches.append(refPeakMatches1D)
+            allReferences.append(reference)
     # peakMatches1D = peakMatches1D.dropna(axis=1, how="all")
     allmatchesPd = pd.concat(refMatches)
     mm = peakMatches1D.merge(allmatchesPd, on=[mv.Target_PeakPid], how="left", suffixes=['_remove', ''])
     mm = mm.drop([x for x in mm.columns if '_remove' in x], axis=1) #remove duplicated from the merge (if any).
     mm.__class__ = PeakMatches1D
+    # mm._applyID()
+    #check if all reference peaks are in
+    allRefPeaks = set([peak for reference in allReferences for peak in reference.peakLists[-1].peaks])
+    getLogger().info('adding unmatched reference peaks')
+    for referencePeak in tqdm(allRefPeaks):
+        if referencePeak.pid not in mm[mv.Reference_PeakPid].values:
+            peakRow = peakMatches1D.getRowTemplate()
+            peakRow[mv.Reference_Pid] = referencePeak.peakList.spectrum.pid
+            peakRow[mv.Reference_PeakListPid] = referencePeak.peakList.pid
+            peakRow[mv.Reference_PeakPid] = referencePeak.pid
+            peakRow[mv.Reference_PeakPosition] = referencePeak.position[0]
+            peakRow[mv.Reference_PeakIsConfirmed] = False
+            peakRow[mv.Reference_Colour] = referencePeak.peakList.spectrum.sliceColour
+            mm.loc[_getUniqueID()] = peakRow
     mm._applyID()
     return mm
 

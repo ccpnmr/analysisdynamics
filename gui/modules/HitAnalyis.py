@@ -216,7 +216,7 @@ class ReferenceTable(GuiTable):
             ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.3f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            ('% Matched \nPeaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, None),
+            ('Peaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, None),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, '%0.3f'),
             ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
                         None, None),
@@ -364,7 +364,7 @@ class SampleTable(GuiTable):
             ('Sample', lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('SpectrumHit \n(Target spectrum)', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.3f'),
-            ('% Matched \nPeaks', None, '', None, None),
+            ('Peaks', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchedStatus), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             ])
@@ -535,7 +535,6 @@ class SingleMatchPeakTable(GuiTable):
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
         _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
         self.moduleParent.listWidgetPair.clear()
-        print('selection', _ids)
 
         for index in _ids:
             row = _mainData.getRowByIndex(index)

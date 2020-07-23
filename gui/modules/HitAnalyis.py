@@ -1212,8 +1212,9 @@ class HitsAnalysis(CcpnModule):
         referencePids = self.data[mv.Reference_Pid].dropna().unique()
 
         if self.project:
-            _references = [self.project.getByPid(x) for x in referencePids if x is not None]
-            references = [x for x in _references if x is not None]
+            # _references = [self.project.getByPid(x) for x in referencePids if x is not None]
+            # references = [x for x in _references if x is not None]
+            references = _getObjectsByPids_map(self.project, referencePids)
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
                                                    scaleDeltaScores=self.scaleTotScore.get())
@@ -1459,8 +1460,8 @@ class HitsAnalysis(CcpnModule):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]
         return objs
 
-
-
+    from ccpn.util.decorators import profile
+    @profile
     def _update(self):
         self.listWidgetPair.clear()
         mode = self.calculationModeOptions.get()

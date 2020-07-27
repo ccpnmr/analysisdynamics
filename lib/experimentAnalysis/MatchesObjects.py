@@ -362,6 +362,14 @@ class PeakMatches1D(MatchesDataFrame):
 ######################################## run-time calculations #########################################################
 ########################################################################################################################
 
+def _getObjectsByPids(project, pids):
+    return list(filter(None, map(lambda x: project.getByPid(x), pids)))
+
+def _getPidsFromObjects(objs):
+    return list(filter(None, map(lambda x: x.pid, objs)))
+
+
+
 def replacePeak(df, index, newPeakPid, project, columnPrefix):
     '''
     :param df: the main dataFrame
@@ -404,7 +412,7 @@ def setReferenceConfirmed(df, referencePid, state):
 
 def getIndexesFromPid(df, pid):
     '''
-    get indeces the selected pid is present
+    get indeces of the selected pid
     :return: masked df
     '''
     indeces = df[df.isin([pid])].stack(0).reset_index()[mv._ID].values
@@ -442,7 +450,6 @@ def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None
     '''
     get a masked df where just the selected pids are present
     :return: masked df
-
     '''
 
     df.set_index(df[mv._ID], inplace=True, drop=False)
@@ -505,7 +512,8 @@ def _updatePeakOnDF(df, peakPid, project, recalculateDeltaShifts=True):
        df = recalculateDeltaShiftScores(df)
     return df
 
-
+# from ccpn.core.lib.Cache import cached
+# @cached('DFforReference', maxItems=2000, debug=False)
 def _getDFforReference(df, referencePid):
     '''
     :param referencePid:
@@ -538,6 +546,8 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
                                  referenceDeltaScoreCalcMode='sum'):
 
     referenceMatches1DRow[mv.Reference_Name] = reference.name
+    # referenceDf[mv.SpectrumHit_PeakScore] =
+    # newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
@@ -553,7 +563,18 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
-def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMode='sum', scaleDeltaScores=False):
+def _tempRefBuild(df, reference, referenceMatches1D, project, referenceDeltaScoreCalcMode, mode, ucaf, func):
+    referenceDf = _getDFforReference(df, reference.pid)
+    # referenceDf = reCalculateDeltaScoresByMode(referenceDf, mode=mode, useControlAsFirstArg=ucaf, func=func)
+    referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
+    _updateReferenceDFfromMainDF(reference=reference, referenceDf=referenceDf,
+                                 referenceMatches1DRow=referenceMatches1DRow, project=project,
+                                 referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,)
+    # print('REf == ',reference, referenceDf)
+
+
+def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMode='sum', scaleDeltaScores=False,
+                             mode=mv.Height, ucaf=False, func=simpleRatio):
     '''
 
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
@@ -564,19 +585,18 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
     :param scaleDeltaScores: rescale to have values 0-1
     :return:
     '''
+    from multiprocessing.pool import ThreadPool as Pool
+    from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+
+    _args = []
     df.__class__ = PeakMatches1D
 
     referenceMatches1D = ReferenceMatches1D()
-    referenceMatches1D._setIndexFromPids(references)
+    referenceMatches1D[mv.Reference_Pid] = _getPidsFromObjects(references)
+    referenceMatches1D.set_index(mv.Reference_Pid, inplace=True, drop=False)
 
     for reference in references:
-        # filter input DF by reference pid (if not any matches and the reference not in DF, then append empty rows)
-        referenceDf = _getDFforReference(df, reference.pid)
-        referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
-        _updateReferenceDFfromMainDF(reference=reference, referenceDf=referenceDf,
-                                     referenceMatches1DRow=referenceMatches1DRow,  project=project,
-                                     referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
-                                     )
+        _tempRefBuild(df, reference, referenceMatches1D, project, referenceDeltaScoreCalcMode, mode, ucaf, func)
 
     if scaleDeltaScores:
         scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
@@ -606,7 +626,9 @@ def buildSamplesDataFrame(df, targetSpectra, project, totScoreCalc):
     df.__class__ = PeakMatches1D
 
     sampleMatches1D = SamplesMatches1D()
-    sampleMatches1D._setIndexFromPids(targetSpectra)
+    # sampleMatches1D._setIndexFromPids(targetSpectra)
+    sampleMatches1D[mv.Target_Pid] = _getPidsFromObjects(targetSpectra)
+    sampleMatches1D.set_index(mv.Target_Pid, inplace=True, drop=False)
 
     for sp in targetSpectra:
         spDf = _getDFforSpectrumPid(df, sp.pid, mv.Target_Pid)
@@ -806,7 +828,6 @@ def calculateClosestTargetPeaks(df, limit):
             score = abs(pidOccur)#+abs(count)
         else:
             score = None
-        print(pid, ixs, pidOccur, count)
 
         df.loc[ixs, mv.Reference_PeakMatchScore] = score
 

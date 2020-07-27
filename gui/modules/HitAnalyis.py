@@ -67,6 +67,7 @@ import pyqtgraph as pg
 
 ######## core imports
 import random
+import inspect
 import numpy as np
 import pandas as pd
 from math import isnan
@@ -83,7 +84,7 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVari
 from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_updateDataFrameinDataSet,
                                             _addUnmatchedPeaksToDFfromPeakListPid, buildSamplesDataFrame,
                                             _getDFforSpectrumPid, _getReferenceScoreThreshold,
-                                            _calculateReferenceCloseShifts,
+                                            _calculateReferenceCloseShifts, _getObjectsByPids,
                                             recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
                                             setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
                                             _getScreeningDataSets, getDataFrameFromMatchingDataset,
@@ -184,11 +185,7 @@ def _setPulldownColour(pulldownColour, colour='lime'):
     except:
         pulldownColour.select(random.choice(pulldownColour.texts))
 
-def _getObjectsByPids_map(project, pids):
-    return list(filter(None, map(lambda x: project.getByPid(x), pids)))
 
-def _getObjectsByPids_lc(project, pids):
-    return  [project.getByPid(x) for x in pids if x is not None]
 
 
 class ReferenceTable(GuiTable):
@@ -249,7 +246,7 @@ class ReferenceTable(GuiTable):
     def selection(self, *args):
         self.moduleParent.current.peaks = []
         self.moduleParent.listWidgetPair.clear()
-        selectedSeries = self.getSelectedObjects()
+        selectedSeries = self.getSelectedObjects()  or []
         _mainData = self.moduleParent.data
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
         dfs = []
@@ -279,13 +276,13 @@ class ReferenceTable(GuiTable):
 
     def _getSpectraFromSelection(self):
 
-        selectedSeries = self.getSelectedObjects()
+        selectedSeries = self.getSelectedObjects()  or []
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
-        references = [self.moduleParent.project.getByPid(x) for x in referencePids]
-        controls = [self.moduleParent.project.getByPid(x) for x in controlPids]
-        targets = [self.moduleParent.project.getByPid(x) for x in targetPids]
+        references = _getObjectsByPids(self.project, referencePids)
+        controls = _getObjectsByPids(self.project, controlPids)
+        targets = _getObjectsByPids(self.project, targetPids)
         return references, controls, targets
 
     def _getSelectedReferencePids(self):
@@ -296,7 +293,7 @@ class ReferenceTable(GuiTable):
 
     def _getSelectedReferences(self):
         pids = self._getSelectedReferencePids()
-        objs = self.moduleParent._getObjectsByPids(pids)
+        objs = _getObjectsByPids(self.project, pids)
         return objs
 
     def action(self, *args):
@@ -392,19 +389,21 @@ class SampleTable(GuiTable):
 
     def _getSampleSpectraFromSelection(self):
 
-        selectedSeries = self.getSelectedObjects()
+        selectedSeries = self.getSelectedObjects()  or []
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
-        controls = [self.moduleParent.project.getByPid(x) for x in controlPids]
-        targets = [self.moduleParent.project.getByPid(x) for x in targetPids]
+        controls = _getObjectsByPids(self.project, controlPids)
+        targets = _getObjectsByPids(self.project, targetPids)
         references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
         references = makeIterableList(references)
         return references, controls, targets
-
+    #
+    # from ccpn.util.decorators import profile
+    # @profile
     def selection(self, *args):
         self.moduleParent.current.peaks = []
         self.moduleParent.listWidgetPair.clear()
-        selectedSeries = self.getSelectedObjects()
+        selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         _mainData = self.moduleParent.data
         self._displaySpectraOnSelection()
@@ -530,7 +529,7 @@ class SingleMatchPeakTable(GuiTable):
         self._lastMark = None
 
     def selection(self, *args):
-        selectedSeries = self.getSelectedObjects()
+        selectedSeries = self.getSelectedObjects() or []
         _mainData = self.moduleParent.data
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
         _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
@@ -622,7 +621,7 @@ class SingleMatchPeakTable(GuiTable):
         self._resetLastSelections()
 
     def getSelectedIDs(self):
-        selectedSeries = self.getSelectedObjects()
+        selectedSeries = self.getSelectedObjects() or []
         _mainData = self.moduleParent.data
         _ids = [sel[mv._ID] for sel in selectedSeries]
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
@@ -799,6 +798,7 @@ class HitBarGraphWidget(BarGraphWidget):
         super().__init__(parent, application=application, **kwds)
         BarGraph.mouseClickEvent = self._barGraphClickEvent
         self.moduleParent = moduleParent
+        self.project =  self.moduleParent.project
         self.setViewBoxLimits(0, None, 0, None)
         self.xLine.setPos(DefaultThreshould)
         self.xLine.sigPositionChangeFinished.connect(self._threshouldLineMoved)
@@ -827,10 +827,10 @@ class HitBarGraphWidget(BarGraphWidget):
             pidsAboveThr = (df[mv.Reference_Pid][aboveCond]).values
             pidsBelowThr = (df[mv.Reference_Pid][belowCond]).values
             pidsNotConfirm = (df[mv.Reference_Pid][notConfirmedCond]).values
-            dd.update({AboveObjects : self.moduleParent._getObjectsByPids(pidsAboveThr)})
-            dd.update({AllAboveObjects: self.moduleParent._getObjectsByPids(pidsAllAboveThr)})
-            dd.update({BelowObjects : self.moduleParent._getObjectsByPids(pidsBelowThr)})
-            dd.update({DisappearedObjects :  self.moduleParent._getObjectsByPids(pidsNotConfirm)})
+            dd.update({AboveObjects : _getObjectsByPids(self.project, pidsAboveThr)})
+            dd.update({AllAboveObjects: _getObjectsByPids(self.project, pidsAllAboveThr)})
+            dd.update({BelowObjects : _getObjectsByPids(self.project, pidsBelowThr)})
+            dd.update({DisappearedObjects :  _getObjectsByPids(self.project, pidsNotConfirm)})
             dd.update({AboveY : (df[mv.Reference_Score][aboveCond]).values})
             dd.update({BelowY : (df[mv.Reference_Score][belowCond]).values})
             dd.update({DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
@@ -1182,6 +1182,7 @@ class HitsAnalysis(CcpnModule):
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self, setup=True)
 
+        self._updateSilent = True
         self._createMainWidgets()
         self._createSettingsWidgets()
 
@@ -1189,6 +1190,7 @@ class HitsAnalysis(CcpnModule):
         self._dataSet = None
         if self.project:
             self._updateDataSetPulldown()
+        self._updateSilent = False
 
     ###### main dataset
 
@@ -1210,14 +1212,19 @@ class HitsAnalysis(CcpnModule):
 
     def _buildReferenceTable(self):
         referencePids = self.data[mv.Reference_Pid].dropna().unique()
-
         if self.project:
-            # _references = [self.project.getByPid(x) for x in referencePids if x is not None]
-            # references = [x for x in _references if x is not None]
-            references = _getObjectsByPids_map(self.project, referencePids)
+            mode = self.calculationModeOptions.get()
+            engine = self.calculationEngineOptions.get()
+            ucaf = not self.invertValues.get()
+            if engine == mv.Other:
+                func = self.otherCalculationEngineOptions.get()
+            else:
+                func = CalculationEngines.get(engine)
+            references = _getObjectsByPids(self.project, referencePids)
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
-                                                   scaleDeltaScores=self.scaleTotScore.get())
+                                                   scaleDeltaScores=self.scaleTotScore.get(),
+                                                   mode=mode, ucaf=ucaf, func=func)
 
             self.hitTable.dataFrame = referenceDF #the actual rebuild
 
@@ -1460,21 +1467,20 @@ class HitsAnalysis(CcpnModule):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]
         return objs
 
-    from ccpn.util.decorators import profile
-    @profile
     def _update(self):
-        self.listWidgetPair.clear()
-        mode = self.calculationModeOptions.get()
-        engine =  self.calculationEngineOptions.get()
-        ucaf =  not self.invertValues.get()
-        if engine == mv.Other:
-            func = self.otherCalculationEngineOptions.get()
-        else:
-            func = CalculationEngines.get(engine)
-        newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
-        newData = recalculateDeltaShiftScores(newData)
+        if not self._updateSilent:
+            self.listWidgetPair.clear()
+            mode = self.calculationModeOptions.get()
+            engine =  self.calculationEngineOptions.get()
+            ucaf =  not self.invertValues.get()
+            if engine == mv.Other:
+                func = self.otherCalculationEngineOptions.get()
+            else:
+                func = CalculationEngines.get(engine)
+            newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
+            newData = recalculateDeltaShiftScores(newData)
 
-        self.data = newData
+            self.data = newData
 
     def _cleanData(self):
         self.data = PeakMatches1D()
@@ -1598,7 +1604,7 @@ class HitsAnalysis(CcpnModule):
 
 
     def _getObjectColoursDict(self, pids):
-        objs = self._getObjectsByPids(pids)
+        objs = _getObjectsByPids(self.project, pids)
         dd = od()
         for obj in objs:
             if isinstance(obj, Spectrum):
@@ -1628,7 +1634,7 @@ class HitsAnalysis(CcpnModule):
                     strip._clear()
                     for sp in spectra:
                         if sp is not None:
-                            strip.spectrumDisplay.displaySpectrum(sp)
+                            strip._displaySpectrum(sp, useUndoBlock=False)
                     self._setStackModeCallback()
 
     def _setStackModeCallback(self):
@@ -1638,6 +1644,13 @@ class HitsAnalysis(CcpnModule):
         for strip in strips:
             state = self.stackSpectraCheckBox.get()
             strip.setStackingMode(state)
+
+    def restoreWidgetsState(self, **widgetsState):
+        self._updateSilent = True
+        super().restoreWidgetsState(**widgetsState)
+        self._updateSilent = False
+        self._update()
+
 
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()

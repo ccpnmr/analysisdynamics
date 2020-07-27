@@ -4,28 +4,23 @@
 import numpy as np
 from numba import jit
 
+
 SimpleRatioLabel = 'V2/V1'
 def simpleRatio(v1, v2, ):
     """
     V1/𝑉2
     """
-    c = None
-    try:
-        c = v2/v1
-    except Exception as e:
-        print('Error in calculating simpleRatio.', e)
-    return c
+
+    # if v1 == 0: return 0
+    return v2/v1
 
 SimplePercentageChangeLabel = '|V2-V1|/V1'
 def simplePercentageChange(v1, v2):
     """
     |𝑉2-V1|/V1
     """
-    c = None
-    try:
-        c = abs(v2-v1)/v1
-    except Exception as e:
-        print('Error in calculating simplePercentageChange.', e)
+    # if v1 == 0: return 0
+    c = abs(v2-v1)/v1
     return c
 
 PercentageChangeLabel = '|V2-V1|/(|V1+V2|/2)'
@@ -33,43 +28,30 @@ def percentageChange(v1, v2):
     """
     |𝑉2−𝑉1|/[(𝑉1+𝑉2)/2]
     """
-    c = None
-    try:
-        n = abs(v2 - v1)
-        d = (abs(v1 + v2)) / 2
-        c = n / d
-    except Exception as e:
-        print('Error in calculating percentageChange.', e)
-    return c
 
+    n = abs(v2-v1)
+    d = (abs(v1+v2))/2
+    # if d == 0: return 0
+    return n/d
 
 def efficiencies(off, on):
     """
     E.G. STD efficiencies. FYI STD <=> off-on
     |off−on|/|off|
     """
-    c = None
-    try:
-        c = (abs(off - on)) / abs(off)
-    except Exception as e:
-        print('Error in calculating efficiencies.', e)
-    return c
-
+    e = (abs(off - on)) / abs(off)
+    return e
 
 def _weightedScore(values):
     """score = median(deltas) * len(deltas).
     if len(deltas) <=2 than is only the min
     """
-    s = None
-    try:
-        d = abs(np.array(values))
-        c = len(d)
-        if c <=2:
-            return np.min(d)
-        D = np.median(d)
-        s = D*c
-    except Exception as e:
-        print('WeightedScore Error', e)
+    d = abs(np.array(values))
+    c = len(d)
+    if c <=2:
+        return np.min(d)
+    D = np.median(d)
+    s = D*c
     return s
 
 def _normaliseArray(array):

@@ -111,6 +111,7 @@ SpectrumHit_MatchedStatus = SpectrumHit_+'MatchedStatus'      # -> Float | perce
 Sample_Name = Sample_+Name                                # -> Str   |
 ExperimentType_Name = ExperimentType_+Name                # -> Str   |
 
+DFReferenceCache = 'DFReferenceCache'
 
 ######## Used in GUI TABLES ##########
 

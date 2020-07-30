@@ -523,8 +523,9 @@ def _getDFforReference(df, referencePid):
 
 def _getDFforSpectrumPid(df, pid, columHeader):
     '''
-    :param referencePid:
-    :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
+    :param pid: str
+    :param columHeader: str
+    :return: a dataframe where the pid is present in the selected columHeader
     '''
     return df[df[columHeader] == pid]
 

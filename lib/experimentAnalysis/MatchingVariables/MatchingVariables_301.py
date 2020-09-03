@@ -67,10 +67,10 @@ Reference_Name = Reference_ + Name                        # -> Str   | name of t
 Reference_Level = Reference_+'Level'                      # -> Int   | the hit level based on  how many experiment type the reference has appeared to be a hit.
 Reference_MatchedStatus = Reference_+'MatchedStatus'      # -> Float | percentage of matched peaks
 Reference_PeakDeltaShift = Reference_ + Peak + 'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
-Reference_PeakAbsDeltaShift = Reference_ + Peak + 'Abs_DeltaShift'       # -> Float | abs deltas in positions
+Reference_PeakAbsDeltaShift = Reference_ + Peak + 'Abs_DeltaShift'     # -> Float | abs deltas in positions
 Reference_PeakMatchScore = Reference_+Peak+'MatchScore'   # -> Float | single peak matching score between the reference peak and the control/target peak
-Reference_Score = Reference_ + 'Score'                    # -> Float | single peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
-Reference_MatchScore = Reference_+'MatchScore'            # -> Float | single peak matching score between the reference peak and the control/target peak
+Reference_Score = Reference_ + 'Score'                    # -> Float | total peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
+Reference_MatchScore = Reference_+'MatchScore'            # -> Float | total peak matching score between the reference peak and the control/target peak
 Reference_Similarity = Reference_+'LineShapeSimilaritiy'  # -> Float | similarity score based on the lineshape calculation mode between the reference peak and the control/target peak
 Reference_ShiftedOverTolerance = Reference_+'ShiftedOverTolerance'   # -> Bool  | when the matched (reference-control/target) peak has shifted over a given tolerance
 Reference_isConfirmed = Reference_ +'isConfirmed'         # -> Bool  | if the reference spectrum is a confirmed match
@@ -81,7 +81,7 @@ Target_PeakPosition = Target_+Peak+Position               # -> Float | position 
 Target_PeakHeight = Target_+Peak+Height                   # -> Float | Height of the target peak
 Target_PeakVolume = Target_+Peak+Volume                   # -> Float | Volume of the target peak
 Target_PeakLw = Target_+Peak+LW                           # -> Float | Lw of the target peak
-Target_PeakSNR = Target_ + Peak + SNR                             # -> Float | SNR of the target peak
+Target_PeakSNR = Target_ + Peak + SNR                     # -> Float | SNR of the target peak
 Target_PeakPid = Target_+Peak+Pid                         # -> Str   | peak pid for the target spectrum peak which has been matched to the reference Peak
 Target_Pid = Target_+Pid                                  # -> Str   | pid for the target spectrum where a peak has been matched to the reference Peak
 Target_PeakListPid = Target_+PeakList+Pid                 # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
@@ -101,11 +101,11 @@ Control_Colour = Control_ + Colour
 
 ## SpectrumHit
 SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit
-SpectrumHit_PeakScore = SpectrumHit_+Peak+Score     # -> Float | control/target peak delta change
-SpectrumHit_PeakDeltaShift = SpectrumHit_+Peak+'DeltaShift'     # -> Float | deltas in positions between the reference peak and the control/target peak
+SpectrumHit_PeakScore = SpectrumHit_+Peak+Score           # -> Float | control/target peak delta change
+SpectrumHit_PeakDeltaShift = SpectrumHit_+Peak+'DeltaShift'       # -> Float | deltas in positions between the reference peak and the control/target peak
 SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'Abs_DeltaShift'# -> Float | abs deltas in positions
-SpectrumHit_Score = SpectrumHit_ +Score           # -> Float | total control/target  delta change
-SpectrumHit_MatchedStatus = SpectrumHit_+'MatchedStatus'      # -> Float | percentage of matched peaks
+SpectrumHit_Score = SpectrumHit_ +Score                   # -> Float | total control/target  delta change
+SpectrumHit_MatchedStatus = SpectrumHit_+'MatchedStatus'  # -> Float | percentage of matched peaks
 
 ## others
 Sample_Name = Sample_+Name                                # -> Str   |

@@ -1,5 +1,32 @@
-# scorings, used for comparing peak properties (height, lw, volume)
-# These functions are accessed from dataframes or np.arrays. No zeroDivision error trapping here.
+"""
+Scoring functions for Screening. Used for comparing peak properties, e.g. height, lw, volume.
+These functions are accessed from dataframes or np.arrays. Arguments are usually not single float/int type but
+vectors or pandas series. No zeroDivision error trapping needed here.
+"""
+#=========================================================================================
+# Licence, Reference and Credits
+#=========================================================================================
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2020"
+__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
+                 "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
+                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+#=========================================================================================
+# Last code modification
+#=========================================================================================
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2020-07-30 11:41:07 +0100 (Thu, July 30, 2020) $"
+__version__ = "$Revision: 3.0.1 $"
+#=========================================================================================
+# Created
+#=========================================================================================
+__author__ = "$Author: CCPN $"
+__date__ = "$Date: 2017-04-07 10:28:41 +0000 (Fri, April 07, 2017) $"
+#=========================================================================================
+# Start of code
+#=========================================================================================
+
 
 import numpy as np
 from numba import jit
@@ -10,8 +37,6 @@ def simpleRatio(v1, v2, ):
     """
     V1/𝑉2
     """
-
-    # if v1 == 0: return 0
     return v2/v1
 
 SimplePercentageChangeLabel = '|V2-V1|/V1'
@@ -19,7 +44,6 @@ def simplePercentageChange(v1, v2):
     """
     |𝑉2-V1|/V1
     """
-    # if v1 == 0: return 0
     c = abs(v2-v1)/v1
     return c
 
@@ -31,7 +55,6 @@ def percentageChange(v1, v2):
 
     n = abs(v2-v1)
     d = (abs(v1+v2))/2
-    # if d == 0: return 0
     return n/d
 
 def efficiencies(off, on):

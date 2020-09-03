@@ -314,40 +314,42 @@ def matchReferenceToTarget(reference, target,
                             if matchingEngine == 'LineShapeSimilarity':
                                 absSimilaritiesArray = np.array([abs(i) for i in similarities])
                                 idx = absSimilaritiesArray.argmax()  # get the highest similarities index
-
                             # get a new row from df and start to build a df
                             peakRow = peakMatches1D.getRowTemplate()
                             bestTargetMatch = matchedTargetPeaks[idx]
                             setattr(bestTargetMatch, matchedFlag, True)
                             setattr(referencePeak, matchedFlag, True) # set flags so in next iteration is skipped
                             # fill dataFrame
-                            peakRow[mv.Target_PeakPid] = bestTargetMatch.pid # this is used to merge with the control/target dataframe
-                            peakRow[mv.Reference_Pid] = referencePeak.peakList.spectrum.pid
-                            peakRow[mv.Reference_PeakListPid] = referencePeak.peakList.pid
-                            peakRow[mv.Reference_PeakPid] = referencePeak.pid
-                            peakRow[mv.Reference_PeakPosition] = referencePeak.position[0]
-                            peakRow[mv.Target_PeakPosition] = bestTargetMatch.position[0]
-                            peakRow[mv.Reference_PeakDeltaShift] = round(deltaShifts[idx],3)
-                            peakRow[mv.Reference_PeakAbsDeltaShift] = round(abs(deltaShifts[idx]), 3)
-                            peakRow[mv.Reference_MatchScore] = None # check score for assignment
-                            peakRow[mv.Reference_PeakIsConfirmed] = False
-                            peakRow[mv.Reference_Similarity] = round(similarities[idx],3)
-                            peakRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShifts[idx])>limitRange
-                            peakRow[mv.Reference_Colour] = referencePeak.peakList.spectrum.sliceColour
-                            peakMatches1D.loc[_getUniqueID()] = peakRow
+                            _fillDF(bestTargetMatch, deltaShifts, idx, limitRange, peakMatches1D, peakRow, referencePeak,
+                                   similarities)
                             if len(peakCount)>0: # peaks are being matched so step down looping through the reference peaks. Only loop the non matched ones.
                                 peakCount.pop(-1)
                                 continue
-
                 limit += step # set an extra iteration step if needed
                 steps+=1
-
                 if not peakCount:
                     break
             _deleteMatchedFlag(referencePeaks, matchedFlag=matchedFlag)
             _deleteMatchedFlag(targetPeaks, matchedFlag=matchedFlag)
-
     return peakMatches1D
+
+
+def _fillDF(bestTargetMatch, deltaShifts, idx, limitRange, peakMatches1D, peakRow, referencePeak, similarities):
+    peakRow[mv.Target_PeakPid] = bestTargetMatch.pid  # this is used to merge with the control/target dataframe
+    peakRow[mv.Reference_Pid] = referencePeak.peakList.spectrum.pid
+    peakRow[mv.Reference_PeakListPid] = referencePeak.peakList.pid
+    peakRow[mv.Reference_PeakPid] = referencePeak.pid
+    peakRow[mv.Reference_PeakPosition] = referencePeak.position[0]
+    peakRow[mv.Target_PeakPosition] = bestTargetMatch.position[0]
+    peakRow[mv.Reference_PeakDeltaShift] = round(deltaShifts[idx], 3)
+    peakRow[mv.Reference_PeakAbsDeltaShift] = round(abs(deltaShifts[idx]), 3)
+    peakRow[mv.Reference_MatchScore] = None  # check score for assignment
+    peakRow[mv.Reference_PeakIsConfirmed] = False
+    peakRow[mv.Reference_Similarity] = round(similarities[idx], 3)
+    peakRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShifts[idx]) > limitRange
+    peakRow[mv.Reference_Colour] = referencePeak.peakList.spectrum.sliceColour
+    peakMatches1D.loc[_getUniqueID()] = peakRow
+
 
 def _updateDFRow(df, controlPeak, targetPeak, referencePeak, deltaShift, limitRange):
     pdRow = df.getRowTemplate()

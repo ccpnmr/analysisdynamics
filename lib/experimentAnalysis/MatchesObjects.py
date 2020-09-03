@@ -782,7 +782,7 @@ def _getID(value, currrentValues):
 ### used for calculating confidence of matching
 def _findClosestShifts(a, value, limit):
     a = np.asarray(a)
-    shifts = abs(a)-value
+    shifts = abs(a)-abs(value)
     i = abs(shifts) <= limit
     result = abs(shifts)[i]
     return result

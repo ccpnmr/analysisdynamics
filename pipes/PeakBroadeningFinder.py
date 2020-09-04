@@ -31,9 +31,10 @@ from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 import numpy as np
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.LineBroadening import findBroadenedPeaks
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference
-from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchPositions import matchHitToReference
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 
+# FIXME -> Needs refactoring.
 
 ########################################################################################################################
 ###   Attributes:
@@ -127,47 +128,8 @@ class PeakBroadeningFinder(SpectraPipe):
         sampleComponents_as_References = self._kwargs[SCasRefs]
         references = []
 
-        if controlSpectrumGroup and targetSpectrumGroup is not None:
-            if len(controlSpectrumGroup.spectra) == len(targetSpectrumGroup.spectra):
-                for controlSpectrum, targetSpectrum in zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra):
-                    if targetSpectrum:
-                        if targetSpectrum.experimentType is None:
-                            targetSpectrum.experimentType = 'H'
-                        if sampleComponents_as_References:
-                            references = _getReferencesFromSample(targetSpectrum)
-                        else:
-                            if referenceSpectrumGroup is not None:
-                                references = referenceSpectrumGroup.spectra
+        # TODO refactor
 
-                        ## 'First find hits by broadening'
-                        if len(controlSpectrum.peakLists) > 0:
-                            targetHits = findBroadenedPeaks(controlSpectrum, targetSpectrum, minimalDiff=minLWvariation,
-                                                            limitRange=minimumDistance, targetPLIndex=DefaultPeakListIndex)
-                            ## 'Second match TargetPeak ToReference '
-                            if len(targetHits) > 0:
-                                if len(targetSpectrum.peakLists) > 0:
-                                    matchedRef = matchHitToReference(targetSpectrum, references, limitRange=minimumDistance,
-                                                                     refPeakListIndex=DefaultPeakListIndex)  #1
-
-                                    matchedHit = []
-                                    matchedRef = [i for hit in matchedRef for i in hit]
-                                    for i in matchedRef:
-                                        if len(i) == 3:
-                                            rp, tp, pos_i = i
-                                            for j in targetHits:
-                                                if len(j) == 3:
-                                                    rp, tp, pos_j = j
-                                                    if type(pos_i) is np.ndarray:
-                                                        pos_i = pos_i.ravel()
-                                                        if len(pos_i) > 0:
-                                                            pos_i = pos_i[-1]
-                                                    if abs(float(pos_i) - float(pos_j)) <= 0.01:
-                                                        matchedHit.append(i)
-
-                                    if len(matchedHit) > 0:
-                                        _addNewHit(targetSpectrum, matchedHit)
-
-        SGSpectra = [sp for sg in self.spectrumGroups if sg is not None for sp in sg.spectra]
-        return set(list(spectra) + SGSpectra)
+        return spectra
 
 # PeakBroadeningFinder.register() # Registers the pipe in the pipeline

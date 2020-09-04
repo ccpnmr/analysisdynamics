@@ -30,9 +30,9 @@ MissingPeak = 'MissingPeak'
 MODES = [IntensityChanged, PositiveOnly, SignChanged]
 
 import numpy as np
-from ccpn.AnalysisScreen.lib.experimentAnalysis import MatchPositions as mp
-from ccpn.AnalysisScreen.lib.experimentAnalysis import PeakAnalysis as pa
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import MatchPositions as mp
 
+#TODO FIXME
 
 def __positiveHits(wlT_Peaks, wlT_PeakPos_filtered):
     ## if not control is given, find Only If there are positive peaks.

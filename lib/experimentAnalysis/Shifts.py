@@ -3,9 +3,9 @@ from scipy.signal import correlate
 import matplotlib.pyplot as plt
 from scipy.optimize import fmin
 from scipy import signal
+
 def yvals1(x):
     return np.sin(x)+np.sin(2*x)+np.sin(3*x)
-
 
 def yvals2(x):
   return np.sin(x) + np.sin(3 * x) + np.sin(3 * x)
@@ -24,8 +24,9 @@ def _getShift(ref_x, ref_y, target_y):
   '''
   return (np.argmax(signal.correlate(ref_y, target_y)) - len(target_y)) * np.mean(np.diff(ref_x))
 
-
-
+################################################################
+########################### testing ############################
+################################################################
 
 def _test():
     target =   [0, 0, 0, 1, 2, 3, 2, 1, 0, 0]

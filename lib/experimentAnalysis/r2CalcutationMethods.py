@@ -26,49 +26,6 @@ def exponential_func(x, a, b):
 def exponenial_func2(t, A, T2, y0):
     return A*np.exp(-t/T2) + y0
 
-def getXYtest1():
-
-    x = np.random.rand(1000) * 10
-    y = 10 * x + (5 + np.random.randn(1000) * 10 - 5)
-    x.sort()
-    return x,y
-
-def getXYtest2():
-    y = [16842176.0,  16713272.0, 13326191.0, 13532013.0,10659819.0, 8592719.0, 8503145.0]
-    x = [0,45,50,100,300,500,800]
-    return x,y
-
-def getXYtest3():
-    y = [25528778.0, 22926436.0, 23330148.0, 21522316.0, 11929308.0, 11482715.0, 9268095.0]
-    x = [0, 45, 50, 100, 300, 500, 800]
-    return x, y
-
-def _getXY_SA1_SF_():
-    """ project name SA1_ref.   spectra SP:SF_101-107 Peak at pos 7.006  assigned nmr atom 29 """
-    y = [19767724.0, 18736124.0, 19697508.0, 19883436.0, 17006852.0, 18016828.0, 13259869.0]
-    x = [0, 45, 50, 100, 300, 500, 800]
-    return x, y
-
-def _getXY_SA1_SP_():
-    """ project name SA1_ref.  spectra SP:SP_101-107 Peak at pos 7.006  assigned nmr atom 29 """
-    y = [15107357.0, 14314231.0, 14487850.0, 11855483.0, 8212651.0, 5989741.0, 5107460.0]
-    x = [0, 45, 50, 100, 300, 500, 800]
-    return x, y
-
-
-def _getXY_Test4():
-    y = [1.75, 0.90, 0.76, 0.50, 0.45, 0.30, 0.25, 0.20, 0.17, 0.15, 0.13, 0.12,0.11,0.115,0.114,0.113,0.1111]
-    x = [0, 0.01, 0.03, 0.05, 0.07, 0.1, 0.11, 0.13,  0.15, 0.17, 0.2, 0.21, 0.23, 0.25, 0.27, 0.3,0.31]
-    return x, y
-
-def _getXY_Test4b():
-    y = np.array([1.55, 1, 0.74, 0.60, 0.62, 0.27, 0.23, 0.20, 0.155, 0.133, 0.123, 0.112,0.101,0.1015,0.1,0.1,0.11])
-    x = [0, 0.01, 0.03, 0.05, 0.07, 0.1, 0.11, 0.13,  0.15, 0.17, 0.2, 0.21, 0.23, 0.25, 0.27, 0.3,0.31]
-    return x, y
-
-
-
-# routines
 
 def get_r2_numpy(x, y):
     slope, intercept = np.polyfit(x, y, 1)
@@ -79,11 +36,9 @@ def get_r2_scipy(x, y):
     _, _, r_value, _, _ = stats.linregress(x, y)
     return r_value**2
 
-# def get_r2_statsmodels(x, y):
-#     return sm.OLS(y, sm.add_constant(x)).fit().rsquared
 
 def get_r2_python(x_list, y_list):
-    n = len(x)
+    n = len(x_list)
     x_bar = sum(x_list)/n
     y_bar = sum(y_list)/n
     x_std = math.sqrt(sum([(xi-x_bar)**2 for xi in x_list])/(n-1))
@@ -131,6 +86,85 @@ def correlateProfiles(array1, array2, engine='correlation'):
     return corrcoef , c1, c2
 
 
+
+
+def percentageChange(v1, v2):
+    """
+    |𝑉1−𝑉2|[(𝑉1+𝑉2)2
+    """
+    n = abs(v1-v2)
+    d = (v1+v2)/2
+    return (n/d)*100
+
+def calculateFit(x,y, label = ''):
+    xs, ys = x,y
+    p0=(1,0)
+    z = (ys-np.min(ys))/(np.max(ys)-np.min(ys))
+
+    popt, pcov = curve_fit(exponential_func, xs, z, p0=p0, maxfev = 60000)
+    interc, slope = popt
+    # xfMax = np.max(xs)
+    # xf = np.arange(0, xfMax)
+    xfRange = np.max(xs) - np.min(xs)
+    xfPerc = percentage(60, xfRange)
+    xfMax = np.max(xs) + xfPerc
+    xf = np.arange(0, xfMax, step=0.01)
+    popt, pcov = curve_fit(exponential_func, xs, z, p0=[interc, slope], maxfev = 60000)
+    interc, slope = popt
+    yf = exponential_func(xf, *popt)
+    # R2_rf = get_r2_statsmodels(xf, yf)
+    R2_rf = 0
+    # print('slope fit ' + label, slope, )
+    # print('interc fit' + label, interc, )
+    # print('R2 fit' + label, R2_rf, )
+    # print('Uncertainty on constant =' + label, np.sqrt(pcov[0, 0]))
+    std_err = np.sqrt(np.diag(pcov))
+    # print('std_err' + label,std_err)
+    return xf,yf, xs, z, slope, interc, R2_rf, std_err
+
+################################################################
+########################### testing ############################
+################################################################
+
+def getXYtest1():
+    x = np.random.rand(1000) * 10
+    y = 10 * x + (5 + np.random.randn(1000) * 10 - 5)
+    x.sort()
+    return x, y
+
+def getXYtest2():
+    y = [16842176.0, 16713272.0, 13326191.0, 13532013.0, 10659819.0, 8592719.0, 8503145.0]
+    x = [0, 45, 50, 100, 300, 500, 800]
+    return x, y
+
+def getXYtest3():
+    y = [25528778.0, 22926436.0, 23330148.0, 21522316.0, 11929308.0, 11482715.0, 9268095.0]
+    x = [0, 45, 50, 100, 300, 500, 800]
+    return x, y
+
+def _getXY_SA1_SF_():
+    """ project name SA1_ref.   spectra SP:SF_101-107 Peak at pos 7.006  assigned nmr atom 29 """
+    y = [19767724.0, 18736124.0, 19697508.0, 19883436.0, 17006852.0, 18016828.0, 13259869.0]
+    x = [0, 45, 50, 100, 300, 500, 800]
+    return x, y
+
+def _getXY_SA1_SP_():
+    """ project name SA1_ref.  spectra SP:SP_101-107 Peak at pos 7.006  assigned nmr atom 29 """
+    y = [15107357.0, 14314231.0, 14487850.0, 11855483.0, 8212651.0, 5989741.0, 5107460.0]
+    x = [0, 45, 50, 100, 300, 500, 800]
+    return x, y
+
+def _getXY_Test4():
+    y = [1.75, 0.90, 0.76, 0.50, 0.45, 0.30, 0.25, 0.20, 0.17, 0.15, 0.13, 0.12, 0.11, 0.115, 0.114, 0.113, 0.1111]
+    x = [0, 0.01, 0.03, 0.05, 0.07, 0.1, 0.11, 0.13, 0.15, 0.17, 0.2, 0.21, 0.23, 0.25, 0.27, 0.3, 0.31]
+    return x, y
+
+def _getXY_Test4b():
+    y = np.array(
+        [1.55, 1, 0.74, 0.60, 0.62, 0.27, 0.23, 0.20, 0.155, 0.133, 0.123, 0.112, 0.101, 0.1015, 0.1, 0.1, 0.11])
+    x = [0, 0.01, 0.03, 0.05, 0.07, 0.1, 0.11, 0.13, 0.15, 0.17, 0.2, 0.21, 0.23, 0.25, 0.27, 0.3, 0.31]
+    return x, y
+
 if False:
     s = time.time()
     p_ = get_r2_python(x_list, y_list)
@@ -172,40 +206,6 @@ if False:
     f = time.time() -s
     print('SLOPE',slope_f, 'intercept_f', intercept_f)
     print('Lin %s. Time: %f' %(r_value_f**2,f))
-
-def percentageChange(v1, v2):
-    """
-    |𝑉1−𝑉2|[(𝑉1+𝑉2)2
-    """
-    n = abs(v1-v2)
-    d = (v1+v2)/2
-    return (n/d)*100
-
-def calculateFit(x,y, label = ''):
-    xs, ys = x,y
-    p0=(1,0)
-    z = (ys-np.min(ys))/(np.max(ys)-np.min(ys))
-
-    popt, pcov = curve_fit(exponential_func, xs, z, p0=p0, maxfev = 60000)
-    interc, slope = popt
-    # xfMax = np.max(xs)
-    # xf = np.arange(0, xfMax)
-    xfRange = np.max(xs) - np.min(xs)
-    xfPerc = percentage(60, xfRange)
-    xfMax = np.max(xs) + xfPerc
-    xf = np.arange(0, xfMax, step=0.01)
-    popt, pcov = curve_fit(exponential_func, xs, z, p0=[interc, slope], maxfev = 60000)
-    interc, slope = popt
-    yf = exponential_func(xf, *popt)
-    # R2_rf = get_r2_statsmodels(xf, yf)
-    R2_rf = 0
-    # print('slope fit ' + label, slope, )
-    # print('interc fit' + label, interc, )
-    # print('R2 fit' + label, R2_rf, )
-    # print('Uncertainty on constant =' + label, np.sqrt(pcov[0, 0]))
-    std_err = np.sqrt(np.diag(pcov))
-    # print('std_err' + label,std_err)
-    return xf,yf, xs, z, slope, interc, R2_rf, std_err
 
 # # print(r2_score(y, yf))
 # # plt.plot(yintercept_ff)

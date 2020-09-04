@@ -33,7 +33,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema
-from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.util.Logging import getLogger
 
 ########################################################################################################################

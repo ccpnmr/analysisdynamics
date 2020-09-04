@@ -30,7 +30,7 @@ from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.STD import _find_STD_Hits
-from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import  _getReferencesFromSample
 from ccpn.util.Logging import getLogger
 from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
 
@@ -116,6 +116,7 @@ class STDHitFinder(SpectraPipe):
 
     def runPipe(self, spectra):
         '''
+        # FIXME to refactor using the new matches objects
         :param spectra: inputData
         :return: same spectra after finding hits. The spectra should be the same
         '''
@@ -158,12 +159,10 @@ class STDHitFinder(SpectraPipe):
                                 targetHits = [i for hit in listsTargetHits for i in hit]  # clean up the empty sublists
                                 controlHits = [i for hit in listsControlHits for i in hit]  # clean up the empty sublists
                                 filteredHits = self._filterFalsePositiveHits(targetHits, controlHits)
-                                if len(filteredHits) > 0:
-                                    _addNewHit(stdSpectrum, filteredHits)
+                                #
 
             else:
                 getLogger().warning('Aborted: STD SpectrumGroup not found')
-            # TODO this should return the spectrumHits only
             SGSpectra = [sp for sg in self.spectrumGroups if sg is not None for sp in sg.spectra]
             return set(list(spectra) + SGSpectra)
 

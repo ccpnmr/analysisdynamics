@@ -24,8 +24,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 
 
 import numpy as np
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchPeaks
-import decimal
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchPositions import matchPeaks
 
 
 def spectrumDifference(spectrumA, spectrumB):

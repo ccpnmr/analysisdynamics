@@ -39,7 +39,7 @@ import numpy as np
 import inspect
 from ccpn.core.lib.peakUtils import _1Dregions
 from ccpn.AnalysisScreen.lib.experimentAnalysis.r2CalcutationMethods import correlateProfiles
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D, _newDSfromDF, _getUniqueID
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import _getUniqueID
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simplePercentageChange
 currentFile = inspect.getfile(inspect.currentframe())
 
@@ -219,7 +219,7 @@ def matchHitToReference_old(spectrumHit, referenceSpectra, limitRange=0.01, refP
     return hits
 
 # new Matching style
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import PeakMatches1D
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
 
 def _compareTwoPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01, limTargetPeak=0.01, engine='spearmanr'):

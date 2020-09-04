@@ -10,9 +10,7 @@ import numpy as np
 import datetime
 from itertools import combinations
 from numba import jit
-from ccpn.ui.gui.widgets.MessageDialog import _stoppableProgressBar
 
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchingPosition
 
 def randomDictMixtures(name, compounds, nMixtures):
   mixturesDict = {}

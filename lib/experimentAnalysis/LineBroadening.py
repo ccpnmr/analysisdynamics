@@ -22,7 +22,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 17, 2017) $"
 # Start of code
 #=========================================================================================
 
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchPeaks
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchPositions import matchPeaks
 
 
 INCREASED = 'Increased'

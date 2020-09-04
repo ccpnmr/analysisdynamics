@@ -33,8 +33,8 @@ from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 import numpy as np
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis import WaterLogsy as wl
-from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _addNewHit, _getReferencesFromSample
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchPositions import matchHitToReference
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchPositions import matchHitToReference
 
 
 ########################################################################################################################
@@ -192,7 +192,6 @@ class WaterLogsyHitFinderPipe(SpectraPipe):
                                 if float(pos_j) == float(pos_i):
                                     matchedHit.append(i)
                 if len(matchedHit) > 0:
-                    _addNewHit(targetSpectrum, matchedHit)
                     return matchedHit
 
 

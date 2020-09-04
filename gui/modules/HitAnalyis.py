@@ -34,7 +34,7 @@ from ccpn.ui.gui.widgets.Frame import Frame
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.HLine import HLine
-from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _setValueByHeader
+from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader
 from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.Column import ColumnClass
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
@@ -48,27 +48,18 @@ from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets.BarGraph import BarGraph
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects, DrawLabels,
-                                                BelowX, BelowY, BelowBrush, BelowObjects,AllAboveObjects, AllBelowObjects,
-                                                DisappearedX, DisappearedY, DisappearedBrush, DisappearedObjects)
-from ccpn.ui.gui.widgets.CustomExportDialog import CustomExportDialog
-from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
-from ccpn.ui.gui.widgets.BarGraph import CustomViewBox
+                                                BelowX, BelowY, BelowBrush, BelowObjects, AllAboveObjects, DisappearedX, DisappearedY, DisappearedBrush, DisappearedObjects)
 from ccpn.ui.gui.widgets.Font import Font
-from ccpn.ui.gui.lib.mouseEvents import (leftMouse, shiftLeftMouse, controlLeftMouse, controlShiftLeftMouse, \
-                                        middleMouse, shiftMiddleMouse, controlMiddleMouse, controlShiftMiddleMouse, \
-                                        rightMouse, shiftRightMouse, controlRightMouse, controlShiftRightMouse)
-from ccpn.ui.gui.guiSettings import (autoCorrectHexColour, getColours, CCPNGLWIDGET_HEXBACKGROUND,CCPNGLWIDGET_BACKGROUND,\
-                                    GUISTRIP_PIVOT, DIVIDER, CCPNGLWIDGET_SELECTAREA, CCPNGLWIDGET_HIGHLIGHT,
-                                    MEDIUM_BLUE, CCPNGLWIDGET_GRID, CCPNGLWIDGET_LABELLING)
-from ccpn.util.Colour import hexToRgb, spectrumColours, rgbaRatioToHex, _getRandomColours
+from ccpn.ui.gui.lib.mouseEvents import (leftMouse, controlLeftMouse)
+from ccpn.ui.gui.guiSettings import (getColours, CCPNGLWIDGET_HEXBACKGROUND, GUISTRIP_PIVOT, DIVIDER,
+                                     CCPNGLWIDGET_HIGHLIGHT,
+                                     CCPNGLWIDGET_LABELLING)
+from ccpn.util.Colour import hexToRgb, spectrumColours, rgbaRatioToHex
 import pyqtgraph as pg
 
 ######## core imports
 import random
-import inspect
-import numpy as np
 import pandas as pd
 from math import isnan
 from functools import partial
@@ -81,16 +72,16 @@ from ccpn.core.Spectrum import Spectrum
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.MatchesObjects import (_updateDataFrameinDataSet,
-                                            _addUnmatchedPeaksToDFfromPeakListPid, buildSamplesDataFrame,
-                                            _getDFforSpectrumPid, _getReferenceScoreThreshold,
-                                            _calculateReferenceCloseShifts, _getObjectsByPids,
-                                            recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
-                                            setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
-                                            _getScreeningDataSets, getDataFrameFromMatchingDataset,
-                                            buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
-from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (_weightedScore, CalculationEngines)
-from ccpn.AnalysisScreen.lib.experimentAnalysis.NewHit import _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import (_updateDataFrameinDataSet,
+                                                                                _addUnmatchedPeaksToDFfromPeakListPid, buildSamplesDataFrame,
+                                                                                _getDFforSpectrumPid, _getReferenceScoreThreshold,
+                                                                                _getObjectsByPids,
+                                                                                recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
+                                                                                setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
+                                                                                _getScreeningDataSets, getDataFrameFromMatchingDataset,
+                                                                                buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (CalculationEngines)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from collections import OrderedDict as od
 from collections import defaultdict
 

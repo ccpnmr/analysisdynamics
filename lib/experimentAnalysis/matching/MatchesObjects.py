@@ -26,16 +26,12 @@ import uuid
 import typing
 import pandas as pd
 from ccpn.util.Logging import getLogger
-from ccpn.util import Sorting
-from ccpn.util.ListFromString import listFromString
-from functools import partial
-from ccpn.core.lib.ContextManagers import undoStackBlocking, undoBlock, notificationBlanking
-from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, _weightedScore, _normaliseArray,\
-    simplePercentageChange, percentageChange, efficiencies, CalculationEngines
-import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
+from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, _weightedScore, _normaliseArray, \
+    CalculationEngines
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import collections
 import numpy as np
-from functools import reduce, wraps
+from functools import reduce
 import decorator
 
 def _type(theType):
@@ -586,8 +582,6 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
     :param scaleDeltaScores: rescale to have values 0-1
     :return:
     '''
-    from multiprocessing.pool import ThreadPool as Pool
-    from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
     _args = []
     df.__class__ = PeakMatches1D

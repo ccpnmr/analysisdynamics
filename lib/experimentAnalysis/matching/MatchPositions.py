@@ -220,7 +220,7 @@ def matchHitToReference_old(spectrumHit, referenceSpectra, limitRange=0.01, refP
 
 # new Matching style
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D
-import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 
 def _compareTwoPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01, limTargetPeak=0.01, engine='spearmanr'):
     similarity = 0

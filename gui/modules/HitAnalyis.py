@@ -71,7 +71,7 @@ from ccpn.core.PeakList import PeakList
 from ccpn.core.Spectrum import Spectrum
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
-import ccpn.AnalysisScreen.lib.experimentAnalysis.MatchingVariables.MatchingVariables_301 as mv
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import (_updateDataFrameinDataSet,
                                                                                 _addUnmatchedPeaksToDFfromPeakListPid, buildSamplesDataFrame,
                                                                                 _getDFforSpectrumPid, _getReferenceScoreThreshold,

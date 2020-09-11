@@ -81,11 +81,11 @@ class ScreenMatchFeatures(ClassifierFeatures):
                          ]
         return matchingLabels
 
-    def updateDataFrame(self, referencePeak, targetPeak, referencePeaksOverlapTollerance = 0.001,
-                        nearestTargetPeakTolerance = 0.005,
+    def updateDataFrame(self, referencePeak, targetPeak, referenceOverlapsTolerance = 0.001,
+                        targetOverlapsTolerance = 0.005,
                         label_ID = None):
         df = self.dataFrame
-        _row = self.getFeaturesData(referencePeak, targetPeak, referencePeaksOverlapTollerance, nearestTargetPeakTolerance)
+        _row = self.getFeaturesData(referencePeak, targetPeak, referenceOverlapsTolerance, targetOverlapsTolerance)
         df = df.append(_row, ignore_index=True)
         self.dataFrame = df
         return df
@@ -95,14 +95,14 @@ class ScreenMatchFeatures(ClassifierFeatures):
 
     @staticmethod
     def getFeaturesData(referencePeak, targetPeak,
-                        referencePeaksOverlapTollerance = 0.001,
-                        nearestTargetPeakTolerance = 0.005,
+                        referenceOverlapsTolerance = 0.001,
+                        targetOverlapsTolerance = 0.005,
                         label_ID = None):
         '''
         :param referencePeak:
         :param targetPeak:
-        :param referencePeaksOverlapTolerance: consider two peaks overlapped if below this threshold
-        :param nearestTargetPeakTolerance:  consider a match dubious if a target peak has a neighbour peak within this threshold.
+        :param referenceOverlapsTolerance: consider two peaks overlapped if below this threshold
+        :param targetOverlapsTolerance:  consider a match dubious if a target peak has a neighbour peak within this threshold.
         :param label_ID: int 0-5 as the matching label index (0 = Unlikely, 5 = VeryHigh). None Default.
                         This will be set manually eg in the GUI module MatchesTraining.
         :return: dataFrame
@@ -115,10 +115,10 @@ class ScreenMatchFeatures(ClassifierFeatures):
         targetPeakPositions = np.array([p.position[0] for p in targetPeaks])
         #calculations
         absDeltaReferenceTargetPeak = abs(referencePeak.position[0] - targetPeak.position[0])
-        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak.position[0], referencePeaksOverlapTollerance)
+        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak.position[0], referenceOverlapsTolerance)
         otherCloserRefPeaksToTarget = np.sum(referencePeaksWithinLimit<absDeltaReferenceTargetPeak)-1
         referencePeaksWithinLimitCount = len(referencePeaksWithinLimit)-1
-        targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak.position[0], nearestTargetPeakTolerance))-1
+        targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak.position[0], targetOverlapsTolerance)) - 1
         referencePeak_SNR = referencePeak._getSNRatio()
         targetPeak_SNR = targetPeak._getSNRatio()
         data = [[absDeltaReferenceTargetPeak,

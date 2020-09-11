@@ -34,6 +34,7 @@ from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
+from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.FileDialog import FileDialog, USERDATAPATH
 
@@ -54,6 +55,8 @@ from ccpn.util.Path import aPath
 
 IX = '#'
 XLSX =  '.xlsx'
+DefaultReferenceOverlapTolerance = 0.001
+DefaultTargetOverlapTolerance = 0.005
 
 class MatchesTrainingModule(CcpnModule):
     includeSettingsWidget = True
@@ -106,29 +109,26 @@ class MatchesTrainingModule(CcpnModule):
         self.tableSelectionCallback(None)
 
     def _changeLabelCallback(self, *args):
-        value = self.matchingLabel.get()
+        selIX = self.matchingLabel.getIndex()
         df = self.trainingTable.getSelectedRowAsDataFrame()
-        labelsDict = self.screenMatchFeatures.invertedLabDict()
         currentSelectedRowIX = self.trainingTable.currentRow()
         if df is not None and not df.empty:
             rowIx = df[IX].values[-1]
             data = self.data
-            newLabelId = labelsDict.get(value)
             indexOnData = data[data[IX] == int(float(rowIx))].index
-            data.loc[indexOnData, smf.Label_ID_Header] = int(newLabelId)
+            data.loc[indexOnData, smf.Label_ID_Header] = int(selIX)
             self.data = data
         self.trainingTable.selectIndex(currentSelectedRowIX, doCallback=False)
         self.trainingTable.scrollToSelectedIndex()
+        self.matchingLabel.setIndex(int(float(selIX))) # needs to set this again here
 
     def tableSelectionCallback(self, data):
         rdf = self.trainingTable.getSelectedRowAsDataFrame()
         labelObj = rdf.get(smf.Label_ID_Header)
         if labelObj is not None:
             labelID = labelObj.values[-1]
-            labDict = self.screenMatchFeatures.getLabelsDict()
             if labelID is not None:
-                text = labDict.get(int(float(labelID)))
-                self.matchingLabel.set(text, silent=True)
+                self.matchingLabel.setIndex(int(float(labelID)))
             else:
                 self.matchingLabel.deselectAll()
 
@@ -155,16 +155,40 @@ class MatchesTrainingModule(CcpnModule):
                         self.referencePeakLabel2.set(referencePeak.pid)
             if len(self.current.peaks) >2:
                 return # ignore for now
-                # MessageDialog.showWarning('', 'Select only the reference and target Peaks')
         if referencePeak and targetPeak:
-            newRow = self.screenMatchFeatures.getFeaturesData(referencePeak, targetPeak)
-            newRow = self.screenMatchFeatures._guessLabelID(newRow)
-            df = self.data
-            df = df.append(newRow, ignore_index=True)
-            self.data = df
+            self._addFeaturesFromPeaks(referencePeak, targetPeak)
         else:
             self.targetPeakLabel2.set('')
             self.referencePeakLabel2.set('')
+
+    def _addFeaturesFromPeaks(self, referencePeak, targetPeak):
+        refOvT = self.refOverlapTol.get()
+        tarOvT = self.targOverlapTol.get()
+        newRow = self.screenMatchFeatures.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
+        newRow = self.screenMatchFeatures._guessLabelID(newRow)
+        df = self.data
+        df = df.append(newRow, ignore_index=True)
+        self.data = df
+        self._testTrainedModel(df)
+
+    def _testTrainedModel(self, df):
+
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
+        import pathlib
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, DefaultClassifiersInputs
+        trainingFilesPath = aPath(trainingSets.__file__)
+        directory = str(trainingFilesPath.parent)
+        files = list(pathlib.Path(directory).glob('*.xlsx'))
+        testTrainingFile = files[-1]
+        trainingDataset = MatchingClassifier.readTrainingDataset(testTrainingFile)
+        testData = df[df.columns[1:-1]]
+        testLabels = df[df.columns[-1:]]
+        for cl, dd in DefaultClassifiersInputs.items():
+            mc = MatchingClassifier(cl, **dd)
+            mc.setTrainingData(trainingDataset, fit=True)
+            predictions = mc.predict(testData)
+            score = mc.score()
+            print(mc.name, 'predictions:', predictions, 'score', score)
 
     def _getDefaultFileDir(self):
         directory = None
@@ -278,7 +302,12 @@ class MatchesTrainingModule(CcpnModule):
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)
         row = 0
-        self.dummyLabel = Label(self.settingsWidget, 'testing', grid=(row, 0))
+
+        self.overlapsLabel = Label(self.settingsWidget, 'Reference overlaps Tolerance', grid=(row, 0))
+        self.refOverlapTol = DoubleSpinbox(self.settingsWidget, DefaultReferenceOverlapTolerance, decimals=4, grid=(row, 1))
+        row += 1
+        self.targOverlapsLabel = Label(self.settingsWidget, 'Target overlaps Tolerance', grid=(row, 0))
+        self.targOverlapTol = DoubleSpinbox(self.settingsWidget, DefaultTargetOverlapTolerance, decimals=4, grid=(row, 1))
         row += 1
 
     def _closeModule(self):

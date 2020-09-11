@@ -357,9 +357,9 @@ def _updateDFRow(df, controlPeak, targetPeak, referencePeak, deltaShift, limitRa
     pdRow[mv.Reference_PeakListPid] = referencePeak.peakList.pid
     pdRow[mv.Reference_PeakPid] = referencePeak.pid
     pdRow[mv.Reference_PeakPosition] = referencePeak.position[0]
-    pdRow[mv.Reference_PeakDeltaShift] = round(deltaShift, 3)
-    pdRow[mv.Reference_PeakAbsDeltaShift] = round(abs(deltaShift), 3)
-    pdRow[mv.Reference_MatchScore] = None  # check score for assignment
+    pdRow[mv.Reference_PeakDeltaShift] = round(deltaShift, 4)
+    pdRow[mv.Reference_PeakAbsDeltaShift] = round(abs(deltaShift), 4)
+    pdRow[mv.Reference_MatchScore] = None
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_ShiftedOverTolerance] = abs(deltaShift) > limitRange
     pdRow[mv.Reference_Colour] = referencePeak.peakList.spectrum.sliceColour

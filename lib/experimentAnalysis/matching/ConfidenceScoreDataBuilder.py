@@ -1,3 +1,27 @@
+#=========================================================================================
+# Licence, Reference and Credits
+#=========================================================================================
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
+                 "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
+                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+#=========================================================================================
+# Last code modification
+#=========================================================================================
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2020-08-7 09:32:25 +0000 (Fri, August 7, 2020) $"
+__version__ = "$Revision: 3.0.1 $"
+#=========================================================================================
+# Created
+#=========================================================================================
+__author__ = "$Author: Luca Mureddu $"
+__date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
+#=========================================================================================
+# Start of code
+#=========================================================================================
+
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import _findClosestShifts
 import numpy as np
@@ -115,12 +139,17 @@ class ScreenMatchFeatures(ClassifierFeatures):
         targetPeakPositions = np.array([p.position[0] for p in targetPeaks])
         #calculations
         absDeltaReferenceTargetPeak = abs(referencePeak.position[0] - targetPeak.position[0])
-        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak.position[0], referenceOverlapsTolerance)
+        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak.position[0], absDeltaReferenceTargetPeak)
+        referencePeaksWithinLimitOtherSide = _findClosestShifts(referencesPeakPositions, referencePeak.position[0],
+                                                       -absDeltaReferenceTargetPeak)
+        print('referencePeaksWithinLimit:', referencePeaksWithinLimit, referencePeaksWithinLimitOtherSide)
+
         otherCloserRefPeaksToTarget = np.sum(referencePeaksWithinLimit<absDeltaReferenceTargetPeak)-1
         referencePeaksWithinLimitCount = len(referencePeaksWithinLimit)-1
         targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak.position[0], targetOverlapsTolerance)) - 1
         referencePeak_SNR = referencePeak._getSNRatio()
         targetPeak_SNR = targetPeak._getSNRatio()
+
         data = [[absDeltaReferenceTargetPeak,
                 otherCloserRefPeaksToTarget,
                 referencePeaksWithinLimitCount,

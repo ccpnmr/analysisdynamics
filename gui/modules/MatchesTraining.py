@@ -127,7 +127,8 @@ class MatchesTrainingModule(CcpnModule):
         labelObj = rdf.get(smf.Label_ID_Header)
         if labelObj is not None:
             labelID = labelObj.values[-1]
-            if labelID is not None:
+            print('labelID: ', labelID)
+            if labelID is not None or labelID != 'None':
                 self.matchingLabel.setIndex(int(float(labelID)))
             else:
                 self.matchingLabel.deselectAll()
@@ -169,7 +170,7 @@ class MatchesTrainingModule(CcpnModule):
         df = self.data
         df = df.append(newRow, ignore_index=True)
         self.data = df
-        self._testTrainedModel(df)
+        # self._testTrainedModel(df)
 
     def _testTrainedModel(self, df):
 

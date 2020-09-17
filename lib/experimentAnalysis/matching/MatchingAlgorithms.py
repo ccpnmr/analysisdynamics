@@ -1,0 +1,240 @@
+#=========================================================================================
+# Licence, Reference and Credits
+#=========================================================================================
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
+                 "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
+                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+#=========================================================================================
+# Last code modification
+#=========================================================================================
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2020-08-7 09:32:25 +0000 (Fri, August 7, 2020) $"
+__version__ = "$Revision: 3.0.1 $"
+#=========================================================================================
+# Created
+#=========================================================================================
+__author__ = "$Author: Luca Mureddu $"
+__date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
+#=========================================================================================
+# Start of code
+#=========================================================================================
+
+
+import numpy as np
+import pandas as pd
+import abc
+from collections import OrderedDict as od
+from typing import Sequence, Tuple, List, Optional, Iterable
+
+class _MatchingAbc(abc.ABC):
+
+    name = 'Matching Abc'
+    info = 'Abc class'
+
+    @abc.abstractmethod
+    def getMatchingPairIndices(self, references, targets, **kwargs) -> List[Tuple[int, int]]:
+        '''
+        :param references: iterable, (1D array, list, tuple) containing items to be matched to the targets
+        :param targets: iterable, as references, but not necessarily with same length.
+        :param kwargs: any required for the algorithm, Ideally none or predefined.
+        :return: Matches as list of tuple, where references is at index 0, targets is at index 1
+        references = [1.2, 2.5, 3.6]
+        targets = [1.3, 2.6, 3.4]
+        expected indicesPairs -> [(0, 0), (1, 1), (2, 2)]
+        '''
+        return [(int,int),]
+
+
+    def getMatchingPair(self, references, targets, **kwargs):
+        '''
+        :param references: iterable, (1D array, list, tuple) containing items to be matched to the targets
+        :param targets: iterable, as references, but not necessarily with same length.
+        :param kwargs: any required for the algorithm, Ideally none or predefined.
+        :return: Matches as list of tuple, where references is at index 0, targets is at index 1 of the internal tuples.
+
+        references = [1.2, 2.5, 3.6]
+        targets = [1.3, 2.6, 3.4]
+        expected pairs -> [(1.2, 1,3), (2.5, 2.6), (3.6, 3.4)]
+        '''
+        return list((references[pair[0]], targets[pair[1]]) for pair in self.getMatchingPairIndices(references, targets, **kwargs))
+
+    def getMatchingPeaksPair(self, references, targets, **kwargs):
+        '''
+        :param references: reference peaks in a list or array
+        :param targets: target Peaks in a list or array
+        :param kwargs: any required for the algorithm,
+        :return: Matches as list of tuple, where the first item in the tuple is the reference, the second is the matched target.
+        '''
+        rp = np.array([p.position[0] for p in references])
+        tp = np.array([p.position[0] for p in targets])
+
+        return list((references[pair[0]], targets[pair[1]]) for pair in self.getMatchingPairIndices(rp, tp, **kwargs))
+
+
+
+class NearestMatch(_MatchingAbc):
+
+    name = 'Nearest Match'
+    info = 'Finds the nearest points of the target for each reference.'
+
+    @staticmethod
+    def _nearestMatchIndices(references, targets):
+        return np.array((np.arange(len(references)), np.abs(references - np.array([targets]).T).argmin(axis=0))).T
+
+    def getMatchingPairIndices(self, references, targets, **kwargs):
+        return NearestMatch._nearestMatchIndices(references, targets)
+
+
+class KmeansMatch(_MatchingAbc):
+
+    name = 'Kmeans Match'
+    info = 'Finds the nearest points of the target for each reference.'
+
+    def getMatchingPairIndices(self, ref, tar, **kargs):
+        return KmeansMatch._kmeansMatchIndices(ref, tar, **kargs)
+
+    @staticmethod
+    def _kmeansMatchIndices(references, targets, **kwargs):
+        n_clusters = kwargs.get('n_clusters')
+        if not n_clusters: # make as many clusters as targets length
+            n_clusters = len(targets)
+        points = KmeansMatch._prepareArrays([references, targets])
+        pointsIndices = KmeansMatch._prepareArrays([np.arange(len(references)), np.arange(len(targets))])
+        ykmeans = KmeansMatch._computeKMeans(points, n_clusters=n_clusters, max_iter=1000)
+        clusters = KmeansMatch._getClusters(ykmeans, points)
+        clusters_ind = KmeansMatch._getClusters(ykmeans, pointsIndices)
+        ixs = []
+        for cluster in clusters: # remap ref and targ indices from clusters values, as we lost the original indices by groupping all in a flat array.
+            if len(cluster)>1:
+                rIXs = []
+                tIXs = []
+                for clusterItem in cluster:
+                    r = KmeansMatch._getValidV(np.where([references == clusterItem]))
+                    t = KmeansMatch._getValidV(np.where([targets == clusterItem]))
+                    if r:
+                        rIXs.append(r)
+                    if t:
+                        tIXs.append(t)
+                for ri in rIXs:
+                    for ti in tIXs:
+                        ixs.append((ri, ti))
+        return KmeansMatch._removeDuplicates(ixs)
+
+    @staticmethod
+    def _computeKMeans(points, **kwargs):
+        from sklearn.cluster import KMeans
+        kmeans = KMeans(**kwargs)
+        kmeans.fit(points)
+        fitPrediction = kmeans.fit_predict(points)
+        return fitPrediction
+
+    @staticmethod
+    def _prepareArrays(data):
+        '''
+        :param data: list of 1D arrays, to be concatenated
+        :return: a 2D array, original arrays merged in one flat array, stacked with a ones array.
+        '''
+        points = np.concatenate(data)
+        points1 = np.ones(points.shape)
+        return np.stack([points, points1], axis=1)
+
+    @staticmethod
+    def _getClusters(fittedData, originalData):
+        '''
+        :param fittedData:  array after computing Kmeans
+        :param originalData: the original nd array used as input for the fitting
+        :return: a list of arrays containing the  predicted clusters
+        '''
+        clusters = []
+        for i, j in enumerate(fittedData):
+            cluster = originalData[fittedData == i, 0]
+            if len(cluster) > 0:
+                clusters.append(cluster)
+        return clusters
+
+    @staticmethod
+    def _getValidV(r):
+
+        if len(r) > 1:
+            r = r[1]
+            if len(r) > 0:
+                r = r[0]
+        return r
+
+    @staticmethod
+    def _removeDuplicates(ll):
+        return [t for t in (set(tuple(i) for i in ll))]
+
+
+
+
+class DTWMatch(_MatchingAbc):
+
+    name = 'DTW Match'
+    info = 'Matches each reference to the target observations using a Dynamic Time Warping algorithm. \n' \
+           'Best results when the two vectors are similar in length. \n' \
+           'Not recommended for 1H experiment when the ' \
+           'matching target has a reduced number of observations due to broadening events.'
+
+    def getMatchingPairIndices(self, references, targets, **kwargs):
+        return DTWMatch._dtwMatchIndices(references, targets)
+
+    @staticmethod
+    def _dtwMatchIndices(references, targets):
+        '''
+        Dynamic Time Warping, re-implementation as seen in 
+        https://towardsdatascience.com/dynamic-time-warping-3933f25fcdd
+        '''
+        n, m = len(references), len(targets)
+        matrix = np.zeros((n + 1, m + 1))
+        for i in range(n + 1):
+            for j in range(m + 1):
+                matrix[i, j] = np.inf
+        matrix[0, 0] = 0
+        for i in range(1, n + 1):
+            for j in range(1, m + 1):
+                cost = abs(references[i - 1] - targets[j - 1])
+                aMin = np.min([matrix[i - 1, j], matrix[i, j - 1], matrix[i - 1, j - 1]])
+                matrix[i, j] = cost + aMin
+        i, j = np.array(matrix.shape) - 2
+        path = [(i, j)]
+        while not (i == j == 0):
+            tb = np.argmin((matrix[i, j], matrix[i, j + 1], matrix[i + 1, j]))
+            if tb == 0:
+                i -= 1
+                j -= 1
+            elif tb == 1:
+                i -= 1
+            else:
+                j -= 1
+            path.append((i, j))
+        path.reverse()
+        return path
+    
+    
+
+class MatAlignMatch(_MatchingAbc):
+
+    name = 'MatAlign Match'
+    info = ''
+
+    def getMatchingPairIndices(self, references, targets, **kwargs):
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatAlign import matchedPairsIndices
+        return matchedPairsIndices(references, targets, **kwargs)
+
+    def getMatchingPair(self, references, targets, **kwargs):
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatAlign import matMatches
+        return matMatches(references, targets, **kwargs)
+
+
+
+################################################################
+########################### testing ############################
+################################################################
+#  see testingMatchAlgorithms.py file for testing examples
+
+
+

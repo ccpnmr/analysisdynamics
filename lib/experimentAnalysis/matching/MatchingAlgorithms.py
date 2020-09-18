@@ -24,10 +24,9 @@ __date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
 
 
 import numpy as np
-import pandas as pd
 import abc
-from collections import OrderedDict as od
-from typing import Sequence, Tuple, List, Optional, Iterable
+from typing import  Tuple, List
+
 
 class _MatchingAbc(abc.ABC):
 
@@ -63,8 +62,8 @@ class _MatchingAbc(abc.ABC):
 
     def getMatchingPeaksPair(self, references, targets, **kwargs):
         '''
-        :param references: reference peaks in a list or array
-        :param targets: target Peaks in a list or array
+        :param references: reference peaks (1D) in a list or array
+        :param targets: target peaks (1D) in a list or array
         :param kwargs: any required for the algorithm,
         :return: Matches as list of tuple, where the first item in the tuple is the reference, the second is the matched target.
         '''
@@ -91,7 +90,7 @@ class NearestMatch(_MatchingAbc):
 class KmeansMatch(_MatchingAbc):
 
     name = 'Kmeans Match'
-    info = 'Finds the nearest points of the target for each reference.'
+    info = 'Clusters observations using the Kmeans algorithm. '
 
     def getMatchingPairIndices(self, ref, tar, **kargs):
         return KmeansMatch._kmeansMatchIndices(ref, tar, **kargs)
@@ -118,7 +117,7 @@ class KmeansMatch(_MatchingAbc):
                         rIXs.append(r)
                     if t:
                         tIXs.append(t)
-                for ri in rIXs:
+                for ri in rIXs: #this step might indroduce errors when more then 2 items in the same cluster cause ambiguities, eg: (2 ref, 2 tar)
                     for ti in tIXs:
                         ixs.append((ri, ti))
         return KmeansMatch._removeDuplicates(ixs)
@@ -225,10 +224,23 @@ class MatAlignMatch(_MatchingAbc):
         from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatAlign import matchedPairsIndices
         return matchedPairsIndices(references, targets, **kwargs)
 
-    def getMatchingPair(self, references, targets, **kwargs):
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatAlign import matMatches
-        return matMatches(references, targets, **kwargs)
 
+MatchingAlgorithms = [NearestMatch, KmeansMatch, DTWMatch, MatAlignMatch]
+MatchingAlgorithmsNames = [x.name for x in MatchingAlgorithms]
+
+def match1Dpeaks(referencePeaks, targetPeaks, engine=NearestMatch, **kwargs):
+    '''
+    :param referencePeaks: obj list of 1D peaks
+    :param targetPeaks: obj list of 1D peaks
+    :param engine: one of the available MatchingAlgorithms. (not instantiated)
+    :param kwargs: any required for the matching algorithm. See individual documentations.
+    :return: list of tuples of two items. Item 0 always the reference peak, item 1 always the target peak.
+    tuples cannot be of any different length.
+    '''
+    if engine not in MatchingAlgorithms: raise ValueError('Engine not recognised.')
+    mm = engine()
+    matchedPairs = mm.getMatchingPeaksPair(referencePeaks, targetPeaks, **kwargs)
+    return matchedPairs
 
 
 ################################################################

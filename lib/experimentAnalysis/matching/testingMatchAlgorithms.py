@@ -122,6 +122,11 @@ def testMultiPlot(ref, tar, title=''):
     plt.legend()
     plt.show()
 
+
+def _macroTesting():
+    pass
+
+
 if __name__ == '__main__':
 
     ## multiPlots:

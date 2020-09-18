@@ -199,19 +199,15 @@ class DTWMatch(_MatchingAbc):
                 aMin = np.min([matrix[i - 1, j], matrix[i, j - 1], matrix[i - 1, j - 1]])
                 matrix[i, j] = cost + aMin
         i, j = np.array(matrix.shape) - 2
-        path = [(i, j)]
+        matchesIndices = [(i, j)]
         while not (i == j == 0):
             tb = np.argmin((matrix[i, j], matrix[i, j + 1], matrix[i + 1, j]))
-            if tb == 0:
-                i -= 1
-                j -= 1
-            elif tb == 1:
-                i -= 1
-            else:
-                j -= 1
-            path.append((i, j))
-        path.reverse()
-        return path
+            if tb == 0: i -= 1; j -= 1
+            elif tb == 1: i -= 1
+            else: j -= 1
+            matchesIndices.append((i, j))
+        matchesIndices.reverse()
+        return matchesIndices
     
     
 

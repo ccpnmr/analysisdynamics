@@ -45,12 +45,12 @@ ControlSpectrumGroup = 'Control_SpectrumGroup'
 TargetSpectrumGroup = 'Target_SpectrumGroup'
 SnapNewPeak = 'Snap_Peaks'
 RefitPeak = 'Refit_Peaks'
-Tollerance = 'tollerance_1D'
+Tolerance = 'tollerance_1D'
 SGVarNames = [ControlSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
 DefaultRefit = True
-DefaultTollerance = 0.003 #ppm
+DefaultTolerance = 0.01 #ppm
 
 
 ########################################################################################################################
@@ -79,8 +79,8 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
         setattr(self, SnapNewPeak, CheckBox(self.pipeFrame, checked=DefaultSnap, callback=None, grid=(row, 1)))
 
         row += 1
-        self.tolleranceLabel = Label(self.pipeFrame, text=Tollerance, grid=(row, 0))
-        setattr(self, Tollerance, DoubleSpinbox(self.pipeFrame, value=DefaultTollerance, min=0.0001,
+        self.tolleranceLabel = Label(self.pipeFrame, text=Tolerance, grid=(row, 0))
+        setattr(self, Tolerance, DoubleSpinbox(self.pipeFrame, value=DefaultTolerance, min=0,
                                                 step=0.01, decimals=3, prefix='ppm', grid=(row, 1)))
 
         self._updateWidgets()
@@ -108,7 +108,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         ControlSpectrumGroup: 'ControlSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
         TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
         SnapNewPeak: DefaultSnap,
-        Tollerance : DefaultSnap,
+        Tolerance : DefaultTolerance,
 
     }
     def runPipe(self, spectra):
@@ -128,8 +128,12 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                 for controlSpectrum, targetSpectrum in zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra):
                     controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
                     targetPeakList = controlPeakList.copyTo(targetSpectrum)
+                    if targetSpectrum.noiseLevel is None:
+                        targetSpectrum.noiseLevel = controlSpectrum.noiseLevel
+                    if targetSpectrum.negativeNoiseLevel is None:
+                        targetSpectrum.negativeNoiseLevel = controlSpectrum.negativeNoiseLevel
                     if self._kwargs[SnapNewPeak]:
-                        tolerance = self._kwargs[Tollerance]
+                        tolerance = self._kwargs[Tolerance]
                         if targetSpectrum.dimensionCount == 1:
                             snap1DPeaksToExtrema(targetPeakList.peaks, tolerance)
                         else:

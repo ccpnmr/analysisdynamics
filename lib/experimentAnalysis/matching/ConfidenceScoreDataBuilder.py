@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 import abc
 from collections import OrderedDict as od
+from tqdm import tqdm
 
 class ClassifierFeatures(abc.ABC):
 
@@ -139,11 +140,10 @@ class ScreenMatchFeatures(ClassifierFeatures):
         targetPeakPositions = np.array([p.position[0] for p in targetPeaks])
         #calculations
         absDeltaReferenceTargetPeak = abs(referencePeak.position[0] - targetPeak.position[0])
-        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak.position[0], absDeltaReferenceTargetPeak)
+        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak.position[0], absDeltaReferenceTargetPeak+referenceOverlapsTolerance)
         referencePeaksWithinLimitOtherSide = _findClosestShifts(referencesPeakPositions, referencePeak.position[0],
-                                                       -absDeltaReferenceTargetPeak)
-        print('referencePeaksWithinLimit:', referencePeaksWithinLimit, referencePeaksWithinLimitOtherSide)
-
+                                                       -absDeltaReferenceTargetPeak-referenceOverlapsTolerance)
+        referencePeaksWithinLimit = np.concatenate([referencePeaksWithinLimit, referencePeaksWithinLimitOtherSide])
         otherCloserRefPeaksToTarget = np.sum(referencePeaksWithinLimit<absDeltaReferenceTargetPeak)-1
         referencePeaksWithinLimitCount = len(referencePeaksWithinLimit)-1
         targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak.position[0], targetOverlapsTolerance)) - 1
@@ -158,7 +158,24 @@ class ScreenMatchFeatures(ClassifierFeatures):
                 targetPeak_SNR,
                 label_ID,],]
         return pd.DataFrame(data, columns=ScreenMatchFeatures._dataFrame.columns)
-    
+
+    @staticmethod
+    def getFeaturesDataForPeaks(referencePeaks, targetPeaks,
+                        referenceOverlapsTolerance = 0.001,
+                        targetOverlapsTolerance = 0.005):
+        columns = ScreenMatchFeatures._dataFrame.columns
+        dfs = []
+        if len(referencePeaks) != len(targetPeaks):
+            raise ValueError('Reference and target peaks must be of same length.')
+        for referencePeak, targetPeak in tqdm(zip(referencePeaks, targetPeaks)):
+            if referencePeak is None or targetPeak is None:
+                _df = pd.DataFrame([[None]*len(columns)], columns=columns)
+            if referencePeak is not None and targetPeak is not None:
+                _df = ScreenMatchFeatures.getFeaturesData(referencePeak, targetPeak,
+                                                          referenceOverlapsTolerance, targetOverlapsTolerance)
+                dfs.append(_df)
+        return pd.concat(dfs)
+
     def _guessLabelID(self, df):
         '''
         A crude approach of guessing the initial Label
@@ -171,7 +188,7 @@ class ScreenMatchFeatures(ClassifierFeatures):
                 referencePeaksWithinLimit     =  0
                 targetPeaksWithinLimit        =  0
                 referencePeak_SNR             >  5
-                targetPeak_SNR                >  5
+                targetPeak_SNR                >  3
         
         - HIGH (ID 4):
                 absDeltaReferenceTargetPeak   <= 0.05
@@ -179,7 +196,7 @@ class ScreenMatchFeatures(ClassifierFeatures):
                 referencePeaksWithinLimit     =  0
                 targetPeaksWithinLimit        =  0
                 referencePeak_SNR             >  4
-                targetPeak_SNR                >  4
+                targetPeak_SNR                >  3
         
         - MEDIUM (ID 3):
                 absDeltaReferenceTargetPeak   <= 0.05
@@ -187,7 +204,7 @@ class ScreenMatchFeatures(ClassifierFeatures):
                 referencePeaksWithinLimit     <= 1
                 targetPeaksWithinLimit        <= 1
                 referencePeak_SNR             >  3
-                targetPeak_SNR                >  3
+                targetPeak_SNR                >  2
         
         - LOW (ID 2):
                 absDeltaReferenceTargetPeak   <= 0.1
@@ -274,6 +291,33 @@ class ScreenMatchFeatures(ClassifierFeatures):
                   (df[self.ReferencePeak_SNR_Header] > 0) &
                   (df[self.TargetPeak_SNR_Header] > 0)]
         return series
+
+
+def _getConfidenceScore(referencePeaks, targetPeaks, trainingDataFrame=None, refOvT=0.01, tarOvT=0.001):
+    from ccpn.util.Path import aPath
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
+
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
+        DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
+    from os import path
+    trainingFilesPath = aPath(trainingSets.__file__)
+    directory = str(trainingFilesPath.parent)
+    testTrainingFile = path.join(directory, '19F_1.xlsx')
+    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
+
+    testData = ScreenMatchFeatures.getFeaturesDataForPeaks(referencePeaks, targetPeaks, refOvT, tarOvT)
+    _smf = ScreenMatchFeatures()
+    labelsDict = _smf.getLabelsDict()
+    testData = testData[df.columns[1:-1]]
+    dd = DefaultClassifiersInputs.get(DecisionTreeClassifier)
+    mc = MatchingClassifier(DecisionTreeClassifier, **dd)
+    mc.setTrainingData(df, fit=True)
+    predictions = mc.predict(testData)
+    score = mc.score()
+    if len(predictions)==1:
+        predictedLabel = labelsDict.get(predictions[0])
+        return (predictions[0], predictedLabel, score)
+    return (predictions, [labelsDict.get(i) for i in predictions], score)
 
 def testScreenMatchFeatures():
     id5 = [0.00, 0, 0, 0, 20, 22, None]

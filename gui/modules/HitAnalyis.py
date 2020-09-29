@@ -84,6 +84,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (Calculation
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from collections import OrderedDict as od
 from collections import defaultdict
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
 
 '''
 moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
@@ -204,8 +205,8 @@ class ReferenceTable(GuiTable):
             ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            ('Peaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, None),
-            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, '%0.4f'),
+            ('% Matched Peaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, '%0.2f'),
+            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
             ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
                         None, None),
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
@@ -352,7 +353,8 @@ class SampleTable(GuiTable):
             ('Sample', lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('SpectrumHit \n(Target spectrum)', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
-            ('Peaks', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchedStatus), '', None, None),
+            ('Matching \nCondidence', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
+            ('% Matched Peaks', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchedStatus), '', None,  '%0.2f'),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             ])
@@ -494,7 +496,7 @@ class SingleMatchPeakTable(GuiTable):
             (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.4f'),
             (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsCTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift), '', None, '%0.4f'),
-            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, '%0.4f'),
+            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
             # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
             ('Reference \n colour', lambda row: _getValueByHeader(row, mv.Reference_Colour), '', None, None),
             (mv.Reference_Pid, lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
@@ -1214,6 +1216,7 @@ class HitsAnalysis(CcpnModule):
             references = _getObjectsByPids(self.project, referencePids)
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
+                                                   referenceMatchingScoreCalcMode = self.totalMatchingScoreOptions.get(),
                                                    scaleDeltaScores=self.scaleTotScore.get(),
                                                    mode=mode, ucaf=ucaf, func=func)
 
@@ -1229,7 +1232,8 @@ class HitsAnalysis(CcpnModule):
         if self.project:
             _targetSpectra = [self.project.getByPid(x) for x in targetPids if x is not None]
             targetSpectra = [x for x in _targetSpectra if x is not None]
-            sdf = buildSamplesDataFrame(self.data, targetSpectra, self.project, self.totalScoreOptions.get())
+            sdf = buildSamplesDataFrame(self.data, targetSpectra, self.project, self.totalScoreOptions.get(),
+                                        self.totalMatchingScoreOptions.get())
             self.sampleTable.dataFrame = sdf  # the actual rebuild
             # if self.tableModeRadioButtons.getSelectedText() == Samples:
             #     print('sampleTable not hidden; Selecting:')
@@ -1536,6 +1540,27 @@ class HitsAnalysis(CcpnModule):
                                               grid=(0, 0))
         self.defaultThresholdSpinBoxLabel = Label(w, text='Sigma',grid=(0, 1))
 
+    def _setMatchingScoreWidgets(self, pw):
+
+        row = 0
+        self.matchingEngineLabel = Label(pw, 'Engine', grid=(row, 0))
+        self.matchingEngineOptions = RadioButtons(pw, texts=list(ClassifiersNames.keys()),
+                                                     direction='v',
+                                                     callback=self._update, grid=(row, 1))
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.totalMatchingScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
+        self.totalMatchingScoreOptions = RadioButtons(pw, texts=mv.CalcMatchingOptions,
+                                              callback=self._update,
+                                              selectedInd=None,
+                                              direction='v', grid=(row, 1))
+        row += 1
+        self.selectTrainingSetLabel = Label(pw, 'TrainingSet', grid=(row, 0))
+        self.selectTrainingSetButton = Button(pw, 'Select ...', grid=(row, 1))
+
+        row += 1
+
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)
@@ -1548,6 +1573,12 @@ class HitsAnalysis(CcpnModule):
         self._setCalculationWidgets(self.calculationFrame)
 
         ## 2 Tab
+        self.matchingFrame = Frame(self.settingsWidget, setLayout=True)
+        self.matchingFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self.settingsTabWidget.addTab(self.matchingFrame, 'Matching')
+        self._setMatchingScoreWidgets(self.matchingFrame)
+
+        ## 3 Tab
         self.settingsGuiFrame = Frame(self.settingsWidget, setLayout=True)
         self.settingsTabWidget.addTab(self.settingsGuiFrame, 'Interface')
         self.settingsGuiFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)

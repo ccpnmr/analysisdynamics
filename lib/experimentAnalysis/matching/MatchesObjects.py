@@ -236,8 +236,8 @@ class SamplesMatches1D(MatchesDataFrame):
         (mv.SpectrumHit_Score, None),
         (mv.Sample_Name, ''),
         (mv.ExperimentType_Name, ''),
+        (mv.SpectrumHit_MatchScore, ''),
         (mv.SpectrumHit_MatchedStatus, ''),
-
         # more scores
         (mv.SNR, None),
 
@@ -532,7 +532,7 @@ def _applyTotScoreCalcMode(series, totScoreCalcMode='sum'):
     :param totScoreCalcMode: str. one of:  min, max, std, mean, sum
     :return: a float or None
     '''
-    if totScoreCalcMode in ['min', 'max', 'std', 'mean', 'sum']:
+    if totScoreCalcMode in ['min', 'max', 'std', 'mean', 'sum', 'median']:
         func = getattr(series, totScoreCalcMode)
         if func is not None:
             return func()
@@ -540,13 +540,15 @@ def _applyTotScoreCalcMode(series, totScoreCalcMode='sum'):
         return _weightedScore(series.values)
 
 def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow,  project,
-                                 referenceDeltaScoreCalcMode='sum'):
+                                 referenceDeltaScoreCalcMode='sum', referenceMatchingScoreCalcMode='mean'):
 
     referenceMatches1DRow[mv.Reference_Name] = reference.name
     # referenceDf[mv.SpectrumHit_PeakScore] =
     # newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(
+        referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
     if len(referenceDf[mv.Control_Pid].values) > 0:
@@ -560,18 +562,26 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
-def _tempRefBuild(df, reference, referenceMatches1D, project, referenceDeltaScoreCalcMode, mode, ucaf, func):
+def _tempRefBuild(df, reference, referenceMatches1D, project, referenceDeltaScoreCalcMode,
+                  referenceMatchingScoreCalcMode, mode, ucaf, func):
     referenceDf = _getDFforReference(df, reference.pid)
     # referenceDf = reCalculateDeltaScoresByMode(referenceDf, mode=mode, useControlAsFirstArg=ucaf, func=func)
     referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
     _updateReferenceDFfromMainDF(reference=reference, referenceDf=referenceDf,
                                  referenceMatches1DRow=referenceMatches1DRow, project=project,
-                                 referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,)
+                                 referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
+                                 referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode)
     # print('REf == ',reference, referenceDf)
 
 
-def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMode='sum', scaleDeltaScores=False,
-                             mode=mv.Height, ucaf=False, func=simpleRatio):
+def buildReferencesDataFrame(df, references,
+                             project,
+                             referenceDeltaScoreCalcMode='sum',
+                             referenceMatchingScoreCalcMode='mean',
+                             scaleDeltaScores=False,
+                             mode=mv.Height,
+                             ucaf=False,
+                             func=simpleRatio):
     '''
 
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
@@ -591,7 +601,8 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
     referenceMatches1D.set_index(mv.Reference_Pid, inplace=True, drop=False)
 
     for reference in references:
-        _tempRefBuild(df, reference, referenceMatches1D, project, referenceDeltaScoreCalcMode, mode, ucaf, func)
+        _tempRefBuild(df, reference, referenceMatches1D, project,
+                      referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, mode, ucaf, func)
 
     if scaleDeltaScores:
         scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
@@ -601,7 +612,7 @@ def buildReferencesDataFrame(df, references, project, referenceDeltaScoreCalcMod
     return referenceMatches1D
 
 def _updateSampleDFfromMainDF(targetSpectrum, spectrumDf, sampleDf, sampleMatches1DRow,  project,
-                                 totScoreCalc='sum'):
+                                 totScoreCalc='sum', referenceMatchingScoreCalcMode='mean'):
 
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrum.name
     controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
@@ -612,9 +623,10 @@ def _updateSampleDFfromMainDF(targetSpectrum, spectrumDf, sampleDf, sampleMatche
         sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
 
     sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore], totScoreCalc)
+    sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
 
 
-def buildSamplesDataFrame(df, targetSpectra, project, totScoreCalc):
+def buildSamplesDataFrame(df, targetSpectra, project, totScoreCalc, referenceMatchingScoreCalcMode):
     '''
 
     '''
@@ -629,7 +641,8 @@ def buildSamplesDataFrame(df, targetSpectra, project, totScoreCalc):
         spDf = _getDFforSpectrumPid(df, sp.pid, mv.Target_Pid)
         sampleMatches1DRow = sampleMatches1D.getRowByIndex(sp.pid)
         _updateSampleDFfromMainDF(sp, spDf, sampleMatches1D, sampleMatches1DRow,  project,
-                                 totScoreCalc=totScoreCalc)
+                                 totScoreCalc=totScoreCalc,
+                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode)
 
     sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectra)+1)
 
@@ -648,10 +661,9 @@ def _calculatePercPeakMatchSpectrumHit(df, project):
         if peakList:
             peaks = peakList.peaks
             availPeaks = len(peaks)
-            # foundMatches = len(df[mv.Reference_PeakPid].unique())
-            # if foundMatches == 0: return 0.0
-            return availPeaks
-            # return foundMatches/availPeaks
+            foundMatches = len(df[mv.Reference_PeakPid].unique())
+            if foundMatches == 0: return 0.0
+            return (foundMatches/availPeaks)*100
     return 0.0
 
 def _calculatePercPeakMatch(df, project):
@@ -668,8 +680,8 @@ def _calculatePercPeakMatch(df, project):
             availPeaks = len(peaks)
             foundMatches = len(df[mv.Reference_PeakPid].unique())
             if foundMatches == 0: return 0.0
-            return  availPeaks
-            # return foundMatches/availPeaks
+            # return  availPeaks
+            return (foundMatches/availPeaks)*100
     return 0.0
 
 def _applyFuncToDf(df, header1:str, header2:str, resultHeader:str, func) -> pd.DataFrame:
@@ -873,3 +885,31 @@ def _getScreeningDataSets(project):
     '''
     return [ds for ds in project.dataSets if ds.uuid == mv.DSkey if not ds.isDeleted]
 
+
+
+def _getConfidenceScore(referencePeak, targetPeak, trainingDataFrame=None, refOvT=0.01, tarOvT=0.001):
+    from ccpn.util.Path import aPath
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
+        ScreenMatchFeatures as smf
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
+        DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
+    from os import path
+    trainingFilesPath = aPath(trainingSets.__file__)
+    directory = str(trainingFilesPath.parent)
+    testTrainingFile = path.join(directory, '19F_1.xlsx')
+    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
+
+    testData = smf.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
+    _smf = smf()
+    labelsDict = _smf.getLabelsDict()
+    testData = testData[df.columns[1:-1]]
+    dd = DefaultClassifiersInputs.get(DecisionTreeClassifier)
+    mc = MatchingClassifier(DecisionTreeClassifier, **dd)
+    mc.setTrainingData(df, fit=True)
+    predictions = mc.predict(testData)
+    score = mc.score()
+    if len(predictions)==1:
+        predictedLabel = labelsDict.get(predictions[0])
+        return (predictions[0], predictedLabel, score)
+    return (predictions, [labelsDict.get(i) for i in predictions], score)

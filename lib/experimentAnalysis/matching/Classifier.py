@@ -16,7 +16,7 @@ from sklearn.metrics import classification_report
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import fbeta_score, make_scorer
 from sklearn import datasets, linear_model
-
+from collections import OrderedDict as od
 
 DefaultClassifiersInputs = {
     KNeighborsClassifier: {
@@ -72,7 +72,13 @@ DefaultClassifiersInputs = {
     GaussianNB: {},
     }
 
-ClassifiersNames = [classifier().__class__.__name__ for classifier in DefaultClassifiersInputs.keys()]
+RandomForest = 'RandomForest'
+DecisionTree = 'DecisionTree'
+
+ClassifiersNames = od([
+                    (RandomForest, RandomForestClassifier),
+                    (DecisionTree, DecisionTreeClassifier)
+                    ])
 
 class MatchingClassifier(object):
 
@@ -96,6 +102,10 @@ class MatchingClassifier(object):
     @property
     def name(self):
         return self.classifier.__class__.__name__
+
+    @property
+    def trainingData(self):
+        return self._trainingData
 
     @staticmethod
     def readTrainingDataset(filePath):
@@ -140,7 +150,7 @@ def test():
     trainingFilesPath = aPath(trainingSets.__file__)
     directory = str(trainingFilesPath.parent)
     files = list(pathlib.Path(directory).glob('*.xlsx'))
-    testTrainingFile = files[-1]
+    testTrainingFile = files[0]
     df = MatchingClassifier.readTrainingDataset(testTrainingFile)
     testData = df[df.columns[1:-1]].iloc[0:3]
     testLabels = df[df.columns[-1:]].iloc[0:3]
@@ -152,6 +162,6 @@ def test():
         score = mc.score()
         print(mc.name, 'predictions:', predictions, 'real:', testLabels['Label_ID'].values, 'score', score)
 
-test()
-
+# test()
+# #
 

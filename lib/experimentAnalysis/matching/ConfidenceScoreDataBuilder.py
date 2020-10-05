@@ -182,6 +182,11 @@ class ScreenMatchFeatures(ClassifierFeatures):
         :param df: 
         :return: df with the estimated labelID (0-5).
 
+        absDeltaReferenceTargetPeak =>  absolute delta shift between the target and the reference peak
+        otherCloserRefPeaksToTarget => any other closer reference peaks matching the target peak under examination
+        referencePeaksWithinLimit   => how many reference peaks are close-by (overlaps) in a defined limit (Default absDeltaReferenceTargetPeak +/- 0.01 ppm)
+        targetPeaksWithinLimit      => how many target peaks are overlapped in a defined limit (Default +/- 0.001 ppm)
+
         - VERY_HIGH (ID 5):
                 absDeltaReferenceTargetPeak   <= 0.01
                 otherCloserRefPeaksToTarget   =  0

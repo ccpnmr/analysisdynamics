@@ -116,7 +116,7 @@ def testMultiPlot(ref, tar, title=''):
             axs[i].plot((pair[0], pair[1]), [0, 1])  #
         axs[i].plot(ref, [0] * len(ref), 'o', color='red', label='ref')
         axs[i].plot(tar, [1] * len(tar), '+', color='black', label='tar')
-        axs[i].set_title('%s. Time: %.3f ms' %(mm.name, et-it))
+        axs[i].set_title('%s. Time: %.3fs' %(mm.name, et-it))
     for ax in axs:
         ax.label_outer()
     plt.legend()
@@ -130,17 +130,17 @@ def _macroTesting():
 if __name__ == '__main__':
 
     ## multiPlots:
-    testMultiPlot(*data1H(), '1H')
+    # testMultiPlot(*data1H(), '1H')
     testMultiPlot(*data19F(), '19F')
 
     #### single plots:
-    r, t = data1H()
-    testKMeans(r, t, n_clusters=len(t), expType = '1H')
-    r, t = data19F()
-    testKMeans(r, t, n_clusters=len(t), expType = '19F')
-    testNearestMatch(*data1H(), '1H')
-    testNearestMatch(*data19F(), '19F')
-    testDTW(*data1H(), '1H')
-    testDTW(*data19F(), '19F')
-    testMatAlign(*data1H(), '1H')
-    testMatAlign(*data19F(), '19F')
+    # r, t = data1H()
+    # testKMeans(r, t, n_clusters=len(t), expType = '1H')
+    # r, t = data19F()
+    # testKMeans(r, t, n_clusters=len(t), expType = '19F')
+    # testNearestMatch(*data1H(), '1H')
+    # testNearestMatch(*data19F(), '19F')
+    # testDTW(*data1H(), '1H')
+    # testDTW(*data19F(), '19F')
+    # testMatAlign(*data1H(), '1H')
+    # testMatAlign(*data19F(), '19F')

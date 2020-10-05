@@ -138,7 +138,7 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
 
 def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeaks, controlPeakList,
                                        targetPeakList, matchingClassifier):
-    refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=DTWMatch)
+    refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=NearestMatch)
     matchedReferencePeaks = []
     matchedTargetPeaks = []
     controlPeaks = []
@@ -232,8 +232,8 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=Nea
         # project.deleteObjects(*unmatchedTargetPeaks)
         # project.deleteObjects(*unmatchedControlPeaks)
 
-        # if len(unmatchedTargetPeaks)>0:
-        #     getLogger().info('%s peak(s) from %s were not matched to any reference peaks' %(len(unmatchedTargetPeaks), targetSpectrum.pid))
+        if len(unmatchedTargetPeaks)>0:
+            getLogger().info('%s peak(s) from %s were not matched to any reference peaks' %(len(unmatchedTargetPeaks), targetSpectrum.pid))
 
     peakMatches1D.__class__ = PeakMatches1D
     peakMatches1D._applyID()

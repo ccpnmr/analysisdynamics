@@ -106,6 +106,6 @@ def get_init_alignment(peaks_a, peaks_b, alpha=0.75, t_match=1.6):
             j = j-1
     return peaks_a_indices, peaks_b_indices
 
-def matchedPairsIndices(references, targets, alpha=0.75, t_match=1.6):
+def matchedPairsIndices(references, targets, alpha=0.2, t_match=0.001):
     a, b, = get_init_alignment(references, targets, alpha, t_match)
     return [(i[0], i[1]) for i in list(zip(a,b)) if all(i)] #remove any none from the tuples

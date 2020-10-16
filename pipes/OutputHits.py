@@ -34,7 +34,6 @@ from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 import os
 import datetime
-from ccpn.AnalysisScreen.pipes.HitsOutput import hitsToDataFrame
 
 ########################################################################################################################
 ###   Attributes:
@@ -110,9 +109,10 @@ class OutputHitsPipe(SpectraPipe):
         '''
 
         '''
-        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
-        df = hitsToDataFrame(self.project, self.project.spectrumHits)
+        #TODO complete  this pipe
 
+        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
+        df = pd.DataFrame()
         path = self._kwargs[SavePath] + '/'
         newPath = path + self.pipeline.pipelineName+'_'+date
         mode = self._kwargs[SaveOutputMode]

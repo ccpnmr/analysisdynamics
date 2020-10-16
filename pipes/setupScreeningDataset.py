@@ -33,7 +33,6 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.util.Logging import getLogger
 import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchPositions import matchReferenceToTarget
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simplePercentageChange

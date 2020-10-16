@@ -85,9 +85,6 @@ def correlateProfiles(array1, array2, engine='correlation'):
         pvalue = spearmanr.pvalue
     return corrcoef , c1, c2
 
-
-
-
 def percentageChange(v1, v2):
     """
     |𝑉1−𝑉2|[(𝑉1+𝑉2)2
@@ -121,6 +118,33 @@ def calculateFit(x,y, label = ''):
     std_err = np.sqrt(np.diag(pcov))
     # print('std_err' + label,std_err)
     return xf,yf, xs, z, slope, interc, R2_rf, std_err
+
+
+def _compare1DPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01, limTargetPeak=0.01, engine='spearmanr'):
+    from ccpn.core.lib.peakUtils import _1Dregions
+    similarity = 0
+    xReference, yReference = referencePeak.peakList.spectrum.positions, referencePeak.peakList.spectrum.intensities
+    xTarget, yTarget = targetPeak.peakList.spectrum.positions, targetPeak.peakList.spectrum.intensities
+    xROIref, yROIref = _1Dregions(xReference, yReference, referencePeak.position[0], limitRefPeak)
+    xROItarget, yROItarget = _1Dregions(xTarget, yTarget, targetPeak.position[0], limTargetPeak)
+    similarity, *rest = correlateProfiles(yROIref, yROItarget, engine=engine)
+    return similarity
+
+
+def _filterRegions(data, excludeRegions):
+    ''' excludeRegions: list of lists E.G. [['start','stop'],  '...', ['start','stop']]'''
+    ll = []
+    for region in excludeRegions:
+        if not region:
+            return data
+        if region:
+            start, stop = region
+            ll.append(data[np.argwhere(np.logical_and(data <= start, data >= stop))])
+    if ll:
+        ll = np.concatenate(ll, axis=0)
+        data = [j for j in data if j not in ll]
+        return np.array(data)
+
 
 ################################################################
 ########################### testing ############################

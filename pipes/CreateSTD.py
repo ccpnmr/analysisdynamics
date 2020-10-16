@@ -30,8 +30,9 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 
 #### NON GUI IMPORTS
+from ccpn.util.Logging import getLogger
+import numpy as np
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.AnalysisScreen.lib.experimentAnalysis.STD import spectrumDifference
 from ccpn.pipes.lib._new1Dspectrum import _create1DSpectrum
 
 
@@ -56,6 +57,26 @@ PipeName = 'STD Creator'
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
 ########################################################################################################################
+
+
+def spectrumDifference(spectrumA, spectrumB):
+    '''
+    :param spectrumA: first spectrum
+    :param spectrumB: second spectrum
+    :return: diff. An array  with the abs intensity
+            difference between the two spectra
+            Spectrum A and B must have the same number of position points.
+
+            This array can be used for create a new spectrum. Like an STD
+    '''
+
+    if ((spectrumA.dimensionCount == 1) and (spectrumA.dimensionCount == 1)):
+        diff = abs(spectrumA.intensities - spectrumB.intensities)
+        return diff
+    else:
+        getLogger().warning('%s Pipe. Spectrum Difference available only for 1D spectra' %PipeName)
+        return np.array([])
+
 
 def _createSTDs(project, offResonanceSpectrumGroup, onResonanceSpectrumGroup):
     spectraSTD = []

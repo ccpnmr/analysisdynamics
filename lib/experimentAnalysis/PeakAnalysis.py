@@ -1,0 +1,127 @@
+#=========================================================================================
+# Licence, Reference and Credits
+#=========================================================================================
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
+                 "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
+                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+#=========================================================================================
+# Last code modification
+#=========================================================================================
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2020-05-15 09:32:25 +0000 (Fri, May 15, 2020) $"
+__version__ = "$Revision: 3.0.1 $"
+#=========================================================================================
+# Created
+#=========================================================================================
+__author__ = "$Author: Luca Mureddu $"
+__date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
+#=========================================================================================
+# Start of code
+#=========================================================================================
+
+
+from numba import jit
+import numpy as np
+import abc
+from ccpn.util.Logging import getLogger
+
+class _PropertyChange(abc.ABC):
+    '''
+    Used in Screening for calculating/scoring differences between peak properties (height, volume, lw).
+    The only method this class should have is "calculate".
+    It can be called in a vectorised manner for example from Pandas DataFrames,
+    therefore each argument can be an array and the return value is an array as well.
+    This will boost the execution speed and there is no need of a ZeroDivision error catching.
+    Subclass for custom calculations. Include the @staticmethod decorator so that it can be called outside its class.
+    '''
+    Info = ''
+    Description = '' # e.g. a simplified equation representation
+    MethodName = '' # method name
+
+    @abc.abstractmethod
+    def calculate(self, v1, v2, *args) -> float:
+        '''
+        :param args: values to be compared
+        :return:
+        '''
+        return ...
+
+
+class SimpleRatio(_PropertyChange):
+    Description = 'V2/V1'
+    MethodName = 'SimpleRatio'
+
+    @staticmethod
+    def calculate(v1, v2, *args):
+        return v2/v1
+
+
+class SimplePercentageChange(_PropertyChange):
+    Description = '|𝑉2-V1|/V1'
+    MethodName = 'SimplePercentageChange'
+    Info = 'V1 : signal in the presence of the protein. \n' \
+           'V2 : signal in the absence  of the protein. \n' \
+           'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
+
+    @staticmethod
+    def calculate(v1, v2, *args):
+        return abs(v2-v1)/v1
+
+class PercentageChange(_PropertyChange):
+    Description = '|V2-V1|/(|V1+V2|/2)'
+    MethodName = 'PercentageChange'
+
+    @staticmethod
+    def calculate(v1, v2, *args):
+        n = abs(v2 - v1)
+        d = (abs(v1 + v2)) / 2
+        return n / d
+
+class STDEfficiency(_PropertyChange):
+    '''
+    Source: Characterization of Ligand Binding by Saturation Transfer Difference NMR Spectroscopy.
+    Mayer and Meyer, Angew Chem Int Ed Engl. 1999 Jun 14;38(12):1784-1788.
+    doi: 10.1002/(SICI)1521-3773(19990614)38:12<1784::AID-ANIE1784>3.0.CO;2-Q. PMID: 29711196.
+    '''
+
+    Description = '|off−on|/|off|'
+    MethodName = 'STDefficiency'
+    Info = 'V1 -> Off : Signal from the Off resonance spectrum. \n' \
+           'v2 -> On  : Signal from the On  resonance spectrum. \n' \
+           'A lower value indicates a lower efficiency.'
+
+    @staticmethod
+    def calculate(v1, v2, *args):
+        return (abs(v1 - v2)) / abs(v1)
+
+class WLOGSYFactor(_PropertyChange):
+    '''
+    Source: 1D NMR WaterLOGSY as an efficient method for fragment-based lead discovery
+    Raingeval et al.,  (2019) Journal of Enzyme Inhibition and Medicinal Chemistry,
+    34:1, 1218-1225, DOI: 10.1080/14756366.2019.1636235
+    '''
+
+    MethodName = 'WLOGSYFactor'
+    Description = '|(WLOGSY+) – (WLOGSY−)|/|(WLOGSY−)|'
+    Info = 'V1 -> WLOGSY+ : signal in the presence of the protein. \n' \
+           'V2 -> WLOGSY- : signal in the absence  of the protein. \n' \
+           'A lower factor might indicate a solvent-exposed atom, a higher factor might indicate a buried atom.'
+
+    @staticmethod
+    def calculate(v1, v2, *args):
+        return (abs(v1 - v2)) / abs(v2)
+
+
+class Ttest(_PropertyChange):
+    # TODO
+    MethodName = 'Ttest'
+    Description = ''
+    Info = ''
+
+    @staticmethod
+    def calculate(v1, v2, *args):
+        getLogger().warn('%s not implemented yet. ' %Ttest.MethodName)
+        return 0.0

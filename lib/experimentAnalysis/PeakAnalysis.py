@@ -25,6 +25,7 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 
 from numba import jit
 import numpy as np
+from scipy.stats import ttest_ind
 import abc
 from ccpn.util.Logging import getLogger
 
@@ -123,5 +124,6 @@ class Ttest(_PropertyChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        getLogger().warn('%s not implemented yet. ' %Ttest.MethodName)
-        return 0.0
+        getLogger().warn('%s Not fully tested yet. ' %Ttest.MethodName)
+        tt, f = ttest_ind(v1, v2, equal_var=False,)
+        return f

@@ -22,8 +22,27 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 # Start of code
 #=========================================================================================
 
-
-######## gui/ui imports
+######## core imports ########
+import random
+import pandas as pd
+from math import isnan
+from functools import partial
+from collections import OrderedDict as od
+from collections import defaultdict
+from ccpn.util.Logging import getLogger
+from ccpn.util.Common import makeIterableList
+from ccpn.core.Peak import Peak
+from ccpn.core.DataSet import DataSet
+from ccpn.core.PeakList import PeakList
+from ccpn.core.Spectrum import Spectrum
+from ccpn.core.lib.Notifiers import Notifier
+from ccpn.core.lib.ContextManagers import notificationEchoBlocking
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import EngineNamesDict, SimpleRatio
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
+######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Label import Label
@@ -45,52 +64,16 @@ from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.Menu import Menu
+from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.BarGraph import BarGraph
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.ui.gui.widgets.BarGraphWidget import (BarGraphWidget, AboveX, AboveY, AboveBrush, AboveObjects, DrawLabels,
-                                                BelowX, BelowY, BelowBrush, BelowObjects, AllAboveObjects, DisappearedX, DisappearedY, DisappearedBrush, DisappearedObjects)
 from ccpn.ui.gui.widgets.Font import Font
-from ccpn.ui.gui.lib.mouseEvents import (leftMouse, controlLeftMouse)
-from ccpn.ui.gui.guiSettings import (getColours, CCPNGLWIDGET_HEXBACKGROUND, GUISTRIP_PIVOT, DIVIDER,
-                                     CCPNGLWIDGET_HIGHLIGHT,
-                                     CCPNGLWIDGET_LABELLING)
+from ccpn.ui.gui.lib.mouseEvents import leftMouse, controlLeftMouse
 from ccpn.util.Colour import hexToRgb, spectrumColours, rgbaRatioToHex
+import ccpn.ui.gui.guiSettings as gs
+import ccpn.ui.gui.widgets.BarGraphWidget as bg
 import pyqtgraph as pg
-
-######## core imports
-import random
-import pandas as pd
-from math import isnan
-from functools import partial
-from ccpn.util.Logging import getLogger
-from ccpn.util.Common import makeIterableList
-from ccpn.core.Peak import Peak
-from ccpn.core.DataSet import DataSet
-from ccpn.core.PeakList import PeakList
-from ccpn.core.Spectrum import Spectrum
-from ccpn.core.lib.Notifiers import Notifier
-from ccpn.core.lib.ContextManagers import notificationEchoBlocking
-import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import (_updateDataFrameinDataSet,
-                                                                                _addUnmatchedPeaksToDFfromPeakListPid, buildSamplesDataFrame,
-                                                                                _getDFforSpectrumPid, _getReferenceScoreThreshold,
-                                                                                _getObjectsByPids,
-                                                                                recalculateDeltaShiftScores, _pidIsInDf, _updatePeakOnDF,
-                                                                                setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
-                                                                                _getScreeningDataSets, getDataFrameFromMatchingDataset,
-                                                                                buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import EngineNamesDict, SimpleRatio
-from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
-from collections import OrderedDict as od
-from collections import defaultdict
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
-
-'''
-moduleName = 'Hit Analysis:1' # The displayed  module name you want to get information from.
-hitsModule = mainWindow.moduleArea.modules[moduleName]
-
-'''
 
 LASTDISPLAY = 'Last Opened'
 NEW = 'New'
@@ -107,24 +90,30 @@ LastSelectedReferences = 'LastSelectedReferences'
 LastSelectedTargets = 'LastSelectedTargets'
 LastSelectedReferenceSingleMatchIDs = 'LastSelectedReferenceSingleMatchIDs'
 LastSelectedTargetSingleMatchIDs = 'LastSelectedReferenceTargetMatchIDs'
-
-# colours
-BackgroundColour = getColours()[CCPNGLWIDGET_HEXBACKGROUND]
-OriginAxes = pg.functions.mkPen(hexToRgb(getColours()[GUISTRIP_PIVOT]), width=1, style=QtCore.Qt.DashLine)
-FittingLine = pg.functions.mkPen(hexToRgb(getColours()[DIVIDER]), width=0.5, style=QtCore.Qt.DashLine)
-SelectedPoint = pg.functions.mkPen(rgbaRatioToHex(*getColours()[CCPNGLWIDGET_HIGHLIGHT]), width=4)
-SelectedLabel = pg.functions.mkBrush(rgbaRatioToHex(*getColours()[CCPNGLWIDGET_HIGHLIGHT]), width=4)
-c =rgbaRatioToHex(*getColours()[CCPNGLWIDGET_LABELLING])
+BackgroundColour = gs.getColours()[gs.CCPNGLWIDGET_HEXBACKGROUND]
+OriginAxes = pg.functions.mkPen(hexToRgb(gs.getColours()[gs.GUISTRIP_PIVOT]), width=1, style=QtCore.Qt.DashLine)
+FittingLine = pg.functions.mkPen(hexToRgb(gs.getColours()[gs.DIVIDER]), width=0.5, style=QtCore.Qt.DashLine)
+SelectedPoint = pg.functions.mkPen(rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_HIGHLIGHT]), width=4)
+SelectedLabel = pg.functions.mkBrush(rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_HIGHLIGHT]), width=4)
+c =rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
 Colours =  {v: k for k, v in spectrumColours.items()}
-
 DEFAULTSPACING = (5, 5)
 TABMARGINS = (1, 10, 10, 1)  # l, t, r, b
 ZEROMARGINS = (0, 0, 0, 0)  # l, t, r, b
 
 
+class HitsAnalysis(object):
+    '''
+    NonGui HitAnalysis object.
+    '''
+    def __init__(self, **kwds):
+        pass
+        # TODO
 
+
+####  GUI Convenient (Private) Functions #####
 def _selectRowsOnTable(table, values=[], rows=None, doCallback=False, scrollToSelection=True):
     model = table.model()
     selectionModel = table.selectionModel()
@@ -144,14 +133,11 @@ def _selectRowsOnTable(table, values=[], rows=None, doCallback=False, scrollToSe
         rows.sort(key=lambda c: int(c))
         rowIndex = model.index(rows[0], 0)
         table.setCurrentIndex(rowIndex)
-
         for row in rows[1:]:
             rowIndex = model.index(row, 0)
             selectionModel.select(rowIndex, selectionModel.Select | selectionModel.Rows)
-
         if scrollToSelection and not table._scrollOverride:
             table.scrollToSelectedIndex()
-
         if doCallback:
             table._selectionTableCallback(None)
 
@@ -178,15 +164,16 @@ def _setPulldownColour(pulldownColour, colour='lime'):
     except:
         pulldownColour.select(random.choice(pulldownColour.texts))
 
+######################################################################
+############  Custom Widgets used in the main GUI Module #############
+######################################################################
 
-
-
-class ReferenceTable(GuiTable):
+class _ReferenceTable(GuiTable):
     """
     Table containing reference information. Scores and values are calculated on the fly from the main dataframe
     stored in datasets.
     """
-    className = 'ReferenceTable'
+    className = '_ReferenceTable'
     OBJECT = 'object'
     TABLE = 'table'
 
@@ -244,7 +231,7 @@ class ReferenceTable(GuiTable):
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
         dfs = []
         for pid in referencePids:
-            matchingData = _getDFforReference(_mainData, pid)
+            matchingData = mo._getDFforReference(_mainData, pid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
@@ -273,9 +260,9 @@ class ReferenceTable(GuiTable):
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
-        references = _getObjectsByPids(self.project, referencePids)
-        controls = _getObjectsByPids(self.project, controlPids)
-        targets = _getObjectsByPids(self.project, targetPids)
+        references = mo._getObjectsByPids(self.project, referencePids)
+        controls = mo._getObjectsByPids(self.project, controlPids)
+        targets = mo._getObjectsByPids(self.project, targetPids)
         return references, controls, targets
 
     def _getSelectedReferencePids(self):
@@ -286,7 +273,7 @@ class ReferenceTable(GuiTable):
 
     def _getSelectedReferences(self):
         pids = self._getSelectedReferencePids()
-        objs = _getObjectsByPids(self.project, pids)
+        objs = mo._getObjectsByPids(self.project, pids)
         return objs
 
     def action(self, *args):
@@ -296,7 +283,7 @@ class ReferenceTable(GuiTable):
         state = data.get('checked')
         row = data.get('object')
         referencePid = row[mv.Reference_Pid]
-        df = setReferenceConfirmed(self.moduleParent.data, referencePid, state)
+        df = mo.setReferenceConfirmed(self.moduleParent.data, referencePid, state)
         self.moduleParent.data = df
         self.moduleParent._update()
 
@@ -305,7 +292,7 @@ class ReferenceTable(GuiTable):
         columnPrefix = mv.Reference_
         referencesPeakListPids = df[mv.Reference_PeakListPid].dropna().unique()
         for pid in referencesPeakListPids:
-            df = _addUnmatchedPeaksToDFfromPeakListPid(df, pid, self.moduleParent.project, columnPrefix)
+            df = mo._addUnmatchedPeaksToDFfromPeakListPid(df, pid, self.moduleParent.project, columnPrefix)
         self.moduleParent.data = df
 
     def clean(self):
@@ -330,13 +317,12 @@ class ReferenceTable(GuiTable):
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
 
-
-class SampleTable(GuiTable):
+class _SampleTable(GuiTable):
     """
     Table containing Samples information. Scores and values are calculated on the fly from the main dataframe
     stored in datasets.
     """
-    className = 'SampleTable'
+    className = '_SampleTable'
     OBJECT = 'object'
     TABLE = 'table'
 
@@ -386,8 +372,8 @@ class SampleTable(GuiTable):
         selectedSeries = self.getSelectedObjects()  or []
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
-        controls = _getObjectsByPids(self.project, controlPids)
-        targets = _getObjectsByPids(self.project, targetPids)
+        controls = mo._getObjectsByPids(self.project, controlPids)
+        targets = mo._getObjectsByPids(self.project, targetPids)
         references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
         references = makeIterableList(references)
         return references, controls, targets
@@ -403,7 +389,7 @@ class SampleTable(GuiTable):
         self._displaySpectraOnSelection()
         dfs = []
         for pid in targetPids:
-            matchingData = _getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
+            matchingData = mo._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
@@ -460,12 +446,12 @@ class SampleTable(GuiTable):
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
-class SingleMatchPeakTable(GuiTable):
+class _SingleMatchPeakTable(GuiTable):
     """
     Table containing reference/control and target single peak information.
     Scores and values are calculated on the fly from the main dataframe stored in datasets.
     """
-    className = 'SingleMatchPeakTable'
+    className = '_SingleMatchPeakTable'
     OBJECT = 'object'
     TABLE = 'table'
 
@@ -648,7 +634,7 @@ class SingleMatchPeakTable(GuiTable):
         if not dataFrame.empty:
             _colourTableByValue(self, dataFrame[mv.Reference_Colour], removeValueFromTable=True)
 
-class ListWidgetPair(Widget):
+class _ListWidgetPair(Widget):
     """
     Define a pair of listWidgets such that information can be cpoied from one side
     to the other and vise-versa
@@ -725,7 +711,7 @@ class ListWidgetPair(Widget):
                 selectedRow = selectedMatchingSeries[0]
                 _ID = selectedRow[mv._ID]
 
-                newData = replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
+                newData = mo.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
                                     project=self.moduleParent.project, columnPrefix=prefix_)
 
                 self.moduleParent.data = newData
@@ -764,7 +750,7 @@ class ListWidgetPair(Widget):
                                (mv.Control_, mv.Control_PeakPid)])
                     for prefix, columnName in columns.items():
                         if row[columnName] == pid:
-                            newData = replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
+                            newData = mo.replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
                                                   project=self.moduleParent.project, columnPrefix=prefix)
                             self.moduleParent.data = newData
                             break
@@ -786,7 +772,7 @@ class ListWidgetPair(Widget):
         self._addHeader(self.rightList, _SelectPeaksToAdd)
         self._addHeader(self.leftList, _SelectMatchesToAdd)
 
-class HitBarGraphWidget(BarGraphWidget):
+class _HitBarGraphWidget(bg.BarGraphWidget):
 
     def __init__(self, parent, application, moduleParent, leftLabel='',bottomLabel='', **kwds):
         super().__init__(parent, application=application, **kwds)
@@ -821,20 +807,20 @@ class HitBarGraphWidget(BarGraphWidget):
             pidsAboveThr = (df[mv.Reference_Pid][aboveCond]).values
             pidsBelowThr = (df[mv.Reference_Pid][belowCond]).values
             pidsNotConfirm = (df[mv.Reference_Pid][notConfirmedCond]).values
-            dd.update({AboveObjects : _getObjectsByPids(self.project, pidsAboveThr)})
-            dd.update({AllAboveObjects: _getObjectsByPids(self.project, pidsAllAboveThr)})
-            dd.update({BelowObjects : _getObjectsByPids(self.project, pidsBelowThr)})
-            dd.update({DisappearedObjects :  _getObjectsByPids(self.project, pidsNotConfirm)})
-            dd.update({AboveY : (df[mv.Reference_Score][aboveCond]).values})
-            dd.update({BelowY : (df[mv.Reference_Score][belowCond]).values})
-            dd.update({DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
-            dd.update({AboveX : (df[mv.Serial][aboveCond]).values})
-            dd.update({BelowX : (df[mv.Serial][belowCond]).values})
-            dd.update({DisappearedX : (df[mv.Serial][notConfirmedCond]).values})
-            dd.update({AboveBrush : Colours.get(self.moduleParent.aboveThresholdColourBox.getText())})
-            dd.update({BelowBrush :  Colours.get(self.moduleParent.belowThresholdColourBox.getText())})
-            dd.update({DisappearedBrush: Colours.get(self.moduleParent.notConfirmedThresholdColourBox.getText())})
-            dd.update({DrawLabels: False})
+            dd.update({bg.AboveObjects : mo._getObjectsByPids(self.project, pidsAboveThr)})
+            dd.update({bg.AllAboveObjects: mo._getObjectsByPids(self.project, pidsAllAboveThr)})
+            dd.update({bg.BelowObjects : mo._getObjectsByPids(self.project, pidsBelowThr)})
+            dd.update({bg.DisappearedObjects :  mo._getObjectsByPids(self.project, pidsNotConfirm)})
+            dd.update({bg.AboveY : (df[mv.Reference_Score][aboveCond]).values})
+            dd.update({bg.BelowY : (df[mv.Reference_Score][belowCond]).values})
+            dd.update({bg.DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
+            dd.update({bg.AboveX : (df[mv.Serial][aboveCond]).values})
+            dd.update({bg.BelowX : (df[mv.Serial][belowCond]).values})
+            dd.update({bg.DisappearedX : (df[mv.Serial][notConfirmedCond]).values})
+            dd.update({bg.AboveBrush : Colours.get(self.moduleParent.aboveThresholdColourBox.getText())})
+            dd.update({bg.BelowBrush :  Colours.get(self.moduleParent.belowThresholdColourBox.getText())})
+            dd.update({bg.DisappearedBrush: Colours.get(self.moduleParent.notConfirmedThresholdColourBox.getText())})
+            dd.update({bg.DrawLabels: False})
         return dd
 
     def _threshouldLineMoved(self):
@@ -847,7 +833,7 @@ class HitBarGraphWidget(BarGraphWidget):
 
     def _setBarGraphDefaultThreshold(self):
         sigma = self.moduleParent.defaultThresholdSpinBox.get()
-        v = _getReferenceScoreThreshold(self.moduleParent.hitTable.dataFrame, sigma)
+        v = mo._getReferenceScoreThreshold(self.moduleParent.hitTable.dataFrame, sigma)
         if v is None:
             v = DefaultThreshould
         self.moduleParent.thresholdSpinBox.set(v)
@@ -862,7 +848,7 @@ class HitBarGraphWidget(BarGraphWidget):
 
     def _selectAboveThreshold(self):
         dd = self._updateDataValues()
-        allAboveObjects = dd.get(AllAboveObjects)
+        allAboveObjects = dd.get(bg.AllAboveObjects)
         self.onItemsSelected(data = allAboveObjects)
 
     def selectLabelsByPids(self, pids, clearSelection=True):
@@ -903,7 +889,7 @@ class HitBarGraphWidget(BarGraphWidget):
         tableSelected = hitTable.getSelectedObjects() or []
         selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
         for pid in selectedTablePids:
-            df = setReferenceConfirmed(df, pid, True)
+            df = mo.setReferenceConfirmed(df, pid, True)
         self.moduleParent.data = df
         self.moduleParent._update()
 
@@ -911,17 +897,17 @@ class HitBarGraphWidget(BarGraphWidget):
         df = self.moduleParent.data
         pids = self.moduleParent.hitTable.dataFrame[mv.Reference_Pid]
         for pid in pids:
-            df = setReferenceConfirmed(df, pid, False)
+            df = mo.setReferenceConfirmed(df, pid, False)
         self.moduleParent.data = df
         self.moduleParent._update()
 
     def _confirmAllAboveThreshold(self):
         dd = self._updateDataValues()
-        allAboveObjects = dd.get(AllAboveObjects)
+        allAboveObjects = dd.get(bg.AllAboveObjects)
         pids = [o.pid for o in allAboveObjects]
         df = self.moduleParent.data
         for pid in pids:
-            df = setReferenceConfirmed(df, pid, True)
+            df = mo.setReferenceConfirmed(df, pid, True)
         self.moduleParent.data = df
         self.moduleParent._update()
 
@@ -963,9 +949,8 @@ class HitBarGraphWidget(BarGraphWidget):
         self._dataDict.clear()
         self._updateBarGraph()
 
-class ExtraPlots(Widget):
+class _ExtraPlots(Widget):
     """
-
     """
     def __init__(self, parent, moduleParent, **kwds):
         """
@@ -1105,8 +1090,8 @@ class _NotifierHandler():
     def _peakChanged(guiModule, data):
         if guiModule.updateOnPeakChangeCheckBox.get():
             peak = data[Notifier.OBJECT]
-            if peak and not peak.isDeleted and _pidIsInDf(guiModule.data, peak.pid):
-                df = _updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
+            if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
+                df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
                 guiModule.data = df
                 guiModule._update()
 
@@ -1140,9 +1125,8 @@ class _NotifierHandler():
         selectedDataSet = guiModule._datasetsListPulldown.get()
         if deletedDataSet == selectedDataSet:
             guiModule._cleanData()
-        datasets = [x for x in _getScreeningDataSets(guiModule.project) if x != deletedDataSet]
+        datasets = [x for x in mo._getScreeningDataSets(guiModule.project) if x != deletedDataSet]
         guiModule._updateDataSetPulldown(datasets, selectedDataSet)
-
 
     #### SPECTRUM ####
     @staticmethod
@@ -1152,17 +1136,6 @@ class _NotifierHandler():
         therefore difficult to say what we need to replace in the gui/dataframe
         '''
         getLogger().warn('_spectrumChanged notifier not implemented')
-
-class HitsAnalysis(object):
-    '''
-    NonGui HitAnalysis object.
-    In this class is handled data only.
-    '''
-    def __init__(self, **kwds):
-        pass
-        # TODO
-
-
 
 
 class HitsAnalysisGuiModule(CcpnModule):
@@ -1213,7 +1186,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._buildReferenceTable()
         self._buildSampleTable()
         self._displayTableByMode()
-        _updateDataFrameinDataSet(self._dataSet, dataFrame)
+        mo._updateDataFrameinDataSet(self._dataSet, dataFrame)
 
     def _buildReferenceTable(self):
         referencePids = self.data[mv.Reference_Pid].dropna().unique()
@@ -1225,8 +1198,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                 func = self.otherCalculationEngineOptions.get()
             else:
                 func = self._getCalculationEngineFunc(engineName)
-            references = _getObjectsByPids(self.project, referencePids)
-            referenceDF = buildReferencesDataFrame(self.data, references, self.project,
+            references = mo._getObjectsByPids(self.project, referencePids)
+            referenceDF = mo.buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
                                                    referenceMatchingScoreCalcMode = self.totalMatchingScoreOptions.get(),
                                                    scaleDeltaScores=self.scaleTotScore.get(),
@@ -1239,7 +1212,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         if self.project:
             _targetSpectra = [self.project.getByPid(x) for x in targetPids if x is not None]
             targetSpectra = [x for x in _targetSpectra if x is not None]
-            sdf = buildSamplesDataFrame(self.data, targetSpectra, self.project, self.totalScoreOptions.get(),
+            sdf = mo.buildSamplesDataFrame(self.data, targetSpectra, self.project, self.totalScoreOptions.get(),
                                         self.totalMatchingScoreOptions.get())
             self.sampleTable.dataFrame = sdf  # the actual rebuild
             # if self.tableModeRadioButtons.getSelectedText() == Samples:
@@ -1250,16 +1223,16 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
         if selectedObject == 'Empty':
-            self.data = PeakMatches1D()
+            self.data = mo.PeakMatches1D()
             return
         if selectedObject is not None:
             self._dataSet = selectedObject
-            df = getDataFrameFromMatchingDataset(selectedObject)
+            df = mo.getDataFrameFromMatchingDataset(selectedObject)
             self.data = df
 
     def _updateDataSetPulldown(self, datasets=None, selectObj=None):
         if not datasets:
-            datasets = _getScreeningDataSets(self.project)
+            datasets = mo._getScreeningDataSets(self.project)
         if not selectObj:
             selectObj = self._datasetsListPulldown.getSelected()
         self._datasetsListPulldown.setData(texts=[x.title for x in datasets],
@@ -1311,7 +1284,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _addWorkingWidgets(self):
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
-        self.runLabel = Label(self.topLeftSubFrame, text='Run:', vAlign='l', grid=(0, 0))
+        self.runLabel = Label(self.topLeftSubFrame, text='Run Name:', vAlign='l', grid=(0, 0))
         self._datasetsListPulldown = PulldownList(parent=self.topLeftSubFrame,
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 1))
@@ -1321,38 +1294,37 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   selectedInd=0,
                                                   callback=self._displayTableByMode,
                                                   grid=(0, 3))
-  
-        # self.updateButton = Button(parent=self.topLeftSubFrame,
-        #                                           text='',
-        #                                           icon= Icon('icons/update'),
-        #                                           callback=self._update,
-        #                                           grid=(0, 4))
-        # self.updateButton.setFixedHeight(25)
-        # self.updateButton.setFixedWidth(25)
+        self.updateButton = Button(parent=self.topLeftSubFrame,
+                                                  text='',
+                                                  icon= Icon('icons/update'),
+                                                  callback=self._update,
+                                                  hAlign='r',
+                                                  grid=(0, 4)
+                                                )
+        self.updateButton.setFixedHeight(25)
+        self.updateButton.setFixedWidth(25)
         self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
-
         # self.hitTableLabel = Label(self.topLeftFrame, text='Total Scores', vAlign='t', grid=(1, 0))
-        self.hitTable = ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                       dataFrame=pd.DataFrame(), moduleParent =self,
-                                       grid=(0, 0))
-        self.sampleTable = SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                       dataFrame=pd.DataFrame(), moduleParent=self,
-                                       grid=(0, 0))
+        self.hitTable = _ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                        dataFrame=pd.DataFrame(), moduleParent =self,
+                                        grid=(0, 0))
+        self.sampleTable = _SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                        dataFrame=pd.DataFrame(), moduleParent=self,
+                                        grid=(0, 0))
         self._setupPlotWidgets()
 
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
 
         self.matchingTableLabel = Label(self.bottomLeftSubFrame, text='Single scores', vAlign='t', grid=(0, 0))
-        self.matchingTable = SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
-                                                  dataFrame=pd.DataFrame(), moduleParent=self,grid=(0, 0))
+        self.matchingTable = _SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
+                                                   dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
 
         self.matchingTableButtons = ButtonList(self.bottomLeftSubFrameTable, texts=['Add row','Remove row'],
                                          callbacks=[None, self.matchingTable.removeSelectedRows],
                                          grid=(1,0))
-        self.listWidgetPair = ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0,0))
-        # self.pidAlternativeListWidget = ListWidget(self.bottomRightFrame, grid=(0,1))
+        self.listWidgetPair = _ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0, 0))
         self._displayTableByMode()
 
     def _displayTableByMode(self):
@@ -1408,12 +1380,17 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
         self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
-        self.updateLabel = Label(pw, 'Auto-Update on Peak change', grid=(row, 0))
-        self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
-        row += 1
         self.addMarkLabel = Label(pw, 'Add mark on table selection', tipText='Add mark at the reference peak position',
                                   grid=(row, 0))
         self.addMarOnSelectionCheckBox = CheckBox(pw, checked=True, callback=self._addMarkSelectionCallback, grid=(row, 1))
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.updateLabel = Label(pw, 'Auto-Update on setting(s) changed', grid=(row, 0))
+        self.updateOnSettingsChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
+        row += 1
+        self.updateLabel = Label(pw, 'Auto-Update on peak(s) changed', grid=(row, 0))
+        self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
@@ -1450,13 +1427,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.barGraphWidget.xLine.setPos(v)
 
     def _setupPlotWidgets(self):
-        self.barGraphWidget = HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,
-                                                backgroundColour=BackgroundColour,
-                                                leftLabel='Reference Score',bottomLabel='Reference #', grid=(0,0))
-        self.sampleGraphWidget = HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
-                                                backgroundColour=BackgroundColour,
-                                                leftLabel='Sample Score',bottomLabel='Sample #', grid=(0, 0))
-        self.otherPlotsWidget = ExtraPlots(self.tabThreeFrame, moduleParent=self, grid=(0, 0))
+        self.barGraphWidget = _HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,
+                                                 backgroundColour=BackgroundColour,
+                                                 leftLabel='Reference Score', bottomLabel='Reference #', grid=(0,0))
+        self.sampleGraphWidget = _HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
+                                                    backgroundColour=BackgroundColour,
+                                                    leftLabel='Sample Score', bottomLabel='Sample #', grid=(0, 0))
+        self.otherPlotsWidget = _ExtraPlots(self.tabThreeFrame, moduleParent=self, grid=(0, 0))
         self.topRighTabtwidget.tabBarClicked.connect(self._tabClicked)
 
     def _tabClicked(self, _int):
@@ -1487,13 +1464,14 @@ class HitsAnalysisGuiModule(CcpnModule):
                     func = self.otherCalculationEngineOptions.get()
                 else:
                     func = self._getCalculationEngineFunc(engineName)
-                newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
-                newData = recalculateDeltaShiftScores(newData)
-
+                newData = mo.reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
+                newData = mo.recalculateDeltaShiftScores(newData)
                 self.data = newData
+        self.sender().setIcon(Icon('icons/update_done'))
+
 
     def _cleanData(self):
-        self.data = PeakMatches1D()
+        self.data = mo.PeakMatches1D()
         self.barGraphWidget._clear()
 
     def _addMarkSelectionCallback(self):
@@ -1644,7 +1622,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
 
     def _getObjectColoursDict(self, pids):
-        objs = _getObjectsByPids(self.project, pids)
+        objs = mo._getObjectsByPids(self.project, pids)
         dd = od()
         for obj in objs:
             if isinstance(obj, Spectrum):

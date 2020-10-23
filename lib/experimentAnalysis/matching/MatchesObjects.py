@@ -35,8 +35,6 @@ from functools import reduce
 import decorator
 from ccpn.util.Path import aPath
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
-    ScreenMatchFeatures as smf
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
 from os import path
@@ -805,6 +803,8 @@ def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTre
     :param testTrainingFile:
     :return: The trained classifier based on the testTrainingFile
     '''
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
+        ScreenMatchFeatures as smf
     if testTrainingFile is None:
         trainingFilesPath = aPath(trainingSets.__file__)
         directory = str(trainingFilesPath.parent)

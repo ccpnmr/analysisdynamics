@@ -26,7 +26,7 @@ import uuid
 import typing
 import pandas as pd
 from ccpn.util.Logging import getLogger
-from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, CalculationEngines
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import collections
@@ -581,7 +581,7 @@ def buildReferencesDataFrame(df, references,
                              scaleDeltaScores=False,
                              mode=mv.Height,
                              ucaf=False,
-                             func=simpleRatio):
+                             func=SimpleRatio.calculate):
     '''
 
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
@@ -704,12 +704,11 @@ def reCalculateDeltaScores(df, header1, header2, func):
     :param df:
     :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
     :param header2: str. same as header1
-    :param func: callable. One of [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    :param func: callable. Valid functions are defined in ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis
     :return: the amended df
     '''
-    allowedFuncs = list(CalculationEngines.values())
-    if func in allowedFuncs:
-        df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakScore, func)
+    # TODO add a validator for assuring the func is compatible.
+    df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakScore, func)
     return df
 
 def reCalculateDeltaScoresFromEval(df, header1, header2, text):
@@ -718,7 +717,7 @@ def reCalculateDeltaScoresFromEval(df, header1, header2, text):
     :param df:
     :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
     :param header2: str. same as header1
-    :param func: callable. One of [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    :param text: a string containing an Equation in the Python syntax
     :return: the amended df
     '''
     V1 = df[header1]
@@ -734,14 +733,14 @@ def reCalculateDeltaScoresFromEval(df, header1, header2, text):
 
     return df
 
-def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=simpleRatio):
+def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=SimpleRatio.calculate):
     '''
     Recalculates the single peak deltaScore based on the peak property.
     :param df:
     :param mode: str. One of: mv.Height/LW/Volume
     :param useControlAsFirstArg: bool. if the Peak property of the Control spectrum will be used as first argument
                                 in the calculation equation
-    :param func: callable. One of [simpleRatio, simplePercentageChange, percentageChange, efficiencies]
+    :param func: callable. Valid functions are defined in ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis
     :return: the amended df
     '''
     modes = {

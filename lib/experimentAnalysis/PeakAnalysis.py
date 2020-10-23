@@ -155,7 +155,7 @@ class Ttest(_PropertyChange):
         return f
 
 
-
+# add to this list to include in the global usage (Screening UI)
 CalculationEngines = [
                         SimpleRatio,
                         SimpleRelativeDifference,

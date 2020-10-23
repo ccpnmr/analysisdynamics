@@ -35,7 +35,8 @@ import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simplePercentageChange
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRelativeDifference as rd
+
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 import pandas as pd
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, match1Dpeaks, DTWMatch, KmeansMatch,  MatAlignMatch
@@ -111,7 +112,7 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, ma
     pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
     pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
     if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = simplePercentageChange(controlPeak.height, targetPeak.height)
+    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
     reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
     pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
@@ -130,7 +131,7 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
     pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
     if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = simplePercentageChange(controlPeak.height, targetPeak.height)
+    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
     pdRow[mv.Reference_PeakIsConfirmed] = False
     peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 

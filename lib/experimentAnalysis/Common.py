@@ -21,6 +21,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 #=========================================================================================
 # Start of code
 #=========================================================================================
+import numpy as np
 
 
 def _getReferencesFromSample(spectrum):
@@ -33,4 +34,25 @@ def _getReferencesFromSample(spectrum):
         spectra = sample.getSampleComponentsSpectra()
     return spectra
 
+def _normaliseArray(array):
+    z = None
+    if array is None: return z
+    if len(array) == 0: return z
+    try:
+        z = (array-np.min(array))/(np.max(array)-np.min(array))
+    except ZeroDivisionError:
+        print('Normalisation Error')
+    return z
 
+
+def _weightedScore(values):
+    """score = median(deltas) * len(deltas).
+    if len(deltas) <=2 than is only the min
+    """
+    d = abs(np.array(values))
+    c = len(d)
+    if c <=2:
+        return np.min(d)
+    D = np.median(d)
+    s = D*c
+    return s

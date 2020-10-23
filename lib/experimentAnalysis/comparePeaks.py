@@ -28,10 +28,6 @@ __date__ = "$Date: 2017-04-07 10:28:41 +0000 (Fri, April 07, 2017) $"
 #=========================================================================================
 
 
-import numpy as np
-from numba import jit
-
-
 SimpleRatioLabel = 'V2/V1'
 def simpleRatio(v1, v2, ):
     """
@@ -65,27 +61,6 @@ def efficiencies(off, on):
     e = (abs(off - on)) / abs(off)
     return e
 
-def _weightedScore(values):
-    """score = median(deltas) * len(deltas).
-    if len(deltas) <=2 than is only the min
-    """
-    d = abs(np.array(values))
-    c = len(d)
-    if c <=2:
-        return np.min(d)
-    D = np.median(d)
-    s = D*c
-    return s
-
-def _normaliseArray(array):
-    z = None
-    if array is None: return z
-    if len(array) == 0: return z
-    try:
-        z = (array-np.min(array))/(np.max(array)-np.min(array))
-    except ZeroDivisionError:
-        print('Normalisation Error')
-    return z
 
 from collections import OrderedDict as od
 

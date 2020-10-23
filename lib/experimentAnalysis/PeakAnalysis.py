@@ -36,7 +36,7 @@ class _PropertyChange(abc.ABC):
     It can be called in a vectorised manner for example from Pandas DataFrames,
     therefore each argument can be an array and the return value is an array as well.
     This will boost the execution speed and there is no need of a ZeroDivision error catching.
-    Subclass for custom calculations. Include the @staticmethod decorator so that it can be called outside its class.
+    Subclass it for custom calculations. Include the @staticmethod decorator so that it can be called outside its class.
     '''
     Info = ''
     Description = '' # e.g. a simplified equation representation
@@ -60,9 +60,15 @@ class SimpleRatio(_PropertyChange):
         return v2/v1
 
 
-class SimplePercentageChange(_PropertyChange):
+class SimpleRelativeDifference(_PropertyChange):
+    '''
+    References
+    ----------
+    .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
+
+    '''
     Description = '|𝑉2-V1|/V1'
-    MethodName = 'SimplePercentageChange'
+    MethodName = 'SimpleRelativeDifference'
     Info = 'V1 : signal in the presence of the protein. \n' \
            'V2 : signal in the absence  of the protein. \n' \
            'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
@@ -71,9 +77,17 @@ class SimplePercentageChange(_PropertyChange):
     def calculate(v1, v2, *args):
         return abs(v2-v1)/v1
 
-class PercentageChange(_PropertyChange):
+class RelativeDifference(_PropertyChange):
+
+    '''
+    References
+    ----------
+    .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
+
+    '''
+
     Description = '|V2-V1|/(|V1+V2|/2)'
-    MethodName = 'PercentageChange'
+    MethodName = 'RelativeDifference'
 
     @staticmethod
     def calculate(v1, v2, *args):
@@ -83,9 +97,11 @@ class PercentageChange(_PropertyChange):
 
 class STDEfficiency(_PropertyChange):
     '''
-    Source: Characterization of Ligand Binding by Saturation Transfer Difference NMR Spectroscopy.
-    Mayer and Meyer, Angew Chem Int Ed Engl. 1999 Jun 14;38(12):1784-1788.
-    doi: 10.1002/(SICI)1521-3773(19990614)38:12<1784::AID-ANIE1784>3.0.CO;2-Q. PMID: 29711196.
+    References
+    ----------
+    .. [1]  Characterization of Ligand Binding by Saturation Transfer Difference NMR Spectroscopy.
+            Mayer and Meyer, Angew Chem Int Ed Engl. 1999 Jun 14;38(12):1784-1788.
+            doi: 10.1002/(SICI)1521-3773(19990614)38:12<1784::AID-ANIE1784>3.0.CO;2-Q. PMID: 29711196.
     '''
 
     Description = '|off−on|/|off|'
@@ -100,9 +116,11 @@ class STDEfficiency(_PropertyChange):
 
 class WLOGSYFactor(_PropertyChange):
     '''
-    Source: 1D NMR WaterLOGSY as an efficient method for fragment-based lead discovery
-    Raingeval et al.,  (2019) Journal of Enzyme Inhibition and Medicinal Chemistry,
-    34:1, 1218-1225, DOI: 10.1080/14756366.2019.1636235
+    References
+    ----------
+    .. [1]  Source: 1D NMR WaterLOGSY as an efficient method for fragment-based lead discovery
+            Raingeval et al.,  (2019) Journal of Enzyme Inhibition and Medicinal Chemistry,
+            34:1, 1218-1225, DOI: 10.1080/14756366.2019.1636235
     '''
 
     MethodName = 'WLOGSYFactor'
@@ -117,13 +135,31 @@ class WLOGSYFactor(_PropertyChange):
 
 
 class Ttest(_PropertyChange):
-    # TODO
+
+    '''
+    NB not fully tested for screening
+
+    References
+    ----------
+    .. [1] https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html
+    .. [2] https://en.wikipedia.org/wiki/T-test#Independent_two-sample_t-test
+    '''
     MethodName = 'Ttest'
     Description = ''
-    Info = ''
+    Info = "2-sided T-test for the null-hypothesis that 2 independent samples have identical (average) values."
 
     @staticmethod
     def calculate(v1, v2, *args):
         getLogger().warn('%s Not fully tested yet. ' %Ttest.MethodName)
         tt, f = ttest_ind(v1, v2, equal_var=False,)
         return f
+
+
+
+CalculationEngines = [
+                        SimpleRatio,
+                        SimpleRelativeDifference,
+                        RelativeDifference,
+                        STDEfficiency,
+                        WLOGSYFactor,
+                     ]

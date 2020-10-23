@@ -26,8 +26,8 @@ import uuid
 import typing
 import pandas as pd
 from ccpn.util.Logging import getLogger
-from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, _weightedScore, _normaliseArray, \
-    CalculationEngines
+from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import simpleRatio, CalculationEngines
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import collections
 import numpy as np

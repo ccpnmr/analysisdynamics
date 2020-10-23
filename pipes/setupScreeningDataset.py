@@ -33,14 +33,14 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.util.Logging import getLogger
 import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID,\
+    _getMatchingScoreClassifier, _getConfidenceScore
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRelativeDifference as rd
 
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 import pandas as pd
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, match1Dpeaks, DTWMatch, KmeansMatch,  MatAlignMatch
-# from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import _getConfidenceScore
 
 ########################################################################################################################
 ###   Attributes:
@@ -105,7 +105,7 @@ def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetP
     for peak, prefix in zip([referencePeak, controlPeak, targetPeak], [mv.Reference_, mv.Control_, mv.Target_]):
         _fillCommonPeakProperies(pdRow, prefix, peak)
 
-def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier, refTarDeltaShiftTolerance=0.5):
+def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
     pdRow = peakMatches1D.getRowTemplate()
     _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak)
     targetSpectrum = targetPeak.peakList.spectrum
@@ -116,8 +116,9 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, ma
     reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
     pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
-    prediction, pl, score = _getConfidenceScore(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001)
-    pdRow[mv.Reference_PeakMatchScore] = prediction
+    if matchingClassifier:
+        prediction, pl, score = _getConfidenceScore(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001)
+        pdRow[mv.Reference_PeakMatchScore] = prediction
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_Similarity] = None
     pdRow[mv.Reference_ShiftedOverTolerance] = abs(reftarDeltaShift)>refTarDeltaShiftTolerance
@@ -152,36 +153,6 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeak
                 controlPeaks.append(controlPeak)
     return matchedReferencePeaks, matchedTargetPeaks
 
-def _getMatchingScoreClassifier():
-    from ccpn.util.Path import aPath
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
-        ScreenMatchFeatures as smf
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
-        DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
-    from os import path
-    trainingFilesPath = aPath(trainingSets.__file__)
-    directory = str(trainingFilesPath.parent)
-    testTrainingFile = path.join(directory, '19F_1.xlsx')
-    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
-    _smf = smf()
-    dd = DefaultClassifiersInputs.get(DecisionTreeClassifier)
-    mc = MatchingClassifier(DecisionTreeClassifier, **dd)
-    mc.setTrainingData(df, fit=True)
-    return mc
-
-def _getConfidenceScore(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001):
-
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as sm
-    labelsDict = sm().getLabelsDict()
-    testData = sm.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
-    testData = testData[testData.columns[0:-1]]
-    predictions = matchingClassifier.predict(testData)
-    score = matchingClassifier.score()
-    if len(predictions)==1:
-        predictedLabel = labelsDict.get(predictions[0])
-        return (predictions[0], predictedLabel, score)
-    return (predictions, [labelsDict.get(i) for i in predictions], score)
 
 def _calculateMatchingScores(project, peakMatches1D, refOvT=0.01, tarOvT=0.001):
     # getLogger().info('Calculating Matching scores...')

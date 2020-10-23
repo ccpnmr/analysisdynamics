@@ -33,6 +33,13 @@ import collections
 import numpy as np
 from functools import reduce
 import decorator
+from ccpn.util.Path import aPath
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
+    ScreenMatchFeatures as smf
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
+    DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
+from os import path
 
 def _type(theType):
     """
@@ -792,27 +799,36 @@ def _findClosestShifts(a, value, limit):
     result = abs(shifts)[i]
     return result
 
-def _scoreClosest(closeShifts):
-    return len(closeShifts)
-    return closeShifts.sum()*len(closeShifts)
+def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTreeClassifier):
+    # Warning this is still a very experimental mechanism.
+    '''
+    :param testTrainingFile:
+    :return: The trained classifier based on the testTrainingFile
+    '''
+    if testTrainingFile is None:
+        trainingFilesPath = aPath(trainingSets.__file__)
+        directory = str(trainingFilesPath.parent)
+        # TODO We only have 19F so far so this is hardcoded.
+        testTrainingFile = path.join(directory, '19F_1.xlsx')
+    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
+    _smf = smf()
+    dd = DefaultClassifiersInputs.get(theClassifier)
+    mc = MatchingClassifier(theClassifier, **dd)
+    mc.setTrainingData(df, fit=True)
+    return mc
 
-def _calculateReferenceCloseShifts(dft, lim):
-    a = dft[mv.Reference_PeakPosition]
-    dft.set_index(dft[mv._ID], inplace=True, drop=False)
-    ixs = []
-    scores = []
-    for i, row in dft.iterrows():
-        refPos = row[mv.Reference_PeakPosition]
-        closeShifts = _findClosestShifts(a, refPos, lim)
-        score = _scoreClosest(closeShifts)
-        scores.append(score)
-        ixs.append(i)
-        dft.loc[i, mv.Reference_PeakMatchScore ] = score
-        print(i, score)
-    # dft.loc[ixs, mv.Reference_PeakMatchScore] = scores
-    for i, s in zip(ixs, scores):
-        print(i,s)
-    return dft
+def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001):
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as sm
+    labelsDict = sm().getLabelsDict()
+    testData = sm.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
+    testData = testData[testData.columns[0:-1]]
+    predictions = matchingClassifier.predict(testData)
+    score = matchingClassifier.score()
+    if len(predictions)==1:
+        predictedLabel = labelsDict.get(predictions[0])
+        return (predictions[0], predictedLabel, score)
+    return (predictions, [labelsDict.get(i) for i in predictions], score)
+
 
 def calculateClosestTargetPeaks(df, limit):
     ndf = df.drop_duplicates(subset=mv.Target_PeakPid)

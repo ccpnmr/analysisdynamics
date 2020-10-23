@@ -4,7 +4,7 @@ from ccpn.pipes import loadedPipes
 from ccpn.AnalysisScreen.pipes import _loadScreenPipes
 # from ccpn.AnalysisScreen.lib.ScreenLookup import _loadScreenLookupFile
 from ccpn.AnalysisScreen.gui.popups.MixtureGenerationPopup import MixtureGenerationPopup
-from ccpn.AnalysisScreen.gui.modules.HitAnalyis import HitsAnalysis
+from ccpn.AnalysisScreen.gui.modules.HitAnalyis import HitsAnalysisGuiModule
 from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.modules.PipelineModule import GuiPipeline
@@ -73,7 +73,7 @@ class Screen(Assign):
 
     def showHitAnalysisModule(self, position='top', relativeTo=None):
 
-        self.showScreeningHits = HitsAnalysis(mainWindow=self.ui.mainWindow)
+        self.showScreeningHits = HitsAnalysisGuiModule(mainWindow=self.ui.mainWindow)
         self.ui.mainWindow.moduleArea.addModule(self.showScreeningHits, position, None)
         self.ui.mainWindow.pythonConsole.writeConsoleCommand("application.showHitAnalysisModule()")
         self.project._logger.info("application.showHitAnalysisModule()")

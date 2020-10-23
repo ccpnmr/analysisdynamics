@@ -1153,15 +1153,26 @@ class _NotifierHandler():
         '''
         getLogger().warn('_spectrumChanged notifier not implemented')
 
+class HitsAnalysis(object):
+    '''
+    NonGui HitAnalysis object.
+    In this class is handled data only.
+    '''
+    def __init__(self, **kwds):
+        pass
+        # TODO
 
-class HitsAnalysis(CcpnModule):
+
+
+
+class HitsAnalysisGuiModule(CcpnModule):
     includeSettingsWidget = True
     maxSettingsState = 2
     settingsPosition = 'left'
     className = 'HitAnalysis'
 
     def __init__(self, mainWindow, name='Hit Analysis (beta)', **kwds):
-        super(HitsAnalysis, self)
+        super(HitsAnalysisGuiModule, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None
         self.mainWindow = None
@@ -1222,11 +1233,6 @@ class HitsAnalysis(CcpnModule):
                                                    mode=mode, ucaf=ucaf, func=func)
 
             self.hitTable.dataFrame = referenceDF #the actual rebuild
-
-            # if self.tableModeRadioButtons.getSelectedText() == References:
-            #     print('References shown. Need Selecting:')
-                # _selectRowsOnTable(self.hitTable, values=_lastSelectedPids, doCallback=True)
-                # _selectRowsOnTable(self.matchingTable, values=_lastSelectedIDs[-1:], doCallback=True)
 
     def _buildSampleTable(self):
         targetPids = self.data[mv.Target_Pid].dropna().unique()
@@ -1700,7 +1706,7 @@ if __name__ == '__main__':
     app = TestApplication()
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
-    m = HitsAnalysis(mainWindow=None)
+    m = HitsAnalysisGuiModule(mainWindow=None)
     # p = '/Users/luca/Desktop/df.xlsx'
     # df = pd.read_excel(p)
     # m.data= df

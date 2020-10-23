@@ -22,7 +22,7 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 # Start of code
 #=========================================================================================
 
-
+from collections import OrderedDict as od
 from numba import jit
 import numpy as np
 from scipy.stats import ttest_ind
@@ -156,10 +156,13 @@ class Ttest(_PropertyChange):
 
 
 # add to this list to include in the global usage (Screening UI)
-CalculationEngines = [
+CalculationEngineList = [
                         SimpleRatio,
                         SimpleRelativeDifference,
                         RelativeDifference,
                         STDEfficiency,
                         WLOGSYFactor,
                      ]
+
+EngineNamesDict = od([e.MethodName, e] for e in CalculationEngineList)
+print(list(map(lambda e: e.Description + ' ' + e.Info, list(EngineNamesDict.values()))))

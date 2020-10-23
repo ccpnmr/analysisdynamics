@@ -80,7 +80,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import (
                                                                                 setReferenceConfirmed, replacePeak, reCalculateDeltaScoresByMode,
                                                                                 _getScreeningDataSets, getDataFrameFromMatchingDataset,
                                                                                 buildReferencesDataFrame, _getDFforReference, PeakMatches1D)
-from ccpn.AnalysisScreen.lib.experimentAnalysis.comparePeaks import (CalculationEngines)
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import EngineNamesDict, SimpleRatio
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from collections import OrderedDict as od
 from collections import defaultdict
@@ -1207,12 +1207,12 @@ class HitsAnalysis(CcpnModule):
         referencePids = self.data[mv.Reference_Pid].dropna().unique()
         if self.project:
             mode = self.calculationModeOptions.get()
-            engine = self.calculationEngineOptions.get()
+            engineName = self.calculationEngineOptions.get()
             ucaf = not self.invertValues.get()
-            if engine == mv.Other:
+            if engineName == mv.Other:
                 func = self.otherCalculationEngineOptions.get()
             else:
-                func = CalculationEngines.get(engine)
+                func = self._getCalculationEngineFunc(engineName)
             references = _getObjectsByPids(self.project, referencePids)
             referenceDF = buildReferencesDataFrame(self.data, references, self.project,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
@@ -1462,16 +1462,25 @@ class HitsAnalysis(CcpnModule):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]
         return objs
 
+    def _getCalculationEngineFunc(self, engineName):
+        e = EngineNamesDict.get(engineName)
+        if e is not None:
+            func = e.calculate
+        else:
+            func = SimpleRatio.calculate
+            getLogger().warn('Calculation Engine Not Found. Used  %s Instead' % SimpleRatio.MethodName)
+        return func
+
     def _update(self):
         if not self._updateSilent:
             self.listWidgetPair.clear()
             mode = self.calculationModeOptions.get()
-            engine =  self.calculationEngineOptions.get()
+            engineName =  self.calculationEngineOptions.get()
             ucaf =  not self.invertValues.get()
-            if engine == mv.Other:
+            if engineName == mv.Other:
                 func = self.otherCalculationEngineOptions.get()
             else:
-                func = CalculationEngines.get(engine)
+                func = self._getCalculationEngineFunc(engineName)
             newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
             newData = recalculateDeltaShiftScores(newData)
 
@@ -1503,8 +1512,10 @@ class HitsAnalysis(CcpnModule):
 
         row += 1
         self.calculationEngineLabel = Label(pw, 'Engine', grid=(row, 0))
-        self.calculationEngineOptions = RadioButtons(pw, texts=list(CalculationEngines.keys())+[mv.Other],
-                                                   direction='v',
+        tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(EngineNamesDict.values())))
+        self.calculationEngineOptions = RadioButtons(pw, texts = list(EngineNamesDict.keys()) + [mv.Other],
+                                                     tipTexts = tipTexts + ['User Defined'],
+                                                     direction='v',
                                                      callback=self._update, grid=(row, 1))
         row += 1
         self.invertValuesLabel = Label(pw, 'Invert V1 <-> V2', grid=(row, 0))

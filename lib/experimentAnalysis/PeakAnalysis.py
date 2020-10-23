@@ -162,7 +162,6 @@ CalculationEngineList = [
                         RelativeDifference,
                         STDEfficiency,
                         WLOGSYFactor,
-                     ]
+                        ]
 
 EngineNamesDict = od([e.MethodName, e] for e in CalculationEngineList)
-print(list(map(lambda e: e.Description + ' ' + e.Info, list(EngineNamesDict.values()))))

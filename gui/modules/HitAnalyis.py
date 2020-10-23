@@ -137,7 +137,8 @@ def _selectRowsOnTable(table, values=[], rows=None, doCallback=False, scrollToSe
                     row = i.row()
                     rows.append(row)
             except Exception as e:
-                print('Error in selecting a table row. ',e)
+                getLogger().debug('HitAnalysis Module. Error in selecting a table row. %s' %e)
+                return
     rows = list(set(rows))
     if len(rows) > 0:
         rows.sort(key=lambda c: int(c))
@@ -165,7 +166,7 @@ def _colourTableByValue(table, values, removeValueFromTable=True):
                     colour = QtGui.QColor(value)
                     i.setBackground(colour)
         except Exception as e:
-            getLogger().debug('Error setting colour on table row.',e)
+            getLogger().debug('HitAnalysis Module. Error setting colour on table row.',e)
 
 def _setPulldownColour(pulldownColour, colour='lime'):
     for item in spectrumColours.items():
@@ -1359,8 +1360,6 @@ class HitsAnalysis(CcpnModule):
                 _selectRowsOnTable(self.matchingTable, values=self._lastTablesSelections.get(LastSelectedTargetSingleMatchIDs), doCallback=True)
             else:
                 self.matchingTable.clean()
-
-
         else:
             self.hitTable.show()
             self.sampleTable.hide()
@@ -1472,19 +1471,20 @@ class HitsAnalysis(CcpnModule):
         return func
 
     def _update(self):
-        if not self._updateSilent:
-            self.listWidgetPair.clear()
-            mode = self.calculationModeOptions.get()
-            engineName =  self.calculationEngineOptions.get()
-            ucaf =  not self.invertValues.get()
-            if engineName == mv.Other:
-                func = self.otherCalculationEngineOptions.get()
-            else:
-                func = self._getCalculationEngineFunc(engineName)
-            newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
-            newData = recalculateDeltaShiftScores(newData)
+        if self.data is not None:
+            if not self._updateSilent:
+                self.listWidgetPair.clear()
+                mode = self.calculationModeOptions.get()
+                engineName =  self.calculationEngineOptions.get()
+                ucaf =  not self.invertValues.get()
+                if engineName == mv.Other:
+                    func = self.otherCalculationEngineOptions.get()
+                else:
+                    func = self._getCalculationEngineFunc(engineName)
+                newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
+                newData = recalculateDeltaShiftScores(newData)
 
-            self.data = newData
+                self.data = newData
 
     def _cleanData(self):
         self.data = PeakMatches1D()
@@ -1501,7 +1501,7 @@ class HitsAnalysis(CcpnModule):
         row = 0
 
         self.calculationModeLabel = Label(pw, 'Mode', grid=(row, 0))
-        self.calculationModeOptions = RadioButtons(pw, texts=[mv.Height, mv.LW, mv.Volume],
+        self.calculationModeOptions = RadioButtons(pw, selectedInd=0, texts=[mv.Height, mv.LW, mv.Volume],
                                                    direction='v', callback=self._update, grid=(row, 1))
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
@@ -1515,6 +1515,7 @@ class HitsAnalysis(CcpnModule):
         tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(EngineNamesDict.values())))
         self.calculationEngineOptions = RadioButtons(pw, texts = list(EngineNamesDict.keys()) + [mv.Other],
                                                      tipTexts = tipTexts + ['User Defined'],
+                                                     selectedInd=0,
                                                      direction='v',
                                                      callback=self._update, grid=(row, 1))
         row += 1

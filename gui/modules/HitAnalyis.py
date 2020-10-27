@@ -37,11 +37,13 @@ from ccpn.core.PeakList import PeakList
 from ccpn.core.Spectrum import Spectrum
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import EngineNamesDict, SimpleRatio
+from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import EngineNamesDict, SimpleRatio, _getCalculationEngineFunc
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import RandomForest
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
@@ -103,14 +105,84 @@ DEFAULTSPACING = (5, 5)
 TABMARGINS = (1, 10, 10, 1)  # l, t, r, b
 ZEROMARGINS = (0, 0, 0, 0)  # l, t, r, b
 
+CalculationMode = 'calculationMode'
+CalculationEngine = 'calculationEngine'
+CalculationEngineInvertedVariables = 'calculationEngineInvertedVariables'
+TotalScoreEngine = 'totalScoreEngine'
+TotalMatchingScoreEngine = 'totalMatchingScoreEngine'
+ScaleDeltaScore = 'scaleDeltaScore'
 
-class HitsAnalysis(object):
+class HitsAnalysis(_DataModuleBase):
     '''
-    NonGui HitAnalysis object.
+    NoGui HitAnalysis module.
     '''
-    def __init__(self, **kwds):
-        pass
-        # TODO
+    sc = _DataModuleBase.settingsChanged
+    calculationMode = sc.watchedProperty(SettingsChanged, CalculationMode)
+    calculationEngine = sc.watchedProperty(SettingsChanged, CalculationEngine)
+    calculationEngineInvertedVariables = sc.watchedProperty(SettingsChanged, CalculationEngineInvertedVariables)
+    totalScoreEngine = sc.watchedProperty(SettingsChanged, TotalScoreEngine)
+    totalMatchingScoreEngine = sc.watchedProperty(SettingsChanged, TotalMatchingScoreEngine)
+    scaleDeltaScore = sc.watchedProperty(SettingsChanged, ScaleDeltaScore)
+
+    def __init__(self, project, **kwds):
+        super(HitsAnalysis, self).__init__(project=project, **kwds)
+        # main dataframes
+        self._data = mo.PeakMatches1D()
+        self._referencesData = mo.ReferenceMatches1D()
+        self._samplesData = mo.SamplesMatches1D()
+        # Settings
+        self._calculationMode = mv.Height # str, Default
+        self._calculationEngine = SimpleRatio.MethodName # str, Default
+        self._calculationEngineInvertedVariables = False  # bool, Default
+        self._totalScoreEngine = mv.Sum # str, Default
+        self._matchingScoreEngine = RandomForest # str, Default
+        self._totalMatchingScoreEngine = mv.Min  # str, Default
+        self._trainingSetMatchingScorePath = None
+        self._scaleDeltaScore = False # bool, Default
+        # TODO other calc engine
+
+    @property
+    def referencesData(self):
+        return self._referencesData
+
+    @referencesData.getter
+    def referencesData(self):
+        referencePids = self.data[mv.Reference_Pid].dropna().unique()
+        referenceDF = mo.buildReferencesDataFrame(self.data,
+                                                  references= mo._getObjectsByPids(self.project, referencePids),
+                                                  referenceDeltaScoreCalcMode= self.totalScoreEngine,
+                                                  referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                                  scaleDeltaScores=self.scaleDeltaScore)
+        return referenceDF
+
+
+    @property
+    def samplesData(self):
+        return self.samplesData
+
+    @samplesData.getter
+    def samplesData(self):
+        # todo
+        # if data has changed: recalculate else return the cached
+        return
+
+
+    @sc.register
+    def update(self, *args, **kwargs):
+        ...
+
+
+
+data = pd.DataFrame({'a':[1,2,3], 'b':[1,2,3]}, columns=['a','b'])
+md = HitsAnalysis(None)
+md.data = data
+print('data', data)
+md.calculationMode = mv.LW
+
+
+
+
+
 
 
 ####  GUI Convenient (Private) Functions #####
@@ -193,7 +265,6 @@ class _ReferenceTable(GuiTable):
             ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            ('% Matched Peaks', lambda row: _getValueByHeader(row, mv.Reference_MatchedStatus), '', None, '%0.2f'),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
             ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
                         None, None),
@@ -1191,19 +1262,11 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _buildReferenceTable(self):
         referencePids = self.data[mv.Reference_Pid].dropna().unique()
         if self.project:
-            mode = self.calculationModeOptions.get()
-            engineName = self.calculationEngineOptions.get()
-            ucaf = not self.invertValues.get()
-            if engineName == mv.Other:
-                func = self.otherCalculationEngineOptions.get()
-            else:
-                func = self._getCalculationEngineFunc(engineName)
-            references = mo._getObjectsByPids(self.project, referencePids)
-            referenceDF = mo.buildReferencesDataFrame(self.data, references, self.project,
+            referenceDF = mo.buildReferencesDataFrame(self.data,
+                                                   referencePids=referencePids,
                                                    referenceDeltaScoreCalcMode=self.totalScoreOptions.get(),
                                                    referenceMatchingScoreCalcMode = self.totalMatchingScoreOptions.get(),
-                                                   scaleDeltaScores=self.scaleTotScore.get(),
-                                                   mode=mode, ucaf=ucaf, func=func)
+                                                   scaleDeltaScores=self.scaleTotScore.get())
 
             self.hitTable.dataFrame = referenceDF #the actual rebuild
 
@@ -1215,10 +1278,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             sdf = mo.buildSamplesDataFrame(self.data, targetSpectra, self.project, self.totalScoreOptions.get(),
                                         self.totalMatchingScoreOptions.get())
             self.sampleTable.dataFrame = sdf  # the actual rebuild
-            # if self.tableModeRadioButtons.getSelectedText() == Samples:
-            #     print('sampleTable not hidden; Selecting:')
-                # _selectRowsOnTable(self.sampleTable, values=_lastSelectedSpectraPids, doCallback=True)
-                # _selectRowsOnTable(self.matchingTable, values=_lastSelectedIDs[-1:], doCallback=True)
+
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
@@ -1386,11 +1446,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
-        self.updateLabel = Label(pw, 'Auto-Update on setting(s) changed', grid=(row, 0))
+        self.update1Label = Label(pw, 'Auto-Update on setting(s) changed', grid=(row, 0))
         self.updateOnSettingsChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
         row += 1
-        self.updateLabel = Label(pw, 'Auto-Update on peak(s) changed', grid=(row, 0))
+        self.update2Label = Label(pw, 'Auto-Update on peak(s) changed', grid=(row, 0))
         self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
+        row += 1
+        self.update3Label = Label(pw, 'Auto-Update matching score', grid=(row, 0))
+        self.updateMatchingCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
@@ -1463,11 +1526,11 @@ class HitsAnalysisGuiModule(CcpnModule):
                 if engineName == mv.Other:
                     func = self.otherCalculationEngineOptions.get()
                 else:
-                    func = self._getCalculationEngineFunc(engineName)
+                    func = _getCalculationEngineFunc(engineName)
                 newData = mo.reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
                 newData = mo.recalculateDeltaShiftScores(newData)
                 self.data = newData
-        self.sender().setIcon(Icon('icons/update_done'))
+        self.updateButton.setIcon(Icon('icons/update_done'))
 
 
     def _cleanData(self):

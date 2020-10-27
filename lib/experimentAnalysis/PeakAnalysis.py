@@ -165,3 +165,12 @@ CalculationEngineList = [
                         ]
 
 EngineNamesDict = od([e.MethodName, e] for e in CalculationEngineList)
+
+def _getCalculationEngineFunc(engineName):
+    e = EngineNamesDict.get(engineName)
+    if e is not None:
+        func = e.calculate
+    else:
+        func = SimpleRatio.calculate
+        getLogger().warn('Calculation Engine Not Found. Used  %s Instead' % SimpleRatio.MethodName)
+    return func

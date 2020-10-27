@@ -544,10 +544,11 @@ def _applyTotScoreCalcMode(series, totScoreCalcMode='sum'):
     if totScoreCalcMode == 'weighted':
         return _weightedScore(series.values)
 
-def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow,  project,
-                                 referenceDeltaScoreCalcMode='sum', referenceMatchingScoreCalcMode='mean'):
-
-    referenceMatches1DRow[mv.Reference_Name] = reference.name
+def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRow,
+                                 referenceDeltaScoreCalcMode='sum',
+                                 referenceMatchingScoreCalcMode='mean'):
+    referenceName = referencePid.split('SP:')[-1]
+    referenceMatches1DRow[mv.Reference_Name] = referenceName
     # referenceDf[mv.SpectrumHit_PeakScore] =
     # newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
@@ -555,7 +556,6 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(
         referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
-    referenceMatches1DRow[mv.Reference_MatchedStatus] = _calculatePercPeakMatch(referenceDf, project)
     if len(referenceDf[mv.Control_Pid].values) > 0:
         referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]
     if len(referenceDf[mv.Target_Pid].values) > 0:
@@ -567,31 +567,24 @@ def _updateReferenceDFfromMainDF(reference, referenceDf, referenceMatches1DRow, 
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
-def _tempRefBuild(df, reference, referenceMatches1D, project, referenceDeltaScoreCalcMode,
-                  referenceMatchingScoreCalcMode, mode, ucaf, func):
-    referenceDf = _getDFforReference(df, reference.pid)
-    # referenceDf = reCalculateDeltaScoresByMode(referenceDf, mode=mode, useControlAsFirstArg=ucaf, func=func)
-    referenceMatches1DRow = referenceMatches1D.getRowByIndex(reference.pid)
-    _updateReferenceDFfromMainDF(reference=reference, referenceDf=referenceDf,
-                                 referenceMatches1DRow=referenceMatches1DRow, project=project,
+def _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+                  referenceMatchingScoreCalcMode):
+    referenceDf = _getDFforReference(df, referencePid)
+    referenceMatches1DRow = referenceMatches1D.getRowByIndex(referencePid)
+    _updateReferenceDFfromMainDF(referencePid=referencePid, referenceDf=referenceDf,
+                                 referenceMatches1DRow=referenceMatches1DRow,
                                  referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode)
-    # print('REf == ',reference, referenceDf)
 
 
-def buildReferencesDataFrame(df, references,
-                             project,
+def buildReferencesDataFrame(df, referencePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
-                             scaleDeltaScores=False,
-                             mode=mv.Height,
-                             ucaf=False,
-                             func=SimpleRatio.calculate):
+                             scaleDeltaScores=False):
     '''
 
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
     :param references: spectra used as references in the screening calculation
-    :param project:
     :param referenceDeltaScoreCalcMode: method to use for calculating the total score for a reference based on single
                                         matched peaks to the control/target deltaScore
     :param scaleDeltaScores: rescale to have values 0-1
@@ -602,17 +595,16 @@ def buildReferencesDataFrame(df, references,
     df.__class__ = PeakMatches1D
 
     referenceMatches1D = ReferenceMatches1D()
-    referenceMatches1D[mv.Reference_Pid] = _getPidsFromObjects(references)
+    referenceMatches1D[mv.Reference_Pid] = referencePids
     referenceMatches1D.set_index(mv.Reference_Pid, inplace=True, drop=False)
 
-    for reference in references:
-        _tempRefBuild(df, reference, referenceMatches1D, project,
-                      referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, mode, ucaf, func)
+    for referencePid in referencePids:
+        _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode)
 
     if scaleDeltaScores:
         scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
         referenceMatches1D[mv.Reference_Score] = scaledValues
-    referenceMatches1D[mv.Serial] = np.arange(1, len(references)+1)
+    referenceMatches1D[mv.Serial] = np.arange(1, len(referencePids)+1)
 
     return referenceMatches1D
 
@@ -621,7 +613,6 @@ def _updateSampleDFfromMainDF(targetSpectrum, spectrumDf, sampleDf, sampleMatche
 
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrum.name
     controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
-    sampleMatches1DRow[mv.SpectrumHit_MatchedStatus] = _calculatePercPeakMatchSpectrumHit(spectrumDf, project)
     if len(controlPids)>0:
         sampleMatches1DRow[mv.Control_Pid] = controlPids[0]
     if targetSpectrum.sample:
@@ -928,3 +919,43 @@ def _getConfidenceScore(referencePeak, targetPeak, trainingDataFrame=None, refOv
         predictedLabel = labelsDict.get(predictions[0])
         return (predictions[0], predictedLabel, score)
     return (predictions, [labelsDict.get(i) for i in predictions], score)
+
+
+def _getMockPeakMatches1D():
+    """
+    :return: A mock PeakMatches1D dataframe for testing purposes
+           # scores are calculated on the testing routines.
+    """
+    data = PeakMatches1D()
+    data[mv.Reference_PeakPosition] = [1.00]
+    data[mv.Reference_PeakHeight] = [100]
+    data[mv.Reference_PeakVolume] = [1000]
+    data[mv.Reference_PeakLw] = [0.5]
+    data[mv.Reference_PeakIsConfirmed] = [False]
+    data[mv.Target_PeakPosition] = [1.01]
+    data[mv.Target_PeakHeight] = [100]
+    data[mv.Target_PeakVolume] = [1000]
+    data[mv.Target_PeakLw] = [0.5]
+    data[mv.Control_PeakPosition] = [1.01]
+    data[mv.Control_PeakHeight] = [100]
+    data[mv.Control_PeakVolume] = [1000]
+    data[mv.Control_PeakLw] = [0.5]
+    data[mv.Reference_PeakPid] = ['Reference_PeakPid']
+    data[mv.Control_PeakPid] = ['Control_PeakPid']
+    data[mv.Target_PeakPid] = ['Target_PeakPid']
+    data[mv.Reference_PeakListPid] = ['Reference_PeakListPid']
+    data[mv.Reference_Pid] = ['Reference_Pid']
+    data[mv.Control_Pid] = ['Control_Pid']
+    data[mv.Target_Pid] = ['Target_Pid']
+    data[mv.Target_PeakListPid] = ['Target_PeakListPid']
+    data[mv.Control_PeakListPid] = ['Control_PeakListPid']
+    data[mv.Sample_Name] = ['Sample_Name']
+    data[mv.SpectrumHit_Name] = ['SpectrumHit_Name']
+    data[mv.ExperimentType_Name] = ['ExperimentType_Name']
+    data[mv.SpectrumHit_Score] = ['SpectrumHit_Score']
+    data[mv.Reference_Colour] = ['#000000']
+    data[mv.Control_Colour] = ['#000000']
+    data[mv.Target_Colour] = ['#000000']
+    data[mv._ID] = ['ID_1']
+    return data
+

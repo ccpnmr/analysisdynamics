@@ -136,6 +136,10 @@ _AbsCTDeltaShift = '|%s|'%_CTDeltaShift
 ####### used in Hit Analyis module settings
 Other = 'Other'
 
-
+Min = 'min'
+Max = 'max'
+STD = 'std'
+Mean = 'mean'
+Sum = 'sum'
 CalcOptions = ['min', 'max', 'std', 'mean', 'sum']
 CalcMatchingOptions = ['min', 'max', 'mean']

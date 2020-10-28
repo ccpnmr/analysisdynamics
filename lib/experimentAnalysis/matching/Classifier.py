@@ -114,17 +114,21 @@ class MatchingClassifier(object):
         columns must be: 1st: indexes, ...: data, last: labels.
         :return: dataFrame
         '''
-        df = pd.read_excel(filePath)
-        return df
+        if filePath is not None:
+            df = pd.read_excel(filePath)
+            return df
     
     def setTrainingData(self, df, fit=True):
-        df.fillna(df.mean(), inplace=True)
-        _trainingData = df[df.columns[1:-1]]
-        _trainingLabels = df[df.columns[-1:]]
-        self._trainingLabels = _trainingLabels.values.flatten()
-        self._trainingData = _trainingData.values
-        if fit:
-            self._fit()
+        if df is not None:
+            df.fillna(df.mean(), inplace=True)
+            _trainingData = df[df.columns[1:-1]]
+            _trainingLabels = df[df.columns[-1:]]
+            self._trainingLabels = _trainingLabels.values.flatten()
+            self._trainingData = _trainingData.values
+            if fit:
+                self._fit()
+        else:
+            print('TraningData not set. DataFrame cannot be None')
 
     def _fit(self):
         if self._trainingData is None:

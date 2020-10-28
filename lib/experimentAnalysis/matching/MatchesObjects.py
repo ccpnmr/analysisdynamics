@@ -34,6 +34,7 @@ import numpy as np
 from functools import reduce
 import decorator
 from ccpn.util.Path import aPath
+import os
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
@@ -167,8 +168,7 @@ class ReferenceMatches1D(MatchesDataFrame):
 
     Pandas dataFrame (df) object containing reserved namespaces for 1D peak matches used in
     AnalysisScreen.
-    This dataFrame is stored in a Data object as parameter. N.B. Data are DataSets children.
-    This dataFrame is used for populating the table in the HitAnalysis module
+    This dataFrame is also used for populating the table in the HitAnalysis module
 
 
     """
@@ -226,9 +226,7 @@ class SamplesMatches1D(MatchesDataFrame):
     """
     Pandas dataFrame (df) object containing reserved namespaces for 1D peak matches used in
     AnalysisScreen.
-    This dataFrame is stored in a Data object as parameter. N.B. Data are DataSets children.
-    This dataFrame is used for populating the table in the HitAnalysis module
-
+    This dataFrame is used also for populating the table in the HitAnalysis module
     """
 
     parameterDataKey = mv.Matches1Dname
@@ -484,6 +482,18 @@ def recalculateDeltaShiftScores(df):
     df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
+def recalculateMatchingScores(df,):
+    '''
+    :param df: the main df PeakMatches1D
+    :return: amended df
+    '''
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    # df[mv.Reference_PeakMatchScore] = ...
+    #todo
+    print('Not implemented')
+    return df
+
+
 def _getColumnPrefixesByPeakPid(df, peakPid):
     '''
     :param df: the main df PeakMatches1D
@@ -593,57 +603,50 @@ def buildReferencesDataFrame(df, referencePids,
 
     _args = []
     df.__class__ = PeakMatches1D
-
     referenceMatches1D = ReferenceMatches1D()
     referenceMatches1D[mv.Reference_Pid] = referencePids
     referenceMatches1D.set_index(mv.Reference_Pid, inplace=True, drop=False)
-
     for referencePid in referencePids:
         _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode)
-
     if scaleDeltaScores:
         scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
         referenceMatches1D[mv.Reference_Score] = scaledValues
     referenceMatches1D[mv.Serial] = np.arange(1, len(referencePids)+1)
-
     return referenceMatches1D
 
-def _updateSampleDFfromMainDF(targetSpectrum, spectrumDf, sampleDf, sampleMatches1DRow,  project,
-                                 totScoreCalc='sum', referenceMatchingScoreCalcMode='mean'):
-
-    sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrum.name
+def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow, totScoreCalc='sum', referenceMatchingScoreCalcMode='mean', project=None):
+    sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore],totScoreCalc)
+    sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore],referenceMatchingScoreCalcMode)
+    targetSpectrumName = targetSpectrumPid.split('SP:')[-1]
+    sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrumName
     controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
     if len(controlPids)>0:
         sampleMatches1DRow[mv.Control_Pid] = controlPids[0]
-    if targetSpectrum.sample:
-        sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
+    if project is not None:
+        targetSpectrum = project.getByPid(targetSpectrumPid)
+        if targetSpectrum.sample:
+            sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
 
-    sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore], totScoreCalc)
-    sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
-
-
-def buildSamplesDataFrame(df, targetSpectra, project, totScoreCalc, referenceMatchingScoreCalcMode):
+def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, project=None):
     '''
-
+    create a dataframe filtered by the sample property from the main PeakMatches1D
     '''
     df.__class__ = PeakMatches1D
-
     sampleMatches1D = SamplesMatches1D()
-    # sampleMatches1D._setIndexFromPids(targetSpectra)
-    sampleMatches1D[mv.Target_Pid] = _getPidsFromObjects(targetSpectra)
+    # sampleMatches1D[mv.Target_Pid] = _getPidsFromObjects(targetSpectra)
+    sampleMatches1D[mv.Target_Pid] = targetSpectraPids
     sampleMatches1D.set_index(mv.Target_Pid, inplace=True, drop=False)
-
-    for sp in targetSpectra:
-        spDf = _getDFforSpectrumPid(df, sp.pid, mv.Target_Pid)
-        sampleMatches1DRow = sampleMatches1D.getRowByIndex(sp.pid)
-        _updateSampleDFfromMainDF(sp, spDf, sampleMatches1D, sampleMatches1DRow,  project,
-                                 totScoreCalc=totScoreCalc,
-                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode)
-
-    sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectra)+1)
-
+    for spPid in targetSpectraPids:
+        spDf = _getDFforSpectrumPid(df, spPid, mv.Target_Pid)
+        sampleMatches1DRow = sampleMatches1D.getRowByIndex(spPid)
+        _updateSampleDFfromMainDF(targetSpectrumPid=spPid,
+                                spectrumDf=spDf,
+                                sampleMatches1DRow=sampleMatches1DRow,
+                                totScoreCalc=totScoreCalc,
+                                referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
+                                project=project)
+    sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectraPids)+1)
     return sampleMatches1D
-
 
 def _calculatePercPeakMatchSpectrumHit(df, project):
     '''
@@ -682,7 +685,6 @@ def _calculatePercPeakMatch(df, project):
 
 def _applyFuncToDf(df, header1:str, header2:str, resultHeader:str, func) -> pd.DataFrame:
     '''
-
     :param df: pd.DataFrame. the dataframe of interest, E.G. PeakMatches1D
     :param header1: str. header name for the column containing the first array. E.G. controlPeak heights
     :param header2: str. header name for the column containing the second array. E.G. targetPeak heights
@@ -718,7 +720,6 @@ def reCalculateDeltaScoresFromEval(df, header1, header2, text):
     '''
     V1 = df[header1]
     V2 = df[header2]
-
     try:
         if pd.Series([header1, header2]).isin(df.columns).all():
             result = eval(str(text).upper())
@@ -788,19 +789,32 @@ def _findClosestShifts(a, value, limit):
     result = abs(shifts)[i]
     return result
 
+def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='19F'):
+    """
+    :param experimentType: str. one of: 1H, 19F
+    :return: a filePath for the xlsx file
+    """
+    trainingFilesPath = aPath(trainingSets.__file__)
+    directory = str(trainingFilesPath.parent)
+    availableFileNames = [i for i in os.listdir(directory) if i.startswith(experimentTypeName)]
+    if len(availableFileNames)>0:
+        findFirst = availableFileNames[0]
+        testTrainingFile = path.join(directory, findFirst)
+        return testTrainingFile
+    else:
+        return ''
+
 def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTreeClassifier):
     # Warning this is still a very experimental mechanism.
     '''
+    TODO remove this. Use only from the HitAnalysis or main object MatchingClassifier
     :param testTrainingFile:
     :return: The trained classifier based on the testTrainingFile
     '''
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
         ScreenMatchFeatures as smf
     if testTrainingFile is None:
-        trainingFilesPath = aPath(trainingSets.__file__)
-        directory = str(trainingFilesPath.parent)
-        # TODO We only have 19F so far so this is hardcoded.
-        testTrainingFile = path.join(directory, '19F_1.xlsx')
+        testTrainingFile = getDefaultTrainingMatchingClassifierFilePath()
     df = MatchingClassifier.readTrainingDataset(testTrainingFile)
     _smf = smf()
     dd = DefaultClassifiersInputs.get(theClassifier)
@@ -810,16 +824,15 @@ def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTre
 
 def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as sm
-    labelsDict = sm().getLabelsDict()
     testData = sm.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
-    testData = testData[testData.columns[0:-1]]
+    testData = testData[testData.columns[0:-1]] # TODO error-check for columns, although convention is [0:-1]
     predictions = matchingClassifier.predict(testData)
     score = matchingClassifier.score()
     if len(predictions)==1:
-        predictedLabel = labelsDict.get(predictions[0])
-        return (predictions[0], predictedLabel, score)
-    return (predictions, [labelsDict.get(i) for i in predictions], score)
-
+        # labelsDict = sm().getLabelsDict()
+        # predictedLabel = labelsDict.get(predictions[0])
+        return (predictions[0], score)
+    return (predictions, score)
 
 def calculateClosestTargetPeaks(df, limit):
     ndf = df.drop_duplicates(subset=mv.Target_PeakPid)
@@ -830,7 +843,6 @@ def calculateClosestTargetPeaks(df, limit):
         r = np.where((a >= abs(query) - limit) & (a <= abs(query) + limit))
         c = a[r]
         pid = v[mv.Target_PeakPid]
-
         if len(c) == 0 :
             count = None
         else:
@@ -841,9 +853,7 @@ def calculateClosestTargetPeaks(df, limit):
             score = abs(pidOccur)#+abs(count)
         else:
             score = None
-
         df.loc[ixs, mv.Reference_PeakMatchScore] = score
-
     # refTargetShift = _normaliseArray(df[mv.Reference_PeakAbsDeltaShift])
     # contTargetShift = _normaliseArray(df[mv.SpectrumHit_PeakAbsDeltaShift])
     nScores = 1 - _normaliseArray(df[mv.Reference_PeakMatchScore])
@@ -891,36 +901,6 @@ def _getScreeningDataSets(project):
     '''
     return [ds for ds in project.dataSets if ds.uuid == mv.DSkey if not ds.isDeleted]
 
-
-
-def _getConfidenceScore(referencePeak, targetPeak, trainingDataFrame=None, refOvT=0.01, tarOvT=0.001):
-    from ccpn.util.Path import aPath
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
-        ScreenMatchFeatures as smf
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
-        DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
-    from os import path
-    trainingFilesPath = aPath(trainingSets.__file__)
-    directory = str(trainingFilesPath.parent)
-    testTrainingFile = path.join(directory, '19F_1.xlsx')
-    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
-
-    testData = smf.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
-    _smf = smf()
-    labelsDict = _smf.getLabelsDict()
-    testData = testData[df.columns[1:-1]]
-    dd = DefaultClassifiersInputs.get(DecisionTreeClassifier)
-    mc = MatchingClassifier(DecisionTreeClassifier, **dd)
-    mc.setTrainingData(df, fit=True)
-    predictions = mc.predict(testData)
-    score = mc.score()
-    if len(predictions)==1:
-        predictedLabel = labelsDict.get(predictions[0])
-        return (predictions[0], predictedLabel, score)
-    return (predictions, [labelsDict.get(i) for i in predictions], score)
-
-
 def _getMockPeakMatches1D():
     """
     :return: A mock PeakMatches1D dataframe for testing purposes
@@ -933,13 +913,13 @@ def _getMockPeakMatches1D():
     data[mv.Reference_PeakLw] = [0.5]
     data[mv.Reference_PeakIsConfirmed] = [False]
     data[mv.Target_PeakPosition] = [1.01]
-    data[mv.Target_PeakHeight] = [100]
+    data[mv.Target_PeakHeight] = [1000]
     data[mv.Target_PeakVolume] = [1000]
     data[mv.Target_PeakLw] = [0.5]
-    data[mv.Control_PeakPosition] = [1.01]
-    data[mv.Control_PeakHeight] = [100]
-    data[mv.Control_PeakVolume] = [1000]
-    data[mv.Control_PeakLw] = [0.5]
+    data[mv.Control_PeakPosition] = [1.005]
+    data[mv.Control_PeakHeight] = [2000]
+    data[mv.Control_PeakVolume] = [2000]
+    data[mv.Control_PeakLw] = [0.1]
     data[mv.Reference_PeakPid] = ['Reference_PeakPid']
     data[mv.Control_PeakPid] = ['Control_PeakPid']
     data[mv.Target_PeakPid] = ['Target_PeakPid']

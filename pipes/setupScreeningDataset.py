@@ -34,7 +34,7 @@ from ccpn.util.Logging import getLogger
 import datetime
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID,\
-    _getMatchingScoreClassifier, _getConfidenceScore
+    _getMatchingScoreClassifier, _getConfidenceScoreForPeaks
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRelativeDifference as rd
 
@@ -117,7 +117,7 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, ma
     pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
     if matchingClassifier:
-        prediction, pl, score = _getConfidenceScore(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001)
+        prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001)
         pdRow[mv.Reference_PeakMatchScore] = prediction
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_Similarity] = None
@@ -152,14 +152,6 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeak
                 matchedTargetPeaks.append(matchedTargetPeak)
                 controlPeaks.append(controlPeak)
     return matchedReferencePeaks, matchedTargetPeaks
-
-
-def _calculateMatchingScores(project, peakMatches1D, refOvT=0.01, tarOvT=0.001):
-    # getLogger().info('Calculating Matching scores...')
-    _targetPeaks = peakMatches1D[mv.Target_PeakPid].map(lambda x: project.getByPid(x)).values
-    _referencePeaks = peakMatches1D[mv.Target_PeakPid].map(lambda x: project.getByPid(x)).values
-    # predictions, PredicLabels,  score = _getConfidenceScore(_referencePeaks, _targetPeaks, refOvT, tarOvT)
-    # peakMatches1D[mv.Reference_PeakMatchScore] = predictions
 
 def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=NearestMatch, shiftTolerance=0.1, **kwargs):
     project = controlSpectrumGroup.project

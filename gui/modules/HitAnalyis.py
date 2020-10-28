@@ -36,14 +36,14 @@ from ccpn.core.DataSet import DataSet
 from ccpn.core.PeakList import PeakList
 from ccpn.core.Spectrum import Spectrum
 from ccpn.core.lib.Notifiers import Notifier
-from ccpn.core.lib.ContextManagers import notificationEchoBlocking
-from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import EngineNamesDict, SimpleRatio, _getCalculationEngineFunc
+
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
+import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import RandomForest
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
+    DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier, RandomForest
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
@@ -104,84 +104,6 @@ Colours =  {v: k for k, v in spectrumColours.items()}
 DEFAULTSPACING = (5, 5)
 TABMARGINS = (1, 10, 10, 1)  # l, t, r, b
 ZEROMARGINS = (0, 0, 0, 0)  # l, t, r, b
-
-CalculationMode = 'calculationMode'
-CalculationEngine = 'calculationEngine'
-CalculationEngineInvertedVariables = 'calculationEngineInvertedVariables'
-TotalScoreEngine = 'totalScoreEngine'
-TotalMatchingScoreEngine = 'totalMatchingScoreEngine'
-ScaleDeltaScore = 'scaleDeltaScore'
-
-class HitsAnalysis(_DataModuleBase):
-    '''
-    NoGui HitAnalysis module.
-    '''
-    sc = _DataModuleBase.settingsChanged
-    calculationMode = sc.watchedProperty(SettingsChanged, CalculationMode)
-    calculationEngine = sc.watchedProperty(SettingsChanged, CalculationEngine)
-    calculationEngineInvertedVariables = sc.watchedProperty(SettingsChanged, CalculationEngineInvertedVariables)
-    totalScoreEngine = sc.watchedProperty(SettingsChanged, TotalScoreEngine)
-    totalMatchingScoreEngine = sc.watchedProperty(SettingsChanged, TotalMatchingScoreEngine)
-    scaleDeltaScore = sc.watchedProperty(SettingsChanged, ScaleDeltaScore)
-
-    def __init__(self, project, **kwds):
-        super(HitsAnalysis, self).__init__(project=project, **kwds)
-        # main dataframes
-        self._data = mo.PeakMatches1D()
-        self._referencesData = mo.ReferenceMatches1D()
-        self._samplesData = mo.SamplesMatches1D()
-        # Settings
-        self._calculationMode = mv.Height # str, Default
-        self._calculationEngine = SimpleRatio.MethodName # str, Default
-        self._calculationEngineInvertedVariables = False  # bool, Default
-        self._totalScoreEngine = mv.Sum # str, Default
-        self._matchingScoreEngine = RandomForest # str, Default
-        self._totalMatchingScoreEngine = mv.Min  # str, Default
-        self._trainingSetMatchingScorePath = None
-        self._scaleDeltaScore = False # bool, Default
-        # TODO other calc engine
-
-    @property
-    def referencesData(self):
-        return self._referencesData
-
-    @referencesData.getter
-    def referencesData(self):
-        referencePids = self.data[mv.Reference_Pid].dropna().unique()
-        referenceDF = mo.buildReferencesDataFrame(self.data,
-                                                  references= mo._getObjectsByPids(self.project, referencePids),
-                                                  referenceDeltaScoreCalcMode= self.totalScoreEngine,
-                                                  referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
-                                                  scaleDeltaScores=self.scaleDeltaScore)
-        return referenceDF
-
-
-    @property
-    def samplesData(self):
-        return self.samplesData
-
-    @samplesData.getter
-    def samplesData(self):
-        # todo
-        # if data has changed: recalculate else return the cached
-        return
-
-
-    @sc.register
-    def update(self, *args, **kwargs):
-        ...
-
-
-
-data = pd.DataFrame({'a':[1,2,3], 'b':[1,2,3]}, columns=['a','b'])
-md = HitsAnalysis(None)
-md.data = data
-print('data', data)
-md.calculationMode = mv.LW
-
-
-
-
 
 
 
@@ -1271,12 +1193,12 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.hitTable.dataFrame = referenceDF #the actual rebuild
 
     def _buildSampleTable(self):
-        targetPids = self.data[mv.Target_Pid].dropna().unique()
+        targetSpectraPids = self.data[mv.Target_Pid].dropna().unique()
         if self.project:
-            _targetSpectra = [self.project.getByPid(x) for x in targetPids if x is not None]
-            targetSpectra = [x for x in _targetSpectra if x is not None]
-            sdf = mo.buildSamplesDataFrame(self.data, targetSpectra, self.project, self.totalScoreOptions.get(),
-                                        self.totalMatchingScoreOptions.get())
+            sdf = mo.buildSamplesDataFrame(df=self.data, targetSpectraPids=targetSpectraPids,
+                                           totScoreCalc=self.totalScoreOptions.get(),
+                                           referenceMatchingScoreCalcMode=self.totalMatchingScoreOptions.get(),
+                                            project=self.project)
             self.sampleTable.dataFrame = sdf  # the actual rebuild
 
 
@@ -1507,14 +1429,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         objs = [self.project.getByPid(x) for x in pids if isinstance(x, str)]
         return objs
 
-    def _getCalculationEngineFunc(self, engineName):
-        e = EngineNamesDict.get(engineName)
-        if e is not None:
-            func = e.calculate
-        else:
-            func = SimpleRatio.calculate
-            getLogger().warn('Calculation Engine Not Found. Used  %s Instead' % SimpleRatio.MethodName)
-        return func
 
     def _update(self):
         if self.data is not None:
@@ -1526,7 +1440,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 if engineName == mv.Other:
                     func = self.otherCalculationEngineOptions.get()
                 else:
-                    func = _getCalculationEngineFunc(engineName)
+                    func = pa._getCalculationEngineFunc(engineName)
                 newData = mo.reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
                 newData = mo.recalculateDeltaShiftScores(newData)
                 self.data = newData
@@ -1559,8 +1473,8 @@ class HitsAnalysisGuiModule(CcpnModule):
 
         row += 1
         self.calculationEngineLabel = Label(pw, 'Engine', grid=(row, 0))
-        tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(EngineNamesDict.values())))
-        self.calculationEngineOptions = RadioButtons(pw, texts = list(EngineNamesDict.keys()) + [mv.Other],
+        tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(pa.EngineNamesDict.values())))
+        self.calculationEngineOptions = RadioButtons(pw, texts = list(pa.EngineNamesDict.keys()) + [mv.Other],
                                                      tipTexts = tipTexts + ['User Defined'],
                                                      selectedInd=0,
                                                      direction='v',

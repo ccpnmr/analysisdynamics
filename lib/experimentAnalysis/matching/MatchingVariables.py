@@ -143,3 +143,10 @@ Mean = 'mean'
 Sum = 'sum'
 CalcOptions = ['min', 'max', 'std', 'mean', 'sum']
 CalcMatchingOptions = ['min', 'max', 'mean']
+
+CalculationMode = 'calculationMode'
+CalculationEngine = 'calculationEngine'
+CalculationEngineInvertedVariables = 'calculationEngineInvertedVariables'
+TotalScoreEngine = 'totalScoreEngine'
+TotalMatchingScoreEngine = 'totalMatchingScoreEngine'
+ScaleDeltaScore = 'scaleDeltaScore'

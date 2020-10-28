@@ -4,7 +4,7 @@ from ccpn.pipes import loadedPipes
 from ccpn.AnalysisScreen.pipes import _loadScreenPipes
 # from ccpn.AnalysisScreen.lib.ScreenLookup import _loadScreenLookupFile
 from ccpn.AnalysisScreen.gui.popups.MixtureGenerationPopup import MixtureGenerationPopup
-from ccpn.AnalysisScreen.gui.modules.HitAnalyis import HitsAnalysisGuiModule
+from ccpn.AnalysisScreen.gui.modules.HitAnalyisGuiModule import HitsAnalysisGuiModule
 from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.modules.PipelineModule import GuiPipeline

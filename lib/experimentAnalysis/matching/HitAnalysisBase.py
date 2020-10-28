@@ -9,7 +9,7 @@ from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
 class HitsAnalysis(_DataModuleBase):
     '''
     The NoGui HitAnalysis module.
-    Use this module to calculate/analyse Peak property changes, scores, matching classifications.
+    Use this module to calculate/analyse Peak property changes/scores/matching classifications.
     This module is also called by the HitAnalysisGuiModule (one-way link). A registered notifier in the Gui will fire-back
     updated data upon any changes in the settings (e.g. calculationMode, calculationEngine...)
     '''
@@ -29,12 +29,11 @@ class HitsAnalysis(_DataModuleBase):
         self._samplesData = mo.SamplesMatches1D()
         ##### Settings: private properties.
         self._calculationMode = mv.Height
-        self._calculationEngine = pa.SimpleRelativeDifference.MethodName
+        self._calculationEngine = pa.SimpleRelativeDifference.calculate
         self._useControlAsFirstArg = False
         self._totalScoreEngine = mv.Sum
         self._totalMatchingScoreEngine = mv.Min
         self._scaleDeltaScore = False
-        self._userCalculationEngine = ''
         self._matchingScoreEngine = cl.RandomForest
         self._trainingMatchingClassifierFilePath = '' #mo.getDefaultTrainingMatchingClassifierFilePath('19F') # str, Default
         ##### Matching classifier
@@ -75,21 +74,6 @@ class HitsAnalysis(_DataModuleBase):
         """
         return self._matchingClassifier
 
-    def _setupMatchingClassifier(self, classifierName, **kwargs):
-        """
-        :param classifierName: One of ClassifiersNames.keys e.g.: RandomForest, DecisionTree
-        :param kwargs: kwargs for the Classifier object. More info and options in the main class
-        :return: The trained classifier based on the _trainingMatchingClassifierFilePath
-        """
-        theClassifier = cl.ClassifiersNames.get(classifierName)
-        df = cl.MatchingClassifier.readTrainingDataset(self._trainingMatchingClassifierFilePath)
-        dd = cl.DefaultClassifiersInputs.get(theClassifier)
-        dd.update(kwargs)
-        self._matchingClassifier = cl.MatchingClassifier(theClassifier, **dd)
-        self._matchingClassifier.setTrainingData(df, fit=True)
-        return self._matchingClassifier
-
-
     def updateDeltaScores(self):
         self.data = mo.reCalculateDeltaScoresByMode(self.data,
                                                mode=self.calculationMode,
@@ -112,6 +96,19 @@ class HitsAnalysis(_DataModuleBase):
         print('updating. Not implemeted yet')
         pass
 
+    def _setupMatchingClassifier(self, classifierName, **kwargs):
+        """
+        :param classifierName: One of ClassifiersNames.keys e.g.: RandomForest, DecisionTree
+        :param kwargs: kwargs for the Classifier object. More info and options in the main class
+        :return: The trained classifier based on the _trainingMatchingClassifierFilePath
+        """
+        theClassifier = cl.ClassifiersNames.get(classifierName)
+        df = cl.MatchingClassifier.readTrainingDataset(self._trainingMatchingClassifierFilePath)
+        dd = cl.DefaultClassifiersInputs.get(theClassifier)
+        dd.update(kwargs)
+        self._matchingClassifier = cl.MatchingClassifier(theClassifier, **dd)
+        self._matchingClassifier.setTrainingData(df, fit=True)
+        return self._matchingClassifier
 
 if __name__ == '__main__':
     ### Testing with Mock data ####
@@ -126,7 +123,7 @@ if __name__ == '__main__':
     md.settingsChanged.register(testCallback)
     md.data = data
     md.updateDeltaShifts()
-    md.calculationEngine = mv.Height
+    md.calculationMode = mv.Height
     md.updateDeltaScores()
     rd = md.referencesData
     sd = md.samplesData

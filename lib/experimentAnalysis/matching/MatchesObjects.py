@@ -750,12 +750,8 @@ def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True
         return df
     header1, header2 = modes.get(mode)
     if isinstance(func, str):
-        if func == mv.Other:
-            df = reCalculateDeltaScoresFromEval(df, header1, header2, func)
-            return df
-        else:
-            func = _getCalculationEngineFunc(func)
-
+        df = reCalculateDeltaScoresFromEval(df, header1, header2, func)
+        return df
     if useControlAsFirstArg:
         df = reCalculateDeltaScores(df, header1, header2, func)
     else:

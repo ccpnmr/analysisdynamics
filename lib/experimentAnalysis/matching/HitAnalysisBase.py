@@ -3,7 +3,6 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier as cl
-from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
 
 

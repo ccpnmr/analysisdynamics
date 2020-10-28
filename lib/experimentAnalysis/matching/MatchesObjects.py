@@ -26,7 +26,7 @@ import uuid
 import typing
 import pandas as pd
 from ccpn.util.Logging import getLogger
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, _getCalculationEngineFunc
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import collections
@@ -737,7 +737,7 @@ def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True
     :param mode: str. One of: mv.Height/LW/Volume
     :param useControlAsFirstArg: bool. if the Peak property of the Control spectrum will be used as first argument
                                 in the calculation equation
-    :param func: callable. Valid functions are defined in ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis
+    :param func: callable or func name as Defined in PeakAnalysis
     :return: the amended df
     '''
     modes = {
@@ -750,8 +750,12 @@ def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True
         return df
     header1, header2 = modes.get(mode)
     if isinstance(func, str):
-        df = reCalculateDeltaScoresFromEval(df, header1, header2, func)
-        return df
+        if func == mv.Other:
+            df = reCalculateDeltaScoresFromEval(df, header1, header2, func)
+            return df
+        else:
+            func = _getCalculationEngineFunc(func)
+
     if useControlAsFirstArg:
         df = reCalculateDeltaScores(df, header1, header2, func)
     else:

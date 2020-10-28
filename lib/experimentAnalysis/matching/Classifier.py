@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import os
 from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.preprocessing import StandardScaler
 from sklearn.datasets import make_moons, make_circles, make_classification
@@ -17,6 +18,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.metrics import fbeta_score, make_scorer
 from sklearn import datasets, linear_model
 from collections import OrderedDict as od
+from ccpn.util.Logging import getLogger
 
 DefaultClassifiersInputs = {
     KNeighborsClassifier: {
@@ -114,7 +116,7 @@ class MatchingClassifier(object):
         columns must be: 1st: indexes, ...: data, last: labels.
         :return: dataFrame
         '''
-        if filePath is not None:
+        if os.path.exists(filePath):
             df = pd.read_excel(filePath)
             return df
     
@@ -128,7 +130,7 @@ class MatchingClassifier(object):
             if fit:
                 self._fit()
         else:
-            print('TraningData not set. DataFrame cannot be None')
+            getLogger().warn('TrainingData not set. DataFrame cannot be None')
 
     def _fit(self):
         if self._trainingData is None:
@@ -154,18 +156,21 @@ def test():
     trainingFilesPath = aPath(trainingSets.__file__)
     directory = str(trainingFilesPath.parent)
     files = list(pathlib.Path(directory).glob('*.xlsx'))
-    testTrainingFile = files[0]
-    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
-    testData = df[df.columns[1:-1]].iloc[0:3]
-    testLabels = df[df.columns[-1:]].iloc[0:3]
+    if len(files)>0:
+        testTrainingFile = files[0]
+        print('Executing file:', testTrainingFile)
+        df = MatchingClassifier.readTrainingDataset(testTrainingFile)
+        testData = df[df.columns[1:-1]].iloc[0:3]
+        testLabels = df[df.columns[-1:]].iloc[0:3]
 
-    for cl, dd in DefaultClassifiersInputs.items():
-        mc = MatchingClassifier(cl, **dd)
-        mc.setTrainingData(df, fit=True)
-        predictions = mc.predict(testData)
-        score = mc.score()
-        print(mc.name, 'predictions:', predictions, 'real:', testLabels['Label_ID'].values, 'score', score)
+        for cl, dd in DefaultClassifiersInputs.items():
+            mc = MatchingClassifier(cl, **dd)
+            mc.setTrainingData(df, fit=True)
+            predictions = mc.predict(testData)
+            score = mc.score()
+            print(mc.name, 'predictions:', predictions, 'real:', testLabels['Label_ID'].values, 'score', score)
 
-# test()
-# #
+if __name__ == '__main__':
+    test()
+
 

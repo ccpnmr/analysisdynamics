@@ -17,27 +17,28 @@ class HitsAnalysis(_DataModuleBase):
     sc = _DataModuleBase.settingsChanged
     calculationMode = sc.watchedProperty(SettingsChanged, mv.CalculationMode)
     calculationEngine = sc.watchedProperty(SettingsChanged, mv.CalculationEngine)
-    calculationEngineInvertedVariables = sc.watchedProperty(SettingsChanged, mv.CalculationEngineInvertedVariables)
+    useControlAsFirstArg = sc.watchedProperty(SettingsChanged, mv.UseControlAsFirstArg)
     scaleDeltaScore = sc.watchedProperty(SettingsChanged, mv.ScaleDeltaScore)
     totalScoreEngine = sc.watchedProperty(SettingsChanged, mv.TotalScoreEngine)
     totalMatchingScoreEngine = sc.watchedProperty(SettingsChanged, mv.TotalMatchingScoreEngine)
 
     def __init__(self, project, **kwds):
         super(HitsAnalysis, self).__init__(project=project, **kwds)
-        # main dataframes
+        #### Main dataframes
         self._data = mo.PeakMatches1D()
         self._referencesData = mo.ReferenceMatches1D()
         self._samplesData = mo.SamplesMatches1D()
-        # Settings
-        self._calculationMode = mv.Height # str, Default
-        self._calculationEngine = pa.SimpleRelativeDifference.MethodName # str, Default
-        self._calculationEngineInvertedVariables = False  # bool, Default
-        self._totalScoreEngine = mv.Sum # str, Default
-        self._totalMatchingScoreEngine = mv.Min  # str, Default
-        self._scaleDeltaScore = False # bool, Default
-        self._userCalculationEngine = '' # str. Any in the Python syntax
-        self._matchingScoreEngine = cl.RandomForest # str, Default
-        self._trainingMatchingClassifierFilePath = mo.getDefaultTrainingMatchingClassifierFilePath('19F') # str, Default
+        ##### Settings: private properties.
+        self._calculationMode = mv.Height
+        self._calculationEngine = pa.SimpleRelativeDifference.MethodName
+        self._useControlAsFirstArg = False
+        self._totalScoreEngine = mv.Sum
+        self._totalMatchingScoreEngine = mv.Min
+        self._scaleDeltaScore = False
+        self._userCalculationEngine = ''
+        self._matchingScoreEngine = cl.RandomForest
+        self._trainingMatchingClassifierFilePath = '' #mo.getDefaultTrainingMatchingClassifierFilePath('19F') # str, Default
+        ##### Matching classifier
         self._matchingClassifier = None
         self._setupMatchingClassifier(self._matchingScoreEngine)
 
@@ -89,13 +90,12 @@ class HitsAnalysis(_DataModuleBase):
         self._matchingClassifier.setTrainingData(df, fit=True)
         return self._matchingClassifier
 
-    @sc.register
-    def update(self, *args, **kwargs):
-        """
-        This method is automatically called upon a change in the settings.
-        """
-        print('updating')
-        pass
+
+    def updateDeltaScores(self):
+        self.data = mo.reCalculateDeltaScoresByMode(self.data,
+                                               mode=self.calculationMode,
+                                               useControlAsFirstArg=self.useControlAsFirstArg,
+                                               func=self.calculationEngine)
 
     def updateDeltaShifts(self):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""
@@ -105,6 +105,13 @@ class HitsAnalysis(_DataModuleBase):
         """ update the MatchingScores on self.data when a peak has changed/deleted"""
         pass
 
+    @sc.register
+    def update(self, *args, **kwargs):
+        """
+        This method is automatically called upon a change in the settings.
+        """
+        print('updating. Not implemeted yet')
+        pass
 
 
 if __name__ == '__main__':
@@ -121,7 +128,7 @@ if __name__ == '__main__':
     md.data = data
     md.updateDeltaShifts()
     md.calculationEngine = mv.Height
-    md.data = mo.reCalculateDeltaScoresByMode(md.data, mode=md.calculationEngine, useControlAsFirstArg=True, func=pa.SimpleRelativeDifference.calculate)
+    md.updateDeltaScores()
     rd = md.referencesData
     sd = md.samplesData
-    print(sd)
+    print(rd)

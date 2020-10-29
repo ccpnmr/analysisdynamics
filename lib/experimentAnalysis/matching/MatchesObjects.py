@@ -560,7 +560,7 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
     referenceName = referencePid.split('SP:')[-1]
     referenceMatches1DRow[mv.Reference_Name] = referenceName
     # referenceDf[mv.SpectrumHit_PeakScore] =
-    # newData = reCalculateDeltaScoresByMode(self.data, mode=mode, useControlAsFirstArg=ucaf, func=func)
+    # newData = reCalculateDeltaScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, func=func)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(
@@ -913,13 +913,13 @@ def _getMockPeakMatches1D():
     data[mv.Reference_PeakLw] = [0.5]
     data[mv.Reference_PeakIsConfirmed] = [False]
     data[mv.Target_PeakPosition] = [1.01]
-    data[mv.Target_PeakHeight] = [1000]
-    data[mv.Target_PeakVolume] = [1000]
-    data[mv.Target_PeakLw] = [0.5]
+    data[mv.Target_PeakHeight] = [800]
+    data[mv.Target_PeakVolume] = [750]
+    data[mv.Target_PeakLw] = [0.7]
     data[mv.Control_PeakPosition] = [1.005]
-    data[mv.Control_PeakHeight] = [2000]
-    data[mv.Control_PeakVolume] = [2000]
-    data[mv.Control_PeakLw] = [0.1]
+    data[mv.Control_PeakHeight] = [1000]
+    data[mv.Control_PeakVolume] = [950]
+    data[mv.Control_PeakLw] = [0.5]
     data[mv.Reference_PeakPid] = ['Reference_PeakPid']
     data[mv.Control_PeakPid] = ['Control_PeakPid']
     data[mv.Target_PeakPid] = ['Target_PeakPid']

@@ -16,7 +16,7 @@ class HitsAnalysis(_DataModuleBase):
     sc = _DataModuleBase.settingsChanged
     calculationMode = sc.watchedProperty(SettingsChanged, mv.CalculationMode)
     calculationEngine = sc.watchedProperty(SettingsChanged, mv.CalculationEngine)
-    useControlAsFirstArg = sc.watchedProperty(SettingsChanged, mv.UseControlAsFirstArg)
+    invertControlTarget = sc.watchedProperty(SettingsChanged, mv.UseControlAsFirstArg)
     scaleDeltaScore = sc.watchedProperty(SettingsChanged, mv.ScaleDeltaScore)
     totalScoreEngine = sc.watchedProperty(SettingsChanged, mv.TotalScoreEngine)
     totalMatchingScoreEngine = sc.watchedProperty(SettingsChanged, mv.TotalMatchingScoreEngine)
@@ -29,13 +29,13 @@ class HitsAnalysis(_DataModuleBase):
         self._samplesData = mo.SamplesMatches1D()
         ##### Settings: private properties.
         self._calculationMode = mv.Height
-        self._calculationEngine = pa.SimpleRelativeDifference.calculate
-        self._useControlAsFirstArg = False
+        self._calculationEngine = pa.SimpleRelativeDifference.calculate # callable
+        self._invertControlTarget = False
         self._totalScoreEngine = mv.Sum
         self._totalMatchingScoreEngine = mv.Min
         self._scaleDeltaScore = False
         self._matchingScoreEngine = cl.RandomForest
-        self._trainingMatchingClassifierFilePath = '' #mo.getDefaultTrainingMatchingClassifierFilePath('19F') # str, Default
+        self._trainingMatchingClassifierFilePath = mo.getDefaultTrainingMatchingClassifierFilePath('19F') # str, Default
         ##### Matching classifier
         self._matchingClassifier = None
         self._setupMatchingClassifier(self._matchingScoreEngine)
@@ -76,9 +76,9 @@ class HitsAnalysis(_DataModuleBase):
 
     def updateDeltaScores(self):
         self.data = mo.reCalculateDeltaScoresByMode(self.data,
-                                               mode=self.calculationMode,
-                                               useControlAsFirstArg=self.useControlAsFirstArg,
-                                               func=self.calculationEngine)
+                                                    mode=self.calculationMode,
+                                                    useControlAsFirstArg=self.invertControlTarget,
+                                                    func=self.calculationEngine)
 
     def updateDeltaShifts(self):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""
@@ -93,7 +93,6 @@ class HitsAnalysis(_DataModuleBase):
         """
         This method is automatically called upon a change in the settings.
         """
-        print('updating. Not implemeted yet')
         pass
 
     def _setupMatchingClassifier(self, classifierName, **kwargs):

@@ -146,7 +146,7 @@ CalcMatchingOptions = ['min', 'max', 'mean']
 
 CalculationMode = 'calculationMode'
 CalculationEngine = 'calculationEngine'
-UseControlAsFirstArg = 'useControlAsFirstArg'
+UseControlAsFirstArg = 'invertControlTarget'
 TotalScoreEngine = 'totalScoreEngine'
 TotalMatchingScoreEngine = 'totalMatchingScoreEngine'
 ScaleDeltaScore = 'scaleDeltaScore'

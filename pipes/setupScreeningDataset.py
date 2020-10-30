@@ -117,8 +117,10 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, ma
     pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
     if matchingClassifier:
-        prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001)
-        pdRow[mv.Reference_PeakMatchScore] = prediction
+        try:
+            prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001)
+            pdRow[mv.Reference_PeakMatchScore] = prediction
+        except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_Similarity] = None
     pdRow[mv.Reference_ShiftedOverTolerance] = abs(reftarDeltaShift)>refTarDeltaShiftTolerance

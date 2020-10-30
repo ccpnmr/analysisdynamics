@@ -789,7 +789,7 @@ def _findClosestShifts(a, value, limit):
     result = abs(shifts)[i]
     return result
 
-def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='19F'):
+def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='1H'):
     """
     :param experimentType: str. one of: 1H, 19F
     :return: a filePath for the xlsx file

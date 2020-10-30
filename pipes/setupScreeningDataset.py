@@ -27,7 +27,7 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
+from ccpn.ui.gui.widgets.PulldownList import PulldownList
 
 #### NON GUI IMPORTS
 from ccpn.util.Logging import getLogger
@@ -40,7 +40,8 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRelati
 
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 import pandas as pd
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, match1Dpeaks, DTWMatch, KmeansMatch,  MatAlignMatch
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, match1Dpeaks, \
+    MatchingAlgorithmsNames, DTWMatch, KmeansMatch,  MatAlignMatch
 
 ########################################################################################################################
 ###   Attributes:
@@ -55,6 +56,8 @@ ControlSpectrumGroup = 'Control_SpectrumGroup'
 TargetSpectrumGroup = 'Target_SpectrumGroup'
 SGVarNames = [ControlSpectrumGroup, TargetSpectrumGroup]
 PeakListIndice = 'PeakList_Indice'
+MatchingLabel = 'Matching Engine'
+DefaultMatching = NearestMatch.name
 DefaultPeakListIndice = -1
 PeakProperty = 'Property'
 Height = 'Height'
@@ -222,10 +225,11 @@ class SetupScreeningDatasetGuiPipe(GuiPipe):
         hw._addSGpulldowns(self, row, SGVarNames)
         row += len(SGVarNames)
 
-        # self.indPeakListsLabel = Label(self.pipeFrame, PeakListIndice, grid=(row, 0))
-        # setattr(self, PeakListIndice, Label(self.pipeFrame, 'Last created (Default)', grid=(row, 1)))
-        #
-        #
+        self.matchingLabel = Label(self.pipeFrame, MatchingLabel, grid=(row, 0))
+        setattr(self, MatchingLabel, PulldownList(self.pipeFrame, texts=MatchingAlgorithmsNames,
+                                                  grid=(row, 1)))
+
+
         # row += 1
         # minimumToleranceLabel = Label(self.pipeFrame, InitialMatchingTolerance, grid=(row, 0))
         # setattr(self, InitialMatchingTolerance, DoubleSpinbox(self.pipeFrame, value=DefaultInitialTolerance,

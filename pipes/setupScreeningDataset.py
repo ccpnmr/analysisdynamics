@@ -121,7 +121,7 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, ma
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
     if matchingClassifier:
         try:
-            prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001)
+            prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
             pdRow[mv.Reference_PeakMatchScore] = prediction
         except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
     pdRow[mv.Reference_PeakIsConfirmed] = False

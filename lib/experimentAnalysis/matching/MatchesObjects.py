@@ -31,6 +31,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import collections
 import numpy as np
+from statistics import multimode
 from functools import reduce
 import decorator
 from ccpn.util.Path import aPath
@@ -811,16 +812,27 @@ def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTre
     :param testTrainingFile:
     :return: The trained classifier based on the testTrainingFile
     '''
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import \
-        ScreenMatchFeatures as smf
-    if testTrainingFile is None:
-        testTrainingFile = getDefaultTrainingMatchingClassifierFilePath()
-    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
-    _smf = smf()
-    dd = DefaultClassifiersInputs.get(theClassifier)
-    mc = MatchingClassifier(theClassifier, **dd)
-    mc.setTrainingData(df, fit=True)
+    mc = None
+    try:
+        if testTrainingFile is None:
+            testTrainingFile = getDefaultTrainingMatchingClassifierFilePath()
+        df = MatchingClassifier.readTrainingDataset(testTrainingFile)
+        dd = DefaultClassifiersInputs.get(theClassifier)
+        mc = MatchingClassifier(theClassifier, **dd)
+        mc.setTrainingData(df, fit=True)
+    except Exception as err:
+        getLogger().warn('Error in setting the matching classifier %s' %err)
     return mc
+
+def _guessOverlapsParameters(xs, factor=2):
+    """
+    Used for calculating the initial parameter for the matching classifier.
+    """
+    xs = np.array(xs)
+    ss = abs(np.ediff1d(xs))
+    ss = ss[ss > ss.min()]
+    return ss.min()*factor
+
 
 def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as sm

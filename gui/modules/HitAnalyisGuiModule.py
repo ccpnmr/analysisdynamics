@@ -145,7 +145,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hitAnalysis.settingsChanged.register(self.updateAll)
         self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
         self._lastUpdateIcon = None
-        self._initHitAnalysisSettings()
+        # self._initHitAnalysisSettings()
         if self.project:
             self._updateDataSetPulldown()
         self._updateSilent = False
@@ -180,7 +180,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self.hitAnalysis.updateDeltaShifts()
                 if updateDeltaScores:
                     self.hitAnalysis.updateDeltaScores()
-                if len(self._peaksChangedQueue) >0:
+                if len(self._peaksChangedQueue)>0:
                     _NotifierHandler._applyChangesToQueue(self)
                 self._buildReferenceTable()
                 self._buildSampleTable()
@@ -188,6 +188,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self._setIconUpdatesDone()
                 self.listWidgetPair.clear()
                 self._peaksChangedQueue = set()
+                self.hitAnalysis._clearSettingsChangedQueue()
 
 
 
@@ -445,7 +446,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.totalMatchingScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
         self.totalMatchingScoreOptions = RadioButtons(pw, texts=mv.CalcMatchingOptions, selectedInd=None,
                                               direction='v', grid=(row, 1))
-        self.totalMatchingScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalMatchingScoreOptions, mv.TotalScoreEngine))
+        self.totalMatchingScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalMatchingScoreOptions, mv.TotalMatchingScoreEngine))
         row += 1
         self.selectTrainingSetLabel = Label(pw, 'TrainingSet', grid=(row, 0))
         self.selectTrainingSetButton = Button(pw, 'Select ...', grid=(row, 1))
@@ -554,7 +555,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setIconUpdatesDone(self):
         icon = Icon('icons/update_done')
         self.updateButton.setIcon(icon)
-        self._lastUpdateIcon = icon
+        # self._lastUpdateIcon = icon
 
     def _setIconUpdatesDetected(self):
         icon = Icon('icons/update_detected')

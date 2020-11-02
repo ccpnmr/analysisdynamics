@@ -64,6 +64,7 @@ class HitsAnalysis(_DataModuleBase):
                                        targetSpectraPids=self.data[mv.Target_Pid].dropna().unique(),
                                        totScoreCalc=self.totalScoreEngine,
                                        referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                       scaleDeltaScores=self.scaleDeltaScore,
                                        project=self.project)
 
     @property

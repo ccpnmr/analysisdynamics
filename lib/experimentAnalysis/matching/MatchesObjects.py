@@ -630,7 +630,7 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
         if targetSpectrum.sample:
             sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
 
-def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, project=None):
+def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, scaleDeltaScores=False, project=None):
     '''
     create a dataframe filtered by the sample property from the main PeakMatches1D
     '''
@@ -648,6 +648,10 @@ def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatching
                                 totScoreCalc=totScoreCalc,
                                 referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
                                 project=project)
+
+    if scaleDeltaScores:
+        scaledValues =_normaliseArray(sampleMatches1D[mv.SpectrumHit_Score].values)
+        sampleMatches1D[mv.SpectrumHit_Score] = scaledValues
     sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectraPids)+1)
     return sampleMatches1D
 

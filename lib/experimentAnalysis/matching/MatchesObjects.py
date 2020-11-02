@@ -514,14 +514,16 @@ def _getColumnPrefixesByPeakPid(df, peakPid):
     return list(set(prefixes))
 
 
-def _updatePeakOnDF(df, peakPid, project, recalculateDeltaShifts=True):
+def _updatePeakOnDF(df, peakPid, project, deletePeak=False, recalculateDeltaShifts=True):
     indexes = getIndexesFromPid(df, peakPid)
     columnPrefixes = _getColumnPrefixesByPeakPid(df, peakPid)
     for columnPrefix in columnPrefixes:
         for index in indexes:
+            if deletePeak:
+                peakPid = None
             df = replacePeak(df, index, peakPid, project, columnPrefix)
     if recalculateDeltaShifts:
-       df = recalculateDeltaShiftScores(df)
+        df = recalculateDeltaShiftScores(df)
     return df
 
 # from ccpn.core.lib.Cache import cached

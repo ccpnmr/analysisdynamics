@@ -35,6 +35,7 @@ from ccpn.core.Peak import Peak
 from ccpn.core.DataSet import DataSet
 from ccpn.core.PeakList import PeakList
 from ccpn.core.Spectrum import Spectrum
+from tqdm import tqdm
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
@@ -132,6 +133,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self)
         self._updateSilent = True
+        self.updatesOnPeakChanged = True
+        self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
         self._createMainWidgets()
         self._createSettingsWidgets()
         self._data = None
@@ -176,11 +179,14 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self.hitAnalysis.updateDeltaShifts()
                 if updateDeltaScores:
                     self.hitAnalysis.updateDeltaScores()
+                if len(self._peaksChangedQueue) >0:
+                    _NotifierHandler._applyChangesToQueue(self)
                 self._buildReferenceTable()
                 self._buildSampleTable()
                 self._displayTableByMode()
                 self._setIconUpdatesDone()
                 self.listWidgetPair.clear()
+                self._peaksChangedQueue = set()
 
 
 
@@ -323,7 +329,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
         self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
-        self.addMarkLabel = Label(pw, 'Add mark on table selection', tipText='Add mark at the reference peak position',
+        self.addMarkLabel = Label(pw, 'Add mark on selection', tipText='Add mark at the reference peak position',
                                   grid=(row, 0))
         self.addMarOnSelectionCheckBox = CheckBox(pw, checked=True, callback=self._addMarkSelectionCallback, grid=(row, 1))
         row += 1
@@ -333,7 +339,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateOnSettingsChangeCheckBox = CheckBox(pw, checked=True, callback=self._setEnabledUpdatesOnSettingChanged, grid=(row, 1))
         row += 1
         self.update2Label = Label(pw, 'Auto-Update on peak(s) changed', grid=(row, 0))
-        self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
+        self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=self.updatesOnPeakChanged,
+                                                   callback=self._setEnabledUpdatesOnPeakChanged, grid=(row, 1))
         row += 1
         self.update3Label = Label(pw, 'Auto-Update matching score', grid=(row, 0))
         self.updateMatchingCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
@@ -505,6 +512,15 @@ class HitsAnalysisGuiModule(CcpnModule):
             self._setIconUpdatesSuspended()
         else:
             #todo: needs a way to stack any potential unfired updates.
+            getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
+            self._setIconUpdatesDetected()
+
+    def _setEnabledUpdatesOnPeakChanged(self, value):
+        self.updatesOnPeakChanged = value
+        if not value:
+            self._setIconUpdatesSuspended()
+        else:
+            getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
             self._setIconUpdatesDetected()
 
     def _setIconUpdatesSuspended(self):
@@ -1575,12 +1591,35 @@ class _NotifierHandler():
     
     @staticmethod
     def _peakChanged(guiModule, data):
-        if guiModule.updateOnPeakChangeCheckBox.get():
-            peak = data[Notifier.OBJECT]
+        peak = data[Notifier.OBJECT]
+        if guiModule.updatesOnPeakChanged:
             if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
                 df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
                 guiModule.data = df
-                guiModule.updateAll()
+                guiModule.updateAll(updateDeltaShift=False, updateDeltaScores=True,)
+        else:
+            guiModule._peaksChangedQueue.add(peak)
+            guiModule._setIconUpdatesDetected()
+
+    @staticmethod
+    def _applyChangesToQueue(guiModule):
+        peaks = guiModule._peaksChangedQueue
+        print(peaks, '@@@')
+        df = None
+        for peak in peaks:
+            print('Peak todelete:', peak, peak.pid)
+
+            if peak.isDeleted:
+                pid = peak.pid.strip('-Deleted')
+                if mo._pidIsInDf(guiModule.data, pid):
+                    df = mo._updatePeakOnDF(guiModule.data, pid, guiModule.project, deletePeak=True, recalculateDeltaShifts=False)
+            else:
+                if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
+                    df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=False)
+        if df is not None:
+            guiModule.hitAnalysis.data = df
+            guiModule.hitAnalysis.updateDeltaShifts()
+            guiModule.hitAnalysis.updateDeltaScores()
 
     @staticmethod
     def _peakDeleted(guiModule, data):
@@ -1588,7 +1627,16 @@ class _NotifierHandler():
         TODO remove peak in any places from the main dataset
         check if the peak belongs to any of the peaklists in the dataframe
         '''
-        getLogger().warn('_peakDeleted notifier not implemeted')
+        peak = data[Notifier.OBJECT]
+        if guiModule.updatesOnPeakChanged:
+            if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
+                df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, deletePeak=True,
+                                        recalculateDeltaShifts=True)
+                guiModule.data = df
+                guiModule.updateAll(updateDeltaShift=False, updateDeltaScores=True)
+        else:
+            guiModule._peaksChangedQueue.add(peak)
+            guiModule._setIconUpdatesDetected()
 
     @staticmethod
     def _peakCreated(guiModule, data):

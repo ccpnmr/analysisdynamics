@@ -144,6 +144,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hitAnalysis = HitsAnalysis(project=self.project)
         self.hitAnalysis.settingsChanged.register(self.updateAll)
         self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
+        self._lastUpdateIcon = None
         self._initHitAnalysisSettings()
         if self.project:
             self._updateDataSetPulldown()
@@ -414,7 +415,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                          # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
                                                          selectedInd=-1,
                                                          direction='v', grid=(row, 1))
-        self.totalScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalScoreOptions, mv.CalculationMode))
+        self.totalScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalScoreOptions, mv.TotalScoreEngine))
         row += 1
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
         self.scaleTotScore = CheckBox(pw, checked=False,
@@ -444,7 +445,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.totalMatchingScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
         self.totalMatchingScoreOptions = RadioButtons(pw, texts=mv.CalcMatchingOptions, selectedInd=None,
                                               direction='v', grid=(row, 1))
-        self.totalMatchingScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalMatchingScoreOptions, mv.CalculationMode))
+        self.totalMatchingScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalMatchingScoreOptions, mv.TotalScoreEngine))
         row += 1
         self.selectTrainingSetLabel = Label(pw, 'TrainingSet', grid=(row, 0))
         self.selectTrainingSetButton = Button(pw, 'Select ...', grid=(row, 1))
@@ -500,7 +501,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         :param property: the hitAnalysis watchedProperty
         :param value: the newValue. This will fire a set of registered calls.
         """
-        print('setting changed: ', theProperty, value)
         setattr(self.hitAnalysis, theProperty, value)
 
     def _silentCallback(self, *args, **kwargs):
@@ -509,16 +509,28 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setEnabledUpdatesOnSettingChanged(self, value):
         self.hitAnalysis.autoUpdateEnabled = value
         if not value:
-            self._setIconUpdatesSuspended()
+            if not self._lastUpdateIcon:
+                self._setIconUpdatesSuspended()
+            else:
+                self._setLastUpdateIcon()
         else:
-            #todo: needs a way to stack any potential unfired updates.
-            getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
-            self._setIconUpdatesDetected()
+            if self.hitAnalysis.settingsChanged._blockingLevel > 0:
+                v = MessageDialog.showYesNo('Detected changes in calculation settings',
+                                            'Do you want to refresh the data?')
+                if v:
+                    self.updateAll()
+                else:
+                    getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
+                    self._setIconUpdatesDetected()
+            self._setLastUpdateIcon()
 
     def _setEnabledUpdatesOnPeakChanged(self, value):
         self.updatesOnPeakChanged = value
         if not value:
-            self._setIconUpdatesSuspended()
+            if not self._lastUpdateIcon:
+                self._setIconUpdatesSuspended()
+            else:
+                self._setLastUpdateIcon()
         else:
             if len(self._peaksChangedQueue)>0:
                 v =MessageDialog.showYesNo('Detected  peak changes', 'Do you want to refresh the data?')
@@ -527,15 +539,28 @@ class HitsAnalysisGuiModule(CcpnModule):
                 else:
                     getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
                     self._setIconUpdatesDetected()
+            else:
+                self._setLastUpdateIcon()
+
+    def _setLastUpdateIcon(self):
+        if isinstance(self._lastUpdateIcon, Icon):
+            self.updateButton.setIcon(self._lastUpdateIcon)
 
     def _setIconUpdatesSuspended(self):
-        self.updateButton.setIcon(Icon('icons/update_suspended'))
+        icon = Icon('icons/update_suspended')
+        self.updateButton.setIcon(icon)
+        self._lastUpdateIcon = icon
 
     def _setIconUpdatesDone(self):
-        self.updateButton.setIcon(Icon('icons/update_done'))
+        icon = Icon('icons/update_done')
+        self.updateButton.setIcon(icon)
+        self._lastUpdateIcon = icon
 
     def _setIconUpdatesDetected(self):
-        self.updateButton.setIcon(Icon('icons/update_detected'))
+        icon = Icon('icons/update_detected')
+        self.updateButton.setIcon(icon)
+        self._lastUpdateIcon = icon
+
 
     def _updateDataSetPulldown(self, datasets=None, selectObj=None):
         if not datasets:

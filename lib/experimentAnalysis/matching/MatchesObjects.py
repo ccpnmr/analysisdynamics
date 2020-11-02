@@ -749,8 +749,8 @@ def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True
              mv.Volume: (mv.Control_PeakVolume, mv.Target_PeakVolume)
             }
     if mode not in modes:
-        getLogger().warn('Mode not available. use one of: "%s". ' % ', '.join(list(modes.keys())))
-        return df
+        getLogger().warn('Mode not available. use one of: "%s". Used Height instead.' % ', '.join(list(modes.keys())))
+        mode = mv.Height
     header1, header2 = modes.get(mode)
     if isinstance(func, str):
         df = reCalculateDeltaScoresFromEval(df, header1, header2, func)

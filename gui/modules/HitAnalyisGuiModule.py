@@ -520,8 +520,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         if not value:
             self._setIconUpdatesSuspended()
         else:
-            getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
-            self._setIconUpdatesDetected()
+            if len(self._peaksChangedQueue)>0:
+                v =MessageDialog.showYesNo('Detected  peak changes', 'Do you want to refresh the data?')
+                if v:
+                    self.updateAll()
+                else:
+                    getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
+                    self._setIconUpdatesDetected()
 
     def _setIconUpdatesSuspended(self):
         self.updateButton.setIcon(Icon('icons/update_suspended'))
@@ -1596,7 +1601,7 @@ class _NotifierHandler():
             if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
                 df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
                 guiModule.data = df
-                guiModule.updateAll(updateDeltaShift=False, updateDeltaScores=True,)
+                # guiModule.updateAll(updateDeltaShift=False, updateDeltaScores=True,)
         else:
             guiModule._peaksChangedQueue.add(peak)
             guiModule._setIconUpdatesDetected()
@@ -1604,11 +1609,8 @@ class _NotifierHandler():
     @staticmethod
     def _applyChangesToQueue(guiModule):
         peaks = guiModule._peaksChangedQueue
-        print(peaks, '@@@')
         df = None
         for peak in peaks:
-            print('Peak todelete:', peak, peak.pid)
-
             if peak.isDeleted:
                 pid = peak.pid.strip('-Deleted')
                 if mo._pidIsInDf(guiModule.data, pid):
@@ -1618,6 +1620,7 @@ class _NotifierHandler():
                     df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=False)
         if df is not None:
             guiModule.hitAnalysis.data = df
+            mo._updateDataFrameinDataSet(guiModule._dataSet, df)  # update dataset objec
             guiModule.hitAnalysis.updateDeltaShifts()
             guiModule.hitAnalysis.updateDeltaScores()
 

@@ -403,7 +403,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(pa.EngineNamesDict.values())))
         self.calculationEngineOptions = RadioButtons(pw, texts = list(pa.EngineNamesDict.keys()) + [mv.Other],
                                                      tipTexts = tipTexts + ['User Defined'],
-                                                     selectedInd=0,
+                                                     selectedInd=1,
                                                      direction='v',
                                                      callback=self._setCalculationEngine, grid=(row, 1))
         row += 1
@@ -577,7 +577,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             selectObj = self._datasetsListPulldown.getSelected()
         self._datasetsListPulldown.setData(texts=[x.title for x in datasets],
                                       headerText='Empty',
-                                      headerEnabled=True,
+                                      headerEnabled=False,
                                       objects=datasets, )
         self._datasetsListPulldown.select(selectObj)
 

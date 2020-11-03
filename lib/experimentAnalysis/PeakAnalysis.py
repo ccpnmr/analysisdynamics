@@ -54,6 +54,9 @@ class _PropertyChange(abc.ABC):
 class SimpleRatio(_PropertyChange):
     Description = 'V2/V1'
     MethodName = 'SimpleRatio'
+    Info = 'V1 : signal in the presence of the protein. \n' \
+           'V2 : signal in the absence  of the protein. \n' \
+           ''
 
     @staticmethod
     def calculate(v1, v2, *args):
@@ -67,7 +70,7 @@ class SimpleRelativeDifference(_PropertyChange):
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
     '''
-    Description = '|𝑉2-V1|/V1'
+    Description = '|V2-V1|/V1'
     MethodName = 'SimpleRelativeDifference'
     Info = 'V1 : signal in the presence of the protein. \n' \
            'V2 : signal in the absence  of the protein. \n' \
@@ -88,6 +91,10 @@ class RelativeDifference(_PropertyChange):
 
     Description = '|V2-V1|/(|V1+V2|/2)'
     MethodName = 'RelativeDifference'
+    Info = 'V1 : signal in the presence of the protein. \n' \
+           'V2 : signal in the absence  of the protein. \n' \
+           'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
+
 
     @staticmethod
     def calculate(v1, v2, *args):

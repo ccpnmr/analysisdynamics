@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2020"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -10,9 +10,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: CCPN $"
-__dateModified__ = "$dateModified: 2017-07-07 16:32:24 +0100 (Fri, July 07, 2017) $"
-__version__ = "$Revision: 3.0.0 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2020-11-03 12:10:02 +0000 (Tue, November 03, 2020) $"
+__version__ = "$Revision: 3.0.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -52,7 +52,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
-from ccpn.ui.gui.widgets.Frame import Frame
+from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.HLine import HLine
@@ -205,21 +205,24 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hPlotsTableSplitter = Splitter()  # Horizontal
         self.vBarTableSplitter = Splitter(horizontal=False)  # Vertical
         self.hPlotsTableSplitterBottom = Splitter()  # Horizontal
+
+        self._mainFrame = ScrollableFrame(self.mainWidget, setLayout=True, grid=(0, 0))
+
         #### top left widgets
-        self.topLeftFrame =  Frame(self.mainWidget, setLayout=True)
+        self.topLeftFrame =  Frame(self._mainFrame, setLayout=True)
         #### top right widgets
-        self.topRighTabtwidget = Tabs(self.mainWidget, setLayout=True)
-        self.tabOneFrame = Frame(self.mainWidget, setLayout=True)
+        self.topRighTabtwidget = Tabs(self._mainFrame, setLayout=True)
+        self.tabOneFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabOneFrame, 'References Scores')
-        self.tabTwoFrame = Frame(self.mainWidget, setLayout=True)
+        self.tabTwoFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabTwoFrame, 'Samples Scores')
         self.topRighTabtwidget.setTabEnabled(1, False)
-        self.tabThreeFrame = Frame(self.mainWidget, setLayout=True)
+        self.tabThreeFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabThreeFrame, OtherPlots)
         ##### bottom left widgets
-        self.bottomLeftFrame = Frame(self.mainWidget, setLayout=True)
+        self.bottomLeftFrame = Frame(self._mainFrame, setLayout=True)
         # bottom right
-        self.bottomRightFrame = Frame(self.mainWidget, setLayout=True)
+        self.bottomRightFrame = Frame(self._mainFrame, setLayout=True)
         self.hPlotsTableSplitter.addWidget(self.topLeftFrame)
         self.hPlotsTableSplitter.addWidget(self.topRighTabtwidget)
         self.hPlotsTableSplitter.setStretchFactor(0, 1)
@@ -229,13 +232,17 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # Fundamental! keep this order
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitterBottom)
         self.vBarTableSplitter.setStretchFactor(0, 1)
-        self.mainWidget.getLayout().addWidget(self.vBarTableSplitter)
-        self.mainWidget.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
+        self._mainFrame.getLayout().addWidget(self.vBarTableSplitter)
+        self._mainFrame.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
         self._addMainWidgets()
-        self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self._mainFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.topLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.bottomLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.bottomRightFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+
+        # NOTE:ED - quick fix
+        self._mainFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
+        self._mainFrame.setMinimumSize(700, 250)
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)

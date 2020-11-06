@@ -30,11 +30,8 @@ from functools import partial
 from collections import OrderedDict as od
 from collections import defaultdict
 from ccpn.util.Logging import getLogger
-from ccpn.util.Common import makeIterableList
 from ccpn.core.Peak import Peak
 from ccpn.core.DataSet import DataSet
-from ccpn.core.PeakList import PeakList
-from ccpn.core.Spectrum import Spectrum
 from tqdm import tqdm
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
@@ -44,6 +41,7 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisBase import HitsAnalysis
+from ccpn.util.Common import makeIterableList
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
@@ -79,7 +77,8 @@ import ccpn.ui.gui.widgets.BarGraphWidget as bg
 import pyqtgraph as pg
 
 LASTDISPLAY = 'Last Opened'
-NEW = 'New'
+NEW = '<New Item...>'
+EmptySpace = '< >'
 DefaultMarkColour = '#EE82EE'
 DefaultThreshould = 5.0
 DefaultSigmaThreshould = 3
@@ -189,8 +188,6 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.listWidgetPair.clear()
                 self._peaksChangedQueue = set()
                 self.hitAnalysis._clearSettingsChangedQueue()
-
-
 
 
     #################################################################
@@ -482,15 +479,29 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.hitAnalysis.totalMatchingScoreEngine = self.totalMatchingScoreOptions.get()
         self.updateAll()
 
+
+    def selectDataset(self, dataSet):
+        self._dataSet = dataSet
+        df = mo.getDataFrameFromMatchingDataset(dataSet)
+        # df = mo._getMockPeakMatches1D()
+        self.data = df
+
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
-        if selectedObject == 'Empty':
-            self.data = mo.PeakMatches1D()
-            return
+        selectedText = self._datasetsListPulldown.getText()
+        if selectedText == NEW:
+            ds = self._createEmptyDataset()
+            if ds is not None:
+                selectedObject = ds
+                self._datasetsListPulldown.select(ds)
         if selectedObject is not None:
-            self._dataSet = selectedObject
-            df = mo.getDataFrameFromMatchingDataset(selectedObject)
-            self.data = df
+            self.selectDataset(selectedObject)
+
+
+
+    def _createEmptyDataset(self):
+        return mo.newMatchingDataSet(self.project, name=mv.DSkey)
+
 
     def _radioButtonsCallback(self, widget, theProperty):
         """ Workaround for the broken radioButtons callback"""
@@ -575,10 +586,12 @@ class HitsAnalysisGuiModule(CcpnModule):
             datasets = mo._getScreeningDataSets(self.project)
         if not selectObj:
             selectObj = self._datasetsListPulldown.getSelected()
-        self._datasetsListPulldown.setData(texts=[x.title for x in datasets],
-                                      headerText='Empty',
+        texts = [NEW] + [x.name for x in datasets]
+        objects = [None] + datasets
+        self._datasetsListPulldown.setData(texts= texts,
+                                      headerText=EmptySpace,
                                       headerEnabled=False,
-                                      objects=datasets, )
+                                      objects=objects )
         self._datasetsListPulldown.select(selectObj)
 
     def _displayTableByMode(self):

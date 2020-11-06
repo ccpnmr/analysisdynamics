@@ -22,24 +22,25 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 # Start of code
 #=========================================================================================
 
+import os
 import uuid
 import typing
+import collections
+import decorator
 import pandas as pd
+import numpy as np
+from os import path
+from ccpn.util.Path import aPath
+from functools import reduce
 from ccpn.util.Logging import getLogger
+from ccpn.util.Common import _incrementObjectName
+from ccpn.core.DataSet import DataSet
 from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, _getCalculationEngineFunc
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-import collections
-import numpy as np
-from statistics import multimode
-from functools import reduce
-import decorator
-from ccpn.util.Path import aPath
-import os
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
-from os import path
 
 def _type(theType):
     """
@@ -901,7 +902,8 @@ def getDataFrameFromMatchingDataset(dataset):
                 return df
 
 def _newDSfromDF(dataFrame, project, dsName):
-    dataSet = project.newDataSet(title=dsName, uuid=mv.DSkey)
+    dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
+    dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
     ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
     ccpnData.setParameter(dataSet.uuid, dataFrame)
     return dataSet

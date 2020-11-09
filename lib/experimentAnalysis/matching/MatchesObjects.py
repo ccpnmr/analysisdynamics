@@ -30,19 +30,19 @@ import decorator
 import pandas as pd
 import numpy as np
 from os import path
+
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import match1Dpeaks, NearestMatch
 from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
-from ccpn.util.Common import _incrementObjectName
 from ccpn.core.DataSet import DataSet
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, _getCalculationEngineFunc
-from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
-import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, SimpleRelativeDifference as rd
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore, _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
 
-def _type(theType):
+def _setKlassType(klassType):
     """
     used to change the type of a DataFrame to a custom Object when dealing
     with pandas operations that can result in a reversing of the type
@@ -52,7 +52,7 @@ def _type(theType):
         func = args[0]
         args = args[1:]
         if args and isinstance(args[0], pd.DataFrame):
-            args[0].__class__ = theType
+            args[0].__class__ = klassType
         result = func(*args, **kwds)
         return result
     return theDecorator
@@ -140,6 +140,16 @@ class MatchesDataFrame(pd.DataFrame):
     def addRowFromDict(self, theDict):
         pass
 
+    def newRow(self):
+        """
+        :return: append an empty row to the end and return the amended dataFrame and the new row.
+        """
+        row = pd.Series(self.getRowTemplate(), name=_getUniqueID())
+        df = self.append(row, ignore_index=False)
+        print('****##',type(df))
+        return df, row
+
+
     def addColumn(self, *args):
         pass
 
@@ -157,6 +167,10 @@ class MatchesDataFrame(pd.DataFrame):
         if queryHeader in df:
             df = df[df[queryHeader] != value]
         return df
+
+    def getDuplicatedRows(self):
+        #todo
+        pass
 
 
 
@@ -357,6 +371,16 @@ class PeakMatches1D(MatchesDataFrame):
         columns = [i for i in self._reservedColumns if prefix in i]
         return columns
 
+    def newRow(self):
+        """
+        :return: append an empty row to the end and return the amended dataFrame and the new row.
+        """
+        _id = _getUniqueID()
+        row = pd.Series(self.getRowTemplate(), name=_id)
+        row[mv._ID] = _id
+        df = self.append(row, ignore_index=False)
+        return df, row
+
 
 
 ########################################################################################################################
@@ -369,15 +393,13 @@ def _getObjectsByPids(project, pids):
 def _getPidsFromObjects(objs):
     return list(filter(None, map(lambda x: x.pid, objs)))
 
-
-
 def replacePeak(df, index, newPeakPid, project, columnPrefix):
     '''
     :param df: the main dataFrame
     :param index: the _ID value. unique identifier for the row
     :param newPeakPid: pid if None, will just remove the information.
     :param project: project object
-    :param columnPrefix: te column prefix for the relative peak to replace. E.g. given in
+    :param columnPrefix: the column prefix for the relative peak to replace. E.g. given in
                         Reference_ will wipe all info relative to the reference peak...
     :return: amended dataFrame. NB: scores are not automatically recalculated. Use rebuild functions.
     '''
@@ -443,7 +465,6 @@ def _addUnmatchedPeaksToDFfromPeakListPid(df, peakListPid, project, columnPrefix
                 df = _addPeakToPeakMatches1D(df, peak.pid, project, columnPrefix)
     return df
 
-
 def _pidIsInDf(df, pid):
     return len(getIndexesFromPid(df, pid)) > 0
 
@@ -494,7 +515,6 @@ def recalculateMatchingScores(df,):
     #todo
     print('Not implemented')
     return df
-
 
 def _getColumnPrefixesByPeakPid(df, peakPid):
     '''
@@ -590,7 +610,6 @@ def _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcM
                                  referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode)
 
-
 def buildReferencesDataFrame(df, referencePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
@@ -604,7 +623,6 @@ def buildReferencesDataFrame(df, referencePids,
     :param scaleDeltaScores: rescale to have values 0-1
     :return:
     '''
-
     _args = []
     df.__class__ = PeakMatches1D
     referenceMatches1D = ReferenceMatches1D()
@@ -735,7 +753,6 @@ def reCalculateDeltaScoresFromEval(df, header1, header2, text):
     except Exception as err:
         getLogger().warn('Function not understood: %s. Use a Python syntax and the variables'
                          ' V1 and V2 for the Control and Target peak property. Error: %s' %(text, err))
-
     return df
 
 def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=SimpleRatio.calculate):
@@ -840,7 +857,6 @@ def _guessOverlapsParameters(xs, factor=2):
     ss = ss[ss > ss.min()]
     return ss.min()*factor
 
-
 def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as sm
     testData = sm.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
@@ -881,7 +897,81 @@ def calculateClosestTargetPeaks(df, limit):
     return df
 
 
-#### TODO: convert this in a subclass of Dataset (e.g. Structure Ensemble)?
+def _fillCommonPeakProperies(pdRow, prefix, peak):
+    pdRow[prefix + mv.Peak + mv.Pid] = peak.pid
+    pdRow[prefix + mv.Peak + mv.Height] = peak.height
+    pdRow[prefix + mv.Peak + mv.Position] = peak.position[0]
+    pdRow[prefix + mv.Peak + mv.LW] = peak.lineWidths[0]
+    pdRow[prefix + mv.Peak + mv.Volume] = peak.volume
+    pdRow[prefix + mv.Pid] = peak.peakList.spectrum.pid
+    pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
+    pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
+
+
+def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak):
+    for peak, prefix in zip([referencePeak, controlPeak, targetPeak], [mv.Reference_, mv.Control_, mv.Target_]):
+        _fillCommonPeakProperies(pdRow, prefix, peak)
+
+
+def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
+    pdRow = peakMatches1D.getRowTemplate()
+    _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak)
+    targetSpectrum = targetPeak.peakList.spectrum
+    pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
+    pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
+    if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
+    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
+    reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
+    pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
+    pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
+    if matchingClassifier:
+        try:
+            prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
+            pdRow[mv.Reference_PeakMatchScore] = prediction
+        except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
+    pdRow[mv.Reference_PeakIsConfirmed] = False
+    pdRow[mv.Reference_Similarity] = None
+    pdRow[mv.Reference_ShiftedOverTolerance] = abs(reftarDeltaShift)>refTarDeltaShiftTolerance
+    peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
+
+
+def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
+    pdRow = peakMatches1D.getRowTemplate()
+    for peak, prefix in zip([controlPeak, targetPeak], [mv.Control_, mv.Target_]):
+        _fillCommonPeakProperies(pdRow, prefix, peak)
+    targetSpectrum = targetPeak.peakList.spectrum
+    pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
+    pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
+    if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
+    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
+    pdRow[mv.Reference_PeakIsConfirmed] = False
+    peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
+
+
+def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeaks, controlPeakList,
+                                       targetPeakList, matchingClassifier, matchingEngine=NearestMatch):
+    refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=matchingEngine)
+    matchedReferencePeaks = []
+    matchedTargetPeaks = []
+    controlPeaks = []
+    for refTargMatchedPair in refTargMatches:
+        referencePeak, matchedTargetPeak = refTargMatchedPair
+        for i, (controlPeak, targetPeak) in enumerate(zip(controlPeakList.peaks, targetPeakList.peaks)):
+            if matchedTargetPeak == targetPeak:
+                _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier)
+                matchedReferencePeaks.append(referencePeak)
+                matchedTargetPeaks.append(matchedTargetPeak)
+                controlPeaks.append(controlPeak)
+    return matchedReferencePeaks, matchedTargetPeaks
+
+
+
+
+########################################################################
+################## Links to Datasets and data objects ##################
+########################################################################
+
+# TODO: convert this in a subclass of Dataset (e.g. Structure Ensemble)?
 
 def newMatchingDataSet(project, name):
     dataFrame = PeakMatches1D()
@@ -902,6 +992,7 @@ def getDataFrameFromMatchingDataset(dataset):
                 return df
 
 def _newDSfromDF(dataFrame, project, dsName):
+    from ccpn.util.Common import _incrementObjectName
     dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
     dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
     ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
@@ -914,12 +1005,16 @@ def _updateDataFrameinDataSet(dataset, dataframe):
         if data:
             data.setParameter(dataset.uuid, dataframe)
 
-
 def _getScreeningDataSets(project):
     '''
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
     '''
     return [ds for ds in project.dataSets if ds.uuid == mv.DSkey if not ds.isDeleted]
+
+
+#####################################################################################################################
+#########################################  Mock Data  ###############################################################
+#####################################################################################################################
 
 def _getMockPeakMatches1D():
     """
@@ -956,6 +1051,8 @@ def _getMockPeakMatches1D():
     data[mv.Reference_Colour] = ['#000000']
     data[mv.Control_Colour] = ['#000000']
     data[mv.Target_Colour] = ['#000000']
-    data[mv._ID] = ['ID_1']
+    data[mv._ID] = ['6545']
+    data.set_index(data[mv._ID], inplace=True, drop=False)
     return data
+
 

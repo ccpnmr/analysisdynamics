@@ -4,7 +4,7 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier as cl
 from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
-
+from ccpn.util.Common import zipCycle
 
 class HitsAnalysis(_DataModuleBase):
     '''
@@ -27,6 +27,11 @@ class HitsAnalysis(_DataModuleBase):
         self._data = mo.PeakMatches1D()
         self._referencesData = mo.ReferenceMatches1D()
         self._samplesData = mo.SamplesMatches1D()
+        ##### SpectrumGroups pointers (optional)
+        self._referencesSGroup = None
+        self._controlSGroup = None
+        self._targetSGroup = None
+        self._displacerSGroup = None
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.SimpleRelativeDifference.calculate # callable
@@ -39,6 +44,15 @@ class HitsAnalysis(_DataModuleBase):
         ##### Matching classifier
         self._matchingClassifier = None
         self._setupMatchingClassifier(self._matchingScoreEngine)
+
+    @property
+    def data(self):
+        return self._data
+
+    @data.setter
+    @mo._setKlassType(mo.PeakMatches1D)
+    def data(self, df):
+        self._data = df
 
     @property
     def referencesData(self):
@@ -96,6 +110,7 @@ class HitsAnalysis(_DataModuleBase):
         """
         pass
 
+
     def _setupMatchingClassifier(self, classifierName, **kwargs):
         """
         :param classifierName: One of ClassifiersNames.keys e.g.: RandomForest, DecisionTree
@@ -109,6 +124,36 @@ class HitsAnalysis(_DataModuleBase):
         self._matchingClassifier = cl.MatchingClassifier(theClassifier, **dd)
         self._matchingClassifier.setTrainingData(df, fit=True)
         return self._matchingClassifier
+
+    def _addNewMatches(self, peaks):
+        prefixes  = [mv.Reference_, mv.Control_, mv.Target_]
+        dd = {px:[] for px in prefixes}
+        peakMatches1D = self.data
+        for peak in peaks:
+            sp = peak.peakList.spectrum
+            if self._referencesSGroup in sp.spectrumGroups:
+                dd.get(mv.Reference_).append(peak)
+            if self._controlSGroup in sp.spectrumGroups:
+                dd.get(mv.Control_).append(peak)
+            if self._targetSGroup in sp.spectrumGroups:
+                dd.get(mv.Target_).append(peak)
+        referencesPeaks = dd.get(mv.Reference_)
+        referencesPeaks.sort(key=lambda x: x.position[0], reverse=True)
+        targetPeaks = dd.get(mv.Target_)
+        targetPeaks.sort(key=lambda x: x.position[0], reverse=True)
+        controlPeaks = dd.get(mv.Control_)
+        controlPeaks.sort(key=lambda x: x.position[0], reverse=True)
+        for pp in zipCycle(referencesPeaks, controlPeaks, targetPeaks):
+            pdRow = peakMatches1D.getRowTemplate()
+            _id = mo._getUniqueID()
+            for thePeak, prefix in zip(pp, prefixes):
+                if thePeak:
+                    mo._fillCommonPeakProperies(pdRow, prefix=prefix, peak=thePeak)
+            pdRow[mv._ID] = _id
+            peakMatches1D.loc[_id] = pdRow
+        self.data = peakMatches1D
+        return peakMatches1D
+
 
 if __name__ == '__main__':
     ### Testing with Mock data ####

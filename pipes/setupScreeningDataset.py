@@ -30,18 +30,13 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 
 #### NON GUI IMPORTS
-from ccpn.util.Logging import getLogger
 import datetime
+from tqdm import tqdm
+from ccpn.util.Logging import getLogger
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import PeakMatches1D, _newDSfromDF , _getUniqueID,\
-    _getMatchingScoreClassifier, _getConfidenceScoreForPeaks
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, MatchingAlgorithmsNames
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRelativeDifference as rd
-
-from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
-import pandas as pd
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, match1Dpeaks, \
-    MatchingAlgorithmsNames, DTWMatch, KmeansMatch,  MatAlignMatch
 
 ########################################################################################################################
 ###   Attributes:
@@ -92,76 +87,13 @@ DefaultMatchingEngine = 'ClosestChemicalShift'
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
 ########################################################################################################################
-from tqdm import tqdm
 
-def _fillCommonPeakProperies(pdRow, prefix, peak):
-    pdRow[prefix + mv.Peak + mv.Pid] = peak.pid
-    pdRow[prefix + mv.Peak + mv.Height] = peak.height
-    pdRow[prefix + mv.Peak + mv.Position] = peak.position[0]
-    pdRow[prefix + mv.Peak + mv.LW] = peak.lineWidths[0]
-    pdRow[prefix + mv.Peak + mv.Volume] = peak.volume
-    pdRow[prefix + mv.Pid] = peak.peakList.spectrum.pid
-    pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
-    pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
-
-def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak):
-    for peak, prefix in zip([referencePeak, controlPeak, targetPeak], [mv.Reference_, mv.Control_, mv.Target_]):
-        _fillCommonPeakProperies(pdRow, prefix, peak)
-
-def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
-    pdRow = peakMatches1D.getRowTemplate()
-    _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak)
-    targetSpectrum = targetPeak.peakList.spectrum
-    pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
-    pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
-    if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
-    reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
-    pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
-    pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
-    if matchingClassifier:
-        try:
-            prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
-            pdRow[mv.Reference_PeakMatchScore] = prediction
-        except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
-    pdRow[mv.Reference_PeakIsConfirmed] = False
-    pdRow[mv.Reference_Similarity] = None
-    pdRow[mv.Reference_ShiftedOverTolerance] = abs(reftarDeltaShift)>refTarDeltaShiftTolerance
-    peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
-
-def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
-    pdRow = peakMatches1D.getRowTemplate()
-    for peak, prefix in zip([controlPeak, targetPeak], [mv.Control_, mv.Target_]):
-        _fillCommonPeakProperies(pdRow, prefix, peak)
-    targetSpectrum = targetPeak.peakList.spectrum
-    pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
-    pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
-    if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
-    pdRow[mv.Reference_PeakIsConfirmed] = False
-    peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
-
-
-def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeaks, controlPeakList,
-                                       targetPeakList, matchingClassifier):
-    refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=NearestMatch)
-    matchedReferencePeaks = []
-    matchedTargetPeaks = []
-    controlPeaks = []
-    for refTargMatchedPair in refTargMatches:
-        referencePeak, matchedTargetPeak = refTargMatchedPair
-        for i, (controlPeak, targetPeak) in enumerate(zip(controlPeakList.peaks, targetPeakList.peaks)):
-            if matchedTargetPeak == targetPeak:
-                _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier)
-                matchedReferencePeaks.append(referencePeak)
-                matchedTargetPeaks.append(matchedTargetPeak)
-                controlPeaks.append(controlPeak)
-    return matchedReferencePeaks, matchedTargetPeaks
+## see more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
 
 def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=NearestMatch, shiftTolerance=0.1, **kwargs):
     project = controlSpectrumGroup.project
-    peakMatches1D = PeakMatches1D()
-    matchingClassifier = _getMatchingScoreClassifier()
+    peakMatches1D = mo.PeakMatches1D()
+    matchingClassifier = mo._getMatchingScoreClassifier()
     getLogger().info('Matching spectra')
     for controlSpectrum, targetSpectrum in tqdm(zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra), total=len(targetSpectrumGroup.spectra)):
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
@@ -170,24 +102,25 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=Nea
             getLogger().warning('%s: Peak count mismatched between peakLists: %s,%s. This functionality will be available soon'
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue
-        references = _getReferencesFromSample(targetSpectrum)
+        references = mo._getReferencesFromSample(targetSpectrum)
         if len(references) == 0:
             getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))
         referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]
         targetPeaks = targetSpectrum.peakLists[DefaultPeakListIndice].peaks
         controlPeaks = controlSpectrum.peakLists[DefaultPeakListIndice].peaks
         # match and fill dataframe
-        matchedReferencePeaks, matchedTargetPeaks = _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks,
+        matchedReferencePeaks, matchedTargetPeaks = mo._getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks,
                                                                                        targetPeaks, controlPeakList,
-                                                                                       targetPeakList, matchingClassifier)
+                                                                                       targetPeakList, matchingClassifier,
+                                                                                       matchingEngine=matchingEngine)
         # add unmatched References
         unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
         if len(unmatchedReferencePeaks)>0:
             getLogger().info('%s Reference peak(s) were un-matched to %s' %(len(unmatchedReferencePeaks), targetSpectrum.pid))
         for refPeak in unmatchedReferencePeaks:
             pdRow = peakMatches1D.getRowTemplate()
-            _fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
-            peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
+            mo._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
+            peakMatches1D.loc[mo._getUniqueID()] = pdRow  # add row to df
 
         # add unmatched Target-Control peaks
         unmatchedTargetPeaks = []
@@ -196,14 +129,14 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=Nea
             if targetPeak not in (list(set(matchedTargetPeaks))):
                 unmatchedTargetPeaks.append(targetPeak)
                 unmatchedControlPeaks.append(controlPeak)
-                _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+                mo._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
         # project.deleteObjects(*unmatchedTargetPeaks)
         # project.deleteObjects(*unmatchedControlPeaks)
 
         if len(unmatchedTargetPeaks)>0:
             getLogger().info('%s peak(s) from %s were not matched to any reference peaks' %(len(unmatchedTargetPeaks), targetSpectrum.pid))
 
-    peakMatches1D.__class__ = PeakMatches1D
+    peakMatches1D.__class__ = mo.PeakMatches1D
     peakMatches1D._applyID()
     return peakMatches1D
 
@@ -303,7 +236,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                         '%s: Spectra count missmatched between SpectrumGroups. Pipe aborted ' % PipeName)
                     return spectra
 
-                peakMatches1D = _createMatchDF(controlSpectrumGroup, targetSpectrumGroup,)
+                peakMatches1D = _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, )
                 # create dataset
                 date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
                 runName = self.pipeline.pipelineName + '_' + date

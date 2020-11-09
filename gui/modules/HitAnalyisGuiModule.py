@@ -189,6 +189,12 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self._peaksChangedQueue = set()
                 self.hitAnalysis._clearSettingsChangedQueue()
 
+    def _addNewMatches(self, peaks=None):
+        if not peaks:
+            peaks = self.current.peaks
+        data = self.hitAnalysis._addNewMatches(peaks)
+        self.data = data
+
 
     #################################################################
     #####################      Widgets    ###########################
@@ -295,8 +301,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.matchingTable = _SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self.matchingTableButtons = ButtonList(self.bottomLeftSubFrameTable, texts=['Add row','Remove row'],
-                                         callbacks=[None, self.matchingTable.removeSelectedRows],
+        self.matchingTableButtons = ButtonList(self.bottomLeftSubFrameTable, texts=['Add new matches','Remove row'],
+                                         callbacks=[self._addNewMatches, self.matchingTable.removeSelectedRows],
                                          grid=(1,0))
         self.listWidgetPair = _ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0, 0))
         self._displayTableByMode()
@@ -1732,13 +1738,49 @@ if __name__ == '__main__':
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysisGuiModule(mainWindow=None)
+
+    def _rowValues(data, row):
+        ix = row[mv._ID]
+        data.loc[ix, mv.Reference_PeakPosition] = 1.5
+        data.loc[ix, mv.Reference_PeakHeight] = 100
+        data.loc[ix, mv.Reference_PeakVolume] = 1000
+        data.loc[ix, mv.Reference_PeakLw] = 0.5
+        data.loc[ix, mv.Reference_PeakIsConfirmed] = False
+        data.loc[ix, mv.Target_PeakPosition] = 1.5
+        data.loc[ix, mv.Target_PeakHeight] = 1800
+        data.loc[ix, mv.Target_PeakVolume] = 750
+        data.loc[ix, mv.Target_PeakLw] = 0.7
+        data.loc[ix, mv.Control_PeakPosition] = 1.55
+        data.loc[ix, mv.Control_PeakHeight] = 1200
+        data.loc[ix, mv.Control_PeakVolume] = 950
+        data.loc[ix, mv.Control_PeakLw] = 0.5
+        data.loc[ix, mv.Reference_PeakPid] = 'Reference_PeakPid0'
+        data.loc[ix, mv.Control_PeakPid] = 'Control_PeakPid'
+        data.loc[ix, mv.Target_PeakPid] = 'Target_PeakPid'
+        data.loc[ix, mv.Reference_PeakListPid] = 'Reference_PeakListPid'
+        data.loc[ix, mv.Reference_Pid] = 'Reference_Pid'
+        data.loc[ix, mv.Control_Pid] = 'Control_Pid'
+        data.loc[ix, mv.Target_Pid] = 'Target_Pid'
+        data.loc[ix, mv.Target_PeakListPid] = 'Target_PeakListPid'
+        data.loc[ix, mv.Control_PeakListPid] = 'Control_PeakListPid'
+        data.loc[ix, mv.Sample_Name] = 'Sample_Name'
+        data.loc[ix, mv.SpectrumHit_Name] = 'SpectrumHit_Name'
+        data.loc[ix, mv.ExperimentType_Name] = 'ExperimentType_Name'
+        data.loc[ix, mv.SpectrumHit_Score] = 'SpectrumHit_Score'
+        data.loc[ix, mv.Reference_Colour] = '#000000'
+        data.loc[ix, mv.Control_Colour] = '#000000'
+        data.loc[ix, mv.Target_Colour] = '#000000'
+
     data = mo._getMockPeakMatches1D()
+    data, row = data.newRow()
+    _rowValues(data, row)
     # m.hitAnalysis
     m.data = data
     v1, v2  = data[mv.Control_PeakHeight], data[mv.Target_PeakHeight]
-    print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
-    print('W',pa.WLOGSYFactor.calculate(v1, v2))
-    print('RelativeDifference', pa.RelativeDifference.calculate(v1, v2))
+    # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
+    # print('W',pa.WLOGSYFactor.calculate(v1, v2))
+    # print('RelativeDifference', pa.RelativeDifference.calculate(v1, v2))
+
 
     m.hitAnalysis.updateDeltaShifts()
     m.hitAnalysis.updateDeltaScores()

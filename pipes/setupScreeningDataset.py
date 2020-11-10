@@ -46,10 +46,10 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 #Todo: add empty dataframe, add dataframe only with target peaks but without matches. Ready for a full manual analysis.
 
 PipeName = 'Setup Screening dataset'
-
+ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
 ControlSpectrumGroup = 'Control_SpectrumGroup'
 TargetSpectrumGroup = 'Target_SpectrumGroup'
-SGVarNames = [ControlSpectrumGroup, TargetSpectrumGroup]
+SGVarNames = [ReferenceSpectrumGroup, ControlSpectrumGroup, TargetSpectrumGroup]
 PeakListIndice = 'PeakList_Indice'
 MatchingLabel = 'Matching Engine'
 DefaultMatching = NearestMatch.name
@@ -205,8 +205,10 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
     pipeCategory = PIPE_SCREEN
 
     _kwargs = {
+                ReferenceSpectrumGroup: 'ReferenceSpectrumGroup.pid',
                 ControlSpectrumGroup: 'ControlSpectrumGroup.pid',  # this will be replaced by the SG pid in the gui
                 TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
+
                 # PeakProperty: DefaultPeakProperty,
                 # InitialMatchingTolerance: DefaultInitialTolerance,
                 # MatchingStep: DefaultMatchingStep,
@@ -222,7 +224,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         :return: spectra
         # tbd: in theory this pipe should return a df or dataset
         '''
-
+        referencesSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
         # initialLimitRange = float(self._kwargs[InitialMatchingTolerance])
@@ -237,10 +239,18 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                     return spectra
 
                 peakMatches1D = _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, )
+                sgDataFrame = mo.SGDataFrame()
+                if referencesSpectrumGroup:
+                    sgDataFrame[mv.Reference_SgPid] = [referencesSpectrumGroup.pid]
+                if controlSpectrumGroup:
+                    sgDataFrame[mv.Control_SgPid] = [controlSpectrumGroup.pid]
+                if targetSpectrumGroup:
+                    sgDataFrame[mv.Target_SgPid] = [targetSpectrumGroup.pid]
+
                 # create dataset
                 date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
                 runName = self.pipeline.pipelineName + '_' + date
-                dataset =  _newDSfromDF(peakMatches1D, self.project, runName)
+                dataset =  mo._newDSfromDF(peakMatches1D, self.project, runName, sgDataFrame=sgDataFrame)
                 return spectra
 
 SetupScreeningDatasetPipe.register()  # Registers the pipe in the pipeline

@@ -110,6 +110,12 @@ class HitsAnalysis(_DataModuleBase):
         """
         pass
 
+    def _setSpectrumGroups(self, sgDict):
+        if isinstance(sgDict, dict):
+            self._referencesSGroup = self.project.getByPid(sgDict.get(mv.Reference_SgPid))
+            self._controlSGroup = self.project.getByPid(sgDict.get(mv.Control_SgPid))
+            self._targetSGroup = self.project.getByPid(sgDict.get(mv.Target_SgPid))
+            self._displacerSGroup = self.project.getByPid(sgDict.get(mv.Displacer_SgPid))
 
     def _setupMatchingClassifier(self, classifierName, **kwargs):
         """

@@ -382,6 +382,31 @@ class PeakMatches1D(MatchesDataFrame):
         return df, row
 
 
+########################################################################################################################
+################################################    SG Pids 1D        ##################################################
+########################################################################################################################
+
+
+class SGDataFrame(MatchesDataFrame):
+    """
+    Pandas dataFrame (df) object containing reserved namespaces for SpectrumGroups pids used in the
+    screening matching calculations.
+    This dataFrame is used in the HitAnalysis module
+    """
+
+    parameterDataKey = mv.SGpids
+
+    _reservedColumns = collections.OrderedDict((
+        # pids
+        (mv.Reference_SgPid, None),
+        (mv.Control_SgPid, None),
+        (mv.Target_SgPid, None),
+        (mv.Displacer_SgPid, None),
+    ))
+
+    def __init__(self, *args, **kwargs):
+        columns = self._reservedColumns
+        super().__init__(columns, *args, **kwargs)
 
 ########################################################################################################################
 ######################################## run-time calculations #########################################################
@@ -975,7 +1000,8 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeak
 
 def newMatchingDataSet(project, name):
     dataFrame = PeakMatches1D()
-    return _newDSfromDF(dataFrame, project, name)
+    sgDataFrame = SGDataFrame()
+    return _newDSfromDF(dataFrame, sgDataFrame=sgDataFrame, project=project, dsName=name)
 
 def getDataFrameFromMatchingDataset(dataset):
     '''
@@ -991,19 +1017,36 @@ def getDataFrameFromMatchingDataset(dataset):
             if isinstance(df, pd.DataFrame):
                 return df
 
-def _newDSfromDF(dataFrame, project, dsName):
+def getSpctrumGroupsFromMatchingDataset(dataset):
+    '''
+    Get a the stored spectrumGroups used in the matching calculations as input data.
+    :return dict {mv.S:thePid ... }
+    '''
+    vv = [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]
+    sgDict = {v:None for v in vv}
+    if dataset is not None and not dataset.isDeleted:
+        data = dataset.getData(dataset.uuid)
+        if data:
+            df = data.parameters.get(mv.SGpids)
+            if isinstance(df, pd.DataFrame):
+                sgDict.update({v:df[v].values[-1] for v in vv})
+    return sgDict
+
+def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
     from ccpn.util.Common import _incrementObjectName
     dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
     dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
     ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
     ccpnData.setParameter(dataSet.uuid, dataFrame)
+    ccpnData.setParameter(mv.SGpids, sgDataFrame)
     return dataSet
 
-def _updateDataFrameinDataSet(dataset, dataframe):
+def _updateDataFrameinDataSet(dataset, dataframe, sgDataFrame=None):
     if dataset:
         data = dataset.getData(dataset.uuid)
         if data:
             data.setParameter(dataset.uuid, dataframe)
+            data.setParameter(mv.SGpids, sgDataFrame)
 
 def _getScreeningDataSets(project):
     '''

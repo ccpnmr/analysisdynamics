@@ -29,10 +29,12 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 Reference_ = 'Reference_'                                 # Prefix: Used to create and query headers, e.g. when un-linking matches
 Control_ = 'Control_'                                     # Prefix: Used to create and query headers when un-linking matches
 Target_ = 'Target_'                                       # Prefix: Used to create and query headers when un-linking matches
+Displacer_ = 'Displacer_'
 Sample_ = 'Sample_'
 SpectrumHit_ = 'SpectrumHit_'
 ExperimentType_ = 'ExperimentType_'
 Serial = 'Serial_'
+SpectrumGroup_ = 'SpectrumGroup_'
 
 ## Suffixes
 Name = 'Name'
@@ -41,6 +43,7 @@ SNR = 'SNR'
 PeakList = 'PeakList'
 Peak = 'Peak'
 Matches1Dname = 'matches1D'
+SGpids = 'SpectrumGroupPids'
 DSkey = 'MatchingDataSet'                                 # -> str   | Private. key identifier for Data object including uuid
 _ID = '_ID'                                               # -> str.  | Private. Used to create a unique row identifier
 Height = 'Height'
@@ -61,6 +64,7 @@ Reference_PeakPid = Reference_ +Peak+Pid                  # -> Str   | peak pid 
 Reference_Pid = Reference_ + Pid                          # -> Str   |
 Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList pid used for the reference spectrum. Used to group the dataframe
 Reference_Colour = Reference_ + Colour                    # -> Str   |
+Reference_SgPid = Reference_ + SpectrumGroup_ + Pid
 
 ## Reference More properties
 Reference_Name = Reference_ + Name                        # -> Str   | name of the reference spectrum
@@ -87,6 +91,7 @@ Target_Pid = Target_+Pid                                  # -> Str   | pid for t
 Target_PeakListPid = Target_+PeakList+Pid                 # -> Str   | peakList pid used for the target spectrum. Used to group the dataframe
 Target_Colour = Target_ + Colour
 Target_PeakClosestCount = Target_+Peak+'ClosestCount'
+Target_SgPid = Target_ + SpectrumGroup_ + Pid
 
 ## Control
 Control_PeakPosition = Control_+Peak+Position             # -> Float | position of the control peak
@@ -98,6 +103,7 @@ Control_PeakPid = Control_+Peak+Pid                       # -> Str   | peak pid 
 Control_Pid = Control_+Pid                                # -> Str   | pid for the control spectrum  which has been matched to the reference Peak
 Control_PeakListPid = Control_+PeakList+Pid
 Control_Colour = Control_ + Colour
+Control_SgPid = Control_ + SpectrumGroup_ + Pid
 
 ## SpectrumHit
 SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit
@@ -112,7 +118,7 @@ SpectrumHit_MatchScore = SpectrumHit_+'MatchScore'        # -> Float | total Mat
 ## others
 Sample_Name = Sample_+Name                                # -> Str   |
 ExperimentType_Name = ExperimentType_+Name                # -> Str   |
-
+Displacer_SgPid = Displacer_ + SpectrumGroup_ + Pid
 DFReferenceCache = 'DFReferenceCache'
 
 ######## Used in GUI TABLES ##########

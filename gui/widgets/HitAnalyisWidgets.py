@@ -185,7 +185,7 @@ class _HitBarGraphWidget(bg.BarGraphWidget):
         if not threshold:
             threshold = self.xLine.pos().y()
         df = self.moduleParent.hitTable.dataFrame
-        dd = self._dataDict
+        dd = {}
 
         if not df.empty:
             if self.project:

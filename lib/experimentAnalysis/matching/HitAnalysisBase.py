@@ -133,16 +133,13 @@ class HitsAnalysis(_DataModuleBase):
 
     def _addNewMatches(self, peaks):
         prefixes  = [mv.Reference_, mv.Control_, mv.Target_]
+        sgs = [self._referencesSGroup, self._controlSGroup, self._targetSGroup]
         dd = {px:[] for px in prefixes}
         peakMatches1D = self.data
         for peak in peaks:
-            sp = peak.peakList.spectrum
-            if self._referencesSGroup in sp.spectrumGroups:
-                dd.get(mv.Reference_).append(peak)
-            if self._controlSGroup in sp.spectrumGroups:
-                dd.get(mv.Control_).append(peak)
-            if self._targetSGroup in sp.spectrumGroups:
-                dd.get(mv.Target_).append(peak)
+            for sg, px in zip(sgs, prefixes):
+                if sg in peak.peakList.spectrum.spectrumGroups:
+                    dd.get(px).append(peak)
         referencesPeaks = dd.get(mv.Reference_)
         referencesPeaks.sort(key=lambda x: x.position[0], reverse=True)
         targetPeaks = dd.get(mv.Target_)

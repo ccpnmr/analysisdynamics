@@ -264,7 +264,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['Remove row', 'New from selected'],
+        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['Remove row', 'New from current'],
                                          tipTexts=['Remove matches from selected row',
                                                    'Add new matches from selected peaks'],
                                          callbacks=[self.matchingTable.removeSelectedRows, self._addNewMatches, ],
@@ -453,7 +453,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def selectDataset(self, dataSet):
         self._dataSet = dataSet
         df = mo.getDataFrameFromMatchingDataset(dataSet)
-        sgDict = mo.getSpctrumGroupsFromMatchingDataset(dataSet)
+        sgDict = mo.getSGroupsFromMatchingDataset(dataSet)
         self.hitAnalysis._setSpectrumGroups(sgDict)
         self.data = df
 

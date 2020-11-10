@@ -1017,7 +1017,7 @@ def getDataFrameFromMatchingDataset(dataset):
             if isinstance(df, pd.DataFrame):
                 return df
 
-def getSpctrumGroupsFromMatchingDataset(dataset):
+def getSGroupsFromMatchingDataset(dataset):
     '''
     Get a the stored spectrumGroups used in the matching calculations as input data.
     :return dict {mv.S:thePid ... }
@@ -1046,7 +1046,8 @@ def _updateDataFrameinDataSet(dataset, dataframe, sgDataFrame=None):
         data = dataset.getData(dataset.uuid)
         if data:
             data.setParameter(dataset.uuid, dataframe)
-            data.setParameter(mv.SGpids, sgDataFrame)
+            if sgDataFrame is not None:
+                data.setParameter(mv.SGpids, sgDataFrame)
 
 def _getScreeningDataSets(project):
     '''

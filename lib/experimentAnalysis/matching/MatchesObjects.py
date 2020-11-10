@@ -1032,6 +1032,20 @@ def getSGroupsFromMatchingDataset(dataset):
                 sgDict.update({v:df[v].values[-1] for v in vv})
     return sgDict
 
+def updateSGroupsInMatchingDataset(dataset, sgDict):
+    '''
+    Get a the stored spectrumGroups used in the matching calculations as input data.
+    :return dict {mv.S:thePid ... }
+    '''
+    if dataset is not None and not dataset.isDeleted:
+        data = dataset.getData(dataset.uuid)
+        if data:
+            df = data.parameters.get(mv.SGpids)
+            if isinstance(df, pd.DataFrame):
+                for v in [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]:
+                    df[v] = [sgDict.get(v)]
+
+
 def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
     from ccpn.util.Common import _incrementObjectName
     dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)

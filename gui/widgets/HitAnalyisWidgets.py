@@ -88,9 +88,8 @@ c = rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
 Colours =  {v: k for k, v in spectrumColours.items()}
-AddPeaksWarning = "Add new Match", "Select peaks first. " \
-                                   "\nUse PeakTable(s) or SpectrumDisplay(s) for adding peaks."
-
+AddPeaksWarning = "Add new Match", "Set current peaks first. " \
+                                   "\nAdd peaks to current by selecting peaks from PeakTable(s) or SpectrumDisplay(s)"
 
 
 class _ExtraPlots(Widget):
@@ -982,7 +981,8 @@ class SGselectionPulldownWidget(Widget):
     """
     return a dictionary of selected spectrumGroups. Keys > spectrumGroupsLabels
     """
-    def __init__(self, parent, spectrumGroupsLabels, mainWindow=None, setLayout=True, minimumWidths=(200,170), **kwds):
+    def __init__(self, parent, spectrumGroupsLabels, selection=[],
+                 mainWindow=None, setLayout=True, maxWidths=(250,170), **kwds):
         super().__init__(parent=parent, setLayout=setLayout, **kwds)
         self._parent = parent
         self._mainWindow = mainWindow
@@ -990,10 +990,11 @@ class SGselectionPulldownWidget(Widget):
         self._spectrumGroupsWidgets = {px: None for px in self.spectrumGroupsLabels}
         i = 0
         for l in self._spectrumGroupsWidgets.keys():
+            text = l.strip('_Pid').replace('_', ' ')
             w = SpectrumGroupPulldown(self, mainWindow=self._mainWindow,
-                                      labelText=l,
+                                      labelText=text,
                                       showSelectName=True, grid=(i, 0))
-            w.setMinimumWidths(minimumWidths)
+            w.setFixedWidths(maxWidths)
             self._spectrumGroupsWidgets.update({l: w.pulldownList})
             self._guessSelection(w, l)
             i += 1
@@ -1016,33 +1017,28 @@ class SGselectionPulldownWidget(Widget):
 class _SetupNewHAPopup(CcpnDialogMainWidget):
 
     def __init__(self, parent=None, moduleParent=None,
-                 title='Setup New Dataset', **kwargs):
+                 title='Setup New Dataset', dsName=DSName, dsNameEditable=True, **kwargs):
         CcpnDialogMainWidget.__init__(self, parent, setLayout=True, windowTitle=title, **kwargs)
         self._parent = parent
         self.mainWindow = None
-        self.moduleParent = moduleParent
-        if self.moduleParent:
-            self.mainWindow = self.moduleParent.mainWindow
+        if moduleParent:
+            self.mainWindow = moduleParent.mainWindow
         prefixes  = [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid]
-
         self._datasetName = 'NewRun'
         self._kwargs = {}
-
         i = 0
-        self.dsName = EntryCompoundWidget(self.mainWidget, labelText=DSName,
-                                          default=mv.DSkey, editable=True, compoundKwds={},grid=(i,0))
-        self.dsName.setMinimumWidths((200,170))
+        self.dsName = EntryCompoundWidget(self.mainWidget, labelText=dsName,
+                                          default=mv.DSkey, editable=dsNameEditable, compoundKwds={},grid=(i,0))
+        self.dsName.setFixedWidths((200,170))
         i += 1
         self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, prefixes, mainWindow=self.mainWindow,
-                                                     minimumWidths=(200,170), grid=(i,0))
+                                                     maxWidths=(200,170), grid=(i,0))
         i += 1
-        self.setOkButton(callback=self._ok, )
+        self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)
         self.setDefaultButton(CcpnDialogMainWidget.OKBUTTON)
         self.__postInit__()
-        self._applyButton = self.getButton(self.OKBUTTON)
-        self._applyButton.setEnabled(True)
-        self._cancelButton = self.getButton(self.CANCELBUTTON)
+        self.getButton(self.OKBUTTON).setEnabled(True)
 
     def _ok(self):
         self._kwargs = {DSName:self.dsName.getText()}

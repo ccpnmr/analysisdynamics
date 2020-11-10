@@ -93,12 +93,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._updateSilent = True
         self.updatesOnPeakChanged = True
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
-        self._createMainWidgets()
-        self._createSettingsWidgets()
+        self._dataSet = None
         self._data = None
         self._samplesData = None
         self._referencesData = None
-        self._dataSet = None
+        self._createMainWidgets()
+        self._createSettingsWidgets()
         self.hitAnalysis = HitsAnalysis(project=self.project)
         self.hitAnalysis.settingsChanged.register(self.updateAll)
         self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
@@ -425,6 +425,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self.selectTrainingSetLabel = Label(pw, 'TrainingSet', grid=(row, 0))
         self.selectTrainingSetButton = Button(pw, 'Select ...', grid=(row, 1))
+        self.selectTrainingSetButton.setEnabled(False)
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.selectSpectrumGroupsLabel = Label(pw, 'SpectrumGroups for DataSet', grid=(row, 0))
+        self.selectSpectrumGroupsButton = Button(pw, 'Edit...', callback=self._showEditSpGroups, grid=(row, 1))
         row += 1
 
     #####################################################################
@@ -465,6 +471,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             if ds is not None:
                 selectedObject = ds
                 self._datasetsListPulldown.select(ds)
+            else: #creation was cancelled, reselect the previous
+                self._datasetsListPulldown.select(self._dataSet)
         else:
             if selectedObject is not None:
                 self.selectDataset(selectedObject)
@@ -483,7 +491,16 @@ class HitsAnalysisGuiModule(CcpnModule):
             dataset = mo._newDSfromDF(peakMatches1D, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
             return dataset
 
-
+    def _showEditSpGroups(self):
+        if self._dataSet:
+            popup = _haWidgets._SetupNewHAPopup(moduleParent=self, dsName=self._dataSet.name,
+                                                dsNameEditable=False, title='Set SpectrumGroups')
+            popup.show()
+            popup.raise_()
+            if popup.exec_():
+                sgDict = popup._kwargs
+                mo.updateSGroupsInMatchingDataset(self._dataSet, sgDict)
+                self.hitAnalysis._setSpectrumGroups(sgDict)
 
     def _radioButtonsCallback(self, widget, theProperty):
         """ Workaround for the broken radioButtons callback"""

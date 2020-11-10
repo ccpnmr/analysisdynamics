@@ -66,7 +66,6 @@ EmptySpace = '< >'
 DefaultSigmaThreshould = 3
 BackgroundColour = gs.getColours()[gs.CCPNGLWIDGET_HEXBACKGROUND]
 
-
 #####################################################################
 #######################  The main GUI Module ########################
 #####################################################################
@@ -151,9 +150,13 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _addNewMatches(self, peaks=None):
         if not peaks:
-            peaks = self.current.peaks
-        data = self.hitAnalysis._addNewMatches(peaks)
-        self.data = data
+            if self.current:
+                peaks = self.current.peaks
+        if not peaks:
+            MessageDialog.showWarning(*_haWidgets.AddPeaksWarning)
+        else:
+            data = self.hitAnalysis._addNewMatches(peaks)
+            self.data = data
 
 
     #################################################################
@@ -261,8 +264,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self.matchingTableButtons = ButtonList(self.bottomLeftSubFrameTable, texts=['Add new matches','Remove row'],
-                                         callbacks=[self._addNewMatches, self.matchingTable.removeSelectedRows],
+        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['Remove row', 'New from selected'],
+                                         tipTexts=['Remove matches from selected row',
+                                                   'Add new matches from selected peaks'],
+                                         callbacks=[self.matchingTable.removeSelectedRows, self._addNewMatches, ],
                                          grid=(1,0))
         self.listWidgetPair = _haWidgets._ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0, 0))
         self._displayTableByMode()

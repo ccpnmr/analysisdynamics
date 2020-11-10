@@ -88,6 +88,8 @@ c = rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
 Colours =  {v: k for k, v in spectrumColours.items()}
+AddPeaksWarning = "Add new Match", "Select peaks first. " \
+                                   "\nUse PeakTable(s) or SpectrumDisplay(s) for adding peaks."
 
 
 

@@ -105,6 +105,18 @@ Control_PeakListPid = Control_+PeakList+Pid
 Control_Colour = Control_ + Colour
 Control_SgPid = Control_ + SpectrumGroup_ + Pid
 
+## Displacer_
+Displacer_PeakPosition = Displacer_+Peak+Position             # -> Float | position of the displacer peak
+Displacer_PeakHeight = Displacer_+Peak+Height                 # -> Float | Height of the displacer peak
+Displacer_PeakVolume = Displacer_+Peak+Volume                 # -> Float | Volume of the displacer peak
+Displacer_PeakLw = Displacer_+Peak+LW                         # -> Float | Lw of the displacer peak
+Displacer_SNR = Displacer_+Peak+SNR                           # -> Float | SNR of the displacer peak
+Displacer_PeakPid = Displacer_+Peak+Pid                       # -> Str   | peak pid for the displacer spectrum peak which has been matched to the reference Peak
+Displacer_Pid = Displacer_+Pid                                # -> Str   | pid for the displacer spectrum  which has been matched to the reference Peak
+Displacer_PeakListPid = Displacer_+PeakList+Pid
+Displacer_Colour = Displacer_ + Colour
+Displacer_SgPid = Displacer_ + SpectrumGroup_ + Pid
+
 ## SpectrumHit
 SpectrumHit_Name = SpectrumHit_+Name                      # -> Str   | usually the target spectrum is considered the SpectrumHit
 SpectrumHit_PeakScore = SpectrumHit_+Peak+Score           # -> Float | control/target peak delta change
@@ -118,8 +130,11 @@ SpectrumHit_MatchScore = SpectrumHit_+'MatchScore'        # -> Float | total Mat
 ## others
 Sample_Name = Sample_+Name                                # -> Str   |
 ExperimentType_Name = ExperimentType_+Name                # -> Str   |
-Displacer_SgPid = Displacer_ + SpectrumGroup_ + Pid
 DFReferenceCache = 'DFReferenceCache'
+
+SuffixPeakProperties = [Position, Height, Volume, LW]
+CommonPrefixes = [Reference_, Control_, Target_, Displacer_]
+SGsPrefixes = [Reference_SgPid, Control_SgPid, Target_SgPid, Displacer_SgPid]
 
 ######## Used in GUI TABLES ##########
 

@@ -30,7 +30,7 @@ import decorator
 import pandas as pd
 import numpy as np
 from os import path
-
+from collections import OrderedDict as od
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import match1Dpeaks, NearestMatch
 from ccpn.util.Path import aPath
 from functools import reduce
@@ -71,9 +71,9 @@ class MatchesDataFrame(pd.DataFrame):
     # _reservedColumns: columns names
     # Key:   str, columnName in camelCase without spaces. It will appear in the table and can be directly accessed from the df, e.g. df.columnName
     # Value: any of int, float, str, list or None
-    _reservedColumns = collections.OrderedDict((
-                                                ('columName' , 'value'),
-                                                ))
+    _reservedColumns = od((
+                        ('columName' , 'value'),
+                        ))
 
 
     def __init__(self, columns = None, *args, **kwargs) -> None:
@@ -191,7 +191,7 @@ class ReferenceMatches1D(MatchesDataFrame):
 
     parameterDataKey = mv.Matches1Dname
 
-    _reservedColumns = collections.OrderedDict((
+    _reservedColumns = od((
 
         # Basics info
 
@@ -247,7 +247,7 @@ class SamplesMatches1D(MatchesDataFrame):
 
     parameterDataKey = mv.Matches1Dname
 
-    _reservedColumns = collections.OrderedDict((
+    _reservedColumns = od((
 
         # Basics info
         (mv.Serial, ''),
@@ -259,7 +259,6 @@ class SamplesMatches1D(MatchesDataFrame):
         (mv.SpectrumHit_MatchedStatus, ''),
         # more scores
         (mv.SNR, None),
-
         # pids
         (mv.Control_Pid, None),
         (mv.Target_Pid, None),
@@ -292,53 +291,39 @@ class PeakMatches1D(MatchesDataFrame):
 
     """
 
-    _reservedColumns = collections.OrderedDict((
+    _reservedColumns = od(())
+    _peakProperties = od((i + mv.Peak + j, None) for j in mv.SuffixPeakProperties for i in mv.CommonPrefixes)
+    _peakPids = od((i + mv.Peak + mv.Pid, None) for i in mv.CommonPrefixes)
+    _peakListPids = od((i + mv.PeakList + mv.Pid, None) for i in mv.CommonPrefixes)
+    _spectrumPids = od((i + mv.Pid, None) for i in mv.CommonPrefixes)
+    _spectrumColours = od((i + mv.Colour, None) for i in mv.CommonPrefixes)
 
-        # peaks
-        (mv.Reference_PeakPosition, None),
-        (mv.Reference_PeakHeight, None),
-        (mv.Reference_PeakVolume, None),
-        (mv.Reference_PeakLw, None),
-        (mv.Reference_PeakIsConfirmed, False),
-        (mv.Target_PeakPosition, None),
-        (mv.Target_PeakHeight, None),
-        (mv.Target_PeakVolume, None),
-        (mv.Target_PeakLw, None),
-        (mv.Control_PeakPosition, None),
-        (mv.Control_PeakHeight, None),
-        (mv.Control_PeakVolume, None),
-        (mv.Control_PeakLw, None),
-        # scores
-        (mv.Reference_PeakDeltaShift, None),
-        (mv.Reference_PeakAbsDeltaShift, None),
-        (mv.SpectrumHit_PeakDeltaShift, None),
-        (mv.SpectrumHit_PeakAbsDeltaShift, None),
-        (mv.SpectrumHit_PeakScore, None),
-        (mv.Reference_PeakMatchScore, None),
-        (mv.Reference_MatchScore, None),
-        (mv.Reference_Similarity, None),
-        (mv.Reference_ShiftedOverTolerance, None),
-        # pids
-        (mv.Reference_PeakPid, None),
-        (mv.Control_PeakPid, None),
-        (mv.Target_PeakPid, None),
-        (mv.Reference_PeakListPid, None),
-        (mv.Reference_Pid, None),
-        (mv.Control_Pid, None),
-        (mv.Target_Pid, None),
-        (mv.Target_PeakListPid, None),
-        (mv.Control_PeakListPid, None),   
-        (mv.Sample_Name, None),
-        (mv.SpectrumHit_Name, None),
-        (mv.ExperimentType_Name, None),
-        (mv.SpectrumHit_Score, None),
-        # others
-        (mv.Reference_Colour, None),
-        (mv.Control_Colour, None),
-        (mv.Target_Colour, None),
-        # ID
-        (mv._ID, None),
-         ))
+    _reservedColumns.update(_peakProperties)
+    _reservedColumns.update(_peakPids)
+    _reservedColumns.update(_peakListPids)
+    _reservedColumns.update(_spectrumPids)
+    _reservedColumns.update(_spectrumColours)
+    _reservedColumns.update(od((
+                                ## scores
+                                (mv.Reference_PeakDeltaShift, None),
+                                (mv.Reference_PeakAbsDeltaShift, None),
+                                (mv.Reference_PeakIsConfirmed, False),
+                                (mv.SpectrumHit_PeakDeltaShift, None),
+                                (mv.SpectrumHit_PeakAbsDeltaShift, None),
+                                (mv.SpectrumHit_PeakScore, None),
+                                (mv.Reference_PeakMatchScore, None),
+                                (mv.Reference_MatchScore, None),
+                                (mv.Reference_Similarity, None),
+                                (mv.Reference_ShiftedOverTolerance, None),
+                                (mv.SpectrumHit_Score, None),
+                                ## Names
+                                (mv.Sample_Name, None),
+                                (mv.SpectrumHit_Name, None),
+                                (mv.ExperimentType_Name, None),
+                                ## ROW ID (private)
+                                (mv._ID, None),
+                                ))
+                            )
 
     parameterDataKey = 'PeakMatches1D' # it will be dynamically assigned from the pid
 

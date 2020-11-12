@@ -486,7 +486,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             dsName = dd.get(_haWidgets.DSName)
             peakMatches1D = mo.PeakMatches1D()
             sgDataFrame = mo.SGDataFrame()
-            for v in [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]:
+            for v in mv.SGsPrefixes:
                 sgDataFrame[v] = [dd.get(v)]
             dataset = mo._newDSfromDF(peakMatches1D, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
             return dataset
@@ -910,9 +910,9 @@ if __name__ == '__main__':
     # m.hitAnalysis
     m.data = data
     v1, v2  = data[mv.Control_PeakHeight], data[mv.Target_PeakHeight]
-    # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
-    # print('W',pa.WLOGSYFactor.calculate(v1, v2))
-    # print('RelativeDifference', pa.RelativeDifference.calculate(v1, v2))
+    print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
+    print('W',pa.WLOGSYFactor.calculate(v1, v2))
+    print('RelativeDifference', pa.RelativeDifference.calculate(v1, v2))
 
 
     m.hitAnalysis.updateDeltaShifts()

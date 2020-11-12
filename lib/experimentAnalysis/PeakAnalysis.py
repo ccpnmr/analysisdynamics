@@ -43,12 +43,12 @@ class _PropertyChange(abc.ABC):
     MethodName = '' # method name
 
     @abc.abstractmethod
-    def calculate(self, v1, v2, *args) -> float:
+    def calculate(self, *args):
         '''
         :param args: values to be compared
-        :return:
+        :return: the calculated value as same type of inputs (float, ints or np.array) or None
         '''
-        return ...
+        pass
 
 
 class SimpleRatio(_PropertyChange):

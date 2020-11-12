@@ -1023,15 +1023,13 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.mainWindow = None
         if moduleParent:
             self.mainWindow = moduleParent.mainWindow
-        prefixes  = [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid]
-        self._datasetName = 'NewRun'
         self._kwargs = {}
         i = 0
         self.dsName = EntryCompoundWidget(self.mainWidget, labelText=dsName,
                                           default=mv.DSkey, editable=dsNameEditable, compoundKwds={},grid=(i,0))
         self.dsName.setFixedWidths((200,170))
         i += 1
-        self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, prefixes, mainWindow=self.mainWindow,
+        self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, mv.SGsPrefixes, mainWindow=self.mainWindow,
                                                      maxWidths=(200,170), grid=(i,0))
         i += 1
         self.setOkButton(callback=self._ok)

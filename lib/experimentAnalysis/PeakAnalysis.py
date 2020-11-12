@@ -29,17 +29,17 @@ from scipy.stats import ttest_ind
 import abc
 from ccpn.util.Logging import getLogger
 
-class _PropertyChange(abc.ABC):
+class _SignalChange(abc.ABC):
     '''
-    Used in Screening for calculating/scoring differences between peak properties (height, volume, lw).
+    Used in Screening for calculating/scoring differences between peak signal properties (height, volume, lw).
     The only method this class should have is "calculate".
     It can be called in a vectorised manner for example from Pandas DataFrames,
     therefore each argument can be an array and the return value is an array as well.
     This will boost the execution speed and there is no need of a ZeroDivision error catching.
     Subclass it for custom calculations. Include the @staticmethod decorator so that it can be called outside its class.
     '''
-    Info = ''
-    Description = '' # e.g. a simplified equation representation
+    Info = '' # Brief description of the used equation
+    Description = '' # e.g. a simplified representation of the used equation.
     MethodName = '' # method name
 
     @abc.abstractmethod
@@ -51,11 +51,11 @@ class _PropertyChange(abc.ABC):
         pass
 
 
-class SimpleRatio(_PropertyChange):
+class SimpleRatio(_SignalChange):
     Description = 'V2/V1'
     MethodName = 'SimpleRatio'
-    Info = 'V1 : signal in the presence of the protein. \n' \
-           'V2 : signal in the absence  of the protein. \n' \
+    Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
+           'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
            ''
 
     @staticmethod
@@ -63,7 +63,7 @@ class SimpleRatio(_PropertyChange):
         return v2/v1
 
 
-class SimpleRelativeDifference(_PropertyChange):
+class SimpleRelativeDifference(_SignalChange):
     '''
     References
     ----------
@@ -72,27 +72,25 @@ class SimpleRelativeDifference(_PropertyChange):
     '''
     Description = '|V2-V1|/V1'
     MethodName = 'SimpleRelativeDifference'
-    Info = 'V1 : signal in the presence of the protein. \n' \
-           'V2 : signal in the absence  of the protein. \n' \
+    Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
+           'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
            'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
 
     @staticmethod
     def calculate(v1, v2, *args):
         return abs(v2-v1)/v1
 
-class RelativeDifference(_PropertyChange):
-
+class RelativeDifference(_SignalChange):
     '''
     References
     ----------
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
     '''
-
     Description = '|V2-V1|/(|V1+V2|/2)'
     MethodName = 'RelativeDifference'
-    Info = 'V1 : signal in the presence of the protein. \n' \
-           'V2 : signal in the absence  of the protein. \n' \
+    Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
+           'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
            'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
 
 
@@ -102,7 +100,7 @@ class RelativeDifference(_PropertyChange):
         d = (abs(v1 + v2)) / 2
         return n / d
 
-class STDEfficiency(_PropertyChange):
+class STDEfficiency(_SignalChange):
     '''
     References
     ----------
@@ -110,18 +108,17 @@ class STDEfficiency(_PropertyChange):
             Mayer and Meyer, Angew Chem Int Ed Engl. 1999 Jun 14;38(12):1784-1788.
             doi: 10.1002/(SICI)1521-3773(19990614)38:12<1784::AID-ANIE1784>3.0.CO;2-Q. PMID: 29711196.
     '''
-
     Description = '|off−on|/|off|'
     MethodName = 'STDefficiency'
-    Info = 'V1 -> Off : Signal from the Off resonance spectrum. \n' \
-           'v2 -> On  : Signal from the On  resonance spectrum. \n' \
+    Info = 'V1 -> Off : Ligand signal from the Off resonance spectrum. \n' \
+           'V2 -> On  : Ligand signal from the On  resonance spectrum. \n' \
            'A lower value indicates a lower efficiency.'
 
     @staticmethod
     def calculate(v1, v2, *args):
         return (abs(v1 - v2)) / abs(v1)
 
-class WLOGSYFactor(_PropertyChange):
+class WLOGSYFactor(_SignalChange):
     '''
     References
     ----------
@@ -129,11 +126,10 @@ class WLOGSYFactor(_PropertyChange):
             Raingeval et al.,  (2019) Journal of Enzyme Inhibition and Medicinal Chemistry,
             34:1, 1218-1225, DOI: 10.1080/14756366.2019.1636235
     '''
-
     MethodName = 'WLOGSYFactor'
-    Description = '|(WLOGSY+) – (WLOGSY−)|/|(WLOGSY−)|'
-    Info = 'V1 -> WLOGSY+ : signal in the presence of the protein. \n' \
-           'V2 -> WLOGSY- : signal in the absence  of the protein. \n' \
+    Description = '|V1 – V2|/|V2|'
+    Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
+           'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
            'A lower factor might indicate a solvent-exposed atom, a higher factor might indicate a buried atom.'
 
     @staticmethod
@@ -141,7 +137,27 @@ class WLOGSYFactor(_PropertyChange):
         return (abs(v1 - v2)) / abs(v2)
 
 
-class Ttest(_PropertyChange):
+class DisplacementFraction(_SignalChange):
+    '''
+    References
+    ----------
+    .. [1] TODO
+
+    '''
+    Description = '[(V3/V2)-(V1/V2)]/[1-(V1/V2)]'
+    MethodName = 'DisplacementFraction'
+    Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
+           'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
+           'V3 : +Target+Displacer. Ligand signal in the presence of the target and displacer. \n' \
+           'A smaller value indicates a greater displacement of the ligand. A value equal to 1 might indicate' \
+           'a non-specific binding.'
+
+    @staticmethod
+    def calculate(v1, v2, v3, *args):
+        return ((v3/v2)-(v1/v2))/((1-(v1/v2)))
+
+
+class Ttest(_SignalChange):
 
     '''
     NB not fully tested for screening

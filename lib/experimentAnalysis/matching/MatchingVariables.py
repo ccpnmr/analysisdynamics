@@ -23,7 +23,7 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 #=========================================================================================
 
 
-#  1D namespaces for creating the Screening MatchesDataFrame obj
+#  1D namespaces for creating the Screening MatchesDataFrame  column headers/
 
 ## Prefixes
 Reference_ = 'Reference_'                                 # Prefix: Used to create and query headers, e.g. when un-linking matches

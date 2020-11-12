@@ -741,7 +741,6 @@ def reCalculateDeltaScores(df, header1, header2, func):
     :param func: callable. Valid functions are defined in ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis
     :return: the amended df
     '''
-    # TODO add a validator for assuring the func is compatible.
     df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakScore, func)
     return df
 

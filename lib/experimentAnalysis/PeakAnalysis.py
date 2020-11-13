@@ -52,33 +52,35 @@ class _SignalChange(abc.ABC):
 
 
 class SimpleRatio(_SignalChange):
-    Description = 'V2/V1'
+    Description = 'V1/V2'
     MethodName = 'SimpleRatio'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
-           ''
+           'A lower value indicates a greater value change. E.g. a larger Intensity drop. ' \
+           'A value of 1 indicates no changes between +target and -Target signals. ' \
+           'Values above 1 might suggest scaling issues.'
 
     @staticmethod
     def calculate(v1, v2, *args):
-        return v2/v1
+        return v1/v2
 
 
-class SimpleRelativeDifference(_SignalChange):
+class RelativeChange(_SignalChange):
     '''
     References
     ----------
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
     '''
-    Description = '|V2-V1|/V1'
-    MethodName = 'SimpleRelativeDifference'
+    Description = '|V1-V2|/V2'
+    MethodName = 'RelativeChange'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
            'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
 
     @staticmethod
     def calculate(v1, v2, *args):
-        return abs(v2-v1)/v1
+        return abs(v1-v2)/v2
 
 class RelativeDifference(_SignalChange):
     '''
@@ -91,7 +93,8 @@ class RelativeDifference(_SignalChange):
     MethodName = 'RelativeDifference'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
-           'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
+           'A higher value indicates a greater value change. E.g. a larger Intensity drop. ' \
+           'A value of zero indicates no changes.'
 
 
     @staticmethod
@@ -149,8 +152,8 @@ class DisplacementFraction(_SignalChange):
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
            'V3 : +Target+Displacer. Ligand signal in the presence of the target and displacer. \n' \
-           'A smaller value indicates a greater displacement of the ligand. A value equal to 1 might indicate' \
-           'a non-specific binding.'
+           'A greater value indicates a greater displacement of the ligand. A value equal to 0 might indicate' \
+           'a non-competitive binding.'
 
     @staticmethod
     def calculate(v1, v2, v3, *args):
@@ -181,7 +184,7 @@ class Ttest(_SignalChange):
 # add to this list to include in the global usage (Screening UI)
 CalculationEngineList = [
                         SimpleRatio,
-                        SimpleRelativeDifference,
+                        RelativeChange,
                         RelativeDifference,
                         STDEfficiency,
                         WLOGSYFactor,

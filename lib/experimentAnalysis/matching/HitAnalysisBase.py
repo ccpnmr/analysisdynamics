@@ -34,7 +34,7 @@ class HitsAnalysis(_DataModuleBase):
         self._displacerSGroup = None
         ##### Settings: private properties.
         self._calculationMode = mv.Height
-        self._calculationEngine = pa.SimpleRelativeDifference.calculate # callable
+        self._calculationEngine = pa.RelativeChange.calculate # callable
         self._invertControlTarget = False
         self._totalScoreEngine = mv.Sum
         self._totalMatchingScoreEngine = mv.Min
@@ -50,7 +50,7 @@ class HitsAnalysis(_DataModuleBase):
         return self._data
 
     @data.setter
-    @mo._setKlassType(mo.PeakMatches1D)
+    @mo._setDataFrameType(mo.PeakMatches1D)
     def data(self, df):
         self._data = df
 
@@ -89,11 +89,11 @@ class HitsAnalysis(_DataModuleBase):
         """
         return self._matchingClassifier
 
-    def updateDeltaScores(self):
-        self.data = mo.reCalculateDeltaScoresByMode(self.data,
-                                                    mode=self.calculationMode,
-                                                    useControlAsFirstArg=self.invertControlTarget,
-                                                    func=self.calculationEngine)
+    def updateSignalChangeScores(self):
+        self.data = mo.reCalculateSignalScoresByMode(self.data,
+                                                     mode=self.calculationMode,
+                                                     useControlAsFirstArg=self.invertControlTarget,
+                                                     func=self.calculationEngine)
 
     def updateDeltaShifts(self):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""
@@ -172,7 +172,7 @@ if __name__ == '__main__':
     md.data = data
     md.updateDeltaShifts()
     md.calculationMode = mv.Height
-    md.updateDeltaScores()
+    md.updateSignalChangeScores()
     rd = md.referencesData
     sd = md.samplesData
     print(rd)

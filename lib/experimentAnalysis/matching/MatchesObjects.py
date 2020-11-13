@@ -36,16 +36,16 @@ from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
 from ccpn.core.DataSet import DataSet
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, SimpleRelativeDifference as rd
+from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, RelativeChange as rd
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore, _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
 
-def _setKlassType(klassType):
+def _setDataFrameType(klassType):
     """
     used to change the type of a DataFrame to a custom Object when dealing
-    with pandas operations that can result in a reversing of the type
+    with pandas operations that can result in a reversing of the type (to the original DataFrame type)
     """
     @decorator.decorator
     def theDecorator(*args, **kwds):
@@ -72,8 +72,8 @@ class MatchesDataFrame(pd.DataFrame):
     # Key:   str, columnName in camelCase without spaces. It will appear in the table and can be directly accessed from the df, e.g. df.columnName
     # Value: any of int, float, str, list or None
     _reservedColumns = od((
-                        ('columName' , 'value'),
-                        ))
+                            ('columName' , 'value'),
+                          ))
 
 
     def __init__(self, columns = None, *args, **kwargs) -> None:
@@ -146,7 +146,6 @@ class MatchesDataFrame(pd.DataFrame):
         """
         row = pd.Series(self.getRowTemplate(), name=_getUniqueID())
         df = self.append(row, ignore_index=False)
-        print('****##',type(df))
         return df, row
 
 
@@ -192,34 +191,28 @@ class ReferenceMatches1D(MatchesDataFrame):
     parameterDataKey = mv.Matches1Dname
 
     _reservedColumns = od((
-
-        # Basics info
-
-        (mv.Serial, ''),
-        (mv.Reference_Name, ''),
-        (mv.Reference_Score, None),
-        (mv.SpectrumHit_Name, ''),
-        (mv.SpectrumHit_Score, None),
-        (mv.Sample_Name, ''),
-        (mv.ExperimentType_Name, ''),
-
-        # more scores
-        (mv.SNR, None),
-        (mv.Reference_isConfirmed, None),
-        (mv.Reference_MatchedStatus, None),
-        (mv.Reference_Level, None),
-        (mv.Reference_MatchScore, None),
-
-        # pids
-        (mv.Reference_Pid, None),
-        (mv.Reference_PeakListPid, None),
-        (mv.Control_Pid, None),
-        (mv.Target_Pid, None),
-
-        # others
-        (mv.Reference_Colour, None),
-
-    ))
+                            # Basics info
+                            (mv.Serial, ''),
+                            (mv.Reference_Name, ''),
+                            (mv.Reference_Score, None),
+                            (mv.SpectrumHit_Name, ''),
+                            (mv.SpectrumHit_Score, None),
+                            (mv.Sample_Name, ''),
+                            (mv.ExperimentType_Name, ''),
+                            # more scores
+                            (mv.SNR, None),
+                            (mv.Reference_isConfirmed, None),
+                            (mv.Reference_MatchedStatus, None),
+                            (mv.Reference_Level, None),
+                            (mv.Reference_MatchScore, None),
+                            # pids
+                            (mv.Reference_Pid, None),
+                            (mv.Reference_PeakListPid, None),
+                            (mv.Control_Pid, None),
+                            (mv.Target_Pid, None),
+                            # others
+                            (mv.Reference_Colour, None),
+                         ))
 
     def __init__(self, *args, **kwargs):
         columns = self._reservedColumns
@@ -248,22 +241,20 @@ class SamplesMatches1D(MatchesDataFrame):
     parameterDataKey = mv.Matches1Dname
 
     _reservedColumns = od((
-
-        # Basics info
-        (mv.Serial, ''),
-        (mv.SpectrumHit_Name, ''), # SpectrumHit -> as the target spectrum
-        (mv.SpectrumHit_Score, None),
-        (mv.Sample_Name, ''),
-        (mv.ExperimentType_Name, ''),
-        (mv.SpectrumHit_MatchScore, ''),
-        (mv.SpectrumHit_MatchedStatus, ''),
-        # more scores
-        (mv.SNR, None),
-        # pids
-        (mv.Control_Pid, None),
-        (mv.Target_Pid, None),
-
-    ))
+                            # Basics info
+                            (mv.Serial, ''),
+                            (mv.SpectrumHit_Name, ''), # SpectrumHit -> as the target spectrum
+                            (mv.SpectrumHit_Score, None),
+                            (mv.Sample_Name, ''),
+                            (mv.ExperimentType_Name, ''),
+                            (mv.SpectrumHit_MatchScore, ''),
+                            (mv.SpectrumHit_MatchedStatus, ''),
+                            # more scores
+                            (mv.SNR, None),
+                            # pids
+                            (mv.Control_Pid, None),
+                            (mv.Target_Pid, None),
+                          ))
 
     def __init__(self, *args, **kwargs):
         columns = self._reservedColumns
@@ -290,7 +281,6 @@ class PeakMatches1D(MatchesDataFrame):
     Use function 'getDataFrameFromMatchingDataset' for accessing this df from a dataset.
 
     """
-
     _reservedColumns = od(())
     _peakProperties = od((i + mv.Peak + j, None) for j in mv.SuffixPeakProperties for i in mv.CommonPrefixes)
     _peakPids = od((i + mv.Peak + mv.Pid, None) for i in mv.CommonPrefixes)
@@ -322,17 +312,15 @@ class PeakMatches1D(MatchesDataFrame):
                                 (mv.ExperimentType_Name, None),
                                 ## ROW ID (private)
                                 (mv._ID, None),
-                                ))
+                              ))
                             )
 
     parameterDataKey = 'PeakMatches1D' # it will be dynamically assigned from the pid
-
 
     def __init__(self, *args, **kwargs):
         columns = self._reservedColumns
         super().__init__(columns, *args, **kwargs)
         self._applyID()
-
 
     def _applyID(self):
         '''
@@ -378,16 +366,14 @@ class SGDataFrame(MatchesDataFrame):
     screening matching calculations.
     This dataFrame is used in the HitAnalysis module
     """
-
     parameterDataKey = mv.SGpids
-
-    _reservedColumns = collections.OrderedDict((
-        # pids
-        (mv.Reference_SgPid, None),
-        (mv.Control_SgPid, None),
-        (mv.Target_SgPid, None),
-        (mv.Displacer_SgPid, None),
-    ))
+    _reservedColumns = od((
+                           # pids
+                           (mv.Reference_SgPid, None),
+                           (mv.Control_SgPid, None),
+                           (mv.Target_SgPid, None),
+                           (mv.Displacer_SgPid, None),
+                          ))
 
     def __init__(self, *args, **kwargs):
         columns = self._reservedColumns
@@ -397,7 +383,7 @@ class SGDataFrame(MatchesDataFrame):
 ######################################## run-time calculations #########################################################
 ########################################################################################################################
 
-
+@_setDataFrameType(PeakMatches1D)
 def replacePeak(df, index, newPeakPid, project, columnPrefix):
     '''
     :param df: the main dataFrame
@@ -422,7 +408,6 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
             df.loc[index, columnPrefix+mv.Peak+mv.Height] = newPeak.height
             df.loc[index, columnPrefix+mv.Peak+mv.Volume] = newPeak.volume
             df.loc[index, columnPrefix+mv.Peak+mv.LW] = newPeak.lineWidths[0]
-    df.__class__ = PeakMatches1D
     return df
 
 def setReferenceConfirmed(df, referencePid, state):
@@ -446,6 +431,7 @@ def getIndexesFromPid(df, pid):
     indeces = df[df.isin([pid])].stack(0).reset_index()[mv._ID].values
     return indeces
 
+@_setDataFrameType(PeakMatches1D)
 def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None):
     '''
     get a masked df where just the selected pids are present
@@ -466,9 +452,8 @@ def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None
     if len(masks)==0: return PeakMatches1D()
     masked = [(df[masks[i][0]] == masks[i][1]) for i in range(len(masks))]
     mask = reduce(np.logical_and, masked)
-    indices = df.index[mask].tolist()
+    # indices = df.index[mask].tolist()
     maskedRows = df[mask]
-    maskedRows.__class__ = PeakMatches1D
     return maskedRows
 
 def recalculateDeltaShiftScores(df):
@@ -483,17 +468,6 @@ def recalculateDeltaShiftScores(df):
     df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
-def recalculateMatchingScores(df):
-    '''
-    :param df: the main df PeakMatches1D
-    :return: amended df
-    '''
-    df.set_index(df[mv._ID], inplace=True, drop=False)
-    # df[mv.Reference_PeakMatchScore] = ...
-    #todo
-    getLogger().warning('Not implemented yet')
-    return df
-
 def buildReferencesDataFrame(df, referencePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
@@ -503,7 +477,7 @@ def buildReferencesDataFrame(df, referencePids,
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
     :param references: spectra used as references in the screening calculation
     :param referenceDeltaScoreCalcMode: method to use for calculating the total score for a reference based on single
-                                        matched peaks to the control/target deltaScore
+                                        matched peaks to the control/target signalChange score
     :param scaleDeltaScores: rescale to have values 0-1
     :return:
     '''
@@ -545,9 +519,9 @@ def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatching
     sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectraPids)+1)
     return sampleMatches1D
 
-def reCalculateDeltaScores(df, header1, header2, func):
+def reCalculateSignalChangeScores(df, header1, header2, func):
     '''
-    Recalculates the single peak deltaScore based on the column values in header1 and header2.
+    Recalculates the single peak signalChange score based on the column values in header1 and header2.
     :param df:
     :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
     :param header2: str. same as header1
@@ -557,9 +531,9 @@ def reCalculateDeltaScores(df, header1, header2, func):
     df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakScore, func)
     return df
 
-def reCalculateDeltaScoresFromEval(df, header1, header2, text):
+def reCalculateSignalChangeScoresFromEval(df, header1, header2, text):
     '''
-    Recalculates the single peak deltaScore based on the column values in header1 and header2 and an eval text.
+    Recalculates the single peak signalChange score based on the column values in header1 and header2 and an eval text.
     :param df:
     :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
     :param header2: str. same as header1
@@ -577,9 +551,9 @@ def reCalculateDeltaScoresFromEval(df, header1, header2, text):
                          ' V1 and V2 for the Control and Target peak property. Error: %s' %(text, err))
     return df
 
-def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=SimpleRatio.calculate):
+def reCalculateSignalScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=SimpleRatio.calculate):
     '''
-    Recalculates the single peak deltaScore based on the peak property.
+    Recalculates the single peak signalChange score based on the peak property.
     :param df:
     :param mode: str. One of: mv.Height/LW/Volume
     :param useControlAsFirstArg: bool. if the Peak property of the Control spectrum will be used as first argument
@@ -597,12 +571,23 @@ def reCalculateDeltaScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True
         mode = mv.Height
     header1, header2 = modes.get(mode)
     if isinstance(func, str):
-        df = reCalculateDeltaScoresFromEval(df, header1, header2, func)
+        df = reCalculateSignalChangeScoresFromEval(df, header1, header2, func)
         return df
     if useControlAsFirstArg:
-        df = reCalculateDeltaScores(df, header1, header2, func)
+        df = reCalculateSignalChangeScores(df, header1, header2, func)
     else:
-        df = reCalculateDeltaScores(df, header2, header1, func)
+        df = reCalculateSignalChangeScores(df, header2, header1, func)
+    return df
+
+def recalculateMatchingScores(df):
+    '''
+    :param df: the main df PeakMatches1D
+    :return: amended df
+    '''
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    # df[mv.Reference_PeakMatchScore] = ...
+    #todo
+    getLogger().warning('Not implemented yet')
     return df
 
 def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='1H'):
@@ -753,7 +738,7 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
     referenceName = referencePid.split('SP:')[-1]
     referenceMatches1DRow[mv.Reference_Name] = referenceName
     # referenceDf[mv.SpectrumHit_PeakScore] =
-    # newData = reCalculateDeltaScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, func=func)
+    # newData = reCalculateSignalScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, func=func)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(

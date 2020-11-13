@@ -137,7 +137,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 if updateDeltaShift:
                     self.hitAnalysis.updateDeltaShifts()
                 if updateDeltaScores:
-                    self.hitAnalysis.updateDeltaScores()
+                    self.hitAnalysis.updateSignalChangeScores()
                 if len(self._peaksChangedQueue)>0:
                     _NotifierHandler._applyChangesToQueue(self)
                 self._buildReferenceTable()
@@ -375,7 +375,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                      direction='v',
                                                      callback=self._setCalculationEngine, grid=(row, 1))
         row += 1
-        self.invertValuesLabel = Label(pw, 'Invert Control (V1) <-> Target (V2)', grid=(row, 0))
+        invertTipText = 'Invert V1 and V2 variables. V1 to become the -Target(Control) Signal. V2 to become the +Target signal.'
+        self.invertValuesLabel = Label(pw, 'Invert variables', tipText=invertTipText, grid=(row, 0))
         self.invertValues = CheckBox(pw, checked=False,
                                      callback=partial(self._haSettingsChanged, mv.UseControlAsFirstArg),
                                      tipText='Use V2 as Control Value', grid=(row, 1))
@@ -789,7 +790,7 @@ class _NotifierHandler():
             if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
                 df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
                 guiModule.data = df
-                # guiModule.updateAll(updateDeltaShift=False, updateDeltaScores=True,)
+                # guiModule.updateAll(updateDeltaShift=False, updateSignalChangeScores=True,)
         else:
             guiModule._peaksChangedQueue.add(peak)
             guiModule._setIconUpdatesDetected()
@@ -810,7 +811,7 @@ class _NotifierHandler():
             guiModule.hitAnalysis.data = df
             mo._updateDataFrameinDataSet(guiModule._dataSet, df)  # update dataset objec
             guiModule.hitAnalysis.updateDeltaShifts()
-            guiModule.hitAnalysis.updateDeltaScores()
+            guiModule.hitAnalysis.updateSignalChangeScores()
 
     @staticmethod
     def _peakDeleted(guiModule, data):
@@ -916,7 +917,7 @@ if __name__ == '__main__':
 
 
     m.hitAnalysis.updateDeltaShifts()
-    m.hitAnalysis.updateDeltaScores()
+    m.hitAnalysis.updateSignalChangeScores()
     moduleArea.addModule(m)
     win.setCentralWidget(moduleArea)
     win.resize(1000, 500)

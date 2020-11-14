@@ -36,7 +36,7 @@ from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
 from ccpn.core.DataSet import DataSet
-from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, RelativeChange as rd
+import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore, _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
@@ -195,8 +195,10 @@ class ReferenceMatches1D(MatchesDataFrame):
                             (mv.Serial, ''),
                             (mv.Reference_Name, ''),
                             (mv.Reference_Score, None),
+                            (mv.Reference_DisplacementScore, None),
                             (mv.SpectrumHit_Name, ''),
                             (mv.SpectrumHit_Score, None),
+                            (mv.SpectrumHit_DisplacementScore, None),
                             (mv.Sample_Name, ''),
                             (mv.ExperimentType_Name, ''),
                             # more scores
@@ -245,6 +247,7 @@ class SamplesMatches1D(MatchesDataFrame):
                             (mv.Serial, ''),
                             (mv.SpectrumHit_Name, ''), # SpectrumHit -> as the target spectrum
                             (mv.SpectrumHit_Score, None),
+                            (mv.SpectrumHit_DisplacementScore, None),
                             (mv.Sample_Name, ''),
                             (mv.ExperimentType_Name, ''),
                             (mv.SpectrumHit_MatchScore, ''),
@@ -301,11 +304,13 @@ class PeakMatches1D(MatchesDataFrame):
                                 (mv.SpectrumHit_PeakDeltaShift, None),
                                 (mv.SpectrumHit_PeakAbsDeltaShift, None),
                                 (mv.SpectrumHit_PeakScore, None),
+                                (mv.SpectrumHit_PeakDisplacementScore, None),
                                 (mv.Reference_PeakMatchScore, None),
                                 (mv.Reference_MatchScore, None),
                                 (mv.Reference_Similarity, None),
                                 (mv.Reference_ShiftedOverTolerance, None),
                                 (mv.SpectrumHit_Score, None),
+                                (mv.SpectrumHit_DisplacementScore, None),
                                 ## Names
                                 (mv.Sample_Name, None),
                                 (mv.SpectrumHit_Name, None),
@@ -519,64 +524,75 @@ def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatching
     sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectraPids)+1)
     return sampleMatches1D
 
-def reCalculateSignalChangeScores(df, header1, header2, func):
+def reCalculateSignalChangeScores(df, func, resultHeader, variables):
     '''
     Recalculates the single peak signalChange score based on the column values in header1 and header2.
     :param df:
-    :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
-    :param header2: str. same as header1
     :param func: callable. Valid functions are defined in ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis
+    :param v1: str. column header present in the PeakMatches df
+    :param v2: str. same as header1
     :return: the amended df
     '''
-    df = _applyFuncToDf(df, header1, header2, mv.SpectrumHit_PeakScore, func)
+    df = _applyFuncToDf(df, func, resultHeader, variables)
     return df
 
-def reCalculateSignalChangeScoresFromEval(df, header1, header2, text):
+def reCalculateSignalChangeScoresFromEval(df, text, resultHeader, headers):
     '''
-    Recalculates the single peak signalChange score based on the column values in header1 and header2 and an eval text.
+    Recalculates the single peak signalChange score based on the column values in v1 and v2 and an eval text.
     :param df:
-    :param header1: str. column header present in the PeakMatches df. e.g Control_PeakHeight
-    :param header2: str. same as header1
+    :param header1: str. column header present in the PeakMatches df. e.g Target_PeakHeight
+    :param header2: str. same as v1
     :param text: a string containing an Equation in the Python syntax
     :return: the amended df
     '''
-    V1 = df[header1]
-    V2 = df[header2]
-    try:
-        if pd.Series([header1, header2]).isin(df.columns).all():
-            result = eval(str(text).upper())
-            df[mv.SpectrumHit_PeakScore] = result
-    except Exception as err:
-        getLogger().warn('Function not understood: %s. Use a Python syntax and the variables'
-                         ' V1 and V2 for the Control and Target peak property. Error: %s' %(text, err))
+
+    allowedVariables = ['V1', 'V2', 'V3'] # Target, control, displacer
+    if text:
+        r = (list(zip(allowedVariables, headers)))
+        for i in r:
+            text = text.replace(*i)
+        try:
+            if all([i in df.columns for i in headers]):
+                result = df.eval(text)
+                df[resultHeader] = result
+        except Exception as err:
+            df[resultHeader] = [np.NaN]*len(df[resultHeader])
+            getLogger().warn('Function not understood: %s. Use a Python syntax and the headers'
+                             ' V1, V2, V3 for the Target, Control and Displacer peak property. Error: %s' %(text, err))
     return df
 
-def reCalculateSignalScoresByMode(df, mode=mv.Height, useControlAsFirstArg = True, func=SimpleRatio.calculate):
+def reCalculateScoresByMode(df, mode=mv.Height, funcName=pa.RelativeChange.MethodName, calculation=mv.CalculationEngine):
     '''
     Recalculates the single peak signalChange score based on the peak property.
     :param df:
     :param mode: str. One of: mv.Height/LW/Volume
-    :param useControlAsFirstArg: bool. if the Peak property of the Control spectrum will be used as first argument
-                                in the calculation equation
-    :param func: callable or func name as Defined in PeakAnalysis
+    :param funcName: func name as Defined in PeakAnalysis
     :return: the amended df
     '''
     modes = {
-             mv.Height: (mv.Control_PeakHeight, mv.Target_PeakHeight),
-             mv.LW: (mv.Control_PeakLw, mv.Target_PeakLw),
-             mv.Volume: (mv.Control_PeakVolume, mv.Target_PeakVolume)
+            mv.Height: (mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight),
+            mv.LW: (mv.Target_PeakLw, mv.Control_PeakLw, mv.Displacer_PeakLw),
+            mv.Volume: (mv.Target_PeakVolume, mv.Control_PeakVolume, mv.Displacer_PeakVolume)
+            }
+    resultHeaders = {
+            mv.CalculationEngine : mv.SpectrumHit_PeakScore,
+            mv.DisplacementEngine: mv.SpectrumHit_PeakDisplacementScore
+            }
+    funcs = {
+            mv.CalculationEngine : pa.EngineNamesDict,
+            mv.DisplacementEngine: pa.DisplacementEngineNamesDict
             }
     if mode not in modes:
         getLogger().warn('Mode not available. use one of: "%s". Used Height instead.' % ', '.join(list(modes.keys())))
         mode = mv.Height
-    header1, header2 = modes.get(mode)
-    if isinstance(func, str):
-        df = reCalculateSignalChangeScoresFromEval(df, header1, header2, func)
-        return df
-    if useControlAsFirstArg:
-        df = reCalculateSignalChangeScores(df, header1, header2, func)
+    dictF = funcs.get(calculation)
+    e = dictF.get(funcName)
+    if e is not None:
+        df = reCalculateSignalChangeScores(df=df, func=e.calculate,
+                                           resultHeader=resultHeaders.get(calculation), variables=modes.get(mode))
     else:
-        df = reCalculateSignalChangeScores(df, header2, header1, func)
+        df = reCalculateSignalChangeScoresFromEval(df=df, text=funcName, resultHeader=resultHeaders.get(calculation),
+                                                   headers=modes.get(mode))
     return df
 
 def recalculateMatchingScores(df):
@@ -738,7 +754,7 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
     referenceName = referencePid.split('SP:')[-1]
     referenceMatches1DRow[mv.Reference_Name] = referenceName
     # referenceDf[mv.SpectrumHit_PeakScore] =
-    # newData = reCalculateSignalScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, func=func)
+    # newData = reCalculateScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, funcName=funcName)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(
@@ -799,17 +815,16 @@ def _calculatePercPeakMatch(df, project):
             return (foundMatches/availPeaks)*100
     return 0.0
 
-def _applyFuncToDf(df, header1:str, header2:str, resultHeader:str, func) -> pd.DataFrame:
+def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
     '''
     :param df: pd.DataFrame. the dataframe of interest, E.G. PeakMatches1D
-    :param header1: str. header name for the column containing the first array. E.G. controlPeak heights
-    :param header2: str. header name for the column containing the second array. E.G. targetPeak heights
-    :param resultHeader: str. header name where to add the results. existing header or will create a new one.
     :param func: the function to apply to the arrays to get the desired result. E.G. percentageChange. The function must take two args.
+    :param resultHeader: str. header name where to add the results. existing header or will create a new one.
+    :param headers: list of headers to use as variable for the func.
     :return: df
     '''
-    if pd.Series([header1, header2]).isin(df.columns).all():
-        df[resultHeader] = func(df[header1], df[header2])
+    if pd.Series(headers).isin(df.columns).all():
+        df[resultHeader] = func(*[df[h] for h in headers])
     return df
 
 def _getReferenceScoreThreshold(referenceDF, _sigma = 3):
@@ -904,7 +919,7 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, ma
     pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
     pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
     if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
+    pdRow[mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
     reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
     pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
@@ -927,7 +942,7 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
     pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
     if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = rd.calculate(controlPeak.height, targetPeak.height)
+    pdRow[mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
     pdRow[mv.Reference_PeakIsConfirmed] = False
     peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 
@@ -1055,6 +1070,10 @@ def _getMockPeakMatches1D():
     data[mv.Control_PeakHeight] = [1000]
     data[mv.Control_PeakVolume] = [950]
     data[mv.Control_PeakLw] = [0.5]
+    data[mv.Displacer_PeakPosition] = [1.005]
+    data[mv.Displacer_PeakHeight] = [950]
+    data[mv.Displacer_PeakVolume] = [9500]
+    data[mv.Displacer_PeakLw] = [0.5]
     data[mv.Reference_PeakPid] = ['Reference_PeakPid']
     data[mv.Control_PeakPid] = ['Control_PeakPid']
     data[mv.Target_PeakPid] = ['Target_PeakPid']

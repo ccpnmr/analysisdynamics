@@ -16,6 +16,7 @@ class HitsAnalysis(_DataModuleBase):
     sc = _DataModuleBase.settingsChanged
     calculationMode = sc.watchedProperty(SettingsChanged, mv.CalculationMode)
     calculationEngine = sc.watchedProperty(SettingsChanged, mv.CalculationEngine)
+    displacementEngine = sc.watchedProperty(SettingsChanged, mv.DisplacementEngine)
     invertControlTarget = sc.watchedProperty(SettingsChanged, mv.UseControlAsFirstArg)
     scaleDeltaScore = sc.watchedProperty(SettingsChanged, mv.ScaleDeltaScore)
     totalScoreEngine = sc.watchedProperty(SettingsChanged, mv.TotalScoreEngine)
@@ -34,7 +35,8 @@ class HitsAnalysis(_DataModuleBase):
         self._displacerSGroup = None
         ##### Settings: private properties.
         self._calculationMode = mv.Height
-        self._calculationEngine = pa.RelativeChange.calculate # callable
+        self._calculationEngine = pa.RelativeChange.MethodName # MethodName
+        self._displacementEngine = pa.DisplacementFraction.MethodName  # MethodName
         self._invertControlTarget = False
         self._totalScoreEngine = mv.Sum
         self._totalMatchingScoreEngine = mv.Min
@@ -90,10 +92,18 @@ class HitsAnalysis(_DataModuleBase):
         return self._matchingClassifier
 
     def updateSignalChangeScores(self):
-        self.data = mo.reCalculateSignalScoresByMode(self.data,
-                                                     mode=self.calculationMode,
-                                                     useControlAsFirstArg=self.invertControlTarget,
-                                                     func=self.calculationEngine)
+        self.data = mo.reCalculateScoresByMode(self.data,
+                                               mode=self.calculationMode,
+                                               funcName=self.calculationEngine,
+                                               calculation = mv.CalculationEngine
+                                               )
+
+    def updateDisplacementScores(self):
+        self.data = mo.reCalculateScoresByMode(self.data,
+                                               mode=self.calculationMode,
+                                               funcName=self.displacementEngine,
+                                               calculation = mv.DisplacementEngine
+                                               )
 
     def updateDeltaShifts(self):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""

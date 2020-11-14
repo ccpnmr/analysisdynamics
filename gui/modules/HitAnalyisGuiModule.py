@@ -45,7 +45,7 @@ from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
-from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
+from ccpn.ui.gui.widgets.RadioButtons import RadioButtons, EditableRadioButtons
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.HLine import HLine
 from ccpn.ui.gui.widgets.GuiTable import _selectRowsOnTable
@@ -130,7 +130,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def samplesData(self):
         return self.hitAnalysis.samplesData
 
-    def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, *args, **kwargs):
+    def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
         if self.data is not None:
             if not self._updateSilent:
@@ -138,6 +138,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self.hitAnalysis.updateDeltaShifts()
                 if updateDeltaScores:
                     self.hitAnalysis.updateSignalChangeScores()
+                if updateDisplacementScores:
+                    self.hitAnalysis.updateDisplacementScores()
                 if len(self._peaksChangedQueue)>0:
                     _NotifierHandler._applyChangesToQueue(self)
                 self._buildReferenceTable()
@@ -359,40 +361,49 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setCalculationWidgets(self, pw):
         row = 0
         self.calculationModeLabel = Label(pw, 'Mode', grid=(row, 0))
-        self.calculationModeOptions = RadioButtons(pw, selectedInd=0, texts=[mv.Height, mv.LW, mv.Volume],
+        self.calculationModeOptions = EditableRadioButtons(pw, selectedInd=0, texts=[mv.Height, mv.LW, mv.Volume],
                                                    direction='v',
+                                                   callback=partial(self._haSettingsChanged, mv.CalculationMode),
                                                    grid=(row, 1))
-        self.calculationModeOptions.setCallback(partial(self._radioButtonsCallback, self.calculationModeOptions,
-                                                                    mv.CalculationMode))
+
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
         row += 1
         self.calculationEngineLabel = Label(pw, 'Engine', grid=(row, 0))
         tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(pa.EngineNamesDict.values())))
-        self.calculationEngineOptions = RadioButtons(pw, texts = list(pa.EngineNamesDict.keys()) + [mv.Other],
+        self.calculationEngineOptions = EditableRadioButtons(pw,
+                                                     texts = list(pa.EngineNamesDict.keys()) + [''],
                                                      tipTexts = tipTexts + ['User Defined'],
+                                                     backgroundTexts=['']*len(pa.EngineNamesDict) + ['abs(V1)/abs(V2)'],
+                                                     editables=[''] * len(pa.EngineNamesDict) + [True],
                                                      selectedInd=1,
                                                      direction='v',
-                                                     callback=self._setCalculationEngine, grid=(row, 1))
+                                                     callback=partial(self._haSettingsChanged, mv.CalculationEngine),
+                                                     grid=(row, 1))
         row += 1
-        invertTipText = 'Invert V1 and V2 variables. V1 to become the -Target(Control) Signal. V2 to become the +Target signal.'
-        self.invertValuesLabel = Label(pw, 'Invert variables', tipText=invertTipText, grid=(row, 0))
-        self.invertValues = CheckBox(pw, checked=False,
-                                     callback=partial(self._haSettingsChanged, mv.UseControlAsFirstArg),
-                                     tipText='Use V2 as Control Value', grid=(row, 1))
+
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
-        self.otherCalculationEngineLabel = Label(pw, 'Other', grid=(row, 0))
-        self.otherCalculationEngineOptions = LineEdit(pw, backgroundText='abs(V1)/abs(V2)', grid=(row, 1))
-        self.otherCalculationEngineOptions.editingFinished.connect(self._setCalculationEngine)
+        self.displacementEngine = Label(pw, 'Displacement Engine', grid=(row, 0))
+        tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(pa.DisplacementEngineNamesDict.values())))
+        self.displacementEngineOptions = EditableRadioButtons(pw, texts=list(pa.DisplacementEngineNamesDict.keys()) + [''],
+                                                     tipTexts=tipTexts + ['User Defined'],
+                                                     backgroundTexts=['','v1/(V2+V3)'],
+                                                     editables=[False,True],
+                                                     selectedInd=0,
+                                                     direction='v',
+                                                     callback=partial(self._haSettingsChanged, mv.DisplacementEngine),
+                                                     grid=(row, 1))
+
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.totalScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
-        self.totalScoreOptions = RadioButtons(pw, texts=mv.CalcOptions,
+        self.totalScoreOptions = EditableRadioButtons(pw, texts=mv.CalcOptions,
                                                          # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
                                                          selectedInd=-1,
+                                                         callback=partial(self._haSettingsChanged, mv.TotalScoreEngine),
                                                          direction='v', grid=(row, 1))
-        self.totalScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalScoreOptions, mv.TotalScoreEngine))
         row += 1
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
         self.scaleTotScore = CheckBox(pw, checked=False,
@@ -412,7 +423,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
         row = 0
         self.matchingEngineLabel = Label(pw, 'Engine', grid=(row, 0))
-        self.matchingEngineOptions = RadioButtons(pw, texts=list(ClassifiersNames.keys()),
+        self.matchingEngineOptions = EditableRadioButtons(pw, texts=list(ClassifiersNames.keys()),
                                                      direction='v',
                                                      callback=None, grid=(row, 1))
         self.matchingEngineOptions.setEnabled(False) #tobe enabled
@@ -420,9 +431,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.totalMatchingScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
-        self.totalMatchingScoreOptions = RadioButtons(pw, texts=mv.CalcMatchingOptions, selectedInd=None,
-                                              direction='v', grid=(row, 1))
-        self.totalMatchingScoreOptions.setCallback(partial(self._radioButtonsCallback, self.totalMatchingScoreOptions, mv.TotalMatchingScoreEngine))
+        self.totalMatchingScoreOptions = EditableRadioButtons(pw, texts=mv.CalcMatchingOptions, selectedInd=None,
+                                              direction='v',
+                                              callback=partial(self._haSettingsChanged, mv.TotalMatchingScoreEngine),
+                                              grid=(row, 1))
         row += 1
         self.selectTrainingSetLabel = Label(pw, 'TrainingSet', grid=(row, 0))
         self.selectTrainingSetButton = Button(pw, 'Select ...', grid=(row, 1))
@@ -449,7 +461,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         matchingEngine = self.matchingEngineOptions.get() #todo
         trainingSetFilePath = '' #todo
         with self.hitAnalysis.settingsChanged.blockChanges():
-            self._setCalculationEngine()
+            # self._setCalculationEngine()
             self.hitAnalysis.calculationMode = self.calculationModeOptions.get()
             self.hitAnalysis.invertControlTarget = self.invertValues.get()
             self.hitAnalysis.totalScoreEngine = self.totalScoreOptions.get()
@@ -503,17 +515,6 @@ class HitsAnalysisGuiModule(CcpnModule):
                 mo.updateSGroupsInMatchingDataset(self._dataSet, sgDict)
                 self.hitAnalysis._setSpectrumGroups(sgDict)
 
-    def _radioButtonsCallback(self, widget, theProperty):
-        """ Workaround for the broken radioButtons callback"""
-        self._haSettingsChanged(theProperty, widget.get())
-
-    def _setCalculationEngine(self):
-        engineName = self.calculationEngineOptions.get()
-        if engineName == mv.Other:
-            func = self.otherCalculationEngineOptions.get()
-        else:
-            func = pa._getCalculationEngineFunc(engineName)
-        self._haSettingsChanged(mv.CalculationEngine, func)
 
     def _haSettingsChanged(self, theProperty, value):
         """
@@ -812,6 +813,7 @@ class _NotifierHandler():
             mo._updateDataFrameinDataSet(guiModule._dataSet, df)  # update dataset objec
             guiModule.hitAnalysis.updateDeltaShifts()
             guiModule.hitAnalysis.updateSignalChangeScores()
+            guiModule.hitAnalysis.updateDisplacementScores()
 
     @staticmethod
     def _peakDeleted(guiModule, data):
@@ -881,13 +883,17 @@ if __name__ == '__main__':
         data.loc[ix, mv.Reference_PeakLw] = 0.5
         data.loc[ix, mv.Reference_PeakIsConfirmed] = False
         data.loc[ix, mv.Target_PeakPosition] = 1.5
-        data.loc[ix, mv.Target_PeakHeight] = 1800
-        data.loc[ix, mv.Target_PeakVolume] = 750
-        data.loc[ix, mv.Target_PeakLw] = 0.7
+        data.loc[ix, mv.Target_PeakHeight] = 800
+        data.loc[ix, mv.Target_PeakVolume] = 8000
+        data.loc[ix, mv.Target_PeakLw] = 0.8
         data.loc[ix, mv.Control_PeakPosition] = 1.55
-        data.loc[ix, mv.Control_PeakHeight] = 1200
-        data.loc[ix, mv.Control_PeakVolume] = 950
-        data.loc[ix, mv.Control_PeakLw] = 0.5
+        data.loc[ix, mv.Control_PeakHeight] = 1000
+        data.loc[ix, mv.Control_PeakVolume] = 10000
+        data.loc[ix, mv.Control_PeakLw] = 1
+        data.loc[ix, mv.Displacer_PeakPosition] = 1.55
+        data.loc[ix, mv.Displacer_PeakHeight] = 999
+        data.loc[ix, mv.Displacer_PeakVolume] = 9999
+        data.loc[ix, mv.Displacer_PeakLw] = 1
         data.loc[ix, mv.Reference_PeakPid] = 'Reference_PeakPid0'
         data.loc[ix, mv.Control_PeakPid] = 'Control_PeakPid'
         data.loc[ix, mv.Target_PeakPid] = 'Target_PeakPid'
@@ -906,14 +912,16 @@ if __name__ == '__main__':
         data.loc[ix, mv.Target_Colour] = '#000000'
 
     data = mo._getMockPeakMatches1D()
-    data, row = data.newRow()
-    _rowValues(data, row)
+    # data, row = data.newRow()
+    # _rowValues(data, row)
     # m.hitAnalysis
     m.data = data
-    v1, v2  = data[mv.Control_PeakHeight], data[mv.Target_PeakHeight]
-    print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
-    print('W',pa.WLOGSYFactor.calculate(v1, v2))
-    print('RelativeDifference', pa.RelativeDifference.calculate(v1, v2))
+    v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
+    print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
+    # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
+    # print('W',pa.WLOGSYFactor.calculate(v1, v2))
+    # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
+    # print('Fraction', pa.DisplacementFraction.calculate(5, 6, 1))
 
 
     m.hitAnalysis.updateDeltaShifts()

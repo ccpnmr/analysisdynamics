@@ -181,7 +181,11 @@ class Ttest(_SignalChange):
         return f
 
 
-# add to this list to include in the global usage (Screening UI)
+#####################################################################################################################
+#####################################    Engines in Lists and Dicts       ###########################################
+#####################################################################################################################
+
+# add to this list to include in the global usage (e.g. Screening UI)
 CalculationEngineList = [
                         SimpleRatio,
                         RelativeChange,
@@ -190,13 +194,9 @@ CalculationEngineList = [
                         WLOGSYFactor,
                         ]
 
-EngineNamesDict = od([e.MethodName, e] for e in CalculationEngineList)
+DisplacementEngineList = [
+                         DisplacementFraction
+                         ]
 
-def _getCalculationEngineFunc(engineName):
-    e = EngineNamesDict.get(engineName)
-    if e is not None:
-        func = e.calculate
-    else:
-        func = SimpleRatio.calculate
-        getLogger().warn('Calculation Engine Not Found. Used  %s Instead' % SimpleRatio.MethodName)
-    return func
+EngineNamesDict = od([e.MethodName, e] for e in CalculationEngineList)
+DisplacementEngineNamesDict = od([e.MethodName, e] for e in DisplacementEngineList)

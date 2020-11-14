@@ -502,6 +502,7 @@ class _ReferenceTable(GuiTable):
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             ('Reference', lambda row: _getValueByHeader(row, mv.Reference_Name), '', None, None),
             ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
+            ('Displacement \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, '%0.4f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
@@ -653,6 +654,7 @@ class _SampleTable(GuiTable):
             ('Sample', lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('SpectrumHit \n(Target spectrum)', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
+            ('Displacement \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
             ('Matching \nCondidence', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
@@ -795,6 +797,7 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.4f'),
 
             (mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
+            (mv.Displacement+mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
             (mv._RTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.4f'),
             (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.4f'),

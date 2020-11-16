@@ -654,6 +654,7 @@ def calculateClosestTargetPeaks(df, limit):
 
 def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow, totScoreCalc='sum', referenceMatchingScoreCalcMode='mean', project=None):
     sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore],totScoreCalc)
+    sampleMatches1DRow[mv.SpectrumHit_DisplacementScore] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakDisplacementScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore],referenceMatchingScoreCalcMode)
     targetSpectrumName = targetSpectrumPid.split('SP:')[-1]
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrumName
@@ -761,6 +762,8 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
     # newData = reCalculateScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, funcName=funcName)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
         referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(
+        referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(
         referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()

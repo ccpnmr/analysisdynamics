@@ -715,13 +715,14 @@ class _SampleTable(GuiTable):
         self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
     def _displaySpectraOnSelection(self):
-        references, controls, targets = self._getSampleSpectraFromSelection()
-        spectra = []
-        if self.moduleParent._displayControlSpectraCheckBox.get():
-            spectra += controls
-        spectra += targets
-        spectra += references
-        self.moduleParent._displaySpectra(spectra)
+        if self.project:
+            references, controls, targets = self._getSampleSpectraFromSelection()
+            spectra = []
+            if self.moduleParent._displayControlSpectraCheckBox.get():
+                spectra += controls
+            spectra += targets
+            spectra += references
+            self.moduleParent._displaySpectra(spectra)
 
     def _getSpectraFromSelection(self):
         pass

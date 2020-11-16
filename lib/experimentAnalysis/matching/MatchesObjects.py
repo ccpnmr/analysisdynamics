@@ -557,8 +557,12 @@ def reCalculateSignalChangeScoresFromEval(df, text, resultHeader, headers):
                 df[resultHeader] = result
         except Exception as err:
             df[resultHeader] = [np.NaN]*len(df[resultHeader])
-            getLogger().warn('Function not understood: %s. Use a Python syntax and the headers'
+            getLogger().warn('Function not understood: %s. Use a Python syntax with variables as'
                              ' V1, V2, V3 for the Target, Control and Displacer peak property. Error: %s' %(text, err))
+    else:
+        df[resultHeader] = [np.NaN] * len(df[resultHeader])
+        getLogger().warn('Function text cannot be empty. Use a Python syntax and the variables as'
+                         ' V1, V2, V3 for the Target, Control and Displacer peak property.')
     return df
 
 def reCalculateScoresByMode(df, mode=mv.Height, funcName=pa.RelativeChange.MethodName, calculation=mv.CalculationEngine):

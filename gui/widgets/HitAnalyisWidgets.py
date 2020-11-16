@@ -797,7 +797,7 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.4f'),
 
             (mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
-            (mv.Displacement+mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
+            ('Displacement\n%s' %mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
             (mv._RTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.4f'),
             (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.4f'),

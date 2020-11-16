@@ -142,8 +142,8 @@ class HitsAnalysis(_DataModuleBase):
         return self._matchingClassifier
 
     def _addNewMatches(self, peaks):
-        prefixes  = [mv.Reference_, mv.Control_, mv.Target_]
-        sgs = [self._referencesSGroup, self._controlSGroup, self._targetSGroup]
+        prefixes  = mv.CommonPrefixes
+        sgs = [self._referencesSGroup, self._controlSGroup, self._targetSGroup, self._displacerSGroup]
         dd = {px:[] for px in prefixes}
         peakMatches1D = self.data
         for peak in peaks:
@@ -156,7 +156,9 @@ class HitsAnalysis(_DataModuleBase):
         targetPeaks.sort(key=lambda x: x.position[0], reverse=True)
         controlPeaks = dd.get(mv.Control_)
         controlPeaks.sort(key=lambda x: x.position[0], reverse=True)
-        for pp in zipCycle(referencesPeaks, controlPeaks, targetPeaks):
+        displacerPeaks = dd.get(mv.Displacer_)
+        displacerPeaks.sort(key=lambda x: x.position[0], reverse=True)
+        for pp in zipCycle(referencesPeaks, controlPeaks, targetPeaks, displacerPeaks):
             pdRow = peakMatches1D.getRowTemplate()
             _id = mo._getUniqueID()
             for thePeak, prefix in zip(pp, prefixes):

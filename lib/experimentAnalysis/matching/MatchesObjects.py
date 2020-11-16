@@ -1012,6 +1012,7 @@ def getSGroupsFromMatchingDataset(dataset):
         data = dataset.getData(dataset.uuid)
         if data:
             df = data.parameters.get(mv.SGpids)
+            df = df.where(pd.notnull(df), None)
             if isinstance(df, pd.DataFrame):
                 sgDict.update({v:df[v].values[-1] for v in vv})
     return sgDict

@@ -48,8 +48,9 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 PipeName = 'Setup Screening dataset'
 ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
 ControlSpectrumGroup = 'Control_SpectrumGroup'
+DisplacerSpectrumGroup = 'Displacer_SpectrumGroup'
 TargetSpectrumGroup = 'Target_SpectrumGroup'
-SGVarNames = [ReferenceSpectrumGroup, ControlSpectrumGroup, TargetSpectrumGroup]
+SGVarNames = [ReferenceSpectrumGroup, ControlSpectrumGroup, TargetSpectrumGroup, DisplacerSpectrumGroup]
 PeakListIndice = 'PeakList_Indice'
 MatchingLabel = 'Matching Engine'
 DefaultMatching = NearestMatch.name
@@ -208,7 +209,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 ReferenceSpectrumGroup: 'ReferenceSpectrumGroup.pid',
                 ControlSpectrumGroup: 'ControlSpectrumGroup.pid',  # this will be replaced by the SG pid in the gui
                 TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
-
+                DisplacerSpectrumGroup: 'DisplacerSpectrumGroup.pid'
                 # PeakProperty: DefaultPeakProperty,
                 # InitialMatchingTolerance: DefaultInitialTolerance,
                 # MatchingStep: DefaultMatchingStep,
@@ -227,6 +228,8 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         referencesSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
+        displacerSpectrumGroup = self._getSpectrumGroup(self._kwargs[DisplacerSpectrumGroup])
+
         # initialLimitRange = float(self._kwargs[InitialMatchingTolerance])
         # matchingStep = float(self._kwargs[MatchingStep])
         # maxLimitRange = float(self._kwargs[FinalMatchingTolerance])
@@ -246,6 +249,8 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                     sgDataFrame[mv.Control_SgPid] = [controlSpectrumGroup.pid]
                 if targetSpectrumGroup:
                     sgDataFrame[mv.Target_SgPid] = [targetSpectrumGroup.pid]
+                if displacerSpectrumGroup:
+                    sgDataFrame[mv.Displacer_SgPid] = [displacerSpectrumGroup.pid]
 
                 # create dataset
                 date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")

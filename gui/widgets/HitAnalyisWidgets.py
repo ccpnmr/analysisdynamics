@@ -452,7 +452,8 @@ class _ListWidgetPair(Widget):
                     row = _mainData.getRowByIndex(index)
                     columns = od([(mv.Reference_, mv.Reference_PeakPid),
                                (mv.Target_, mv.Target_PeakPid),
-                               (mv.Control_, mv.Control_PeakPid)])
+                               (mv.Control_, mv.Control_PeakPid),
+                               (mv.Displacer_, mv.Displacer_PeakPid)])
                     for prefix, columnName in columns.items():
                         if row[columnName] == pid:
                             newData = mo.replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
@@ -511,9 +512,11 @@ class _ReferenceTable(GuiTable):
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
-            ])
+            (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
 
-        self._hiddenColumns = [mv.Reference_Pid, mv.Control_Pid, mv.Target_Pid]
+        ])
+
+        self._hiddenColumns = [mv.Reference_Pid, mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -560,11 +563,12 @@ class _ReferenceTable(GuiTable):
 
     def _displaySpectraOnSelection(self):
         if self.project:
-            references, controls, targets = self._getSpectraFromSelection()
+            references, controls, targets, displacer = self._getSpectraFromSelection()
             spectra = []
             if self.moduleParent._displayControlSpectraCheckBox.get():
                 spectra += controls
             spectra += targets
+            spectra += displacer
             spectra += references
             self.moduleParent._displaySpectra(spectra)
 
@@ -574,10 +578,12 @@ class _ReferenceTable(GuiTable):
             referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
             controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
+            displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
             references = mo._getObjectsByPids(self.project, referencePids)
             controls = mo._getObjectsByPids(self.project, controlPids)
             targets = mo._getObjectsByPids(self.project, targetPids)
-            return references, controls, targets
+            displacers = mo._getObjectsByPids(self.project, displacerPids)
+            return references, controls, targets, displacers
 
     def _getSelectedReferencePids(self):
         selectedSeries = self.getSelectedObjects()
@@ -658,10 +664,11 @@ class _SampleTable(GuiTable):
             ('Matching \nCondidence', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
+            (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
             ])
         self.moduleParent = moduleParent
 
-        self._hiddenColumns = [mv.Control_Pid, mv.Target_Pid]
+        self._hiddenColumns = [mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -688,11 +695,13 @@ class _SampleTable(GuiTable):
         selectedSeries = self.getSelectedObjects()  or []
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
+        displacersPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
         controls = mo._getObjectsByPids(self.project, controlPids)
         targets = mo._getObjectsByPids(self.project, targetPids)
+        displacers = mo._getObjectsByPids(self.project, displacersPids)
         references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
         references = makeIterableList(references)
-        return references, controls, targets
+        return references, controls, targets, displacers
     #
     # from ccpn.util.decorators import profile
     # @profile
@@ -716,11 +725,12 @@ class _SampleTable(GuiTable):
 
     def _displaySpectraOnSelection(self):
         if self.project:
-            references, controls, targets = self._getSampleSpectraFromSelection()
+            references, controls, targets, displacers = self._getSampleSpectraFromSelection()
             spectra = []
             if self.moduleParent._displayControlSpectraCheckBox.get():
                 spectra += controls
             spectra += targets
+            spectra += displacers
             spectra += references
             self.moduleParent._displaySpectra(spectra)
 

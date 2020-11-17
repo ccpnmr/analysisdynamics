@@ -26,10 +26,15 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 #  1D namespaces for creating the Screening MatchesDataFrame  column headers/
 
 ## Prefixes
-Reference_ = 'Reference_'                                 # Prefix: Used to create and query headers, e.g. when un-linking matches
-Control_ = 'Control_'                                     # Prefix: Used to create and query headers when un-linking matches
-Target_ = 'Target_'                                       # Prefix: Used to create and query headers when un-linking matches
-Displacer_ = 'Displacer_'
+_ = '_'
+Reference = 'Reference'                                 # Prefix: Used to create and query headers, e.g. when un-linking matches
+Control = 'Control'                                     # Prefix: Used to create and query headers when un-linking matches
+Target = 'Target'                                       # Prefix: Used to create and query headers when un-linking matches
+Displacer = 'Displacer'
+Reference_ = Reference+_                                 # Prefix: Used to create and query headers, e.g. when un-linking matches
+Control_ = Control+_                                     # Prefix: Used to create and query headers when un-linking matches
+Target_ = Target+_                                      # Prefix: Used to create and query headers when un-linking matches
+Displacer_ = Displacer+_
 Sample_ = 'Sample_'
 SpectrumHit_ = 'SpectrumHit_'
 ExperimentType_ = 'ExperimentType_'
@@ -137,7 +142,16 @@ SpectrumHit_DisplacementScore = SpectrumHit_ +Displacement+Score                
 Sample_Name = Sample_+Name                                # -> Str   |
 ExperimentType_Name = ExperimentType_+Name                # -> Str   |
 DFReferenceCache = 'DFReferenceCache'
-
+V0=  'V0'
+V1 = 'V1'
+V2 = 'V2'
+V3 = 'V3'
+EquationVariablesColumnShortcuts = {
+                                    Reference : [V0,'R',],
+                                    Target    : [V1,'T', ],
+                                    Control   : [V2,'C', ],
+                                    Displacer : [V3,'D', ],
+                                    }
 SuffixPeakProperties = [Position, Height, Volume, LW]
 CommonPrefixes = [Reference_, Control_, Target_, Displacer_]
 SGsPrefixes = [Reference_SgPid, Control_SgPid, Target_SgPid, Displacer_SgPid]

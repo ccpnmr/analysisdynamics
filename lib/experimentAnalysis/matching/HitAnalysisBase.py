@@ -4,7 +4,6 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier as cl
 from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
-from ccpn.util.Common import zipCycle
 
 class HitsAnalysis(_DataModuleBase):
     '''
@@ -33,6 +32,7 @@ class HitsAnalysis(_DataModuleBase):
         self._controlSGroup = None
         self._targetSGroup = None
         self._displacerSGroup = None
+        self._spectrumGroups = []
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.RelativeChange.MethodName # MethodName
@@ -126,6 +126,7 @@ class HitsAnalysis(_DataModuleBase):
             self._controlSGroup = self.project.getByPid(sgDict.get(mv.Control_SgPid))
             self._targetSGroup = self.project.getByPid(sgDict.get(mv.Target_SgPid))
             self._displacerSGroup = self.project.getByPid(sgDict.get(mv.Displacer_SgPid))
+            self._spectrumGroups = [self._referencesSGroup,self._controlSGroup,self._targetSGroup,self._displacerSGroup]
 
     def _setupMatchingClassifier(self, classifierName, **kwargs):
         """
@@ -141,33 +142,40 @@ class HitsAnalysis(_DataModuleBase):
         self._matchingClassifier.setTrainingData(df, fit=True)
         return self._matchingClassifier
 
-    def _addNewMatches(self, peaks):
-        prefixes  = mv.CommonPrefixes
-        sgs = [self._referencesSGroup, self._controlSGroup, self._targetSGroup, self._displacerSGroup]
-        dd = {px:[] for px in prefixes}
-        peakMatches1D = self.data
-        for peak in peaks:
-            for sg, px in zip(sgs, prefixes):
-                if sg in peak.peakList.spectrum.spectrumGroups:
-                    dd.get(px).append(peak)
-        referencesPeaks = dd.get(mv.Reference_)
-        referencesPeaks.sort(key=lambda x: x.position[0], reverse=True)
-        targetPeaks = dd.get(mv.Target_)
-        targetPeaks.sort(key=lambda x: x.position[0], reverse=True)
-        controlPeaks = dd.get(mv.Control_)
-        controlPeaks.sort(key=lambda x: x.position[0], reverse=True)
-        displacerPeaks = dd.get(mv.Displacer_)
-        displacerPeaks.sort(key=lambda x: x.position[0], reverse=True)
-        for pp in zipCycle(referencesPeaks, controlPeaks, targetPeaks, displacerPeaks):
-            pdRow = peakMatches1D.getRowTemplate()
-            _id = mo._getUniqueID()
-            for thePeak, prefix in zip(pp, prefixes):
-                if thePeak:
-                    mo._fillCommonPeakProperies(pdRow, prefix=prefix, peak=thePeak)
-            pdRow[mv._ID] = _id
-            peakMatches1D.loc[_id] = pdRow
-        self.data = peakMatches1D
-        return peakMatches1D
+    def addNewMatches(self, peaks):
+        """
+        :param peaks: a list of peaks to be added as new match(es) in the main dataFrame (self.data).
+        :return: the amended dataFrame
+
+        Peaks must belong to the defined spectrumGroups spectra.
+        If multiple peaks and each peak belong to a different spectrumGroup, it will appear as one new row, e.g.:
+            ==> 1-Reference; 1-Control; 1-Target; 1-Displacer:
+                ===============================================
+                # | Reference | Control  | Target | Displacer
+                1 |   r1      |  c1      | t1     | d1
+                ===============================================
+
+        If multiple peaks derived from one spectrumGroup, peaks will be added cyclically from the largest list.
+        it will appear as two rows in the DF, e.g.:
+            ==> 2-Reference(r1,r2); 1-Control; 1-Target; 1-Displacer:
+                ===============================================
+                # | Reference | Control  | Target | Displacer
+                1 |   r1      |  c1      | t1     | d1
+                2 |   r2      |  c1      | t1     | d1
+                ===============================================
+
+        If multiple peaks for each spectrumGroups, peaks are first sorted by ppm position
+        then dispatched [Not recommended unless in even number and well distributed peaks], e.g.:
+            ==> 2-Reference(r1,r2); 2-Control(c1,c2); 2-Target(t1,t2); 2-Displacer(d1,d2):
+                ================================================
+                # | Reference   | Control  | Target  | Displacer
+                1 |  r1(7.0)    |  c1(7.1) | t1(7.1) | d1(7.1)
+                2 |  r2(8.1)    |  c2(8.0) | t2(8.0) | d2(8.0)
+
+        For complex operation and unevenly distributed peaks, use PeakMatching Algorithms instead.
+        """
+        self.data = mo._addNewPeaksToDF(self.data, peaks, self._spectrumGroups)
+        return self.data
 
 
 if __name__ == '__main__':

@@ -157,7 +157,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         if not peaks:
             MessageDialog.showWarning(*_haWidgets.AddPeaksWarning)
         else:
-            data = self.hitAnalysis._addNewMatches(peaks)
+            data = self.hitAnalysis.addNewMatches(peaks)
             self.data = data
 
 

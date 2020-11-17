@@ -35,6 +35,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms impo
 from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
+from ccpn.util.Common import zipCycle
 from ccpn.core.DataSet import DataSet
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore, _getReferencesFromSample
@@ -212,6 +213,7 @@ class ReferenceMatches1D(MatchesDataFrame):
                             (mv.Reference_PeakListPid, None),
                             (mv.Control_Pid, None),
                             (mv.Target_Pid, None),
+                            (mv.Displacer_Pid, None),
                             # others
                             (mv.Reference_Colour, None),
                          ))
@@ -257,6 +259,7 @@ class SamplesMatches1D(MatchesDataFrame):
                             # pids
                             (mv.Control_Pid, None),
                             (mv.Target_Pid, None),
+                            (mv.Displacer_Pid, None),
                           ))
 
     def __init__(self, *args, **kwargs):
@@ -494,8 +497,8 @@ def buildReferencesDataFrame(df, referencePids,
     for referencePid in referencePids:
         _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode)
     if scaleDeltaScores:
-        scaledValues =_normaliseArray(referenceMatches1D[mv.Reference_Score].values)
-        referenceMatches1D[mv.Reference_Score] = scaledValues
+        referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
+        # referenceMatches1D[mv.Reference_DisplacementScore] = _normaliseArray(referenceMatches1D[mv.Reference_DisplacementScore].values)
     referenceMatches1D[mv.Serial] = np.arange(1, len(referencePids)+1)
     return referenceMatches1D
 
@@ -519,8 +522,9 @@ def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatching
                                 project=project)
 
     if scaleDeltaScores:
-        scaledValues =_normaliseArray(sampleMatches1D[mv.SpectrumHit_Score].values)
-        sampleMatches1D[mv.SpectrumHit_Score] = scaledValues
+        sampleMatches1D[mv.SpectrumHit_Score] = _normaliseArray(sampleMatches1D[mv.SpectrumHit_Score].values)
+        # sampleMatches1D[mv.SpectrumHit_DisplacementScore] = _normaliseArray(sampleMatches1D[mv.SpectrumHit_DisplacementScore].values)
+
     sampleMatches1D[mv.Serial] = np.arange(1, len(targetSpectraPids)+1)
     return sampleMatches1D
 
@@ -545,16 +549,17 @@ def reCalculateSignalChangeScoresFromEval(df, text, resultHeader, headers):
     :param text: a string containing an Equation in the Python syntax
     :return: the amended df
     '''
-
+    # TobeReimplemented as more generic and flexible.
     allowedVariables = ['V1', 'V2', 'V3'] # Target, control, displacer
     if text:
-        r = (list(zip(allowedVariables, headers)))
-        for i in r:
-            text = text.replace(*i)
         try:
-            if all([i in df.columns for i in headers]):
-                result = df.eval(text)
-                df[resultHeader] = result
+            if len(headers) == len(allowedVariables):
+                r = (list(zip(allowedVariables, headers)))
+                for i in r:
+                    text = text.replace(*i)
+                if all([i in df.columns for i in headers]):
+                    result = df.eval(text)
+                    df[resultHeader] = result
         except Exception as err:
             df[resultHeader] = [np.NaN]*len(df[resultHeader])
             getLogger().warn('Function not understood: %s. Use a Python syntax with variables as'
@@ -659,8 +664,12 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
     targetSpectrumName = targetSpectrumPid.split('SP:')[-1]
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrumName
     controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
+    displacerPids = spectrumDf[mv.Displacer_Pid].dropna().unique()
+
     if len(controlPids)>0:
         sampleMatches1DRow[mv.Control_Pid] = controlPids[0]
+    if len(displacerPids)>0:
+        sampleMatches1DRow[mv.Displacer_Pid] = displacerPids[0]
     if project is not None:
         targetSpectrum = project.getByPid(targetSpectrumPid)
         if targetSpectrum.sample:
@@ -687,6 +696,37 @@ def _addUnmatchedPeaksToDFfromPeakListPid(df, peakListPid, project, columnPrefix
         for peak in pl.peaks:
             if peak is not None and not pl.isDeleted:
                 df = _addPeakToPeakMatches1D(df, peak.pid, project, columnPrefix)
+    return df
+
+def _addNewPeaksToDF(df, peaks, spectrumGroups):
+    """
+    Creates new rows in the PeakMatches1D dataframe based on 1D position-sorted peaks.
+    Peaks are added cyclically from the largest list an distributed based on their spectrumGroup.
+    E.g. for 4 SpectrumGroups: Reference_; Control_; Target_; Displacer_ and the following 8 peaks:
+    ==> 2-References(r1,r2); 2-Controls(c1,c2); 2-Targets(t1,t2); 2-Displacers(d1,d2), it will appear in DF as:
+                ==============================================================
+                # | ..Reference.. | ..Control.. | ..Target..  | ..Displacer..
+                .....
+                1 |  r1(7.0)      |  c1(7.1)    | t1(7.1)     | d1(7.1)
+                2 |  r2(8.1)      |  c2(8.0)    | t2(8.0)     | d2(8.0)
+                .....
+                ==============================================================
+    """
+    peakMatches1D = df
+    prefixes = mv.CommonPrefixes
+    dd = {px: [] for px in prefixes}
+    for peak in peaks:
+        for sg, px in zip(spectrumGroups, prefixes):
+            if sg in peak.peakList.spectrum.spectrumGroups:
+                dd.get(px).append(peak)
+    for pp in zipCycle(*[sorted(s, key=lambda x: x.position[0], reverse=True) for s in dd.values()]):
+        pdRow = peakMatches1D.getRowTemplate()
+        _id = _getUniqueID()
+        for thePeak, prefix in zip(pp, prefixes):
+            if thePeak:
+                _fillCommonPeakProperies(pdRow, prefix=prefix, peak=thePeak)
+        pdRow[mv._ID] = _id
+        peakMatches1D.loc[_id] = pdRow
     return df
 
 def _pidIsInDf(df, pid):
@@ -771,6 +811,8 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
         referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]
     if len(referenceDf[mv.Target_Pid].values) > 0:
         referenceMatches1DRow[mv.Target_Pid] = referenceDf[mv.Target_Pid].values[0]
+    if len(referenceDf[mv.Displacer_Pid].values) > 0:
+        referenceMatches1DRow[mv.Displacer_Pid] = referenceDf[mv.Displacer_Pid].values[0]
     if len(referenceDf[mv.SpectrumHit_Name].values) > 0:
         referenceMatches1DRow[mv.SpectrumHit_Name] = referenceDf[mv.SpectrumHit_Name].values[0]
     if len(referenceDf[mv.Sample_Name].values) > 0:

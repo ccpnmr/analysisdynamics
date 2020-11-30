@@ -37,7 +37,7 @@ from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
-from ccpn.util.Common import makeIterableList
+from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
@@ -196,10 +196,10 @@ class _HitBarGraphWidget(bg.BarGraphWidget):
                 pidsAboveThr = (df[mv.Reference_Pid][aboveCond]).values
                 pidsBelowThr = (df[mv.Reference_Pid][belowCond]).values
                 pidsNotConfirm = (df[mv.Reference_Pid][notConfirmedCond]).values
-                dd.update({bg.AboveObjects : mo._getObjectsByPids(self.project, pidsAboveThr)})
-                dd.update({bg.AllAboveObjects: mo._getObjectsByPids(self.project, pidsAllAboveThr)})
-                dd.update({bg.BelowObjects : mo._getObjectsByPids(self.project, pidsBelowThr)})
-                dd.update({bg.DisappearedObjects :  mo._getObjectsByPids(self.project, pidsNotConfirm)})
+                dd.update({bg.AboveObjects :_getObjectsByPids(self.project, pidsAboveThr)})
+                dd.update({bg.AllAboveObjects:_getObjectsByPids(self.project, pidsAllAboveThr)})
+                dd.update({bg.BelowObjects :_getObjectsByPids(self.project, pidsBelowThr)})
+                dd.update({bg.DisappearedObjects : _getObjectsByPids(self.project, pidsNotConfirm)})
                 dd.update({bg.AboveY : (df[mv.Reference_Score][aboveCond]).values})
                 dd.update({bg.BelowY : (df[mv.Reference_Score][belowCond]).values})
                 dd.update({bg.DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
@@ -579,10 +579,10 @@ class _ReferenceTable(GuiTable):
             controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
             displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
-            references = mo._getObjectsByPids(self.project, referencePids)
-            controls = mo._getObjectsByPids(self.project, controlPids)
-            targets = mo._getObjectsByPids(self.project, targetPids)
-            displacers = mo._getObjectsByPids(self.project, displacerPids)
+            references =_getObjectsByPids(self.project, referencePids)
+            controls =_getObjectsByPids(self.project, controlPids)
+            targets =_getObjectsByPids(self.project, targetPids)
+            displacers =_getObjectsByPids(self.project, displacerPids)
             return references, controls, targets, displacers
 
     def _getSelectedReferencePids(self):
@@ -593,7 +593,7 @@ class _ReferenceTable(GuiTable):
 
     def _getSelectedReferences(self):
         pids = self._getSelectedReferencePids()
-        objs = mo._getObjectsByPids(self.project, pids)
+        objs =_getObjectsByPids(self.project, pids)
         return objs
 
     def action(self, *args):
@@ -696,9 +696,9 @@ class _SampleTable(GuiTable):
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         displacersPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
-        controls = mo._getObjectsByPids(self.project, controlPids)
-        targets = mo._getObjectsByPids(self.project, targetPids)
-        displacers = mo._getObjectsByPids(self.project, displacersPids)
+        controls =_getObjectsByPids(self.project, controlPids)
+        targets =_getObjectsByPids(self.project, targetPids)
+        displacers =_getObjectsByPids(self.project, displacersPids)
         references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
         references = makeIterableList(references)
         return references, controls, targets, displacers

@@ -38,10 +38,10 @@ from ccpn.util.Logging import getLogger
 from ccpn.util.Common import zipCycle
 from ccpn.core.DataSet import DataSet
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
-from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore, _getReferencesFromSample
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
-    DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
+    DefaultClassifiersInputs, DecisionTreeClassifier
 
 def _setDataFrameType(klassType):
     """
@@ -615,7 +615,7 @@ def recalculateMatchingScores(df):
     getLogger().warning('Not implemented yet')
     return df
 
-def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='1H'):
+def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='19F'):
     """
     :param experimentType: str. one of: 1H, 19F
     :return: a filePath for the xlsx file
@@ -1012,11 +1012,6 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeak
                 controlPeaks.append(controlPeak)
     return matchedReferencePeaks, matchedTargetPeaks
 
-def _getObjectsByPids(project, pids):
-    return list(filter(None, map(lambda x: project.getByPid(x), pids)))
-
-def _getPidsFromObjects(objs):
-    return list(filter(None, map(lambda x: x.pid, objs)))
 
 ########################################################################
 ################## Links to Datasets and data objects ##################

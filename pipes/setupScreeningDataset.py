@@ -37,6 +37,7 @@ from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, MatchingAlgorithmsNames
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 
 ########################################################################################################################
 ###   Attributes:
@@ -103,7 +104,7 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=Nea
             getLogger().warning('%s: Peak count mismatched between peakLists: %s,%s. This functionality will be available soon'
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue
-        references = mo._getReferencesFromSample(targetSpectrum)
+        references = _getReferencesFromSample(targetSpectrum)
         if len(references) == 0:
             getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))
         referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]

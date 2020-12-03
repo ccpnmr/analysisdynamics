@@ -59,6 +59,9 @@ Delta = '\u0394'
 Score = 'Score'
 Colour = 'Colour'
 Displacement = 'Displacement_'
+MatchScore = 'MatchScore'
+DisplacementScore = Displacement+Score
+Hash = '#'
 
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
@@ -78,11 +81,11 @@ Reference_Level = Reference_+'Level'                      # -> Int   | the hit l
 Reference_MatchedStatus = Reference_+'MatchedStatus'      # -> Float | percentage of matched peaks
 Reference_PeakDeltaShift = Reference_ + Peak + 'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
 Reference_PeakAbsDeltaShift = Reference_ + Peak + 'Abs_DeltaShift'     # -> Float | abs deltas in positions
-Reference_PeakMatchScore = Reference_+Peak+'MatchScore'   # -> Float | single peak matching score between the reference peak and the control/target peak
+Reference_PeakMatchScore = Reference_+Peak+MatchScore   # -> Float | single peak matching score between the reference peak and the control/target peak
 Reference_Score = Reference_ + Score                    # -> Float | total peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
 Reference_DisplacementScore = Reference_ + Displacement + Score                  # -> Float | total Displacement peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
 
-Reference_MatchScore = Reference_+'MatchScore'            # -> Float | total peak matching score between the reference peak and the control/target peak
+Reference_MatchScore = Reference_+MatchScore            # -> Float | total peak matching score between the reference peak and the control/target peak
 Reference_Similarity = Reference_+'LineShapeSimilaritiy'  # -> Float | similarity score based on the lineshape calculation mode between the reference peak and the control/target peak
 Reference_ShiftedOverTolerance = Reference_+'ShiftedOverTolerance'   # -> Bool  | when the matched (reference-control/target) peak has shifted over a given tolerance
 Reference_isConfirmed = Reference_ +'isConfirmed'         # -> Bool  | if the reference spectrum is a confirmed match
@@ -132,7 +135,7 @@ SpectrumHit_PeakDeltaShift = SpectrumHit_+Peak+'DeltaShift'       # -> Float | d
 SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'Abs_DeltaShift'# -> Float | abs deltas in positions
 SpectrumHit_Score = SpectrumHit_ +Score                   # -> Float | total control/target  delta change
 SpectrumHit_MatchedStatus = SpectrumHit_+'MatchedStatus'  # -> Float | percentage of matched peaks
-SpectrumHit_MatchScore = SpectrumHit_+'MatchScore'        # -> Float | total Match Score derived from single peaks
+SpectrumHit_MatchScore = SpectrumHit_+MatchScore        # -> Float | total Match Score derived from single peaks
 SpectrumHit_PeakDisplacementScore = SpectrumHit_+Displacement+Peak+Score   # -> Float | control/target/displacement peak score
 SpectrumHit_DisplacementScore = SpectrumHit_ +Displacement+Score                   # -> Float | total control/target  delta change
 

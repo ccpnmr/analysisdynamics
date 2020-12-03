@@ -275,9 +275,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._displayTableByMode()
 
     def _setupPlotWidgets(self):
-        self.barGraphWidget = _haWidgets._HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,
-                                                 backgroundColour=BackgroundColour,
-                                                 leftLabel='Reference Score', bottomLabel='Reference #', grid=(0,0))
+        # self.barGraphWidget = _haWidgets._HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,
+        #                                          backgroundColour=BackgroundColour,
+        #                                          leftLabel='Reference Score', bottomLabel='Reference #', grid=(0,0))
+        self.hitScatterPlot = _haWidgets._HitScatterPlot(parent=self.tabOneFrame, application=self.application,
+                                                         dataFrame=pd.DataFrame(), grid=(0, 0))
+
         self.sampleGraphWidget = _haWidgets._HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
                                                     backgroundColour=BackgroundColour,
                                                     leftLabel='Sample Score', bottomLabel='Sample #', grid=(0, 0))
@@ -327,36 +330,36 @@ class HitsAnalysisGuiModule(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         # BarGraph
-        self.aboveThresholdColourLabel = Label(pw, text='Scores above threshold',
-                                               grid=(row, 0))
-        self.aboveThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        self.aboveThresholdColourBox.setPulldownColour(selectColour='blue')
-        row += 1
-        self.belowThresholdColourLabel = Label(pw, text='Scores below threshold', grid=(row, 0))
-        self.belowThresholdColourBox = PulldownList(pw,callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        self.belowThresholdColourBox.setPulldownColour(selectColour='chocolate') # !!
-        row += 1
-        self.notConfirmedThresholdColourLabel = Label(pw, text='Scores not confirmed', grid=(row, 0))
-        self.notConfirmedThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        self.notConfirmedThresholdColourBox.setPulldownColour(selectColour='olive')
-        row += 1
-        self.thresholdLineColourLabel = Label(pw, text='Threshold line', grid=(row, 0))
-        self.thresholdLineColourBox = PulldownList(pw, callback=self.barGraphWidget._changeThresholdLineColour,
-                                                           grid=(row, 1))
-        self.thresholdLineColourBox.setPulldownColour(selectColour='black')
-        row += 1
-        self.thresholdLineValueLabel = Label(pw, text='Threshold value', grid=(row, 0))
-        w = Widget(pw, setLayout=True, grid=(row,1))
-        self.thresholdSpinBox = DoubleSpinbox(w, value=_haWidgets.DefaultThreshould, step=0.01,
-                                              decimals=3, callback=self.barGraphWidget._updateThresholdLineValue,
-                                              tipText='Threshold value for barGraph',
-                                              grid=(0, 0))
-        self.thresholdButton = Button(w, text='Default', callback=self.barGraphWidget._setBarGraphDefaultThreshold,
-                                      tipText='Default: STD of deltas',
-                                      grid=(0, 1))
-        self.thresholdButton.setMaximumWidth(50)
-        v = self.thresholdSpinBox.get()
-        self.barGraphWidget.xLine.setPos(v)
+        # self.aboveThresholdColourLabel = Label(pw, text='Scores above threshold',
+        #                                        grid=(row, 0))
+        # self.aboveThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
+        # self.aboveThresholdColourBox.setPulldownColour(selectColour='blue')
+        # row += 1
+        # self.belowThresholdColourLabel = Label(pw, text='Scores below threshold', grid=(row, 0))
+        # self.belowThresholdColourBox = PulldownList(pw,callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
+        # self.belowThresholdColourBox.setPulldownColour(selectColour='chocolate') # !!
+        # row += 1
+        # self.notConfirmedThresholdColourLabel = Label(pw, text='Scores not confirmed', grid=(row, 0))
+        # self.notConfirmedThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
+        # self.notConfirmedThresholdColourBox.setPulldownColour(selectColour='olive')
+        # row += 1
+        # self.thresholdLineColourLabel = Label(pw, text='Threshold line', grid=(row, 0))
+        # self.thresholdLineColourBox = PulldownList(pw, callback=self.barGraphWidget._changeThresholdLineColour,
+        #                                                    grid=(row, 1))
+        # self.thresholdLineColourBox.setPulldownColour(selectColour='black')
+        # row += 1
+        # self.thresholdLineValueLabel = Label(pw, text='Threshold value', grid=(row, 0))
+        # w = Widget(pw, setLayout=True, grid=(row,1))
+        # self.thresholdSpinBox = DoubleSpinbox(w, value=_haWidgets.DefaultThreshould, step=0.01,
+        #                                       decimals=3, callback=self.barGraphWidget._updateThresholdLineValue,
+        #                                       tipText='Threshold value for barGraph',
+        #                                       grid=(0, 0))
+        # self.thresholdButton = Button(w, text='Default', callback=self.barGraphWidget._setBarGraphDefaultThreshold,
+        #                               tipText='Default: STD of deltas',
+        #                               grid=(0, 1))
+        # self.thresholdButton.setMaximumWidth(50)
+        # v = self.thresholdSpinBox.get()
+        # self.barGraphWidget.xLine.setPos(v)
 
     def _setCalculationWidgets(self, pw):
         row = 0
@@ -636,7 +639,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _cleanData(self):
         self.data = mo.PeakMatches1D()
-        self.barGraphWidget._clear()
+        self.hitScatterPlot.clear()
 
     def _addMarkSelectionCallback(self):
         isChecked = self.addMarOnSelectionCheckBox.get()

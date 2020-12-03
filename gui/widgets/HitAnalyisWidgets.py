@@ -67,6 +67,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.PulldownListsForObjects import SpectrumGroupPulldown
 from ccpn.ui.gui.widgets.CompoundWidgets import EntryCompoundWidget
+from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC
 
 ###################################################################################
 ############  Custom Widgets used in the main HitAnalysis GUIModule ###############
@@ -160,6 +161,38 @@ class _ExtraPlots(Widget):
             if substance.smiles is not None:
                 smiles = substance.smiles
                 self.compoundView.setSmiles(smiles)
+
+class _HitScatterPlot(ScatterPlot):
+    def __init__(self, application, dataFrame, **kwds):
+        super().__init__( application=application, dataFrame=dataFrame, **kwds)
+        self.axesDefinitions = od([
+                                (mv.Hash, _ItemBC(
+                                    selectorName=mv.Hash,
+                                    headerValueName=mv.Serial,
+                                    headerPidName=mv.Reference_Pid,
+                                )),
+                                (mv.Reference_Score, _ItemBC(
+                                    selectorName=mv.Reference_Score,
+                                    headerValueName=mv.Reference_Score,
+                                )),
+                                (mv.DisplacementScore, _ItemBC(
+                                    selectorName=mv.DisplacementScore,
+                                    headerValueName=mv.Reference_DisplacementScore,
+                                )),
+                                (mv.MatchScore, _ItemBC(
+                                    selectorName=mv.MatchScore,
+                                    headerValueName=mv.Reference_MatchScore,
+                                )),
+                                ])
+        self.setAxesDefinitions(self.axesDefinitions, updateWidgets=True)
+        self.roiLimits = [0,10,0,10]
+        self.xAxisSelector.select(mv.Serial)
+        self.yAxisSelector.select(mv.Score)
+
+    def clear(self):
+        self.dataFrame = pd.DataFrame()
+        self.scatterPlot.clear()
+
 
 class _HitBarGraphWidget(bg.BarGraphWidget):
     def __init__(self, parent, application, moduleParent, leftLabel='',bottomLabel='', **kwds):
@@ -555,7 +588,7 @@ class _ReferenceTable(GuiTable):
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         self._displaySpectraOnSelection()
-        self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
+        # self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
             self.moduleParent.otherPlotsWidget._displayMolecules()
         self.moduleParent._lastTablesSelections.update({LastSelectedReferences: referencePids})
@@ -627,7 +660,9 @@ class _ReferenceTable(GuiTable):
     def dataFrame(self, dataFrame):
         self._dataFrame = dataFrame
         self.build(dataFrame)
-        self.moduleParent.barGraphWidget._updateBarGraph()
+        # self.moduleParent.barGraphWidget._updateBarGraph()
+        self.moduleParent.hitScatterPlot.dataFrame = dataFrame
+
 
     def build(self, dataFrame):
         self.clear()
@@ -765,7 +800,7 @@ class _SampleTable(GuiTable):
     @dataFrame.setter
     def dataFrame(self, dataFrame):
         self.build(dataFrame)
-        self.moduleParent.barGraphWidget._updateBarGraph()
+        # self.moduleParent.barGraphWidget._updateBarGraph()
 
     def build(self, dataFrame):
         self.clear()

@@ -163,8 +163,9 @@ class _ExtraPlots(Widget):
                 self.compoundView.setSmiles(smiles)
 
 class _HitScatterPlot(ScatterPlot):
-    def __init__(self, application, dataFrame, **kwds):
+    def __init__(self, moduleParent, application, dataFrame, **kwds):
         super().__init__( application=application, dataFrame=dataFrame, **kwds)
+        self.moduleParent = moduleParent
         self.axesDefinitions = od([
                                 (mv.Hash, _ItemBC(
                                     selectorName=mv.Hash,
@@ -186,13 +187,31 @@ class _HitScatterPlot(ScatterPlot):
                                 ])
         self.setAxesDefinitions(self.axesDefinitions, updateWidgets=True)
         self.roiLimits = [0,10,0,10]
-        self.xAxisSelector.select(mv.Serial)
-        self.yAxisSelector.select(mv.Score)
+        self._pidHeader = mv.Reference_Pid
+        self.dataSelectedSignal.connect(self._onDataSelected)
 
     def clear(self):
         self.dataFrame = pd.DataFrame()
         self.scatterPlot.clear()
 
+    def _getPidsFromCallbackData(self, data):
+        series = [x.get('object') for x in data]
+        return self._getPidsFromSeries(series)
+
+    def _getPidsFromSeries(self, series):
+        pids = []
+        df = pd.DataFrame(series)
+        pidDf = df.get(self._pidHeader)
+        if pidDf is not None:
+            pids = pidDf.values
+        return pids
+
+
+    def _onDataSelected(self, series):
+        pids = self._getPidsFromSeries(series)
+        print('PIDS', pids)
+        hitTable = self.moduleParent.hitTable
+        _selectRowsOnTable(hitTable, values=pids, doCallback=True, scrollToSelection=True)
 
 class _HitBarGraphWidget(bg.BarGraphWidget):
     def __init__(self, parent, application, moduleParent, leftLabel='',bottomLabel='', **kwds):
@@ -571,6 +590,7 @@ class _ReferenceTable(GuiTable):
         if self.current:
             self.current.peaks = []
         self.selectionModel().clearSelection()
+        self.moduleParent.hitScatterPlot.selectByPids([])
 
     def selection(self, *args):
         if self.current:
@@ -588,6 +608,7 @@ class _ReferenceTable(GuiTable):
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         self._displaySpectraOnSelection()
+        self.moduleParent.hitScatterPlot.selectByPids(referencePids)
         # self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
             self.moduleParent.otherPlotsWidget._displayMolecules()

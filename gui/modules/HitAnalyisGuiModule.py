@@ -278,7 +278,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         # self.barGraphWidget = _haWidgets._HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,
         #                                          backgroundColour=BackgroundColour,
         #                                          leftLabel='Reference Score', bottomLabel='Reference #', grid=(0,0))
-        self.hitScatterPlot = _haWidgets._HitScatterPlot(parent=self.tabOneFrame, application=self.application,
+        self.hitScatterPlot = _haWidgets._HitScatterPlot(parent=self.tabOneFrame, moduleParent=self,
+                                                         application=self.application,
                                                          dataFrame=pd.DataFrame(), grid=(0, 0))
 
         self.sampleGraphWidget = _haWidgets._HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,

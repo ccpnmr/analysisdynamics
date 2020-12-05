@@ -330,7 +330,19 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
-        # BarGraph
+        ## tables
+        # toggle peaks table
+
+        ## Plots
+
+        # plot limits
+        # roi limits
+        # roi colour
+        # flags?
+        # points size
+        # point shape
+        # point colour
+
         # self.aboveThresholdColourLabel = Label(pw, text='Scores above threshold',
         #                                        grid=(row, 0))
         # self.aboveThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))

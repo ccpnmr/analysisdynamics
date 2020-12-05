@@ -165,6 +165,7 @@ class _ExtraPlots(Widget):
 class _HitScatterPlot(ScatterPlot):
     def __init__(self, moduleParent, application, dataFrame, **kwds):
         super().__init__( application=application, dataFrame=dataFrame, **kwds)
+
         self.moduleParent = moduleParent
         self.axesDefinitions = od([
                                 (mv.Hash, _ItemBC(
@@ -186,7 +187,6 @@ class _HitScatterPlot(ScatterPlot):
                                 )),
                                 ])
         self.setAxesDefinitions(self.axesDefinitions, updateWidgets=True)
-        self.roiLimits = [0,10,0,10]
         self._pidHeader = mv.Reference_Pid
         self.dataSelectedSignal.connect(self._onDataSelected)
 
@@ -206,10 +206,8 @@ class _HitScatterPlot(ScatterPlot):
             pids = pidDf.values
         return pids
 
-
     def _onDataSelected(self, series):
         pids = self._getPidsFromSeries(series)
-        print('PIDS', pids)
         hitTable = self.moduleParent.hitTable
         _selectRowsOnTable(hitTable, values=pids, doCallback=True, scrollToSelection=True)
 

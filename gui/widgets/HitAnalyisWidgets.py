@@ -50,6 +50,8 @@ from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue
 from ccpn.ui.gui.widgets.Column import ColumnClass
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
+from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
+from ccpn.ui.gui.widgets.CompoundWidgets import ScientificSpinBoxCompoundWidget
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.ScrollArea import ScrollArea
 from ccpn.ui.gui.widgets.Widget import Widget
@@ -387,6 +389,69 @@ class _HitBarGraphWidget(bg.BarGraphWidget):
     def _clear(self):
         self._dataDict.clear()
         self._updateBarGraph()
+
+XMIN = 'xMin'
+XMAX = 'xMax'
+YMIN = 'yMin'
+YMAX = 'yMax'
+
+class _ROILimits(Widget):
+    """
+    Widgets to set the ROI limits
+    """
+    xLs = [XMIN, XMAX]
+    yLs = [YMIN, YMAX]
+
+    def __init__(self, parent, moduleParent, **kwds):
+        """
+        """
+        Widget.__init__(self, parent, setLayout = True, **kwds)
+        self.moduleParent = moduleParent
+        self.plot = self.moduleParent.hitScatterPlot
+        self.roiItem = self.plot.roiItem
+        self.limitWidgets = []
+        for l, grid in zip(self.xLs+self.yLs, [(h,v) for h in range(2) for v in range(2)]):
+            w = ScientificSpinBoxCompoundWidget(self, labelText=l, decimals=4, grid=grid)
+            w.scientificSpinBox.valueChanged.connect(self._callback)
+            self.limitWidgets += [w.scientificSpinBox]
+
+    def get(self):
+        """
+        :return: list of [xMin, xMax, yMin, yMax]
+        """
+        return [x.get() for x in self.limitWidgets]
+
+    def setRoi(self, limits):
+        """
+        :param limits: list of 4 values [xMin, xMax, yMin, yMax]
+        :return: set the values to the ROI on plot
+        """
+        if len(limits) != 4 : return
+        self.roiItem.setLimits(*limits)
+
+    def set(self, limits):
+        """
+        :param limits: list of 4 values [xMin, xMax, yMin, yMax]
+        :return: set the limits on the boxWidgets
+        """
+        _ = [x.set(l) for x, l in zip(self.limitWidgets, limits)]
+
+    def _callback(self, *args):
+        limits = self.get()
+        xMin, xMax, yMin, yMax = min(limits[:2]), max(limits[:2]), min(limits[2:]), max(limits[2:])
+        self.setRoi([xMin, xMax, yMin, yMax ])
+
+    def _roiMovedCallback(self, *args):
+        ll = self.roiItem.getLimits()
+        self._blockSignals(True)
+        self.set(ll)
+        self._blockSignals(False)
+
+
+    def _blockSignals(self, abool):
+        for i in self.limitWidgets:
+            i.blockSignals(abool)
+
 
 class _ListWidgetPair(Widget):
     """

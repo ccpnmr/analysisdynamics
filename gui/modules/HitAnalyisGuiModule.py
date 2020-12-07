@@ -43,7 +43,7 @@ from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
-from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
+from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget, ScientificSpinBoxCompoundWidget
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons, EditableRadioButtons
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
@@ -197,7 +197,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hPlotsTableSplitterBottom.addWidget(self.bottomLeftFrame)
         self.hPlotsTableSplitterBottom.addWidget(self.bottomRightFrame)
         self.hPlotsTableSplitterBottom.setStretchFactor(1, 0)
-        self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # Fundamental! keep this order
+        self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # must keep this order
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitterBottom)
         self.vBarTableSplitter.setStretchFactor(0, 1)
         self._mainFrame.getLayout().addWidget(self.vBarTableSplitter)
@@ -229,7 +229,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
         ## 3 Tab
         self.settingsGuiFrame = Frame(self.settingsWidget, setLayout=True)
-        self.settingsTabWidget.addTab(self.settingsGuiFrame, 'Interface')
+        self.settingsTabWidget.addTab(self.settingsGuiFrame, 'Appearance')
         self.settingsGuiFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self._setSettingsGuiWidgets(self.settingsGuiFrame)
 
@@ -275,9 +275,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._displayTableByMode()
 
     def _setupPlotWidgets(self):
-        # self.barGraphWidget = _haWidgets._HitBarGraphWidget(self.tabOneFrame, application=self.application, moduleParent=self,
-        #                                          backgroundColour=BackgroundColour,
-        #                                          leftLabel='Reference Score', bottomLabel='Reference #', grid=(0,0))
+
         self.hitScatterPlot = _haWidgets._HitScatterPlot(parent=self.tabOneFrame, moduleParent=self,
                                                          application=self.application,
                                                          dataFrame=pd.DataFrame(), grid=(0, 0))
@@ -334,9 +332,22 @@ class HitsAnalysisGuiModule(CcpnModule):
         # toggle peaks table
 
         ## Plots
+        self.plotLimitsXLabel = Label(pw, 'Apply Zoom limit to X axis', grid=(row, 0))
+        self.plotLimitXsCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
+        row += 1
+        self.plotLimitsYLabel = Label(pw, 'Apply Zoom limit to Y axis', grid=(row, 0))
+        self.plotLimitYsCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
+        row += 1
+        self.plotLimitsPercentLabel = Label(pw, 'Extra Zoom limits (%)', grid=(row, 0))
+        self.plotLimitsPercentBox = DoubleSpinbox(pw, value=10, min=1, max=100, grid=(row, 1))
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.RoiLabel = Label(pw, 'Roi Limits', grid=(row, 0))
+        self.roiLimits = _haWidgets._ROILimits(pw, moduleParent=self, grid=(row, 1))
+        self.hitScatterPlot.roiItem.sigRegionChangeFinished.connect(self.roiLimits._roiMovedCallback)
+        row += 1
 
-        # plot limits
-        # roi limits
         # roi colour
         # flags?
         # points size

@@ -59,6 +59,7 @@ from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
 import ccpn.ui.gui.guiSettings as gs
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
+from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
 
 LASTDISPLAY = 'Last Opened'
 NEW = '<New Item...>'
@@ -347,43 +348,26 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.roiLimits = _haWidgets._ROILimits(pw, moduleParent=self, grid=(row, 1))
         self.hitScatterPlot.roiItem.sigRegionChangeFinished.connect(self.roiLimits._roiMovedCallback)
         row += 1
-
-        # roi colour
-        # flags?
-        # points size
-        # point shape
-        # point colour
-
-        # self.aboveThresholdColourLabel = Label(pw, text='Scores above threshold',
-        #                                        grid=(row, 0))
-        # self.aboveThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        # self.aboveThresholdColourBox.setPulldownColour(selectColour='blue')
-        # row += 1
-        # self.belowThresholdColourLabel = Label(pw, text='Scores below threshold', grid=(row, 0))
-        # self.belowThresholdColourBox = PulldownList(pw,callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        # self.belowThresholdColourBox.setPulldownColour(selectColour='chocolate') # !!
-        # row += 1
-        # self.notConfirmedThresholdColourLabel = Label(pw, text='Scores not confirmed', grid=(row, 0))
-        # self.notConfirmedThresholdColourBox = PulldownList(pw, callback=self.barGraphWidget._updateBarGraph, grid=(row, 1))
-        # self.notConfirmedThresholdColourBox.setPulldownColour(selectColour='olive')
-        # row += 1
-        # self.thresholdLineColourLabel = Label(pw, text='Threshold line', grid=(row, 0))
-        # self.thresholdLineColourBox = PulldownList(pw, callback=self.barGraphWidget._changeThresholdLineColour,
-        #                                                    grid=(row, 1))
-        # self.thresholdLineColourBox.setPulldownColour(selectColour='black')
-        # row += 1
-        # self.thresholdLineValueLabel = Label(pw, text='Threshold value', grid=(row, 0))
-        # w = Widget(pw, setLayout=True, grid=(row,1))
-        # self.thresholdSpinBox = DoubleSpinbox(w, value=_haWidgets.DefaultThreshould, step=0.01,
-        #                                       decimals=3, callback=self.barGraphWidget._updateThresholdLineValue,
-        #                                       tipText='Threshold value for barGraph',
-        #                                       grid=(0, 0))
-        # self.thresholdButton = Button(w, text='Default', callback=self.barGraphWidget._setBarGraphDefaultThreshold,
-        #                               tipText='Default: STD of deltas',
-        #                               grid=(0, 1))
-        # self.thresholdButton.setMaximumWidth(50)
-        # v = self.thresholdSpinBox.get()
-        # self.barGraphWidget.xLine.setPos(v)
+        self.roiColourBoxLabel = Label(pw, text='ROI line colour', grid=(row, 0))
+        self.roiColourBox = PulldownList(pw, callback=self.hitScatterPlot._changeROILineColour,  grid=(row, 1))
+        self.roiColourBox.setPulldownColour(selectColour='black')
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.pointColourLabel = Label(pw, text='Scatter point colour', grid=(row, 0))
+        self.pointColourBox = PulldownList(pw, callback=self.hitScatterPlot._changePointColour, grid=(row, 1))
+        self.pointColourBox.setPulldownColour(selectColour='red')
+        row += 1
+        self.pointSizeLabel = Label(pw, text='Scatter point size', grid=(row, 0))
+        self.pointSizeBox = DoubleSpinbox(pw, value=self.hitScatterPlot.pointSize,
+                                          min=1, max=30, step=1,
+                                          callback=self.hitScatterPlot._changePointSize, grid=(row, 1))
+        row += 1
+        self.pointSymbolLabel = Label(pw, text='Scatter point Symbol', grid=(row, 0))
+        self.pointSymbolBox = PulldownList(pw, callback=self.hitScatterPlot._changePointSymbol,  grid=(row, 1))
+        icons = [Icon(x.get('icon')) for x in ScatterSymbolsDict.values()]
+        self.pointSymbolBox.setData(texts=list(ScatterSymbolsDict.keys()), icons=icons)
+        row += 1
 
     def _setCalculationWidgets(self, pw):
         row = 0

@@ -58,6 +58,7 @@ from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.popups.Dialog import CcpnDialog
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets.BarGraph import BarGraph
+from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets import MessageDialog, BarGraphWidget as bg
 from ccpn.util.Colour import hexToRgb, spectrumColours, rgbaRatioToHex
@@ -69,7 +70,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.PulldownListsForObjects import SpectrumGroupPulldown
 from ccpn.ui.gui.widgets.CompoundWidgets import EntryCompoundWidget
-from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC
+from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
 
 ###################################################################################
 ############  Custom Widgets used in the main HitAnalysis GUIModule ###############
@@ -212,6 +213,39 @@ class _HitScatterPlot(ScatterPlot):
         pids = self._getPidsFromSeries(series)
         hitTable = self.moduleParent.hitTable
         _selectRowsOnTable(hitTable, values=pids, doCallback=True, scrollToSelection=True)
+
+    def _changeROILineColour(self, value):
+        """
+        callback from pulldown colour
+        """
+        colour = Colours.get(value)
+        pen = pg.functions.mkPen(hexToRgb(colour), width=0.5, style=QtCore.Qt.SolidLine)
+        self.roiItem.setPen(pen)
+
+    def _changePointColour(self, value):
+        """
+        callback from pulldown colour
+        """
+        colour = Colours.get(value)
+        self.setPointColour(colour)
+
+    def _changePointSymbol(self, value):
+        """
+        callback from pulldown symbol
+        """
+        symbolDict = ScatterSymbolsDict.get(value)
+        if symbolDict is not None:
+            symbol = symbolDict.get('symbol')
+            self.setPointSymbol(symbol)
+
+    def _changePointSize(self, size):
+        """
+        callback from spinbox
+        """
+        if size is not None:
+            s = float(size)
+            self.setPointSize(s)
+
 
 class _HitBarGraphWidget(bg.BarGraphWidget):
     def __init__(self, parent, application, moduleParent, leftLabel='',bottomLabel='', **kwds):
@@ -402,18 +436,22 @@ class _ROILimits(Widget):
     xLs = [XMIN, XMAX]
     yLs = [YMIN, YMAX]
 
-    def __init__(self, parent, moduleParent, **kwds):
+    def __init__(self, parent, moduleParent, roiValues=[0,0,0,0], **kwds):
         """
         """
         Widget.__init__(self, parent, setLayout = True, **kwds)
         self.moduleParent = moduleParent
         self.plot = self.moduleParent.hitScatterPlot
         self.roiItem = self.plot.roiItem
+        self.roiDefault = roiValues
         self.limitWidgets = []
-        for l, grid in zip(self.xLs+self.yLs, [(h,v) for h in range(2) for v in range(2)]):
+        grids = [(h,v) for h in range(2) for v in range(2)]
+        for l, grid in zip(self.xLs+self.yLs, grids):
             w = ScientificSpinBoxCompoundWidget(self, labelText=l, decimals=4, grid=grid)
             w.scientificSpinBox.valueChanged.connect(self._callback)
             self.limitWidgets += [w.scientificSpinBox]
+        grid = [grids[-1][0]+1, 1]
+        self.defaultButton = ButtonList(self,texts=['Reset'], callbacks=[self._setDefaultCallback], grid=grid)
 
     def get(self):
         """
@@ -437,9 +475,7 @@ class _ROILimits(Widget):
         _ = [x.set(l) for x, l in zip(self.limitWidgets, limits)]
 
     def _callback(self, *args):
-        limits = self.get()
-        xMin, xMax, yMin, yMax = min(limits[:2]), max(limits[:2]), min(limits[2:]), max(limits[2:])
-        self.setRoi([xMin, xMax, yMin, yMax ])
+        self.setRoi(self.get())
 
     def _roiMovedCallback(self, *args):
         ll = self.roiItem.getLimits()
@@ -447,11 +483,12 @@ class _ROILimits(Widget):
         self.set(ll)
         self._blockSignals(False)
 
-
     def _blockSignals(self, abool):
         for i in self.limitWidgets:
             i.blockSignals(abool)
 
+    def _setDefaultCallback(self):
+        self.setRoi(self.roiDefault)
 
 class _ListWidgetPair(Widget):
     """

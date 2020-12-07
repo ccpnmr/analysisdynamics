@@ -880,6 +880,10 @@ def _getReferenceScoreThreshold(referenceDF, _sigma = 3):
     scores = referenceDF[mv.Reference_Score]
     return _sigma * scores.std()
 
+def _getDefaultThreshold(referenceDF, header, _sigma = 3):
+    v = referenceDF[header]
+    return _sigma * v.std()
+
 def _reCalculateReferenceMatchingStatus(df):
     '''
     calculate how many peak for reference spectrum has been matched to the control/target peak.

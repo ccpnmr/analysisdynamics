@@ -333,14 +333,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         # toggle peaks table
 
         ## Plots
-        self.plotLimitsXLabel = Label(pw, 'Apply Zoom limit to X axis', grid=(row, 0))
-        self.plotLimitXsCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
-        row += 1
-        self.plotLimitsYLabel = Label(pw, 'Apply Zoom limit to Y axis', grid=(row, 0))
-        self.plotLimitYsCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
-        row += 1
-        self.plotLimitsPercentLabel = Label(pw, 'Extra Zoom limits (%)', grid=(row, 0))
-        self.plotLimitsPercentBox = DoubleSpinbox(pw, value=10, min=1, max=100, grid=(row, 1))
+        self.plotLimitsXLabel = Label(pw, 'Apply Zoom limit', grid=(row, 0))
+        self.plotLimitXsCheckBox = CheckBox(pw, checked=True, callback=self.hitScatterPlot.constrainPlot, grid=(row, 1))
+
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1

@@ -185,7 +185,7 @@ class _HitScatterPlot(ScatterPlot):
                                     headerValueName=mv.Reference_DisplacementScore,
                                 )),
                                 (mv.MatchScore, _ItemBC(
-                                    selectorName=mv.MatchScore,
+                                    selectorName=mv.Reference_MatchScore,
                                     headerValueName=mv.Reference_MatchScore,
                                 )),
                                 ])

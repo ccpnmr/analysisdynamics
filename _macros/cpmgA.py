@@ -175,7 +175,7 @@ def _testingCpmgAnalysis():
                     sp.negativeNoiseLevel  = bm
                     _integrateAndAssign(il, nc, limits, bM)
                     for p in sp.peakLists[-1].peaks:
-                        if p._getSNRatio() <= 3.54:
+                        if p.signalToNoiseRatio <= 3.54:
                             if p.integral:
                                 p.integral.delete()
                             p.delete()

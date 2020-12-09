@@ -147,8 +147,8 @@ class ScreenMatchFeatures(ClassifierFeatures):
         otherCloserRefPeaksToTarget = np.sum(referencePeaksWithinLimit<absDeltaReferenceTargetPeak)-1
         referencePeaksWithinLimitCount = len(referencePeaksWithinLimit)-1
         targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak.position[0], targetOverlapsTolerance)) - 1
-        referencePeak_SNR = referencePeak._getSNRatio()
-        targetPeak_SNR = targetPeak._getSNRatio()
+        referencePeak_SNR = referencePeak.signalToNoiseRatio
+        targetPeak_SNR = targetPeak.signalToNoiseRatio
 
         data = [[absDeltaReferenceTargetPeak,
                 otherCloserRefPeaksToTarget,

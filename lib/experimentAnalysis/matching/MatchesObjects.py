@@ -418,7 +418,7 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
             df.loc[index, columnPrefix+mv.Peak+mv.Height] = newPeak.height
             df.loc[index, columnPrefix+mv.Peak+mv.Volume] = newPeak.volume
             df.loc[index, columnPrefix+mv.Peak+mv.LW] = newPeak.lineWidths[0]
-            df.loc[index, columnPrefix+mv.Peak+mv.SNR] = newPeak._getSNRatio()
+            df.loc[index, columnPrefix+mv.Peak+mv.SNR] = newPeak.signalToNoiseRatio
     return df
 
 def setReferenceConfirmed(df, referencePid, state):
@@ -971,7 +971,7 @@ def _fillCommonPeakProperies(pdRow, prefix, peak):
     pdRow[prefix + mv.Peak + mv.Position] = peak.position[0]
     pdRow[prefix + mv.Peak + mv.LW] = peak.lineWidths[0]
     pdRow[prefix + mv.Peak + mv.Volume] = peak.volume
-    pdRow[prefix + mv.Peak + mv.SNR] = peak._getSNRatio()
+    pdRow[prefix + mv.Peak + mv.SNR] = peak.signalToNoiseRatio
     pdRow[prefix + mv.Pid] = peak.peakList.spectrum.pid
     pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
     pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour

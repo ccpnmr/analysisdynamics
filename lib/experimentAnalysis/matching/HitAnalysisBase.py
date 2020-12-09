@@ -20,6 +20,7 @@ class HitsAnalysis(_DataModuleBase):
     scaleDeltaScore = sc.watchedProperty(SettingsChanged, mv.ScaleDeltaScore)
     totalScoreEngine = sc.watchedProperty(SettingsChanged, mv.TotalScoreEngine)
     totalMatchingScoreEngine = sc.watchedProperty(SettingsChanged, mv.TotalMatchingScoreEngine)
+    relativeSNRatioEngine = sc.watchedProperty(SettingsChanged, mv.RelativeSNRatioEngine)
 
     def __init__(self, project, **kwds):
         super(HitsAnalysis, self).__init__(project=project, **kwds)
@@ -40,6 +41,7 @@ class HitsAnalysis(_DataModuleBase):
         self._invertControlTarget = False
         self._totalScoreEngine = mv.Sum
         self._totalMatchingScoreEngine = mv.Min
+        self._relativeSNRatioEngine = mv.Mean
         self._scaleDeltaScore = False
         self._matchingScoreEngine = cl.RandomForest
         self._trainingMatchingClassifierFilePath = mo.getDefaultTrainingMatchingClassifierFilePath('19F') # str, Default
@@ -67,6 +69,7 @@ class HitsAnalysis(_DataModuleBase):
                                           referencePids=self.data[mv.Reference_Pid].dropna().unique(),
                                           referenceDeltaScoreCalcMode=self.totalScoreEngine,
                                           referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                          referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
                                           scaleDeltaScores=self.scaleDeltaScore)
 
     @property

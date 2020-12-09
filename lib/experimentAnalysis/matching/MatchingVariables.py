@@ -62,6 +62,7 @@ Displacement = 'Displacement_'
 MatchScore = 'MatchScore'
 DisplacementScore = Displacement+Score
 Hash = '#'
+Relative_ = 'Relative'
 
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
@@ -69,6 +70,7 @@ Reference_PeakHeight = Reference_+Peak+Height             # -> Float | Height of
 Reference_PeakVolume = Reference_+Peak+Volume             # -> Float | Volume of the reference peak
 Reference_PeakLw = Reference_+Peak+LW                     # -> Float | Lw of the reference peak
 Reference_PeakSNR = Reference_+Peak+SNR                   # -> Float | SNR of the reference peak
+Reference_SNR = Reference_+SNR                            # -> Float | SNR of the reference spectrum
 Reference_PeakPid = Reference_ +Peak+Pid                  # -> Str   | peak pid for the reference Peak
 Reference_Pid = Reference_ + Pid                          # -> Str   |
 Reference_PeakListPid = Reference_+PeakList+Pid           # -> Str   | peakList pid used for the reference spectrum. Used to group the dataframe
@@ -90,6 +92,7 @@ Reference_Similarity = Reference_+'LineShapeSimilaritiy'  # -> Float | similarit
 Reference_ShiftedOverTolerance = Reference_+'ShiftedOverTolerance'   # -> Bool  | when the matched (reference-control/target) peak has shifted over a given tolerance
 Reference_isConfirmed = Reference_ +'isConfirmed'         # -> Bool  | if the reference spectrum is a confirmed match
 Reference_PeakIsConfirmed = Reference_ +Peak+'isConfirmed'# -> Bool  | if the reference peak is a confirmed match
+Reference_Relative_SNR = Reference_+Relative_+SNR         # -> Float | Relative (eg mean,min,std) s/n derived from matched spectra (Target, control etc)
 
 ## Target
 Target_PeakPosition = Target_+Peak+Position               # -> Float | position of the target peak
@@ -109,7 +112,7 @@ Control_PeakPosition = Control_+Peak+Position             # -> Float | position 
 Control_PeakHeight = Control_+Peak+Height                 # -> Float | Height of the control peak
 Control_PeakVolume = Control_+Peak+Volume                 # -> Float | Volume of the control peak
 Control_PeakLw = Control_+Peak+LW                         # -> Float | Lw of the control peak
-Control_SNR = Control_+Peak+SNR                           # -> Float | SNR of the control peak
+Control_PeakSNR = Control_+Peak+SNR                       # -> Float | SNR of the control peak
 Control_PeakPid = Control_+Peak+Pid                       # -> Str   | peak pid for the control spectrum peak which has been matched to the reference Peak
 Control_Pid = Control_+Pid                                # -> Str   | pid for the control spectrum  which has been matched to the reference Peak
 Control_PeakListPid = Control_+PeakList+Pid
@@ -121,7 +124,7 @@ Displacer_PeakPosition = Displacer_+Peak+Position             # -> Float | posit
 Displacer_PeakHeight = Displacer_+Peak+Height                 # -> Float | Height of the displacer peak
 Displacer_PeakVolume = Displacer_+Peak+Volume                 # -> Float | Volume of the displacer peak
 Displacer_PeakLw = Displacer_+Peak+LW                         # -> Float | Lw of the displacer peak
-Displacer_SNR = Displacer_+Peak+SNR                           # -> Float | SNR of the displacer peak
+Displacer_PeakSNR = Displacer_+Peak+SNR                       # -> Float | SNR of the displacer peak
 Displacer_PeakPid = Displacer_+Peak+Pid                       # -> Str   | peak pid for the displacer spectrum peak which has been matched to the reference Peak
 Displacer_Pid = Displacer_+Pid                                # -> Str   | pid for the displacer spectrum  which has been matched to the reference Peak
 Displacer_PeakListPid = Displacer_+PeakList+Pid
@@ -155,7 +158,7 @@ EquationVariablesColumnShortcuts = {
                                     Control   : [V2,'C', ],
                                     Displacer : [V3,'D', ],
                                     }
-SuffixPeakProperties = [Position, Height, Volume, LW]
+SuffixPeakProperties = [Position, Height, Volume, LW, SNR]
 CommonPrefixes = [Reference_, Control_, Target_, Displacer_]
 SGsPrefixes = [Reference_SgPid, Control_SgPid, Target_SgPid, Displacer_SgPid]
 
@@ -187,7 +190,9 @@ Mean = 'mean'
 Sum = 'sum'
 CalcOptions = ['min', 'max', 'std', 'mean', 'sum']
 CalcMatchingOptions = ['min', 'max', 'mean']
+CalcSNROptions = ['min', 'max', 'mean', 'std','median']
 
+# hitAnalysis base class watchable variable
 CalculationMode = 'calculationMode'
 CalculationEngine = 'calculationEngine'
 DisplacementEngine = 'displacementEngine'
@@ -195,3 +200,5 @@ UseControlAsFirstArg = 'invertControlTarget'
 TotalScoreEngine = 'totalScoreEngine'
 TotalMatchingScoreEngine = 'totalMatchingScoreEngine'
 ScaleDeltaScore = 'scaleDeltaScore'
+RelativeSNRatioEngine = 'relativeSNRatioEngine'
+

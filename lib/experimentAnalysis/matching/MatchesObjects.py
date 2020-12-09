@@ -208,6 +208,7 @@ class ReferenceMatches1D(MatchesDataFrame):
                             (mv.Reference_MatchedStatus, None),
                             (mv.Reference_Level, None),
                             (mv.Reference_MatchScore, None),
+                            (mv.Reference_Relative_SNR, None),
                             # pids
                             (mv.Reference_Pid, None),
                             (mv.Reference_PeakListPid, None),
@@ -408,6 +409,7 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
     if project: # update properties
         newPeak = project.getByPid(newPeakPid)
         if newPeak:
+            # todo replace this block with _fillCommonPeakProperies()
             df.loc[index, columnPrefix+mv.Pid] = newPeak.peakList.spectrum.pid
             df.loc[index, columnPrefix + mv.Colour] = newPeak.peakList.spectrum.sliceColour
             df.loc[index, columnPrefix+mv.PeakList+mv.Pid] = newPeak.peakList.pid
@@ -416,6 +418,7 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
             df.loc[index, columnPrefix+mv.Peak+mv.Height] = newPeak.height
             df.loc[index, columnPrefix+mv.Peak+mv.Volume] = newPeak.volume
             df.loc[index, columnPrefix+mv.Peak+mv.LW] = newPeak.lineWidths[0]
+            df.loc[index, columnPrefix+mv.Peak+mv.SNR] = newPeak._getSNRatio()
     return df
 
 def setReferenceConfirmed(df, referencePid, state):
@@ -479,6 +482,7 @@ def recalculateDeltaShiftScores(df):
 def buildReferencesDataFrame(df, referencePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
+                             referenceRelativeSNRCalcMode='mean',
                              scaleDeltaScores=False):
     '''
 
@@ -495,7 +499,8 @@ def buildReferencesDataFrame(df, referencePids,
     referenceMatches1D[mv.Reference_Pid] = referencePids
     referenceMatches1D.set_index(mv.Reference_Pid, inplace=True, drop=False)
     for referencePid in referencePids:
-        _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode)
+        _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+                      referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode)
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
         # referenceMatches1D[mv.Reference_DisplacementScore] = _normaliseArray(referenceMatches1D[mv.Reference_DisplacementScore].values)
@@ -793,19 +798,33 @@ def _applyTotScoreCalcMode(series, totScoreCalcMode='sum'):
     if totScoreCalcMode == 'weighted':
         return _weightedScore(series.values)
 
+def _calculateRelativeSNR(series, columnsHeaders=None, calculationMode='min'):
+    """
+    Calculate the Signal To Noise ratio based on multiple spectra
+    :param columnsHeaders: a list of input columnHeaders eg. [mv.Control_PeakSNR, mv.Displacer_PeakSNR]
+                        default: use all ones available (reference, target, control, displacer)
+    :param calculationMode: str. one of:  min, max, std, mean. Default: mean
+    :return: float
+    """
+    if columnsHeaders is None:
+        columnsHeaders = [mv.Reference_PeakSNR, mv.Target_PeakSNR, mv.Control_PeakSNR, mv.Displacer_PeakSNR]
+    col = series.loc[:, columnsHeaders]
+    if calculationMode in ['min', 'max', 'std', 'mean', 'median']:
+        func = getattr(col, calculationMode)
+        return func(axis=1).values[0]
+
 def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRow,
                                  referenceDeltaScoreCalcMode='sum',
-                                 referenceMatchingScoreCalcMode='mean'):
+                                 referenceMatchingScoreCalcMode='mean',
+                                 referenceRelativeSNRCalcMode='mean'):
     referenceName = referencePid.split('SP:')[-1]
     referenceMatches1DRow[mv.Reference_Name] = referenceName
     # referenceDf[mv.SpectrumHit_PeakScore] =
     # newData = reCalculateScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, funcName=funcName)
-    referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(
-        referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
-    referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(
-        referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
-    referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(
-        referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     if len(referenceDf[mv.Control_Pid].values) > 0:
         referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]
@@ -821,13 +840,14 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
 def _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode,
-                  referenceMatchingScoreCalcMode):
+                  referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):
     referenceDf = _getDFforReference(df, referencePid)
     referenceMatches1DRow = referenceMatches1D.getRowByIndex(referencePid)
     _updateReferenceDFfromMainDF(referencePid=referencePid, referenceDf=referenceDf,
                                  referenceMatches1DRow=referenceMatches1DRow,
                                  referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
-                                 referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode)
+                                 referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
+                                 referenceRelativeSNRCalcMode=referenceRelativeSNRCalcMode)
 
 def _calculatePercPeakMatchSpectrumHit(df, project):
     '''
@@ -883,12 +903,6 @@ def _getReferenceScoreThreshold(referenceDF, _sigma = 3):
 def _getDefaultThreshold(referenceDF, header, _sigma = 3):
     v = referenceDF[header]
     return _sigma * v.std()
-
-def _reCalculateReferenceMatchingStatus(df):
-    '''
-    calculate how many peak for reference spectrum has been matched to the control/target peak.
-    '''
-    return df
 
 def _getUniqueID():
     _id = uuid.uuid4()
@@ -957,6 +971,7 @@ def _fillCommonPeakProperies(pdRow, prefix, peak):
     pdRow[prefix + mv.Peak + mv.Position] = peak.position[0]
     pdRow[prefix + mv.Peak + mv.LW] = peak.lineWidths[0]
     pdRow[prefix + mv.Peak + mv.Volume] = peak.volume
+    pdRow[prefix + mv.Peak + mv.SNR] = peak._getSNRatio()
     pdRow[prefix + mv.Pid] = peak.peakList.spectrum.pid
     pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
     pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
@@ -1110,19 +1125,23 @@ def _getMockPeakMatches1D():
     data[mv.Reference_PeakHeight] = [100]
     data[mv.Reference_PeakVolume] = [1000]
     data[mv.Reference_PeakLw] = [0.5]
+    data[mv.Reference_PeakSNR] = [30]
     data[mv.Reference_PeakIsConfirmed] = [False]
     data[mv.Target_PeakPosition] = [1.01]
     data[mv.Target_PeakHeight] = [800]
     data[mv.Target_PeakVolume] = [750]
     data[mv.Target_PeakLw] = [0.7]
+    data[mv.Target_PeakSNR] = [14]
     data[mv.Control_PeakPosition] = [1.005]
     data[mv.Control_PeakHeight] = [1000]
     data[mv.Control_PeakVolume] = [950]
     data[mv.Control_PeakLw] = [0.5]
+    data[mv.Control_PeakSNR] = [14]
     data[mv.Displacer_PeakPosition] = [1.005]
     data[mv.Displacer_PeakHeight] = [950]
     data[mv.Displacer_PeakVolume] = [9500]
     data[mv.Displacer_PeakLw] = [0.5]
+    data[mv.Displacer_PeakSNR] = [14]
     data[mv.Reference_PeakPid] = ['Reference_PeakPid']
     data[mv.Control_PeakPid] = ['Control_PeakPid']
     data[mv.Target_PeakPid] = ['Target_PeakPid']

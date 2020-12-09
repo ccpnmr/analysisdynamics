@@ -424,6 +424,15 @@ class HitsAnalysisGuiModule(CcpnModule):
                                               tipText='Sigmas for calculating the threshold value in the BarGraph',
                                               grid=(0, 0))
         self.defaultThresholdSpinBoxLabel = Label(w, text='Sigma',grid=(0, 1))
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.relativeSNRLabel = Label(pw, 'Relative SNR', grid=(row, 0))
+        self.relativeSNROptions = EditableRadioButtons(pw, texts=mv.CalcSNROptions,
+                                                      # tipTexts=_haWidgets.RelativeNoiseTipText,
+                                                       selectedInd=-1,
+                                                      callback=partial(self._haSettingsChanged, mv.RelativeSNRatioEngine),
+                                                      direction='v', grid=(row, 1))
 
     def _setMatchingScoreWidgets(self, pw):
 
@@ -923,7 +932,9 @@ if __name__ == '__main__':
     # m.hitAnalysis
     m.data = data
     v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
-    print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
+    # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
+    rdata = m.referencesData
+    print('R SNR', rdata[mv.Reference_Relative_SNR])
     # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
     # print('W',pa.WLOGSYFactor.calculate(v1, v2))
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])

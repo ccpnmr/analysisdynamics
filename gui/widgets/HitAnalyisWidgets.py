@@ -92,8 +92,17 @@ c = rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
 Colours =  {v: k for k, v in spectrumColours.items()}
+
+########## TIP TEXTS ############
+
 AddPeaksWarning = "Add new Match", "Set current peaks first. " \
                                    "\nAdd peaks to current by selecting peaks from PeakTable(s) or SpectrumDisplay(s)"
+
+
+
+
+RelativeNoiseTipText = 'Use one of these options to calculate the relative Signal to Noise ratio for a reference.' \
+                       '\n The value will be determined by all available spectra and peaks matched to a reference.',
 
 
 class _ExtraPlots(Widget):
@@ -187,6 +196,10 @@ class _HitScatterPlot(ScatterPlot):
                                 (mv.MatchScore, _ItemBC(
                                     selectorName=mv.Reference_MatchScore,
                                     headerValueName=mv.Reference_MatchScore,
+                                )),
+                                (mv.Reference_Relative_SNR, _ItemBC(
+                                    selectorName=mv.Reference_Relative_SNR,
+                                    headerValueName=mv.Reference_Relative_SNR,
                                 )),
                                 ])
         self.setAxesDefinitions(self.axesDefinitions, updateWidgets=True)
@@ -659,6 +672,7 @@ class _ReferenceTable(GuiTable):
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
+            ('Relative SNR', lambda row: _getValueByHeader(row, mv.Reference_Relative_SNR), '', None, '%0.3f'),
             ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
                         None, None),
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),

@@ -465,8 +465,6 @@ def setReferenceFlagLabel(df, referencePid, flagLabel):
     '''
 
     flagColour = mv.HitFlags.get(flagLabel)
-    if flagColour is None:
-        getLogger().warning('FlagColour not available for %s and label: %s' %(referencePid, flagLabel))
     df.set_index(df[mv._ID], inplace=True, drop=False)
     dfRef = _getDFforReference(df, referencePid)
     indexes = dfRef[mv._ID]

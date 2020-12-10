@@ -94,17 +94,24 @@ GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
 Colours =  {v: k for k, v in spectrumColours.items()}
 
-########## TIP TEXTS ############
+########## TEXTS ############
 
+FlagMenuTitle = 'Flag Selected items'
 AddPeaksWarning = "Add new Match", "Set current peaks first. " \
                                    "\nAdd peaks to current by selecting peaks from PeakTable(s) or SpectrumDisplay(s)"
-
+FlagMenuToolTip='Set a flag to selected object(s)'
 
 
 
 RelativeNoiseTipText = 'Use one of these options to calculate the relative Signal to Noise ratio for a reference.' \
                        '\n The value will be determined by all available spectra and peaks matched to a reference.',
 
+
+def _addFlagsToContextMenu(obj, flagMenu):
+    if flagMenu is not None:
+        for label, colour in mv.HitFlags.items():
+            flagMenu.addItem(label, icon=Icon(color=colour), callback=obj._flagMenuCallback)
+        flagMenu.addItem('< Remove Flag >', callback=partial(obj._flagMenuCallback, True))
 
 class _ExtraPlots(Widget):
     """
@@ -281,9 +288,9 @@ class _HitScatterPlot(ScatterPlot):
         Creates default Export context menu items.
         """
         items = [
-                cm._SCMitem(name='Flag Selected',
+                cm._SCMitem(name=FlagMenuTitle,
                         typeItem=cm.ItemTypes.get(cm.MENU),
-                        toolTip='Set a flag to selected object(s)',
+                        toolTip=FlagMenuToolTip,
                         stripMethodName='flagMenu',
                         callback=None),
                 ]
@@ -291,23 +298,22 @@ class _HitScatterPlot(ScatterPlot):
         return items
 
 
-    def _addFlagsToContextMenu(self, flagMenu):
-        if flagMenu is not None:
-            for label, colour in mv.HitFlags.items():
-                flagMenu.addItem(label, icon=Icon(color=colour), callback=self._flagMenuCallback)
-            flagMenu.addItem('< Remove Flag >', callback=self._flagMenuCallback)
+
 
     def _addSubMenus(self, mainMenu):
         """
         add subMenus
         """
-        self._addFlagsToContextMenu(self.flagMenu)
+        _addFlagsToContextMenu(self, self.flagMenu)
 
 
-    def _flagMenuCallback(self, *args):
+    def _flagMenuCallback(self, cleanFlag=False, *args):
+
         if len(self.selectedData)>0:
             pids = self._getPidsFromSeries(self.selectedData)
             flag = self.sender().text()
+            if cleanFlag:
+                flag = None
             df = self.moduleParent.data
             newDf = mo._setFlagLabelToReferences(df, pids, flag)
             self.moduleParent.data = newDf
@@ -871,6 +877,40 @@ class _ReferenceTable(GuiTable):
         row = _setValueByHeader(row, header, value)
         return row
 
+    def _setContextMenu(self, enableExport=True, enableDelete=True):
+        """Subclass guiTable to add new items to context menu
+        """
+        super()._setContextMenu(enableExport=enableExport, enableDelete=enableDelete)
+        _actions = self.tableMenu.actions()
+        if _actions:
+            _topMenuItem = _actions[0]
+            _topSeparator = self.tableMenu.insertSeparator(_topMenuItem)
+            self.flagMenu = Menu(FlagMenuTitle, self.tableMenu)
+            self.tableMenu.addMenu(self.flagMenu)
+            _addFlagsToContextMenu(self, self.flagMenu)
+            # move flags to the top of the list
+            self.tableMenu.insertMenu(_topSeparator, self.flagMenu)
+            for action in _actions:
+                if action.text() == 'Delete':
+                    action.setEnabled(False)
+
+    def deleteObjFromTable(self):
+        return
+        selected = self.getSelectedObjects()
+        #TODO ('Tobe deleted. Not implemeted yet')
+
+    def _flagMenuCallback(self, cleanFlag=False, *args):
+        selected = self.getSelectedObjects()
+        if len(selected)>0:
+            pids = self._getSelectedReferencePids()
+            flag = self.sender().text()
+            if cleanFlag:
+                flag = None
+            df = self.moduleParent.data
+            newDf = mo._setFlagLabelToReferences(df, pids, flag)
+            self.moduleParent.data = newDf
+            self.moduleParent.hitScatterPlot._updateBrushes()
+
 class _SampleTable(GuiTable):
     """
     Table containing Samples information. Scores and values are calculated on the fly from the main dataframe
@@ -1008,6 +1048,20 @@ class _SampleTable(GuiTable):
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+
+    def _setContextMenu(self, enableExport=True, enableDelete=False):
+        """Subclass guiTable to add new items to context menu
+        """
+        super()._setContextMenu(enableExport=enableExport, enableDelete=enableDelete)
+        _actions = self.tableMenu.actions()
+        for action in _actions:
+            if action.text() == 'Delete':
+                action.setEnabled(False)
+
+    def deleteObjFromTable(self):
+        return
+        selected = self.getSelectedObjects()
+        # TODO ('Tobe deleted. Not implemeted yet')
 
 
 class _SingleMatchPeakTable(GuiTable):
@@ -1198,6 +1252,15 @@ class _SingleMatchPeakTable(GuiTable):
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
         if not dataFrame.empty:
             _colourTableByValue(self, dataFrame[mv.Reference_Colour], removeValueFromTable=True)
+
+    def _setContextMenu(self, enableExport=True, enableDelete=True):
+        """Subclass guiTable to add new items to context menu
+        """
+        super()._setContextMenu(enableExport=enableExport, enableDelete=enableDelete)
+
+
+    def deleteObjFromTable(self):
+        self.removeSelectedRows()
 
 class _HASpectrumGroupsPopup(CcpnDialog):
 

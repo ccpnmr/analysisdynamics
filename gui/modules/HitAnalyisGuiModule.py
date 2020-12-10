@@ -146,6 +146,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self._buildReferenceTable()
                 self._buildSampleTable()
                 self._displayTableByMode()
+                self.updateHitScatterPlot()
                 self._setIconUpdatesDone()
                 self.listWidgetPair.clear()
                 self._peaksChangedQueue = set()
@@ -609,6 +610,9 @@ class HitsAnalysisGuiModule(CcpnModule):
                                       headerEnabled=False,
                                       objects=objects )
         self._datasetsListPulldown.select(selectObj)
+
+    def updateHitScatterPlot(self):
+        self.hitScatterPlot.updatePlot()
 
     def _displayTableByMode(self):
         viewMode = self.tableModeRadioButtons.getSelectedText()

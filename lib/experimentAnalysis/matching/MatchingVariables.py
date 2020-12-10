@@ -63,6 +63,9 @@ MatchScore = 'MatchScore'
 DisplacementScore = Displacement+Score
 Hash = '#'
 Relative_ = 'Relative'
+Comment = 'Comment'
+Flag = 'Flag'
+Label = 'Label'
 
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
@@ -93,6 +96,9 @@ Reference_ShiftedOverTolerance = Reference_+'ShiftedOverTolerance'   # -> Bool  
 Reference_isConfirmed = Reference_ +'isConfirmed'         # -> Bool  | if the reference spectrum is a confirmed match
 Reference_PeakIsConfirmed = Reference_ +Peak+'isConfirmed'# -> Bool  | if the reference peak is a confirmed match
 Reference_Relative_SNR = Reference_+Relative_+SNR         # -> Float | Relative (eg mean,min,std) s/n derived from matched spectra (Target, control etc)
+Reference_Comment = Reference_+Comment                    # -> str   | free text
+Reference_Flag_Colour = Reference_+Flag+Colour            # -> str   | Hex definition of the flag
+Reference_Flag_Label = Reference_+Flag+Label              # -> str   | Flag text
 
 ## Target
 Target_PeakPosition = Target_+Peak+Position               # -> Float | position of the target peak
@@ -180,6 +186,17 @@ _CTDeltaShift = 'Control/Target \n'+Delta+'Shift'
 _AbsRTDeltaShift = '|%s|'%_RTDeltaShift
 _AbsCTDeltaShift = '|%s|'%_CTDeltaShift
 
+######## Hit Labelling ########
+
+NONHIT = 'NonHit'
+HIT = 'Hit'
+COMPETITIVE = 'CompetitiveHit'
+NONCOMPETITIVE = 'NonCompetitiveHit'
+INCONCLUSIVE = 'Inconclusive'
+INCONCLUSIVECOMPETITIVE = 'InconclusiveCompetitiveHit'
+
+
+
 ####### used in Hit Analyis module settings
 Other = 'Other'
 
@@ -202,3 +219,14 @@ TotalMatchingScoreEngine = 'totalMatchingScoreEngine'
 ScaleDeltaScore = 'scaleDeltaScore'
 RelativeSNRatioEngine = 'relativeSNRatioEngine'
 
+######## Hit Conditional formating  ########
+
+HitFlags = {
+            HIT                         : '#008000', ## green
+            NONHIT                      : '#FF0000', ## red
+            COMPETITIVE                 : '#0000FF', ## blue
+            NONCOMPETITIVE              : '#ADD8E6', ## lightblue
+            INCONCLUSIVE                : '#FFA500', ## orange
+            INCONCLUSIVECOMPETITIVE     : '#FF00FF', ## magenta
+            Other                       : '#D3D3D3', ## lightgray
+           }

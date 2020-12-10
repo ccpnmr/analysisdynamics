@@ -217,6 +217,10 @@ class ReferenceMatches1D(MatchesDataFrame):
                             (mv.Displacer_Pid, None),
                             # others
                             (mv.Reference_Colour, None),
+                            (mv.Reference_Flag_Colour, None),
+                            (mv.Reference_Flag_Label, None),
+                            (mv.Reference_Comment, None),
+
                          ))
 
     def __init__(self, *args, **kwargs):
@@ -261,6 +265,8 @@ class SamplesMatches1D(MatchesDataFrame):
                             (mv.Control_Pid, None),
                             (mv.Target_Pid, None),
                             (mv.Displacer_Pid, None),
+                            # others
+                            (mv.Comment, None),
                           ))
 
     def __init__(self, *args, **kwargs):
@@ -312,7 +318,10 @@ class PeakMatches1D(MatchesDataFrame):
                                 (mv.Reference_PeakMatchScore, None),
                                 (mv.Reference_MatchScore, None),
                                 (mv.Reference_Similarity, None),
+                                (mv.Reference_Comment, None),
                                 (mv.Reference_ShiftedOverTolerance, None),
+                                (mv.Reference_Flag_Colour, None),
+                                (mv.Reference_Flag_Label, None),
                                 (mv.SpectrumHit_Score, None),
                                 (mv.SpectrumHit_DisplacementScore, None),
                                 ## Names
@@ -432,6 +441,42 @@ def setReferenceConfirmed(df, referencePid, state):
     dfRef = _getDFforReference(df, referencePid)
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state]*len(indexes)
+    return df
+
+def setReferenceComment(df, referencePid, comment):
+    '''
+    :param df: the main dataFrame
+    :param referencePid: pid
+    :param comment: str
+    :return: amended dataFrame.
+    '''
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    dfRef = _getDFforReference(df, referencePid)
+    indexes = dfRef[mv._ID]
+    df.loc[indexes, mv.Reference_Comment] = [comment]*len(indexes)
+    return df
+
+def setReferenceFlagLabel(df, referencePid, flagLabel):
+    '''
+    :param df: the main dataFrame
+    :param referencePid: pid
+    :param flagLabel: str one of the key predefined in mv.HitFlags
+    :return: amended dataFrame.
+    '''
+
+    flagColour = mv.HitFlags.get(flagLabel)
+    if flagColour is None:
+        getLogger().warning('FlagColour not available for %s and label: %s' %(referencePid, flagLabel))
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    dfRef = _getDFforReference(df, referencePid)
+    indexes = dfRef[mv._ID]
+    df.loc[indexes, mv.Reference_Flag_Label] = [flagLabel]*len(indexes)
+    df.loc[indexes, mv.Reference_Flag_Colour] = [flagColour] * len(indexes)
+    return df
+
+def _setFlagLabelToReferences(df, referencesPids, flagLabel):
+    for referencePid in referencesPids:
+        df = setReferenceFlagLabel(df, referencePid, flagLabel)
     return df
 
 def getIndexesFromPid(df, pid):
@@ -826,6 +871,12 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
+    if len(referenceDf[mv.Reference_Comment].values) > 0:
+        referenceMatches1DRow[mv.Reference_Comment] = referenceDf[mv.Reference_Comment].values[0]
+    if len(referenceDf[mv.Reference_Flag_Colour].values) > 0:
+        referenceMatches1DRow[mv.Reference_Flag_Colour] = referenceDf[mv.Reference_Flag_Colour].values[0]
+    if len(referenceDf[mv.Reference_Flag_Label].values) > 0:
+        referenceMatches1DRow[mv.Reference_Flag_Label] = referenceDf[mv.Reference_Flag_Label].values[0]
     if len(referenceDf[mv.Control_Pid].values) > 0:
         referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]
     if len(referenceDf[mv.Target_Pid].values) > 0:
@@ -1158,6 +1209,7 @@ def _getMockPeakMatches1D():
     data[mv.Reference_Colour] = ['#000000']
     data[mv.Control_Colour] = ['#000000']
     data[mv.Target_Colour] = ['#000000']
+    data[mv.Reference_Flag_Colour] = [mv.HitFlags.get(mv.HIT)]
     data[mv._ID] = ['6545']
     data.set_index(data[mv._ID], inplace=True, drop=False)
     return data

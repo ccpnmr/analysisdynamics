@@ -47,8 +47,9 @@ from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
-from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue
+from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue, _setValueByHeader
 from ccpn.ui.gui.widgets.Column import ColumnClass
+import ccpn.ui.gui.lib.GuiStripContextMenus as cm
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 from ccpn.ui.gui.widgets.CompoundWidgets import ScientificSpinBoxCompoundWidget
@@ -184,27 +185,33 @@ class _HitScatterPlot(ScatterPlot):
                                     selectorName=mv.Hash,
                                     headerValueName=mv.Serial,
                                     headerPidName=mv.Reference_Pid,
+                                    headerHexColour = mv.Reference_Flag_Colour,
                                 )),
                                 (mv.Reference_Score, _ItemBC(
                                     selectorName=mv.Reference_Score,
                                     headerValueName=mv.Reference_Score,
+                                    headerHexColour=mv.Reference_Flag_Colour,
                                 )),
                                 (mv.DisplacementScore, _ItemBC(
                                     selectorName=mv.DisplacementScore,
                                     headerValueName=mv.Reference_DisplacementScore,
+                                    headerHexColour=mv.Reference_Flag_Colour,
                                 )),
                                 (mv.MatchScore, _ItemBC(
                                     selectorName=mv.Reference_MatchScore,
                                     headerValueName=mv.Reference_MatchScore,
+                                    headerHexColour=mv.Reference_Flag_Colour,
                                 )),
                                 (mv.Reference_Relative_SNR, _ItemBC(
                                     selectorName=mv.Reference_Relative_SNR,
                                     headerValueName=mv.Reference_Relative_SNR,
+                                    headerHexColour=mv.Reference_Flag_Colour,
                                 )),
                                 ])
         self.setAxesDefinitions(self.axesDefinitions, updateWidgets=True)
         self._pidHeader = mv.Reference_Pid
         self.dataSelectedSignal.connect(self._onDataSelected)
+        self.flagMenu = None
 
     def clear(self):
         self.dataFrame = pd.DataFrame()
@@ -240,7 +247,7 @@ class _HitScatterPlot(ScatterPlot):
         callback from pulldown colour
         """
         colour = Colours.get(value)
-        self.setPointColour(colour)
+        self.setPointColour(colour, overrideItemDef=False)
 
     def _changePointSymbol(self, value):
         """
@@ -258,6 +265,53 @@ class _HitScatterPlot(ScatterPlot):
         if size is not None:
             s = float(size)
             self.setPointSize(s)
+
+    def setupContextMenu(self):
+        """
+        :return: extend the default menus
+        """
+        items = []
+        items += self._getDefaultMenuItems()
+        items += self._getFlagMenuItems()
+        items += self._getExportMenuItems()
+        return items
+
+    def _getFlagMenuItems(self):
+        """
+        Creates default Export context menu items.
+        """
+        items = [
+                cm._SCMitem(name='Flag Selected',
+                        typeItem=cm.ItemTypes.get(cm.MENU),
+                        toolTip='Set a flag to selected object(s)',
+                        stripMethodName='flagMenu',
+                        callback=None),
+                ]
+        items = [itm for itm in items if itm is not None]
+        return items
+
+
+    def _addFlagsToContextMenu(self, flagMenu):
+        if flagMenu is not None:
+            for label, colour in mv.HitFlags.items():
+                flagMenu.addItem(label, icon=Icon(color=colour), callback=self._flagMenuCallback)
+            flagMenu.addItem('< Remove Flag >', callback=self._flagMenuCallback)
+
+    def _addSubMenus(self, mainMenu):
+        """
+        add subMenus
+        """
+        self._addFlagsToContextMenu(self.flagMenu)
+
+
+    def _flagMenuCallback(self, *args):
+        if len(self.selectedData)>0:
+            pids = self._getPidsFromSeries(self.selectedData)
+            flag = self.sender().text()
+            df = self.moduleParent.data
+            newDf = mo._setFlagLabelToReferences(df, pids, flag)
+            self.moduleParent.data = newDf
+            self._updateBrushes()
 
 
 class _HitBarGraphWidget(bg.BarGraphWidget):
@@ -673,13 +727,15 @@ class _ReferenceTable(GuiTable):
             ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
             ('Relative SNR', lambda row: _getValueByHeader(row, mv.Reference_Relative_SNR), '', None, '%0.3f'),
-            ('Confirmed', lambda row: _getValueByHeader(row, mv.Reference_isConfirmed), '',
-                        None, None),
+            (mv.Flag, lambda row: _getValueByHeader(row, mv.Reference_Flag_Colour), '', None, None),
+            (mv.Label, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
+
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
-
+            (mv.Comment, lambda row: _getValueByHeader(row, mv.Reference_Comment), None,
+             lambda row, value: _ReferenceTable._setFreeText(self, row, mv.Comment, value), None)
         ])
 
         self._hiddenColumns = [mv.Reference_Pid, mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
@@ -805,7 +861,15 @@ class _ReferenceTable(GuiTable):
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+        if not dataFrame.empty:
+            _colourTableByValue(self, dataFrame[mv.Reference_Flag_Colour], removeValueFromTable=True)
 
+    @staticmethod
+    def _setFreeText(table, row, header, value):
+        referencePid = row[mv.Reference_Pid]
+        mo.setReferenceComment(table.moduleParent.data, referencePid, value )
+        row = _setValueByHeader(row, header, value)
+        return row
 
 class _SampleTable(GuiTable):
     """
@@ -835,6 +899,7 @@ class _SampleTable(GuiTable):
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
+            (mv.Comment, lambda row: _getValueByHeader(row, mv.Comment), None, lambda row, value: _setValueByHeader(row, mv.Comment, value), None)
             ])
         self.moduleParent = moduleParent
 

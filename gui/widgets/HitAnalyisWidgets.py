@@ -734,7 +734,7 @@ class _ReferenceTable(GuiTable):
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
             ('Relative SNR', lambda row: _getValueByHeader(row, mv.Reference_Relative_SNR), '', None, '%0.3f'),
             (mv.Flag, lambda row: _getValueByHeader(row, mv.Reference_Flag_Colour), '', None, None),
-            (mv.Label, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
+            (mv.FlagLabel, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
 
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),

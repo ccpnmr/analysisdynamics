@@ -66,6 +66,7 @@ Relative_ = 'Relative'
 Comment = 'Comment'
 Flag = 'Flag'
 Label = 'Label'
+FlagLabel = Flag+_+Label
 
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak

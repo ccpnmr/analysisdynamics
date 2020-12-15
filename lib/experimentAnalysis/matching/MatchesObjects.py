@@ -1073,11 +1073,12 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeak
     for refTargMatchedPair in refTargMatches:
         referencePeak, matchedTargetPeak = refTargMatchedPair
         for i, (controlPeak, targetPeak) in enumerate(zip(controlPeakList.peaks, targetPeakList.peaks)):
-            if matchedTargetPeak == targetPeak:
-                _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier)
-                matchedReferencePeaks.append(referencePeak)
-                matchedTargetPeaks.append(matchedTargetPeak)
-                controlPeaks.append(controlPeak)
+            if (controlPeak.figureOfMerit >0 and targetPeak.figureOfMerit>0):
+                if matchedTargetPeak == targetPeak:
+                    _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier)
+                    matchedReferencePeaks.append(referencePeak)
+                    matchedTargetPeaks.append(matchedTargetPeak)
+                    controlPeaks.append(controlPeak)
     return matchedReferencePeaks, matchedTargetPeaks
 
 

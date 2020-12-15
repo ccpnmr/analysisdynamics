@@ -219,6 +219,8 @@ class _HitScatterPlot(ScatterPlot):
         self._pidHeader = mv.Reference_Pid
         self.dataSelectedSignal.connect(self._onDataSelected)
         self.flagMenu = None
+        # if self.xAxisSelector.get() == self.yAxisSelector:
+        self.yAxisSelector.select(mv.Reference_Score)
 
     def clear(self):
         self.dataFrame = pd.DataFrame()

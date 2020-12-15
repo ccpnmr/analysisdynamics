@@ -233,7 +233,11 @@ ft = time.time()
 
 print('Done in %s Secs' %str(ft-st))
 
-# for peak in project.peaks:
-#     if peak.signalToNoiseRatio <= 3:
+#select a peak from the spectrum of interest)
+# sp = current.peak.peakList.spectrum
+# for peak in current.peaks:
+#     if peak.signalToNoiseRatio <= 5:
 #         print(peak)
 #         peak.figureOfMerit = 0
+#     else:
+#         peak.figureOfMerit = 1

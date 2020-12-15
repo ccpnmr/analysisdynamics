@@ -110,6 +110,8 @@ def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=Nea
         referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]
         targetPeaks = targetSpectrum.peakLists[DefaultPeakListIndice].peaks
         controlPeaks = controlSpectrum.peakLists[DefaultPeakListIndice].peaks
+        targetPeaks = [pk for pk in targetPeaks if pk.figureOfMerit > 0]
+        controlPeaks = [pk for pk in controlPeaks if pk.figureOfMerit > 0]
         # match and fill dataframe
         matchedReferencePeaks, matchedTargetPeaks = mo._getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks,
                                                                                        targetPeaks, controlPeakList,

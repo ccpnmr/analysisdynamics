@@ -232,3 +232,8 @@ project.deleteObjects(*pls)
 ft = time.time()
 
 print('Done in %s Secs' %str(ft-st))
+
+# for peak in project.peaks:
+#     if peak.signalToNoiseRatio <= 3:
+#         print(peak)
+#         peak.figureOfMerit = 0

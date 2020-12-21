@@ -943,7 +943,11 @@ def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
     '''
     if pd.Series(headers).isin(df.columns).all():
         with np.errstate(all='ignore'):
-            arrays = [np.array(list(df[h].values)) for h in headers] #this conversion to a new array avoid Zero Div Errors from Pandas
+            arrays = [] # prepare data for avoiding unsupported operations
+            for h in headers:
+                a = df[h].values
+                a[a==None] = np.inf # this avoids Numpy Type errors
+                arrays.append(np.array(list(a))) # this conversion to a new array avoids any Zero Div Errors not trapped by the context
             df[resultHeader] = func(*arrays)
     return df
 

@@ -942,7 +942,9 @@ def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
     :return: df
     '''
     if pd.Series(headers).isin(df.columns).all():
-        df[resultHeader] = func(*[df[h] for h in headers])
+        with np.errstate(all='ignore'):
+            arrays = [np.array(list(df[h].values)) for h in headers] #this conversion to a new array avoid Zero Div Errors from Pandas
+            df[resultHeader] = func(*arrays)
     return df
 
 def _getReferenceScoreThreshold(referenceDF, _sigma = 3):

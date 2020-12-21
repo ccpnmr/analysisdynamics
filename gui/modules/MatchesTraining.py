@@ -27,7 +27,7 @@ __date__ = "$Date: 2020-09-07 10:28:42 +0000 (Mon, September 07, 2020) $"
 from PyQt5 import QtCore, QtGui, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.LineEdit import LineEdit
+from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Frame import Frame
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader
@@ -37,6 +37,7 @@ from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.FileDialog import FileDialog, USERDATAPATH
+from ccpn.ui.gui.widgets.Icon import Icon
 
 ######## core imports
 import random
@@ -70,6 +71,8 @@ class MatchesTrainingModule(CcpnModule):
         self.project = None
         self.mainWindow = None
         self.application = None
+        self.refSpectrumGroup = None
+        self.tarSpectrumGroup = None
 
         if mainWindow:
             self.mainWindow = mainWindow
@@ -127,11 +130,14 @@ class MatchesTrainingModule(CcpnModule):
         labelObj = rdf.get(smf.Label_ID_Header)
         if labelObj is not None:
             labelID = labelObj.values[-1]
-            print('labelID: ', labelID)
-            if labelID is not None or labelID != 'None':
-                self.matchingLabel.setIndex(int(float(labelID)))
-            else:
-                self.matchingLabel.deselectAll()
+            try:
+                if labelID is not None or labelID != 'None':
+                    self.matchingLabel.setIndex(int(float(labelID)))
+            except:
+                unlikely = self.screenMatchFeatures.labels[0]
+                rb = self.matchingLabel.getRadioButton(unlikely)
+                rb.setIcon(Icon('icons/warning'))
+                self.matchingLabel.set(unlikely)
 
     def _deleteCurrentRow(self):
         df = self.trainingTable.getSelectedRowAsDataFrame()
@@ -143,24 +149,31 @@ class MatchesTrainingModule(CcpnModule):
             self.trainingTable.selectLastRow()
 
     def _selectCurrentPeakCallback(self, data):
+        self._clearIcons()
         referencePeak, targetPeak = None, None
+        referenceSG, targetSG = self.referenceSGPulldown.getObject(),  self.targetSGPulldown.getObject()
+        if not all([targetSG, referenceSG]):
+            MessageDialog.showWarning('Error', 'Select SpectrumGroups: reference and target SGs')
+            return
         if self.activeCheckBox.get():
-            # needs to find out which peak is the reference and which one is the target. TODO set preferences to do better.
             if len(self.current.peaks) == 2:
                 for peak in self.current.peaks:
-                    if peak.peakList.spectrum.sample: # usually spectra linked to samples are the experimental spectra.
+                    if peak.peakList.spectrum in targetSG.spectra:
                         targetPeak = peak
                         self.targetPeakLabel2.set(targetPeak.pid)
-                    else:
+                    if peak.peakList.spectrum in referenceSG.spectra:
                         referencePeak = peak
                         self.referencePeakLabel2.set(referencePeak.pid)
             if len(self.current.peaks) >2:
+                MessageDialog.showWarning('Error', 'Select only two peaks: reference and target peak')
                 return # ignore for now
         if referencePeak and targetPeak:
             self._addFeaturesFromPeaks(referencePeak, targetPeak)
         else:
             self.targetPeakLabel2.set('')
             self.referencePeakLabel2.set('')
+            self.matchingLabel.deselectAll()
+            self.trainingTable.clearSelection()
 
     def _addFeaturesFromPeaks(self, referencePeak, targetPeak):
         refOvT = self.refOverlapTol.get()
@@ -270,6 +283,14 @@ class MatchesTrainingModule(CcpnModule):
         self.activeLabel = Label(self.rightFrame, 'Active', grid=(row, 0))
         self.activeCheckBox = CheckBox(self.rightFrame, checked=True, grid=(row, 1))
         row += 1
+        self.sgNameLabel = Label(self.rightFrame, 'Reference SG', grid=(row, 0))
+        self.referenceSGPulldown = PulldownList(self.rightFrame,  grid=(row, 1))
+        self._populateSG(self.referenceSGPulldown, index=1)
+        row += 1
+        self.sgNameLabel2 = Label(self.rightFrame, 'Target SG', grid=(row, 0))
+        self.targetSGPulldown = PulldownList(self.rightFrame,  grid=(row, 1))
+        self._populateSG( self.targetSGPulldown, index=2)
+        row += 1
         self.trainingNameLabel = Label(self.rightFrame, 'Training Name', grid=(row, 0))
         self.trainingName = Label(self.rightFrame, 'None', grid=(row, 1))
         row += 1
@@ -278,11 +299,13 @@ class MatchesTrainingModule(CcpnModule):
         row += 1
         self.targetPeakLabel1 = Label(self.rightFrame, 'Target Peak', grid=(row, 0))
         self.targetPeakLabel2 = Label(self.rightFrame, '', grid=(row, 1))
+
         row += 1
         self.scoreLabel = Label(self.rightFrame, 'Matching Label', grid=(row, 0))
         self.matchingLabel = RadioButtons(self.rightFrame, self.screenMatchFeatures.labels,
                                           callback=self._changeLabelCallback, direction='v', grid=(row, 1))
         self.matchingLabel.deselectAll()
+
 
         row += 1
         self.confirmButtons = ButtonList(self.rightFrame,
@@ -299,6 +322,15 @@ class MatchesTrainingModule(CcpnModule):
                                       selectionCallback=self.tableSelectionCallback,
                                       enableExport=False, enableDelete=False, enableSearch=False,
                                       grid=(0, 0))
+
+    def _populateSG(self, pulldown, index=0):
+        if self.project:
+            sgs = self.project.spectrumGroups
+            pulldown.setData(texts=[sg.pid for sg in sgs], objects=sgs, index=index)
+
+    def _clearIcons(self):
+        for rb in self.matchingLabel.radioButtons:
+            rb.setIcon(QtGui.QIcon())
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)

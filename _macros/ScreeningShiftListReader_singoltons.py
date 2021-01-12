@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2020-05-15 09:32:25 +0000 (Fri, May 15, 2020) $"
+__dateModified__ = "$dateModified: 2021-01-12 12:54:00 +0000 (Tue, January 12, 2021) $"
 __version__ = "$Revision: 3.0.1 $"
 #=========================================================================================
 # Created
@@ -42,13 +42,24 @@ import glob
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.util.Logging import getLogger
 import time
-path = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/'
-inFile = 'ScreeningShiftList_CF3.xlsx'
-spectaPath = '/Users/luca/Desktop/PhD/data/novartis/time0Mixtures_working/Refmix_CF3_hdf5/'
-timeXSpectra = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/REF_CF3_0ms_Nov20/'
-
-
 import re
+
+### CF3
+pathCF3 = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/'
+inFileCF3 = 'ScreeningShiftList_CF3.xlsx'
+spectraPathCF3 = '/Users/luca/Desktop/PhD/data/novartis/time0Mixtures_working/Refmix_CF3_hdf5/'
+timeXSpectraCF3 = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/REF_CF3_0ms_Nov20/'
+
+### CFCF2
+pathCFCF2 = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/'
+inFileCFCF2 = 'LEF4000_CFCF2-cmplx.xlsx'
+spectraPathCFCF2 = '/Users/luca/Desktop/PhD/data/novartis/time0Mixtures_working/Refmix_CFCF2_hdf5/'
+timeXSpectraCFCF2 = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/REF_CFCF2_0ms_Nov20/'
+
+path = pathCFCF2
+inFile = inFileCFCF2
+spectraPath = spectraPathCFCF2
+timeXSpectra = timeXSpectraCFCF2
 
 def atoi(text):
     return int(text) if text.isdigit() else text
@@ -62,13 +73,13 @@ st = time.time()
 getLogger().info('Loading spectra')
 with undoBlockWithoutSideBar():
     with notificationEchoBlocking():
-        for filepath in glob.iglob('%s*.hdf5'%spectaPath):
+        for filepath in glob.iglob('%s*.hdf5'%spectraPath):
             sp = project.loadData(filepath)
 
 sheetName = 'Sheet1'
 CF2 = 'CF2'
 CF3 = 'CF3'
-
+CF = CF2
 df = pd.read_excel(path+inFile, sheet_name=sheetName)
 
 # td = df.groupby(SAMPLE_NAME).agg(lambda x: list(x))
@@ -91,11 +102,12 @@ with undoBlockWithoutSideBar():
                     peakList = sp.peakLists[-1]
                     cs, annotation, comment, merit =  row[ChemicalShift], row[ChemicalShiftAnnotation], row[ChemicalShiftComment], row[ChemicalShiftMerit]
                     if float(merit)>0:
-                        annotation =  str(annotation)+'_'+CF3
+                        annotation =  str(annotation)+'_'+CF
                     else:
-                        if -74.47 <= float(cs) -74.43:
+                        # if -74.47 <= float(cs) -74.43:
+                        if -75.51 <= float(cs) <= - 75.41:
                             annotation =  str(annotation)+'_'+'TFA'
-                        if -119.51 <= float(cs) - 119.47:
+                        elif -119.56 <= float(cs) - 119.46:
                             annotation = str(annotation) + '_' + 'F-'
                         else:
                             annotation = str(annotation) + '_' + 'Imp'
@@ -154,6 +166,8 @@ with undoBlockWithoutSideBar():
                 pl = controlSpectrum.peakLists[-1]
             else:
                 pl = controlSpectrum.newPeakList()
+
+            allPeaks.sort(key=lambda x: x.position[0], reverse=False)  # reorder peaks by position
             for peak in allPeaks:
                 peak.copyTo(pl)
                 pl.symbolColour = '#000000'
@@ -163,7 +177,10 @@ with undoBlockWithoutSideBar():
                 pl.meritColour = '#b7b7b7'
                 _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
 
-for peak in project.peaks:
+projectPeaks = list(project.peaks)
+projectPeaks.sort(key=lambda x: x.position[0], reverse=False)  # reorder peaks by position
+
+for peak in projectPeaks:
     _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
 
 pls = []
@@ -171,19 +188,23 @@ pls = []
 for pl in project.peakLists:
     if len(pl.peaks) == 0:
         pls.append(pl)
+getLogger().info('Deleting %s not needed peakLists' %len(pls))
 project.deleteObjects(*pls)
 
 toDeleteObj= []
 for sp in project.spectra:
     if len(sp.peakLists)==0:
         toDeleteObj.append(sp)
+getLogger().info('Deleting %s not needed spectra' %len(toDeleteObj))
 project.deleteObjects(*toDeleteObj)
 
 toDeleteObj= []
 for sa in project.samples:
     if 'Refmix_240ms' in sa.name:
-        print(sa)
         toDeleteObj.append(sa)
+    if 'Refmix_120ms' in sa.name:
+        toDeleteObj.append(sa)
+getLogger().info('Deleting duplicated %s samples' %len(toDeleteObj))
 project.deleteObjects(*toDeleteObj)
 
 #load time x
@@ -221,17 +242,21 @@ with undoBlockWithoutSideBar():
             npl.meritEnabled = True
             npl.meritColour = '#b7b7b7'
             for peak in npl.peaks:
-                _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
-
+                try:
+                    _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
+                except Exception as e:
+                    print('error snapping peak', peak, e)
 pls = []
 for pl in project.peakLists:
     if len(pl.peaks) == 0:
         pls.append(pl)
 project.deleteObjects(*pls)
-
 ft = time.time()
-
 print('Done in %s Secs' %str(ft-st))
+
+from PyQt5 import QtGui, QtWidgets, QtCore
+mainWindow.sideBar.setSortingEnabled(True)
+mainWindow.sideBar.sortByColumn(0, QtCore.Qt.AscendingOrder)
 
 #select a peak from the spectrum of interest)
 # sp = current.peak.peakList.spectrum

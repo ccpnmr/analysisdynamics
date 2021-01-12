@@ -66,11 +66,11 @@ class HitsAnalysis(_DataModuleBase):
     @referencesData.getter
     def referencesData(self):
         return mo.buildReferencesDataFrame(df=self.data,
-                                          referencePids=self.data[mv.Reference_Pid].dropna().unique(),
-                                          referenceDeltaScoreCalcMode=self.totalScoreEngine,
-                                          referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
-                                          referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
-                                          scaleDeltaScores=self.scaleDeltaScore)
+                                           referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
+                                           referenceDeltaScoreCalcMode=self.totalScoreEngine,
+                                           referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                           referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
+                                           scaleDeltaScores=self.scaleDeltaScore)
 
     @property
     def samplesData(self):

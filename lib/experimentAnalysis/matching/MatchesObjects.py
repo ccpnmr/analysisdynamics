@@ -195,6 +195,7 @@ class ReferenceMatches1D(MatchesDataFrame):
                             # Basics info
                             (mv.Serial, ''),
                             (mv.Reference_Name, ''),
+                            (mv.Reference_SubstanceName, ''),
                             (mv.Reference_Score, None),
                             (mv.Reference_DisplacementScore, None),
                             (mv.SpectrumHit_Name, ''),
@@ -211,6 +212,7 @@ class ReferenceMatches1D(MatchesDataFrame):
                             (mv.Reference_Relative_SNR, None),
                             # pids
                             (mv.Reference_Pid, None),
+                            (mv.Reference_SubstancePid, ''),
                             (mv.Reference_PeakListPid, None),
                             (mv.Control_Pid, None),
                             (mv.Target_Pid, None),
@@ -522,7 +524,7 @@ def recalculateDeltaShiftScores(df):
     df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
-def buildReferencesDataFrame(df, referencePids,
+def buildReferencesDataFrame(df, referenceSubstancePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
                              referenceRelativeSNRCalcMode='mean',
@@ -530,7 +532,7 @@ def buildReferencesDataFrame(df, referencePids,
     '''
 
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
-    :param references: spectra used as references in the screening calculation
+    :param referenceSubstancePids: list of Substance Pid linked to reference spectrum used in the screening calculation
     :param referenceDeltaScoreCalcMode: method to use for calculating the total score for a reference based on single
                                         matched peaks to the control/target signalChange score
     :param scaleDeltaScores: rescale to have values 0-1
@@ -539,15 +541,16 @@ def buildReferencesDataFrame(df, referencePids,
     _args = []
     df.__class__ = PeakMatches1D
     referenceMatches1D = ReferenceMatches1D()
-    referenceMatches1D[mv.Reference_Pid] = referencePids
-    referenceMatches1D.set_index(mv.Reference_Pid, inplace=True, drop=False)
-    for referencePid in referencePids:
-        _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+    referenceMatches1D[mv.Reference_SubstancePid] = referenceSubstancePids
+    referenceMatches1D[mv.Reference_Pid] = referenceSubstancePids
+    referenceMatches1D.set_index(mv.Reference_SubstancePid, inplace=True, drop=False)
+    for referenceSubstancePid in referenceSubstancePids:
+        _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
                       referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode)
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
         # referenceMatches1D[mv.Reference_DisplacementScore] = _normaliseArray(referenceMatches1D[mv.Reference_DisplacementScore].values)
-    referenceMatches1D[mv.Serial] = np.arange(1, len(referencePids)+1)
+    referenceMatches1D[mv.Serial] = np.arange(1, len(referenceSubstancePids) + 1)
     return referenceMatches1D
 
 def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, scaleDeltaScores=False, project=None):
@@ -812,12 +815,12 @@ def _updatePeakOnDF(df, peakPid, project, deletePeak=False, recalculateDeltaShif
 
 # from ccpn.core.lib.Cache import cached
 # @cached('DFforReference', maxItems=2000, debug=False)
-def _getDFforReference(df, referencePid):
+def _getDFforReference(df, pid, pidHeader=mv.Reference_Pid ):
     '''
-    :param referencePid:
+    :param pid: str
     :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
     '''
-    return df[df[mv.Reference_Pid] == referencePid]
+    return df[df[pidHeader] == pid]
 
 def _getDFforSpectrumPid(df, pid, columHeader):
     '''
@@ -856,18 +859,33 @@ def _calculateRelativeSNR(series, columnsHeaders=None, calculationMode='min'):
         func = getattr(col, calculationMode)
         return func(axis=1).values[0]
 
-def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRow,
+def _getNameFromPid(aPidStr):
+    """
+    get the  name from pid without to be coupled to Project.
+    Project must be decoupled, hence this function.
+    In this situation  e.g. a dataframe can be handled without having the object or the project but only a str.
+    :param aPidStr: a string
+    :return: the string between ":" and first "."  excluded.
+    """
+    import re
+    temp = re.sub(r'^.*?:',"", aPidStr) #removes anything before ":" (e.g.:  "SP:")
+    name = re.sub(r'\..*',"", temp)     #removes anything after "." (e.g.: ".labelling")
+    return name
+
+def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMatches1DRow,
                                  referenceDeltaScoreCalcMode='sum',
                                  referenceMatchingScoreCalcMode='mean',
                                  referenceRelativeSNRCalcMode='mean'):
-    referenceName = referencePid.split('SP:')[-1]
+    substanceName = _getNameFromPid(referenceSubstancePid)
+    referenceName = substanceName
     referenceMatches1DRow[mv.Reference_Name] = referenceName
+    referenceMatches1DRow[mv.Reference_SubstanceName] = substanceName
     # referenceDf[mv.SpectrumHit_PeakScore] =
     # newData = reCalculateScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, funcName=funcName)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
-    referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
+    # referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
     referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     if len(referenceDf[mv.Reference_Comment].values) > 0:
         referenceMatches1DRow[mv.Reference_Comment] = referenceDf[mv.Reference_Comment].values[0]
@@ -888,11 +906,12 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
-def _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+def _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
                   referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):
-    referenceDf = _getDFforReference(df, referencePid)
-    referenceMatches1DRow = referenceMatches1D.getRowByIndex(referencePid)
-    _updateReferenceDFfromMainDF(referencePid=referencePid, referenceDf=referenceDf,
+    referenceDf = _getDFforReference(df, referenceSubstancePid, mv.Reference_SubstancePid)
+    print(referenceDf.values, 'ffdfdf')
+    referenceMatches1DRow = referenceMatches1D.getRowByIndex(referenceSubstancePid)
+    _updateReferenceDFfromMainDF(referenceSubstancePid=referenceSubstancePid, referenceDf=referenceDf,
                                  referenceMatches1DRow=referenceMatches1DRow,
                                  referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
@@ -946,7 +965,10 @@ def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
             arrays = [] # prepare data for avoiding unsupported operations
             for h in headers:
                 a = df[h].values
-                a[a==None] = np.inf # this avoids Numpy Type errors
+                try:
+                    a[a==None] = np.inf # this avoids Numpy Type errors
+                except Exception as e:
+                    print(e, 'ERROR')
                 arrays.append(np.array(list(a))) # this conversion to a new array avoids any Zero Div Errors not trapped by the context
             df[resultHeader] = func(*arrays)
     return df
@@ -1202,11 +1224,12 @@ def _getMockPeakMatches1D():
     data[mv.Control_PeakPid] = ['Control_PeakPid']
     data[mv.Target_PeakPid] = ['Target_PeakPid']
     data[mv.Reference_PeakListPid] = ['Reference_PeakListPid']
-    data[mv.Reference_Pid] = ['Reference_Pid']
-    data[mv.Control_Pid] = ['Control_Pid']
-    data[mv.Target_Pid] = ['Target_Pid']
-    data[mv.Target_PeakListPid] = ['Target_PeakListPid']
-    data[mv.Control_PeakListPid] = ['Control_PeakListPid']
+    data[mv.Reference_SubstancePid] = ['SU:Substance1']
+    data[mv.Reference_Pid] = ['SP:Reference_Pid']
+    data[mv.Control_Pid] = ['SP:Control_Pid']
+    data[mv.Target_Pid] = ['SP:Target_Pid']
+    data[mv.Target_PeakListPid] = ['PL:Target_PeakListPid']
+    data[mv.Control_PeakListPid] = ['PL:Control_PeakListPid']
     data[mv.Sample_Name] = ['Sample_Name']
     data[mv.SpectrumHit_Name] = ['SpectrumHit_Name']
     data[mv.ExperimentType_Name] = ['ExperimentType_Name']
@@ -1220,3 +1243,5 @@ def _getMockPeakMatches1D():
     return data
 
 
+# df = _getMockPeakMatches1D()
+# df.to_excel('/Users/luca/Desktop/test.xlsx')

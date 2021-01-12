@@ -23,7 +23,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 #=========================================================================================
 
 # Warning:
-# This series of custom Widgets are appositely created for the main HitAnalysis GUIModule.
+# These Widgets are appositely created for the main HitAnalysis GUIModule.
 # These are not meant to be used elsewhere.
 
 ######## core imports ########
@@ -728,7 +728,7 @@ class _ReferenceTable(GuiTable):
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-            ('Reference', lambda row: _getValueByHeader(row, mv.Reference_Name), '', None, None),
+            ('Reference \nSubstance', lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
             ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
             ('Displacement \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, '%0.4f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
@@ -779,7 +779,7 @@ class _ReferenceTable(GuiTable):
         referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
         dfs = []
         for pid in referencePids:
-            matchingData = mo._getDFforReference(_mainData, pid)
+            matchingData = mo._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
@@ -787,7 +787,7 @@ class _ReferenceTable(GuiTable):
         matchingTable.dataFrame = matchingDataFrame
         self._displaySpectraOnSelection()
         self.moduleParent.hitScatterPlot.selectByPids(referencePids)
-        # self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
+        # self.moduleParent.barGraphWidget.selectLabelsByPids(referenceSubstancePids)
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
             self.moduleParent.otherPlotsWidget._displayMolecules()
         self.moduleParent._lastTablesSelections.update({LastSelectedReferences: referencePids})

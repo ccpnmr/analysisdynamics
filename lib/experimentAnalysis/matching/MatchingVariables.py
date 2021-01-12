@@ -45,6 +45,7 @@ SpectrumGroup_ = 'SpectrumGroup_'
 Name = 'Name'
 Pid = 'Pid'
 SNR = 'SNR'
+Substance = 'Substance_'
 PeakList = 'PeakList'
 Peak = 'Peak'
 Matches1Dname = 'matches1D'
@@ -70,6 +71,9 @@ FlagLabel = Flag+_+Label
 
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
+Reference_SubstanceName = Reference_ + Substance+Name     # -> str   | substance Name linked to the reference spectrum
+Reference_SubstancePid = Reference_ + Substance+Pid       # -> str   | substance Pid linked to the reference spectrum
+
 Reference_PeakHeight = Reference_+Peak+Height             # -> Float | Height of the reference peak
 Reference_PeakVolume = Reference_+Peak+Volume             # -> Float | Volume of the reference peak
 Reference_PeakLw = Reference_+Peak+LW                     # -> Float | Lw of the reference peak

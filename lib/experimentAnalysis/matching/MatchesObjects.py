@@ -1144,8 +1144,8 @@ def updateSGroupsInMatchingDataset(dataset, sgDict):
 
 
 def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
-    from ccpn.util.Common import _incrementObjectName
-    dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
+    # from ccpn.util.Common import _incrementObjectName
+    # dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
     dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
     ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
     ccpnData.setParameter(dataSet.uuid, dataFrame)

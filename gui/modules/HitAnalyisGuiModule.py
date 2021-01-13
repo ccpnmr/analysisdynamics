@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-13 11:57:52 +0000 (Wed, January 13, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-13 13:24:48 +0000 (Wed, January 13, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -282,9 +282,9 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                          application=self.application,
                                                          dataFrame=pd.DataFrame(), grid=(0, 0))
 
-        self.sampleGraphWidget = _haWidgets._HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
-                                                    backgroundColour=BackgroundColour,
-                                                    leftLabel='Sample Score', bottomLabel='Sample #', grid=(0, 0))
+        # self.sampleGraphWidget = _haWidgets._HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
+        #                                             backgroundColour=BackgroundColour,
+        #                                             leftLabel='Sample Score', bottomLabel='Sample #', grid=(0, 0))
         self.otherPlotsWidget = _haWidgets._ExtraPlots(self.tabThreeFrame, moduleParent=self, grid=(0, 0))
         self.topRighTabtwidget.tabBarClicked.connect(self._tabClicked)
 

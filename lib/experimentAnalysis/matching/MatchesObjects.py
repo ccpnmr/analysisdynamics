@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-13 11:57:52 +0000 (Wed, January 13, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-13 13:24:49 +0000 (Wed, January 13, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -330,6 +330,9 @@ class PeakMatches1D(MatchesDataFrame):
                                 (mv.Sample_Name, None),
                                 (mv.SpectrumHit_Name, None),
                                 (mv.ExperimentType_Name, None),
+                                (mv.Reference_SubstanceName, None),
+                                (mv.Reference_SubstancePid, None),
+
                                 ## ROW ID (private)
                                 (mv._ID, None),
                               ))
@@ -432,43 +435,43 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
             df.loc[index, columnPrefix+mv.Peak+mv.SNR] = newPeak.signalToNoiseRatio
     return df
 
-def setReferenceConfirmed(df, referencePid, state):
+def setReferenceSubstanceConfirmed(df, referenceSuPid, state):
     '''
     :param df: the main dataFrame
-    :param referencePid: pid
+    :param referenceSuPid: pid
     :param state: Bool
     :return: amended dataFrame.
     '''
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    dfRef = _getDFforReference(df, referencePid)
+    dfRef = _getDFforReference(df, referenceSuPid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state]*len(indexes)
     return df
 
-def setReferenceComment(df, referencePid, comment):
+def setReferenceComment(df, pid, comment):
     '''
     :param df: the main dataFrame
-    :param referencePid: pid
+    :param pid: str
     :param comment: str
     :return: amended dataFrame.
     '''
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    dfRef = _getDFforReference(df, referencePid)
+    dfRef = _getDFforReference(df, pid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Comment] = [comment]*len(indexes)
     return df
 
-def setReferenceFlagLabel(df, referencePid, flagLabel):
+def setReferenceFlagLabel(df, pid, flagLabel):
     '''
     :param df: the main dataFrame
-    :param referencePid: pid
+    :param pid: pid
     :param flagLabel: str one of the key predefined in mv.HitFlags
     :return: amended dataFrame.
     '''
 
     flagColour = mv.HitFlags.get(flagLabel)
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    dfRef = _getDFforReference(df, referencePid)
+    dfRef = _getDFforReference(df, pid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Flag_Label] = [flagLabel]*len(indexes)
     df.loc[indexes, mv.Reference_Flag_Colour] = [flagColour] * len(indexes)
@@ -1049,6 +1052,12 @@ def _fillCommonPeakProperies(pdRow, prefix, peak):
     pdRow[prefix + mv.Pid] = peak.peakList.spectrum.pid
     pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
     pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
+    if prefix == mv.Reference_: #add link to substance
+        #add fetch from peak annotation here
+        sp = peak.peakList.spectrum
+        if sp.referenceSubstance is not None:
+            pdRow[mv.Reference_SubstancePid] = sp.referenceSubstance.pid
+            pdRow[mv.Reference_SubstanceName] = sp.referenceSubstance.name
 
 def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak):
     for peak, prefix in zip([referencePeak, controlPeak, targetPeak], [mv.Reference_, mv.Control_, mv.Target_]):

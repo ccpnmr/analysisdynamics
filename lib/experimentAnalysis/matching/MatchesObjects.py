@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2020-05-15 09:32:25 +0000 (Fri, May 15, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__dateModified__ = "$dateModified: 2021-01-13 11:57:52 +0000 (Wed, January 13, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -885,8 +885,8 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
-    # referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
-    referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
+    referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
+    # referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     if len(referenceDf[mv.Reference_Comment].values) > 0:
         referenceMatches1DRow[mv.Reference_Comment] = referenceDf[mv.Reference_Comment].values[0]
     if len(referenceDf[mv.Reference_Flag_Colour].values) > 0:
@@ -909,7 +909,6 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
 def _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
                   referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):
     referenceDf = _getDFforReference(df, referenceSubstancePid, mv.Reference_SubstancePid)
-    print(referenceDf.values, 'ffdfdf')
     referenceMatches1DRow = referenceMatches1D.getRowByIndex(referenceSubstancePid)
     _updateReferenceDFfromMainDF(referenceSubstancePid=referenceSubstancePid, referenceDf=referenceDf,
                                  referenceMatches1DRow=referenceMatches1DRow,
@@ -965,10 +964,8 @@ def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
             arrays = [] # prepare data for avoiding unsupported operations
             for h in headers:
                 a = df[h].values
-                try:
+                if not all(a):
                     a[a==None] = np.inf # this avoids Numpy Type errors
-                except Exception as e:
-                    print(e, 'ERROR')
                 arrays.append(np.array(list(a))) # this conversion to a new array avoids any Zero Div Errors not trapped by the context
             df[resultHeader] = func(*arrays)
     return df

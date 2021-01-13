@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-13 13:24:49 +0000 (Wed, January 13, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-13 14:33:32 +0000 (Wed, January 13, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -1042,7 +1042,8 @@ def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, r
         return (predictions[0], score)
     return (predictions, score)
 
-def _fillCommonPeakProperies(pdRow, prefix, peak):
+def _fillCommonPeakProperies(pdRow, prefix, peak, fetchSuPidFromPkAnnotation=True):
+
     pdRow[prefix + mv.Peak + mv.Pid] = peak.pid
     pdRow[prefix + mv.Peak + mv.Height] = peak.height
     pdRow[prefix + mv.Peak + mv.Position] = peak.position[0]
@@ -1053,11 +1054,20 @@ def _fillCommonPeakProperies(pdRow, prefix, peak):
     pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
     pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
     if prefix == mv.Reference_: #add link to substance
-        #add fetch from peak annotation here
-        sp = peak.peakList.spectrum
-        if sp.referenceSubstance is not None:
-            pdRow[mv.Reference_SubstancePid] = sp.referenceSubstance.pid
-            pdRow[mv.Reference_SubstanceName] = sp.referenceSubstance.name
+        # add fetch from peak annotation here
+        if fetchSuPidFromPkAnnotation:
+            project = peak.project
+            annotation = peak.annotation
+            for su in project.substances:
+                if su.name in annotation:
+                    pdRow[mv.Reference_SubstancePid] = su.pid
+                    pdRow[mv.Reference_SubstanceName] = su.name
+                    break
+        else:
+            sp = peak.peakList.spectrum
+            if sp.referenceSubstance is not None:
+                pdRow[mv.Reference_SubstancePid] = sp.referenceSubstance.pid
+                pdRow[mv.Reference_SubstanceName] = sp.referenceSubstance.name
 
 def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak):
     for peak, prefix in zip([referencePeak, controlPeak, targetPeak], [mv.Reference_, mv.Control_, mv.Target_]):

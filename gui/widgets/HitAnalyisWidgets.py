@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-13 13:24:49 +0000 (Wed, January 13, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-13 14:33:31 +0000 (Wed, January 13, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -640,7 +640,7 @@ class _ReferenceTable(GuiTable):
         matchingDataFrame = pd.concat(dfs)
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
-        # self._displaySpectraOnSelection()
+        self._displaySpectraOnSelection()
         self.moduleParent.hitScatterPlot.selectByPids(pids)
         # self.moduleParent.barGraphWidget.selectLabelsByPids(referenceSubstancePids)
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
@@ -662,11 +662,12 @@ class _ReferenceTable(GuiTable):
     def _getSpectraFromSelection(self):
         if self.project:
             selectedSeries = self.getSelectedObjects()  or []
-            referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
+            referenceSuPids = [sel[mv.Reference_Pid] for sel in selectedSeries]
             controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
             displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
-            references =_getObjectsByPids(self.project, referencePids)
+            referenceSubstances =_getObjectsByPids(self.project, referenceSuPids)
+            references = list(filter(None, map(lambda x: x.referenceSpectra[-1], referenceSubstances)))
             controls =_getObjectsByPids(self.project, controlPids)
             targets =_getObjectsByPids(self.project, targetPids)
             displacers =_getObjectsByPids(self.project, displacerPids)

@@ -128,8 +128,9 @@ def _getCompounds(spectra):
     for peakList in peakLists:
         if peakList is not None:
             spectrum = peakList.spectrum
-            if spectrum.referenceSubstance is not None:
-                name = spectrum.referenceSubstance.name
+            if len(spectrum.referenceSubstances)>0:
+                substance = spectrum.referenceSubstances[-1]
+                name = substance.name
             else:
                 name = spectrum.name
             compound = [name, [peak.position[0] for peak in peakList.peaks]]

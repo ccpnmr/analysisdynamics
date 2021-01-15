@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-15 10:42:18 +0000 (Fri, January 15, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-15 17:12:56 +0000 (Fri, January 15, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -1068,9 +1068,10 @@ def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
                         break
         else:
             sp = peak.peakList.spectrum
-            if sp.referenceSubstance is not None:
-                pdRow[mv.Reference_SubstancePid] = sp.referenceSubstance.pid
-                pdRow[mv.Reference_SubstanceName] = sp.referenceSubstance.name
+            if len(sp.referenceSubstances) > 0:
+                substance = sp.referenceSubstances[-1]
+                pdRow[mv.Reference_SubstancePid] = substance.pid
+                pdRow[mv.Reference_SubstanceName] = substance.name
 
 
 def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak):

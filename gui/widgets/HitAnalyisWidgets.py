@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-13 14:33:31 +0000 (Wed, January 13, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-15 10:42:18 +0000 (Fri, January 15, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -667,7 +667,8 @@ class _ReferenceTable(GuiTable):
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
             displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
             referenceSubstances =_getObjectsByPids(self.project, referenceSuPids)
-            references = list(filter(None, map(lambda x: x.referenceSpectra[-1], referenceSubstances)))
+            references = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra)>0]
+            # references = list(filter(None, map(lambda x: x.referenceSpectra[-1], referenceSubstances)))
             controls =_getObjectsByPids(self.project, controlPids)
             targets =_getObjectsByPids(self.project, targetPids)
             displacers =_getObjectsByPids(self.project, displacerPids)

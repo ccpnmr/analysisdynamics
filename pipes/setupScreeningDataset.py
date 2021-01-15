@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2017-07-07 16:32:38 +0100 (Fri, July 07, 2017) $"
-__version__ = "$Revision: 3.0.0 $"
+__dateModified__ = "$dateModified: 2021-01-15 10:42:18 +0000 (Fri, January 15, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -92,24 +92,36 @@ DefaultMatchingEngine = 'ClosestChemicalShift'
 
 ## see more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
 
-def _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, matchingEngine=NearestMatch, shiftTolerance=0.1, **kwargs):
+def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup,
+                   matchingEngine=NearestMatch, shiftTolerance=0.1,
+                   sortSpectra=True, getReferencesFromSample=False, **kwargs):
     project = controlSpectrumGroup.project
     peakMatches1D = mo.PeakMatches1D()
     matchingClassifier = mo._getMatchingScoreClassifier()
     getLogger().info('Matching spectra')
-    for controlSpectrum, targetSpectrum in tqdm(zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra), total=len(targetSpectrumGroup.spectra)):
+    if sortSpectra:
+        referencesSpectrumGroup.sortSpectraByName(reverse=False)
+        controlSpectrumGroup.sortSpectraByName(reverse=False)
+        targetSpectrumGroup.sortSpectraByName(reverse=False)
+
+    for referenceSpectrum, controlSpectrum, targetSpectrum in tqdm(zip(referencesSpectrumGroup.spectra, controlSpectrumGroup.spectra,
+                                                    targetSpectrumGroup.spectra), total=len(targetSpectrumGroup.spectra)):
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
             getLogger().warning('%s: Peak count mismatched between peakLists: %s,%s. This functionality will be available soon'
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue
-        references = _getReferencesFromSample(targetSpectrum)
+        if getReferencesFromSample:
+            references = _getReferencesFromSample(targetSpectrum)
+        else:
+            references = [referenceSpectrum]
         if len(references) == 0:
             getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))
         referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]
         targetPeaks = targetSpectrum.peakLists[DefaultPeakListIndice].peaks
         controlPeaks = controlSpectrum.peakLists[DefaultPeakListIndice].peaks
+        print('(*^&%$£',referencePeaks, targetPeaks, controlPeaks)
         # targetPeaks = [pk for pk in targetPeaks if pk.figureOfMerit > 0]
         # controlPeaks = [pk for pk in controlPeaks if pk.figureOfMerit > 0]
         # match and fill dataframe
@@ -244,7 +256,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                         '%s: Spectra count missmatched between SpectrumGroups. Pipe aborted ' % PipeName)
                     return spectra
 
-                peakMatches1D = _createMatchDF(controlSpectrumGroup, targetSpectrumGroup, )
+                peakMatches1D = _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, )
                 sgDataFrame = mo.SGDataFrame()
                 if referencesSpectrumGroup:
                     sgDataFrame[mv.Reference_SgPid] = [referencesSpectrumGroup.pid]

@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2017-07-07 16:32:38 +0100 (Fri, July 07, 2017) $"
-__version__ = "$Revision: 3.0.0 $"
+__dateModified__ = "$dateModified: 2021-01-16 16:55:39 +0000 (Sat, January 16, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -28,7 +28,7 @@ from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
-from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
+from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
@@ -46,11 +46,13 @@ TargetSpectrumGroup = 'Target_SpectrumGroup'
 SnapNewPeak = 'Snap_Peaks'
 RefitPeak = 'Refit_Peaks'
 Tolerance = 'tollerance_1D'
+ToleranceFoM = 'Figure_of_Merit'
 SGVarNames = [ControlSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
 DefaultRefit = True
 DefaultTolerance = 0.01 #ppm
+DefaultToleranceFoM = 0.5 #ppm
 
 
 ########################################################################################################################
@@ -80,8 +82,12 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
 
         row += 1
         self.tolleranceLabel = Label(self.pipeFrame, text=Tolerance, grid=(row, 0))
-        setattr(self, Tolerance, DoubleSpinbox(self.pipeFrame, value=DefaultTolerance, min=0,
-                                                step=0.01, decimals=3, prefix='ppm', grid=(row, 1)))
+        setattr(self, Tolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTolerance, min=0,
+                                                step=0.01, decimals=3, grid=(row, 1)))
+        row += 1
+        self.tolleranceFoMLabel = Label(self.pipeFrame, text=ToleranceFoM, grid=(row, 0))
+        setattr(self, ToleranceFoM, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultToleranceFoM, min=0,
+                                                            step=0.1, decimals=3, grid=(row, 1)))
 
         self._updateWidgets()
 
@@ -109,6 +115,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
         SnapNewPeak: DefaultSnap,
         Tolerance : DefaultTolerance,
+        ToleranceFoM :DefaultToleranceFoM,
 
     }
     def runPipe(self, spectra):
@@ -134,8 +141,9 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         targetSpectrum.negativeNoiseLevel = controlSpectrum.negativeNoiseLevel
                     if self._kwargs[SnapNewPeak]:
                         tolerance = self._kwargs[Tolerance]
+                        toleranceFoM = self._kwargs[DefaultToleranceFoM]
                         if targetSpectrum.dimensionCount == 1:
-                            snap1DPeaksToExtrema(targetPeakList.peaks, tolerance)
+                            snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
                         else:
                             peaks = targetPeakList.peaks, self.application
                             for peak in peaks:

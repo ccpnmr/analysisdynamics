@@ -69,32 +69,32 @@ def _plotMatches(ref, tar, matchesPairs, title=''):
     plt.legend()
     plt.show()
 
-def testNearestMatch(ref, tar, expType=''):
+def _testNearestMatch(ref, tar, expType=''):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch
     mm = NearestMatch()
     matchedPairs = mm.getMatchingPair(ref, tar)
     _plotMatches(ref, tar, matchedPairs, title='Nearest Match  for Exp Type: %s' %expType)
 
-def testMatAlign(ref, tar, expType=''):
+def _testMatAlign(ref, tar, expType=''):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import MatAlignMatch
     mm = MatAlignMatch()
     matchedPairs = mm.getMatchingPair(ref, tar)
     _plotMatches(ref, tar, matchedPairs, title='Matrix Match for Exp Type: %s' %expType)
 
-def testDTW(ref, tar, expType=''):
+def _testDTW(ref, tar, expType=''):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import DTWMatch
     mm = DTWMatch()
     matchedPairs = mm.getMatchingPair(ref, tar)
     _plotMatches(ref, tar, matchedPairs, title='DTW  Match for Exp Type: %s' %expType)
 
-def testKMeans(ref, tar, n_clusters=None, expType=''):
+def _testKMeans(ref, tar, n_clusters=None, expType=''):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import KmeansMatch
     mm = KmeansMatch()
     matchedPairs = mm.getMatchingPair(ref, tar, n_clusters = n_clusters)
     _plotMatches(ref, tar, matchedPairs, title='KMeans  Match for Exp Type: %s' %expType)
 
 
-def testMultiPlot(ref, tar, title=''):
+def _testMultiPlot(ref, tar, title=''):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, MatAlignMatch, DTWMatch, KmeansMatch
     algs = [
         NearestMatch,
@@ -131,16 +131,16 @@ if __name__ == '__main__':
 
     ## multiPlots:
     # testMultiPlot(*data1H(), '1H')
-    testMultiPlot(*data19F(), '19F')
+    # _testMultiPlot(*data19F(), '19F')
 
     #### single plots:
     # r, t = data1H()
-    # testKMeans(r, t, n_clusters=len(t), expType = '1H')
+    # _testKMeans(r, t, n_clusters=len(t), expType = '1H')
     # r, t = data19F()
-    # testKMeans(r, t, n_clusters=len(t), expType = '19F')
-    # testNearestMatch(*data1H(), '1H')
-    # testNearestMatch(*data19F(), '19F')
-    # testDTW(*data1H(), '1H')
-    # testDTW(*data19F(), '19F')
-    # testMatAlign(*data1H(), '1H')
-    # testMatAlign(*data19F(), '19F')
+    # _testKMeans(r, t, n_clusters=len(t), expType = '19F')
+    _testNearestMatch(*data1H(), '1H')
+    # _testNearestMatch(*data19F(), '19F')
+    # _testDTW(*data1H(), '1H')
+    # _testDTW(*data19F(), '19F')
+    # _testMatAlign(*data1H(), '1H')
+    # _testMatAlign(*data19F(), '19F')

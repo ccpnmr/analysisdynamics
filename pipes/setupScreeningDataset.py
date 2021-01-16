@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-15 10:42:18 +0000 (Fri, January 15, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-16 12:55:59 +0000 (Sat, January 16, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -34,7 +34,8 @@ import datetime
 from tqdm import tqdm
 from ccpn.util.Logging import getLogger
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch, MatchingAlgorithmsNames
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch,\
+    MatchingAlgorithmsNames, MatchingAlgorithmsDict
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
@@ -121,7 +122,6 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]
         targetPeaks = targetSpectrum.peakLists[DefaultPeakListIndice].peaks
         controlPeaks = controlSpectrum.peakLists[DefaultPeakListIndice].peaks
-        print('(*^&%$£',referencePeaks, targetPeaks, controlPeaks)
         # targetPeaks = [pk for pk in targetPeaks if pk.figureOfMerit > 0]
         # controlPeaks = [pk for pk in controlPeaks if pk.figureOfMerit > 0]
         # match and fill dataframe
@@ -224,7 +224,8 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 ReferenceSpectrumGroup: 'ReferenceSpectrumGroup.pid',
                 ControlSpectrumGroup: 'ControlSpectrumGroup.pid',  # this will be replaced by the SG pid in the gui
                 TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
-                DisplacerSpectrumGroup: 'DisplacerSpectrumGroup.pid'
+                DisplacerSpectrumGroup: 'DisplacerSpectrumGroup.pid',
+                MatchingLabel: DefaultMatchingEngine,
                 # PeakProperty: DefaultPeakProperty,
                 # InitialMatchingTolerance: DefaultInitialTolerance,
                 # MatchingStep: DefaultMatchingStep,
@@ -244,7 +245,8 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
         displacerSpectrumGroup = self._getSpectrumGroup(self._kwargs[DisplacerSpectrumGroup])
-
+        matchingEngineName = self._kwargs[MatchingLabel]
+        matchingEngine = MatchingAlgorithmsDict.get(matchingEngineName)
         # initialLimitRange = float(self._kwargs[InitialMatchingTolerance])
         # matchingStep = float(self._kwargs[MatchingStep])
         # maxLimitRange = float(self._kwargs[FinalMatchingTolerance])
@@ -256,7 +258,9 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                         '%s: Spectra count missmatched between SpectrumGroups. Pipe aborted ' % PipeName)
                     return spectra
 
-                peakMatches1D = _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, )
+                print('using, matchingEngine:', matchingEngine)
+                peakMatches1D = _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup,
+                                               matchingEngine=matchingEngine)
                 sgDataFrame = mo.SGDataFrame()
                 if referencesSpectrumGroup:
                     sgDataFrame[mv.Reference_SgPid] = [referencesSpectrumGroup.pid]

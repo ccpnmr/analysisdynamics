@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2020-08-7 09:32:25 +0000 (Fri, August 7, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__dateModified__ = "$dateModified: 2021-01-16 12:55:59 +0000 (Sat, January 16, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -84,6 +84,33 @@ class NearestMatch(_MatchingAbc):
         return np.array((np.arange(len(references)), np.abs(references - np.array([targets]).T).argmin(axis=0))).T
 
     def getMatchingPairIndices(self, references, targets, **kwargs):
+        return NearestMatch._nearestMatchIndices(references, targets)
+
+class PeakSerialMatch(_MatchingAbc):
+
+    name = 'PeakSerial Match'
+    info = 'Finds match by serial. This can be a strategy ONLY when copying peaks from on list to another, ' \
+           'because the serial number will be preserved, they are effectively the same peak therefore a perfect match.'
+
+    def getMatchingPeaksPair(self, references, targets, **kwargs):
+        '''
+        :param references: reference peaks (1D) in a list or array
+        :param targets: target peaks (1D) in a list or array
+        :param kwargs: any required for the algorithm,
+        :return: Matches as list of tuple, where the first item in the tuple is the reference, the second is the matched target.
+        '''
+        rp = np.array([p.serial for p in references]).astype(int)
+        tp = np.array([p.serial for p in targets]).astype(int)
+        return list((references[pair[0]], targets[pair[1]]) for pair in self.getMatchingPairIndices(rp, tp, **kwargs))
+
+    def getMatchingPairIndices(self, references, targets, **kwargs):
+        """
+        :param references: array of peak serial (int)
+        :param targets: array of peak serial (int)
+        :return: list of list. Pair of indices, where one serial is closest to a serial in the other array.
+        It uses the nearestMatch, for simplicity, but it could be replaced it with a routine based on
+        "argwhere" rather then "argmin".
+        """
         return NearestMatch._nearestMatchIndices(references, targets)
 
 
@@ -221,8 +248,9 @@ class MatAlignMatch(_MatchingAbc):
         return matchedPairsIndices(references, targets, **kwargs)
 
 
-MatchingAlgorithms = [NearestMatch, KmeansMatch, DTWMatch, MatAlignMatch]
+MatchingAlgorithms = [NearestMatch, KmeansMatch, DTWMatch, MatAlignMatch, PeakSerialMatch]
 MatchingAlgorithmsNames = [x.name for x in MatchingAlgorithms]
+MatchingAlgorithmsDict = {x.name:x for x in MatchingAlgorithms}
 
 def match1Dpeaks(referencePeaks, targetPeaks, engine=NearestMatch, **kwargs):
     '''

@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-16 16:55:39 +0000 (Sat, January 16, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-18 12:33:38 +0000 (Mon, January 18, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -32,7 +32,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema
+from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum
 from ccpn.util.Logging import getLogger
 
 ########################################################################################################################
@@ -41,19 +41,20 @@ from ccpn.util.Logging import getLogger
 ########################################################################################################################
 
 PipeName = 'Copy PeakLists'
-ControlSpectrumGroup = 'Control_SpectrumGroup'
+ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
 TargetSpectrumGroup = 'Target_SpectrumGroup'
 SnapNewPeak = 'Snap_Peaks'
 RefitPeak = 'Refit_Peaks'
 Tolerance = 'tollerance_1D'
 ToleranceFoM = 'Figure_of_Merit'
-SGVarNames = [ControlSpectrumGroup, TargetSpectrumGroup]
+OptimiseReferencing = 'Optimise_ReferencingPoints'
+SGVarNames = [ReferenceSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
 DefaultRefit = True
 DefaultTolerance = 0.01 #ppm
 DefaultToleranceFoM = 0.5 #ppm
-
+DefaultOptimiseReferencing = True
 
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
@@ -85,6 +86,11 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
         setattr(self, Tolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTolerance, min=0,
                                                 step=0.01, decimals=3, grid=(row, 1)))
         row += 1
+        self.optimiseReferencingLabel = Label(self.pipeFrame, OptimiseReferencing, grid=(row, 0))
+        setattr(self, OptimiseReferencing, CheckBox(self.pipeFrame, checked=DefaultOptimiseReferencing,
+                                                    callback=None, grid=(row, 1)))
+
+        row += 1
         self.tolleranceFoMLabel = Label(self.pipeFrame, text=ToleranceFoM, grid=(row, 0))
         setattr(self, ToleranceFoM, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultToleranceFoM, min=0,
                                                             step=0.1, decimals=3, grid=(row, 1)))
@@ -111,11 +117,12 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
 
 
     _kwargs = {
-        ControlSpectrumGroup: 'ControlSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
+        ReferenceSpectrumGroup: 'ReferenceSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
         TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
         SnapNewPeak: DefaultSnap,
         Tolerance : DefaultTolerance,
-        ToleranceFoM :DefaultToleranceFoM,
+        ToleranceFoM : DefaultToleranceFoM,
+        OptimiseReferencing : DefaultOptimiseReferencing
 
     }
     def runPipe(self, spectra):
@@ -124,7 +131,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         :return: spectra
         '''
 
-        controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
+        controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
 
         if self.project is not None:
@@ -141,9 +148,16 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         targetSpectrum.negativeNoiseLevel = controlSpectrum.negativeNoiseLevel
                     if self._kwargs[SnapNewPeak]:
                         tolerance = self._kwargs[Tolerance]
-                        toleranceFoM = self._kwargs[DefaultToleranceFoM]
+                        toleranceFoM = self._kwargs[ToleranceFoM]
                         if targetSpectrum.dimensionCount == 1:
-                            snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
+                            optimise = self._kwargs[OptimiseReferencing]
+                            if optimise:
+                                snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
+                            else:
+                                snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
+
+
+
                         else:
                             peaks = targetPeakList.peaks, self.application
                             for peak in peaks:

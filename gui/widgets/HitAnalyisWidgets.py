@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-15 17:12:56 +0000 (Fri, January 15, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-18 12:33:38 +0000 (Mon, January 18, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -965,6 +965,7 @@ class _SingleMatchPeakTable(GuiTable):
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
             # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
             ('Reference \n colour', lambda row: _getValueByHeader(row, mv.Reference_Colour), '', None, None),
+            (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
             (mv.Reference_Pid, lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
@@ -977,7 +978,7 @@ class _SingleMatchPeakTable(GuiTable):
             mv._ControlPeakLW, mv._TargetPeakLW,
             mv._ControlPeakVolume, mv._TargetPeakVolume,
             mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
-            mv.Control_Pid, mv.Target_Pid
+            mv.Control_Pid, mv.Target_Pid, mv.Reference_SubstancePid
             ]
         self._dataFrame = dataFrame
         # self.build(dataFrame)

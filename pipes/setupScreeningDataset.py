@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-16 12:55:59 +0000 (Sat, January 16, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-18 12:47:47 +0000 (Mon, January 18, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -135,17 +135,19 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
             getLogger().info('%s Reference peak(s) were un-matched to %s' %(len(unmatchedReferencePeaks), targetSpectrum.pid))
         for refPeak in unmatchedReferencePeaks:
             pdRow = peakMatches1D.getRowTemplate()
-            mo._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
-            peakMatches1D.loc[mo._getUniqueID()] = pdRow  # add row to df
+            if refPeak.figureOfMerit >0:
+                mo._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
+                peakMatches1D.loc[mo._getUniqueID()] = pdRow  # add row to df
 
         # add unmatched Target-Control peaks
         unmatchedTargetPeaks = []
         unmatchedControlPeaks = []
         for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
             if targetPeak not in (list(set(matchedTargetPeaks))):
-                unmatchedTargetPeaks.append(targetPeak)
-                unmatchedControlPeaks.append(controlPeak)
-                mo._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+                if (controlPeak.figureOfMerit > 0 and targetPeak.figureOfMerit > 0):
+                    unmatchedTargetPeaks.append(targetPeak)
+                    unmatchedControlPeaks.append(controlPeak)
+                    mo._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
         # project.deleteObjects(*unmatchedTargetPeaks)
         # project.deleteObjects(*unmatchedControlPeaks)
 

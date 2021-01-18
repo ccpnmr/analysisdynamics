@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-18 12:33:38 +0000 (Mon, January 18, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-18 18:15:45 +0000 (Mon, January 18, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -847,7 +847,6 @@ class _SampleTable(GuiTable):
         selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         _mainData = self.moduleParent.data
-        self._displaySpectraOnSelection()
         dfs = []
         for pid in targetPids:
             matchingData = mo._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
@@ -856,11 +855,23 @@ class _SampleTable(GuiTable):
         matchingDataFrame = pd.concat(dfs)
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
+        referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
+        if self.project:
+            referencesSpectra = _getObjectsByPids(self.project, referencesPids)
+            self._displaySpectraOnSelection(referencesSpectra)
+
+        referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
+        tempReferDataFrame = mo.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
+        # self.moduleParent.hitScatterPlot.clear()
+        self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
+        self.moduleParent.hitScatterPlot.updatePlot()
         self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
-    def _displaySpectraOnSelection(self):
+    def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
             references, controls, targets, displacers = self._getSampleSpectraFromSelection()
+            if len(referenceSpectra)>0:
+                references =  referenceSpectra
             spectra = []
             if self.moduleParent._displayControlSpectraCheckBox.get():
                 spectra += controls

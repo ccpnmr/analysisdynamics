@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-18 12:47:47 +0000 (Mon, January 18, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-18 18:15:45 +0000 (Mon, January 18, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -131,8 +131,8 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                                                                                        matchingEngine=matchingEngine)
         # add unmatched References
         unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
-        if len(unmatchedReferencePeaks)>0:
-            getLogger().info('%s Reference peak(s) were un-matched to %s' %(len(unmatchedReferencePeaks), targetSpectrum.pid))
+        # if len(unmatchedReferencePeaks)>0:
+        #     getLogger().info('%s Reference peak(s) were un-matched to %s' %(len(unmatchedReferencePeaks), targetSpectrum.pid))
         for refPeak in unmatchedReferencePeaks:
             pdRow = peakMatches1D.getRowTemplate()
             if refPeak.figureOfMerit >0:
@@ -151,8 +151,8 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         # project.deleteObjects(*unmatchedTargetPeaks)
         # project.deleteObjects(*unmatchedControlPeaks)
 
-        if len(unmatchedTargetPeaks)>0:
-            getLogger().info('%s peak(s) from %s were not matched to any reference peaks' %(len(unmatchedTargetPeaks), targetSpectrum.pid))
+        # if len(unmatchedTargetPeaks)>0:
+        #     getLogger().info('%s peak(s) from %s were not matched to any reference peaks' %(len(unmatchedTargetPeaks), targetSpectrum.pid))
 
     peakMatches1D.__class__ = mo.PeakMatches1D
     peakMatches1D._applyID()

@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-13 13:24:48 +0000 (Wed, January 13, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-18 18:15:45 +0000 (Mon, January 18, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -631,6 +631,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.sampleTable.hide()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids) > 0:
+                self.hitScatterPlot.dataFrame = self.referencesData
+                self.hitScatterPlot.updatePlot()
                 _selectRowsOnTable(self.hitTable, values=lastSelectedReferencesPids, doCallback=True)
                 _selectRowsOnTable(self.matchingTable,
                                    values=self._lastTablesSelections.get(

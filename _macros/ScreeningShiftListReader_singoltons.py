@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-12 12:54:00 +0000 (Tue, January 12, 2021) $"
-__version__ = "$Revision: 3.0.1 $"
+__dateModified__ = "$dateModified: 2021-01-19 15:43:51 +0000 (Tue, January 19, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -30,7 +30,7 @@ add substances, samples, sampleComponents
 """
 from ccpn.core.lib.ContextManagers import undoBlock, undoBlockWithoutSideBar, notificationEchoBlocking
 from tqdm import tqdm
-from ccpn.core.lib.peakUtils import _snap1DPeakToClosestExtremum
+from ccpn.core.lib.peakUtils import _1DregionsFromLimits, _getAdjacentPeakPositions1D, simple1DPeakPicker, find_nearest
 from collections import defaultdict
 import numpy as np
 import pandas as pd
@@ -68,12 +68,151 @@ def naturalKeys(obj):
     text = obj.name
     return [atoi(c) for c in re.split(r'(\d+)', text) ]
 
+def _fitBins(y, bins):
+    # fit a gauss curve over the bins
+    mu = np.mean(y)
+    sigma = np.std(y)
+    fittedCurve = 1 / (sigma * np.sqrt(2 * np.pi)) * np.exp(-(bins - mu) ** 2 / (2 * sigma ** 2))
+    return fittedCurve
+
+def _getBins(y, binCount=None):
+    """
+    :param y:
+    :return:
+    ### plot example:
+    # import matplotlib.pyplot as plt  # to plot
+    # plt.hist(y, bins=int(len(y)/2), density=True)
+    # plt.plot(edges, fittedCurve, linewidth=2, color='r')
+    # plt.show()
+    """
+    from scipy.stats import binned_statistic
+    binCount = binCount or int(len(y)/2)
+    statistics, edges, binNumbers = binned_statistic(y, y, bins=binCount, statistic='mean')
+    mostCommonBinNumber = np.argmax(np.bincount(binNumbers))
+    highestValues = y[binNumbers==mostCommonBinNumber] # values corresponding to most frequent binNumber
+    fittedCurve = _fitBins(y, edges)
+    fittedCurveExtremum = edges[np.argmax(fittedCurve)] # value at the Extremum of the fitted curve
+    return statistics, edges, binNumbers, fittedCurve, mostCommonBinNumber, highestValues, fittedCurveExtremum
+
+
+
+def _get1DClosestExtremum(peak, maximumLimit=0.1, useAdjacientPeaksAsLimits=False, doNeg=True, figOfMeritLimit=1):
+    from ccpn.core.lib.SpectrumLib import estimateNoiseLevel1D
+    from ccpn.util.Logging import getLogger
+    spectrum = peak.peakList.spectrum
+    x = spectrum.positions
+    y = spectrum.intensities
+    position, height  = peak.position, peak.height
+
+    if peak.figureOfMerit < figOfMeritLimit:
+        height = peak.peakList.spectrum.getIntensity(peak.position)
+        return position, height
+
+    if useAdjacientPeaksAsLimits: #  a left # b right limit
+        a, b = _getAdjacentPeakPositions1D(peak)
+        if not a: # could not find adjacient peaks if the snapping peak is the first or last
+            if peak.position[0] > 0: #it's positive
+                a = peak.position[0] - maximumLimit
+            else:
+                a = peak.position[0] + maximumLimit
+        if not b:
+            if peak.position[0] > 0: # it's positive
+                b = peak.position[0] + maximumLimit
+            else:
+                b = peak.position[0] - maximumLimit
+    else:
+        a, b = peak.position[0] - maximumLimit, peak.position[0] + maximumLimit
+
+    # refind maxima
+    noiseLevel = spectrum.noiseLevel
+    minNoiseLevel = spectrum.negativeNoiseLevel
+    if not noiseLevel:  # estimate as you can from the spectrum
+        # noiseLevel, minNoiseLevel = estimateNoiseLevel1D(y)
+        spectrum.noiseLevel, spectrum.negativeNoiseLevel = noiseLevel, minNoiseLevel = estimateNoiseLevel1D(y)
+
+    x_filtered, y_filtered = _1DregionsFromLimits(x, y, [a, b])
+    maxValues, minValues = simple1DPeakPicker(y_filtered, x_filtered, noiseLevel, negDelta=minNoiseLevel,
+                                              negative=doNeg)
+    allValues = maxValues + minValues
+
+    if len(allValues) > 0:
+        allValues = np.array(allValues)
+        positions = allValues[:, 0]
+        heights = allValues[:, 1]
+        nearestPosition = find_nearest(positions, peak.position[0])
+        nearestHeight = heights[positions == nearestPosition]
+        if useAdjacientPeaksAsLimits:
+            if a == nearestPosition or b == nearestPosition:  # avoid snapping to an existing peak, as it might be a wrong snap.
+                height = peak.peakList.spectrum.getIntensity(peak.position)
+            # elif abs(nearestPosition) > abs(peak.position[0] + maximumLimit):  # avoid snapping on the noise if not maximum found
+            #
+            #     # peak.height = peak.peakList.spectrum.getIntensity(peak.position)
+            #     print('#####', peak.pid,)
+            #     print('nearestPosition', nearestPosition, 'abs(peak.position[0] + maximumLimit)', abs(peak.position[0] + maximumLimit))
+            else:
+                position = [float(nearestPosition), ]
+                height = nearestHeight[0]
+        else:
+            position = [float(nearestPosition), ]
+            height = nearestHeight[0]
+
+    else:
+        height = peak.peakList.spectrum.getIntensity(peak.position)
+
+    return position, height
+
+def snap1DPeaksAndRereferenceSpectrum(peaks, maximumLimit=0.1, useAdjacientPeaksAsLimits=False,
+                                    doNeg=True, figOfMeritLimit=1, spectrum=None):
+
+    if not spectrum:
+        spectrum = peaks[0].peakList.spectrum
+    peaks.sort(key=lambda x: x.position[0], reverse=False)  # reorder peaks by position
+    oPositions, oHeights = [x.position for x in peaks], [x.height for x in peaks]
+    nPositions, nHeights = [], []
+    for peak in peaks:
+        if peak is not None:
+            position, height = _get1DClosestExtremum(peak, maximumLimit=maximumLimit,
+                                                     useAdjacientPeaksAsLimits=useAdjacientPeaksAsLimits, doNeg=doNeg,
+                                                     figOfMeritLimit=figOfMeritLimit)
+            nPositions.append(position)
+            nHeights.append(height)
+    deltas = np.array(nPositions) - np.array(oPositions)
+    deltas = deltas.flatten()
+    stats, edges, binNumbers, fittedCurve, mostCommonBinNumber, highestValues, fittedCurveExtremum = _getBins(deltas)
+    shift = max(highestValues)
+    spectrum.referenceValues = [spectrum.referenceValues[0] - shift]
+    spectrum.positions = spectrum.positions - shift
+    for peak in peaks:
+        if peak is not None:
+            peak.position = [peak.position[0] + shift,]
+            position, height = _get1DClosestExtremum(peak, maximumLimit=maximumLimit,
+                                                     useAdjacientPeaksAsLimits=useAdjacientPeaksAsLimits, doNeg=doNeg,
+                                                     figOfMeritLimit=figOfMeritLimit)
+            peak.position = position
+            peak.height = height
+    return shift
+
+def _snap1DPeakToClosestExtremum(peak, maximumLimit=0.1, doNeg=True, figOfMeritLimit=1):
+    '''
+    It snaps a peak to its closest extremum, that can be considered as a peak.
+    it uses adjacent peak positions as boundaries. However if no adjacent peaks then uses the maximumlimits.
+    Uses peak
+    :param peak: obj peak
+    :param maximumLimit: maximum tolerance left or right from the peak position (ppm)
+    '''
+    position, height = _get1DClosestExtremum(peak, maximumLimit, doNeg=doNeg, figOfMeritLimit=figOfMeritLimit)
+    with undoBlockWithoutSideBar():
+        with notificationEchoBlocking():
+            peak.position = position
+            peak.height = height
+
 st = time.time()
 # load data
 getLogger().info('Loading spectra')
 with undoBlockWithoutSideBar():
     with notificationEchoBlocking():
-        for filepath in glob.iglob('%s*.hdf5'%spectraPath):
+        paths = glob.iglob('%s*.hdf5'%spectraPath)
+        for filepath in list(paths):
             sp = project.loadData(filepath)
 
 sheetName = 'Sheet1'
@@ -95,7 +234,7 @@ with undoBlockWithoutSideBar():
                 # sc.substance = su
                 if sp.name == substanceName:
                     su = project.fetchSubstance(substanceName)
-                    sp.noiseLevel, sp.negativeNoiseLevel = 3.5e6, -3.5e6
+                    sp.noiseLevel, sp.negativeNoiseLevel = 2e7, -2e7
                     if len(su.referenceSpectra) == 0:
                         su.referenceSpectra = (sp,)
                     refes.add(sp)
@@ -117,7 +256,7 @@ with undoBlockWithoutSideBar():
                                             figureOfMerit = float(merit),
                                             annotation = str(annotation)
                                             )
-                    _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
+                    _snap1DPeakToClosestExtremum(peak, maximumLimit=0.05, doNeg=False)
                     peakList.symbolColour = '#000000'
                     peakList.textColour = '#000000'
                     peakList.meritThreshold = 0.5
@@ -133,7 +272,7 @@ with undoBlockWithoutSideBar():
                         # sc = sa._fetchSampleComponent(substanceName)
                     # if 'Refmix_0ms' in sp.name:
                     #     if sp not in mxs:
-                        sp.noiseLevel, sp.negativeNoiseLevel = 1.2e7, -1.2e7
+                        sp.noiseLevel, sp.negativeNoiseLevel = 2e7, -2e7
                         mxs.add(sp)
                         sp.sliceColour = '#0000FF'
                         sa.spectra= [sp]
@@ -175,13 +314,14 @@ with undoBlockWithoutSideBar():
                 pl.meritThreshold = 0.5
                 pl.meritEnabled = True
                 pl.meritColour = '#b7b7b7'
-                _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
+            if len(allPeaks)>0:
+                snap1DPeaksAndRereferenceSpectrum(allPeaks, maximumLimit=0.05, doNeg=False, spectrum=controlSpectrum)
 
 projectPeaks = list(project.peaks)
 projectPeaks.sort(key=lambda x: x.position[0], reverse=False)  # reorder peaks by position
 
 for peak in projectPeaks:
-    _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
+    _snap1DPeakToClosestExtremum(peak, maximumLimit=0.05, doNeg=False)
 
 pls = []
 
@@ -229,23 +369,23 @@ with undoBlockWithoutSideBar():
     with notificationEchoBlocking():
         for sp0, spx in zip(mxs, txsg.spectra):
             # shouldbe the exact match 1:1
-            sa = sp0.sample
-            sa.spectra = [sp0, spx]
-            #copypl
-            pl = sp0.peakLists[-1]
-            spx.peakLists[0].delete()
-            spx.noiseLevel, spx.negativeNoiseLevel = 1.2e7, -1.2e7
-            npl = pl.copyTo(spx)
-            npl.symbolColour = '#000000'
-            npl.textColour = '#000000'
-            npl.meritThreshold = 0.5
-            npl.meritEnabled = True
-            npl.meritColour = '#b7b7b7'
-            for peak in npl.peaks:
-                try:
-                    _snap1DPeakToClosestExtremum(peak, maximumLimit=0.3, doNeg=False)
-                except Exception as e:
-                    print('error snapping peak', peak, e)
+            if sa:
+                if not sp0.isDeleted:
+                    sa = sp0.sample
+                    sa.spectra = [sp0, spx]
+                    #copypl
+                    pl = sp0.peakLists[-1]
+                    spx.peakLists[0].delete()
+                    spx.noiseLevel, spx.negativeNoiseLevel = 3.2e7, -3.2e7
+                    npl = pl.copyTo(spx)
+                    npl.symbolColour = '#000000'
+                    npl.textColour = '#000000'
+                    npl.meritThreshold = 0.5
+                    npl.meritEnabled = True
+                    npl.meritColour = '#b7b7b7'
+
+                    snap1DPeaksAndRereferenceSpectrum(npl.peaks, maximumLimit=0.05, doNeg=False, spectrum=spx)
+
 pls = []
 for pl in project.peakLists:
     if len(pl.peaks) == 0:

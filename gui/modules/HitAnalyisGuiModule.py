@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-18 18:15:45 +0000 (Mon, January 18, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-19 08:49:46 +0000 (Tue, January 19, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -143,8 +143,12 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self.hitAnalysis.updateDisplacementScores()
                 if len(self._peaksChangedQueue)>0:
                     _NotifierHandler._applyChangesToQueue(self)
-                self._buildReferenceTable()
-                self._buildSampleTable()
+                # if referenceTable is selectd
+                viewMode = self.tableModeRadioButtons.getSelectedText()
+                if viewMode == _haWidgets.References:
+                    self._buildReferenceTable()
+                if viewMode == _haWidgets.Samples:
+                    self._buildSampleTable()
                 self._displayTableByMode()
                 self.updateHitScatterPlot()
                 self._setIconUpdatesDone()

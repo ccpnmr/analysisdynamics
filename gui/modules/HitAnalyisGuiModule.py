@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-19 08:49:46 +0000 (Tue, January 19, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-21 13:54:02 +0000 (Thu, January 21, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -187,10 +187,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         #### top right widgets
         self.topRighTabtwidget = Tabs(self._mainFrame, setLayout=True)
         self.tabOneFrame = Frame(self._mainFrame, setLayout=True)
-        self.topRighTabtwidget.addTab(self.tabOneFrame, 'References Scores')
-        self.tabTwoFrame = Frame(self._mainFrame, setLayout=True)
-        self.topRighTabtwidget.addTab(self.tabTwoFrame, 'Samples Scores')
-        self.topRighTabtwidget.setTabEnabled(1, False)
+        self.topRighTabtwidget.addTab(self.tabOneFrame, 'Scores')
+        # self.tabTwoFrame = Frame(self._mainFrame, setLayout=True)
+        # self.topRighTabtwidget.addTab(self.tabTwoFrame, 'Samples Scores')
+        # self.topRighTabtwidget.setTabEnabled(1, False)
         self.tabThreeFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabThreeFrame, _haWidgets.OtherPlots)
         ##### bottom left widgets

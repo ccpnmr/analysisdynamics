@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-21 13:54:02 +0000 (Thu, January 21, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-21 15:49:39 +0000 (Thu, January 21, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -249,7 +249,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
         self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
                                                   texts=[_haWidgets.References, _haWidgets.Samples],
-                                                  selectedInd=0,
+                                                  selectedInd=1,
                                                   callback=self._displayTableByMode,
                                                   grid=(0, 3))
         self.updateButton = Button(parent=self.topLeftSubFrame,

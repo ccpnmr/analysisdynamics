@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-19 15:43:51 +0000 (Tue, January 19, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-21 10:45:24 +0000 (Thu, January 21, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -54,8 +54,9 @@ timeXSpectraCF3 = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMi
 pathCFCF2 = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/'
 inFileCFCF2 = 'LEF4000_CFCF2-cmplx.xlsx'
 spectraPathCFCF2 = '/Users/luca/Desktop/PhD/data/novartis/time0Mixtures_working/Refmix_CFCF2_hdf5/'
-timeXSpectraCFCF2 = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/REF_CFCF2_0ms_Nov20/'
+timeXSpectraCFCF2 = '/Users/luca/Desktop/PhD/data/novartis/CFCF2/REF_CFCF2_0ms_Jan21/'
 
+Tag = 'Tag'
 path = pathCFCF2
 inFile = inFileCFCF2
 spectraPath = spectraPathCFCF2
@@ -239,9 +240,9 @@ with undoBlockWithoutSideBar():
                         su.referenceSpectra = (sp,)
                     refes.add(sp)
                     peakList = sp.peakLists[-1]
-                    cs, annotation, comment, merit =  row[ChemicalShift], row[ChemicalShiftAnnotation], row[ChemicalShiftComment], row[ChemicalShiftMerit]
+                    cs, annotation, comment, merit, tag =  row[ChemicalShift], row[ChemicalShiftAnnotation], row[ChemicalShiftComment], row[ChemicalShiftMerit], row[Tag]
                     if float(merit)>0:
-                        annotation =  str(annotation)+'_'+CF
+                        annotation =  str(annotation)+'_'+str(tag)
                     else:
                         # if -74.47 <= float(cs) -74.43:
                         if -75.51 <= float(cs) <= - 75.41:
@@ -369,22 +370,21 @@ with undoBlockWithoutSideBar():
     with notificationEchoBlocking():
         for sp0, spx in zip(mxs, txsg.spectra):
             # shouldbe the exact match 1:1
-            if sa:
-                if not sp0.isDeleted:
-                    sa = sp0.sample
-                    sa.spectra = [sp0, spx]
-                    #copypl
-                    pl = sp0.peakLists[-1]
-                    spx.peakLists[0].delete()
-                    spx.noiseLevel, spx.negativeNoiseLevel = 3.2e7, -3.2e7
-                    npl = pl.copyTo(spx)
-                    npl.symbolColour = '#000000'
-                    npl.textColour = '#000000'
-                    npl.meritThreshold = 0.5
-                    npl.meritEnabled = True
-                    npl.meritColour = '#b7b7b7'
 
-                    snap1DPeaksAndRereferenceSpectrum(npl.peaks, maximumLimit=0.05, doNeg=False, spectrum=spx)
+            sa = sp0.sample
+            sa.spectra = [sp0, spx]
+            #copypl
+            pl = sp0.peakLists[-1]
+            spx.peakLists[0].delete()
+            spx.noiseLevel, spx.negativeNoiseLevel = 3.2e7, -3.2e7
+            npl = pl.copyTo(spx)
+            npl.symbolColour = '#000000'
+            npl.textColour = '#000000'
+            npl.meritThreshold = 0.5
+            npl.meritEnabled = True
+            npl.meritColour = '#b7b7b7'
+
+            snap1DPeaksAndRereferenceSpectrum(npl.peaks, maximumLimit=0.05, doNeg=False)
 
 pls = []
 for pl in project.peakLists:
@@ -394,9 +394,9 @@ project.deleteObjects(*pls)
 ft = time.time()
 print('Done in %s Secs' %str(ft-st))
 
-from PyQt5 import QtGui, QtWidgets, QtCore
-mainWindow.sideBar.setSortingEnabled(True)
-mainWindow.sideBar.sortByColumn(0, QtCore.Qt.AscendingOrder)
+# from PyQt5 import QtGui, QtWidgets, QtCore
+# mainWindow.sideBar.setSortingEnabled(True)
+# mainWindow.sideBar.sortByColumn(0, QtCore.Qt.AscendingOrder)
 
 #select a peak from the spectrum of interest)
 # sp = current.peak.peakList.spectrum

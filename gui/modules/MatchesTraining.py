@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -10,9 +10,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: CCPN $"
-__dateModified__ = "$dateModified: 2020-09-07 10:28:42 +0000 (Mon, September 07, 2020) $"
-__version__ = "$Revision: 3.0.0 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2021-01-22 15:44:46 +0000 (Fri, January 22, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -36,7 +36,7 @@ from ccpn.ui.gui.widgets.Splitter import Splitter
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.ui.gui.widgets.FileDialog import FileDialog, USERDATAPATH
+from ccpn.ui.gui.widgets.FileDialog import ExcelFileDialog
 from ccpn.ui.gui.widgets.Icon import Icon
 
 ######## core imports
@@ -54,10 +54,12 @@ from collections import defaultdict
 import numpy as np
 from ccpn.util.Path import aPath
 
+
 IX = '#'
-XLSX =  '.xlsx'
+XLSX = '.xlsx'
 DefaultReferenceOverlapTolerance = 0.001
 DefaultTargetOverlapTolerance = 0.005
+
 
 class MatchesTrainingModule(CcpnModule):
     includeSettingsWidget = True
@@ -82,8 +84,8 @@ class MatchesTrainingModule(CcpnModule):
             self.preferences = self.application.preferences
             self.current = self.application.current
             self._selectCurrentPeakNotifier = Notifier(self.current, [Notifier.CURRENT], targetName='peaks',
-                                                     callback=self._selectCurrentPeakCallback,
-                                                     onceOnly=True)
+                                                       callback=self._selectCurrentPeakCallback,
+                                                       onceOnly=True)
         self.screenMatchFeatures = smf()
         self._data = pd.DataFrame()
         self._createMainWidgets()
@@ -99,9 +101,9 @@ class MatchesTrainingModule(CcpnModule):
         '''
         '''
         if IX not in dataFrame.columns:
-            dataFrame.insert(0, IX, list(dataFrame.index+1)) # needed just to extract the selected row from GUI. Not exported.
+            dataFrame.insert(0, IX, list(dataFrame.index + 1))  # needed just to extract the selected row from GUI. Not exported.
         dataFrame.drop_duplicates(subset=list(dataFrame.columns[1:-1]), keep='last')
-        dataFrame[IX] = list(dataFrame.index+1)
+        dataFrame[IX] = list(dataFrame.index + 1)
         self._data = dataFrame
         self._updateDataTable()
 
@@ -123,7 +125,7 @@ class MatchesTrainingModule(CcpnModule):
             self.data = data
         self.trainingTable.selectIndex(currentSelectedRowIX, doCallback=False)
         self.trainingTable.scrollToSelectedIndex()
-        self.matchingLabel.setIndex(int(float(selIX))) # needs to set this again here
+        self.matchingLabel.setIndex(int(float(selIX)))  # needs to set this again here
 
     def tableSelectionCallback(self, data):
         rdf = self.trainingTable.getSelectedRowAsDataFrame()
@@ -151,7 +153,7 @@ class MatchesTrainingModule(CcpnModule):
     def _selectCurrentPeakCallback(self, data):
         self._clearIcons()
         referencePeak, targetPeak = None, None
-        referenceSG, targetSG = self.referenceSGPulldown.getObject(),  self.targetSGPulldown.getObject()
+        referenceSG, targetSG = self.referenceSGPulldown.getObject(), self.targetSGPulldown.getObject()
         if not all([targetSG, referenceSG]):
             MessageDialog.showWarning('Error', 'Select SpectrumGroups: reference and target SGs')
             return
@@ -164,9 +166,9 @@ class MatchesTrainingModule(CcpnModule):
                     if peak.peakList.spectrum in referenceSG.spectra:
                         referencePeak = peak
                         self.referencePeakLabel2.set(referencePeak.pid)
-            if len(self.current.peaks) >2:
+            if len(self.current.peaks) > 2:
                 MessageDialog.showWarning('Error', 'Select only two peaks: reference and target peak')
-                return # ignore for now
+                return  # ignore for now
         if referencePeak and targetPeak:
             self._addFeaturesFromPeaks(referencePeak, targetPeak)
         else:
@@ -190,6 +192,7 @@ class MatchesTrainingModule(CcpnModule):
         from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
         import pathlib
         from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, DefaultClassifiersInputs
+
         trainingFilesPath = aPath(trainingSets.__file__)
         directory = str(trainingFilesPath.parent)
         files = list(pathlib.Path(directory).glob('*.xlsx'))
@@ -207,6 +210,7 @@ class MatchesTrainingModule(CcpnModule):
     def _getDefaultFileDir(self):
         directory = None
         from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
+
         targetPath = aPath(trainingSets.__file__)
         if targetPath is not None:
             directory = str(targetPath.parent)
@@ -214,9 +218,7 @@ class MatchesTrainingModule(CcpnModule):
 
     def loadDataFrameFromExcel(self, filePath=None):
         if not filePath:
-            dial = FileDialog(
-                            directory=self._getDefaultFileDir(),
-                            text='Select '+XLSX,)
+            dial = ExcelFileDialog(self.mainWindow, directory=self._getDefaultFileDir(), acceptMode='select')
             dial._show()
             filePath = dial.selectedFile()
         path = aPath(filePath)
@@ -239,21 +241,16 @@ class MatchesTrainingModule(CcpnModule):
             df = self.data
             df.to_excel(self._file)
         else:
-            MessageDialog.showWarning('Saving Error.', 'No File found. Export first to '+XLSX)
+            MessageDialog.showWarning('Saving Error.', 'No File found. Export first to ' + XLSX)
 
     def exportDataFrameToExcel(self, filePath=None):
         if not filePath:
-            path = aPath(filePath)
             name = self.trainingName.get() + XLSX
-            saveDialog = FileDialog(selectFile=name,
-                                    directory=self._getDefaultFileDir(),
-                                    fileMode=FileDialog.AnyFile,
-                                    filter=XLSX,
-                                    text='Save as ',
-                                    acceptMode=FileDialog.AcceptSave,
-                                    preferences=None,
-                                    initialPath=path,
-                                    pathID=USERDATAPATH)
+            saveDialog = ExcelFileDialog(self.mainWindow, selectFile=name,
+                                         directory=self._getDefaultFileDir(),
+                                         fileFilter=XLSX,
+                                         acceptMode='save'
+                                         )
             saveDialog._show()
             filePath = saveDialog.selectedFile()
         if not str(filePath).endswith(XLSX):
@@ -284,12 +281,12 @@ class MatchesTrainingModule(CcpnModule):
         self.activeCheckBox = CheckBox(self.rightFrame, checked=True, grid=(row, 1))
         row += 1
         self.sgNameLabel = Label(self.rightFrame, 'Reference SG', grid=(row, 0))
-        self.referenceSGPulldown = PulldownList(self.rightFrame,  grid=(row, 1))
+        self.referenceSGPulldown = PulldownList(self.rightFrame, grid=(row, 1))
         self._populateSG(self.referenceSGPulldown, index=1)
         row += 1
         self.sgNameLabel2 = Label(self.rightFrame, 'Target SG', grid=(row, 0))
-        self.targetSGPulldown = PulldownList(self.rightFrame,  grid=(row, 1))
-        self._populateSG( self.targetSGPulldown, index=2)
+        self.targetSGPulldown = PulldownList(self.rightFrame, grid=(row, 1))
+        self._populateSG(self.targetSGPulldown, index=2)
         row += 1
         self.trainingNameLabel = Label(self.rightFrame, 'Training Name', grid=(row, 0))
         self.trainingName = Label(self.rightFrame, 'None', grid=(row, 1))
@@ -305,7 +302,6 @@ class MatchesTrainingModule(CcpnModule):
         self.matchingLabel = RadioButtons(self.rightFrame, self.screenMatchFeatures.labels,
                                           callback=self._changeLabelCallback, direction='v', grid=(row, 1))
         self.matchingLabel.deselectAll()
-
 
         row += 1
         self.confirmButtons = ButtonList(self.rightFrame,
@@ -347,15 +343,18 @@ class MatchesTrainingModule(CcpnModule):
         self._selectCurrentPeakNotifier.unRegister()
         super()._closeModule()
 
-if __name__ == '__main__':
 
+if __name__ == '__main__':
     def testData():
         data = np.random.rand(1000, 7).tolist()
         df = pd.DataFrame(data, columns=smf._dataFrame.columns)
         return df
 
+
     from ccpn.ui.gui.widgets.Application import TestApplication
     from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
+
+
     app = TestApplication()
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )

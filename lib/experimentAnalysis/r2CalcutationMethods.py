@@ -1,6 +1,6 @@
-'''
+"""
 Testing routines.
-'''
+"""
 
 import numpy as np
 from scipy import stats
@@ -132,7 +132,7 @@ def _compare1DPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01, limTa
 
 
 def _filterRegions(data, excludeRegions):
-    ''' excludeRegions: list of lists E.G. [['start','stop'],  '...', ['start','stop']]'''
+    """ excludeRegions: list of lists E.G. [['start','stop'],  '...', ['start','stop']]"""
     ll = []
     for region in excludeRegions:
         if not region:

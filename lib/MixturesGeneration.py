@@ -193,7 +193,7 @@ def _getMixturesFromVirtualSamples(virtualSamples):
 
 
 def _getCurrentVirtualSamples(project):
-    ''' gets all virtual samples from project and converts them to dictionary mixtures'''
+    """ gets all virtual samples from project and converts them to dictionary mixtures"""
     currentVirtualSamples = []
     for sample in project.samples:
         if sample.isVirtual:

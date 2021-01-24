@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-18 18:15:45 +0000 (Mon, January 18, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -238,11 +238,11 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
 
 
     def runPipe(self, spectra):
-        '''
+        """
         :param spectra: inputData
         :return: spectra
         # tbd: in theory this pipe should return a df or dataset
-        '''
+        """
         referencesSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])

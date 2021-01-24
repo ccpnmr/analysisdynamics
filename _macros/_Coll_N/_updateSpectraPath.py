@@ -1,6 +1,6 @@
-'''
+"""
 Update path for spectra in a specific SG.
-'''
+"""
 
 
 import glob

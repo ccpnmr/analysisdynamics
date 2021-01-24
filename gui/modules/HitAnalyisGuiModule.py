@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-21 15:49:39 +0000 (Thu, January 21, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -708,9 +708,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.displaysWidget.pulldownList.setData(texts=ll)
 
     def _displaySpectra(self, spectra):
-        '''
+        """
         display reference and match on display
-        '''
+        """
         strips = self._getStrips()
         with notificationEchoBlocking():
             for strip in strips:
@@ -722,8 +722,6 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self._setStackModeCallback()
 
     def _setStackModeCallback(self):
-        '''
-        '''
         strips = self._getStrips()
         for strip in strips:
             state = self.stackSpectraCheckBox.get()
@@ -872,9 +870,9 @@ class _NotifierHandler():
 
     @staticmethod
     def _datasetDeleted(guiModule, data):
-        '''
-        
-        '''
+        """
+
+        """
         deletedDataSet = data['object']
         selectedDataSet = guiModule._datasetsListPulldown.get()
         if deletedDataSet == selectedDataSet:

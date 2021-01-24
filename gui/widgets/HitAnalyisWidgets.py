@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-21 15:49:39 +0000 (Thu, January 21, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -150,7 +150,7 @@ class _ExtraPlots(Widget):
         self.rightFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
 
     def _displayMolecules(self, references=None):
-        '''  displays the molecules on compoundViewers '''
+        """  displays the molecules on compoundViewers """
         if self.moduleParent.project:
             if references is None:
                 references = self.moduleParent.hitTable._getSelectedReferences()
@@ -168,7 +168,7 @@ class _ExtraPlots(Widget):
                             c.resetView()
 
     def _deleteMoleculeViewers(self):
-        ''' '''
+        """ """
         layout = self.compoundFrame.getLayout()
         items = [layout.itemAt(i) for i in range(layout.count())]
         if len(items) > 0:
@@ -176,7 +176,7 @@ class _ExtraPlots(Widget):
                 item.widget().deleteLater()
 
     def _showMoleculeOnViewer(self, substance):
-        ''' Documentation '''
+        """ Documentation """
 
         if substance is not None:
             if substance.smiles is not None:
@@ -520,9 +520,9 @@ class _ListWidgetPair(Widget):
         MessageDialog.showNotImplementedMessage()
 
     def _removeSelected(self):
-        '''
+        """
         remove selected item from matches
-        '''
+        """
         pids = self.leftList.getSelectedTexts()
 
         for pid in pids:
@@ -1099,9 +1099,9 @@ class _SingleMatchPeakTable(GuiTable):
         return _ids
 
     def removeSelectedRows(self):
-        '''
+        """
         remove all matches from the row(s)
-        '''
+        """
         _ids = self.getSelectedIDs()
         _mainData = self.moduleParent.data
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)

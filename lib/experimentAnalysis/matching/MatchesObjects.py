@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-15 17:12:56 +0000 (Fri, January 15, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -346,9 +346,9 @@ class PeakMatches1D(MatchesDataFrame):
         self._applyID()
 
     def _applyID(self):
-        '''
+        """
         :return: DF with an unique ID for each row.
-        '''
+        """
         self[mv._ID] = self[mv._ID].apply(_getID, args=[self[mv._ID].values,])
 
     def _setIndexFromPids(self, referencePeaks):
@@ -557,9 +557,9 @@ def buildReferencesDataFrame(df, referenceSubstancePids,
     return referenceMatches1D
 
 def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, scaleDeltaScores=False, project=None):
-    '''
+    """
     create a dataframe filtered by the sample property from the main PeakMatches1D
-    '''
+    """
     df.__class__ = PeakMatches1D
     sampleMatches1D = SamplesMatches1D()
     # sampleMatches1D[mv.Target_Pid] = _getPidsFromObjects(targetSpectra)
@@ -1204,9 +1204,9 @@ def _updateDataFrameinDataSet(dataset, dataframe, sgDataFrame=None):
                 data.setParameter(mv.SGpids, sgDataFrame)
 
 def _getScreeningDataSets(project):
-    '''
+    """
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
-    '''
+    """
     return [ds for ds in project.dataSets if ds.uuid == mv.DSkey if not ds.isDeleted]
 
 

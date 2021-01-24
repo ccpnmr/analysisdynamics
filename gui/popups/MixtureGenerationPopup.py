@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2020"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -10,9 +10,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2020-10-08 17:51:27 +0100 (Thu, October 08, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -242,7 +242,7 @@ class MixtureGenerationPopup(CcpnDialog):
             self.saSettingsButton.hide()
 
     def _modeSelection(self):
-        '''   '''
+        """   """
         selected = self.modeRadioButtons.get()
         callbacks = (self._changeLabelNumberMixtures, self._showNComponents)
         for selection, callback in zip(self.modeRadioButtons.texts, callbacks):
@@ -250,7 +250,7 @@ class MixtureGenerationPopup(CcpnDialog):
                 callback()
 
     def _pickPeakCallBack(self, ):
-        '''   '''
+        """   """
         selected = self.pickPeaksRadioButtons.get()
         widgets = (self.noiseLabel, self.noiseLevelRadioButtons,
                    self.noiseThresholdLabel, self.noiseLevelSpinbox,
@@ -266,7 +266,7 @@ class MixtureGenerationPopup(CcpnDialog):
             self._hideWidgets(widgets)
 
     def _noiseLevelCallBack(self):
-        '''   '''
+        """   """
         selected = self.noiseLevelRadioButtons.get()
         if selected == 'Estimated':
             self._hideWidgets([self.noiseLevelSpinbox, self.noiseThresholdLabel])
@@ -274,11 +274,11 @@ class MixtureGenerationPopup(CcpnDialog):
             self._showWidgets([self.noiseLevelSpinbox, self.noiseThresholdLabel])
 
     def _changeLabelNumberMixtures(self):
-        '''   '''
+        """   """
         self.numberLabel.setText('Select N of Mixtures')
 
     def _showNComponents(self):
-        '''   '''
+        """   """
         self.numberLabel.setText('Select N of Components')
 
     def _hideWidgets(self, widgets: []):
@@ -290,7 +290,7 @@ class MixtureGenerationPopup(CcpnDialog):
             widget.show()
 
     def _populatePullDownSelection(self):
-        '''   '''
+        """   """
         self.dataPullDown = ['Select An Option']
         if self.project is not None:
             if len(self.project.spectrumGroups) > 0:
@@ -304,7 +304,7 @@ class MixtureGenerationPopup(CcpnDialog):
             self.selectSpectraPullDown.activated[str].connect(self._setPerformButtonStatus)
 
     def _getPullDownSelectionSpectra(self):
-        '''   '''
+        """   """
         selected = self.selectSpectraPullDown.getText()
         if selected == 'All Spectra':
             spectra = self.project.spectra
@@ -363,14 +363,14 @@ class MixtureGenerationPopup(CcpnDialog):
         return params
 
     def _genereteMixture(self):
-        '''This function gets all the setting given by the user and runs the mixture generation algorithms'''
+        """This function gets all the setting given by the user and runs the mixture generation algorithms"""
         parameters = self._getAllParameters()
         _initialiseMixtures(parameters)
         self._openMixtureAnalysisModule()
         self.accept()
 
     def _setPerformButtonStatus(self):
-        ''' Activetes the perform button if spectra are selected  '''
+        """ Activetes the perform button if spectra are selected  """
         selected = self.selectSpectraPullDown.getText()
         if selected == 'Select An Option':
             self.calculateButtons.buttons[1].setEnabled(False)
@@ -378,7 +378,7 @@ class MixtureGenerationPopup(CcpnDialog):
             self.calculateButtons.buttons[1].setEnabled(True)
 
     def _openMixtureAnalysisModule(self):
-        '''   '''
+        """   """
         mixtureAnalysis = MixtureAnalysis(minimalDistance=self.ppmDistance.value(), mainWindow=self.mainWindow)
         mixtureAnalysisModule = self.moduleArea.addModule(mixtureAnalysis, position='bottom')
 

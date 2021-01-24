@@ -10,8 +10,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-01-22 15:44:46 +0000 (Fri, January 22, 2021) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -51,7 +51,7 @@ DefaultMinimalDistance = 0.01  #ppm
 
 
 class MixtureAnalysis(CcpnModule):
-    '''Creates a module to analyse the mixtures'''
+    """Creates a module to analyse the mixtures"""
 
     includeSettingsWidget = False
     maxSettingsState = 2
@@ -134,7 +134,7 @@ class MixtureAnalysis(CcpnModule):
         self.minimalDistance = value
 
     def _getVirtualSamples(self):
-        ''' Returns spectra mixtures (virtual samples) across all project sample '''
+        """ Returns spectra mixtures (virtual samples) across all project sample """
         self.virtualSamples = []
         if self.project is not None:
             if len(self.project.samples) > 0:
@@ -150,10 +150,10 @@ class MixtureAnalysis(CcpnModule):
                             sampleComponent.score = None
         return self.virtualSamples
 
-    '''######## ======== Scoring and Selection Table ====== ########'''
+    """######## ======== Scoring and Selection Table ====== ########"""
 
     def _scoringTable(self):
-        ''' Fills the first table on the module with the virtual sample information '''
+        """ Fills the first table on the module with the virtual sample information """
 
         columns = [Column('Mixture Name', lambda sample: str(sample.pid)),
                    Column('N Components', lambda sample: str(len(sample.sampleComponents))),
@@ -168,7 +168,7 @@ class MixtureAnalysis(CcpnModule):
         self.analysisFrameLayout.addWidget(self.scoringTable)
 
     def _tableSelection(self, row: int = None, col: int = None, obj: object = None):
-        ''' For each row of the scoring table all the module information are refreshed '''
+        """ For each row of the scoring table all the module information are refreshed """
         objRow = self.scoringTable.getCurrentObject()
         self._createButtons(objRow)
         self._displayMixture(objRow)
@@ -179,10 +179,10 @@ class MixtureAnalysis(CcpnModule):
         self.rightListWidget.clear()
         self._selectAnOptionState()
 
-    ''' ######## ======== First Tab properties ====== ########   '''
+    """ ######## ======== First Tab properties ====== ########   """
 
     def _tableComponentPeaks(self, ):
-        ''' This creates the peak table in the first tab'''
+        """ This creates the peak table in the first tab"""
         self.peakListObjects = []
 
         columns = [Column('#', 'serial'),
@@ -193,8 +193,8 @@ class MixtureAnalysis(CcpnModule):
         self.tabPeaksMoleculeLayout.addWidget(self.peakTable, 1, 0)
 
     # def _findSelectedPeaks(self, peaks:None):
-    #   ''' this callback, registered with a notifier, allows to select a peak either on the table, compoundView or
-    #   guiSpectrum display and highLight the respective peak/s or atom/s on compoundView, table, display '''
+    #   """ this callback, registered with a notifier, allows to select a peak either on the table, compoundView or
+    #   guiSpectrum display and highLight the respective peak/s or atom/s on compoundView, table, display """
     #   # self.peakTable.clearSelection()
     #   selectedPeaks = []
     #   if self.project.strips:
@@ -216,7 +216,7 @@ class MixtureAnalysis(CcpnModule):
     #         atomObject.select()
 
     def _createButtons(self, sample):
-        ''' This creates buttons according with how many spectra are inside the mixture. '''
+        """ This creates buttons according with how many spectra are inside the mixture. """
         self.toolBarComponents.clear()
         for sampleComponent in sample.sampleComponents:
             if sampleComponent.substance is not None:
@@ -232,7 +232,7 @@ class MixtureAnalysis(CcpnModule):
                     self.toolBarComponents.addWidget(self.componentButton)
 
     def _toggleComponentButton(self, spectrum, sample, componentButton):
-        '''  Toggling the component button will populate the peak table and display the molecule on compoundViewer '''
+        """  Toggling the component button will populate the peak table and display the molecule on compoundViewer """
 
         self.mainWindow.clearMarks()
         pressedButton = self.sender()
@@ -257,10 +257,10 @@ class MixtureAnalysis(CcpnModule):
                             self.tabPeaksMoleculeLayout.addWidget(self.compoundView, 1, 1)
                             self.compoundView.resetView()
 
-    ''' ######## ======== Second Tab properties (Multiple Compound View ====== ########   '''
+    """ ######## ======== Second Tab properties (Multiple Compound View ====== ########   """
 
     def _displayMolecules(self, sample):
-        '''  displays the molecules on compoundViewers '''
+        """  displays the molecules on compoundViewers """
         self._clearTabMoleculeView(sample)
 
         for component in sample.sampleComponents:
@@ -275,17 +275,17 @@ class MixtureAnalysis(CcpnModule):
                     self.compoundViewTab2.resetView()
 
     def _clearTabMoleculeView(self, sample):
-        ''' Delete all the buttons if a different mixture is selected on the scoring table '''
+        """ Delete all the buttons if a different mixture is selected on the scoring table """
         layout = self.tabMoleculeViewLayout
         items = [layout.itemAt(i) for i in range(layout.count())]
         if len(items) > 0:
             for item in items:
                 item.widget().deleteLater()
 
-    ''' ######## ======== 3Th Tab properties ====== ########   '''
+    """ ######## ======== 3Th Tab properties ====== ########   """
 
     def _widgetsTabComponentsInfo(self):
-        ''' creates a table with the relevant information about the substances/component in the mixture '''
+        """ creates a table with the relevant information about the substances/component in the mixture """
         columns = [Column('Name', lambda substance: str(substance.pid)),
                    Column('logP', lambda substance: str(substance.logPartitionCoefficient)),
                    Column('psa', lambda substance: str(substance.polarSurfaceArea)),
@@ -297,19 +297,19 @@ class MixtureAnalysis(CcpnModule):
         self.tabMoleculeInfoLayout.addWidget(self.sampleInfoTable)
 
     def _displayMixturesInfo(self, sample):
-        ''' fill the  sampleInfoTable  '''
+        """ fill the  sampleInfoTable  """
         self.sampleComponents = sample.sampleComponents
         substances = [sc.substance for sc in self.sampleComponents]
         self.sampleInfoTable.setObjects(substances)
 
-    ''' ###### ==== Fourth Tab properties (mixtureManagement) === ####
+    """ ###### ==== Fourth Tab properties (mixtureManagement) === ####
       This tab is made by two widget lists. Each widget list has the spectra present in the respective mixture.
       Left mixture is the selected on the scoring table. A pullDown lets select to create a new empty mixture or pick an other
       from the project.
-      Moving spectra across by drag and drop allows the users to recreate manually the mixtures.'''
+      Moving spectra across by drag and drop allows the users to recreate manually the mixtures."""
 
     def _mixtureManagementWidgets(self):
-        ''' creates all the widgets present in the mixture Management tab '''
+        """ creates all the widgets present in the mixture Management tab """
         currentMixture = self.scoringTable.getCurrentObject()
         self.contextMenu = Menu('', self, isFloatWidget=True)
         self.contextMenu.addItem("", callback=None)
@@ -351,7 +351,7 @@ class MixtureAnalysis(CcpnModule):
         self.leftListWidget.contextMenuItem = 'Not Implemented Yet'
 
     def _populateLeftListWidget(self):
-        ''' fills the left widget with spectra scores from the selected mixture on the scoring table '''
+        """ fills the left widget with spectra scores from the selected mixture on the scoring table """
         sample = self.scoringTable.getCurrentObject()
         self.leftListWidget.clear()
         if sample is not None:
@@ -378,7 +378,7 @@ class MixtureAnalysis(CcpnModule):
         self.leftListWidget.currentItemChanged.connect(self._itemClicked)
 
     def _populatePullDownSelection(self):
-        ''' fills the pulldown with the mixtures on the project (excludes the one already selected on the left listWidget)  '''
+        """ fills the pulldown with the mixtures on the project (excludes the one already selected on the left listWidget)  """
         currentMixture = self.scoringTable.getCurrentObject()
         self.dataPullDown = ['Select An Option', 'New empty mixture']
         for mixture in self._getVirtualSamples():
@@ -388,8 +388,8 @@ class MixtureAnalysis(CcpnModule):
         self.pullDownSelection.activated[str].connect(self._pullDownSelectionAction)
 
     def _pullDownSelectionAction(self, selected):
-        ''' Each selection gives different behaviour on the right listWidget.
-         '''
+        """ Each selection gives different behaviour on the right listWidget.
+         """
         if selected == 'New empty mixture':
             self.rightListWidget.clear()
             self.rightListWidget.setEnabled(True)
@@ -410,7 +410,7 @@ class MixtureAnalysis(CcpnModule):
                 self.leftListWidget.setEnabled(True)
 
     def _populateRightListWidget(self, sample):
-        ''' fills the right widget with spectra scores from the selected mixture on the pulldown '''
+        """ fills the right widget with spectra scores from the selected mixture on the pulldown """
         if sample is not None:
             self.rightMixtureLineEdit.setText(str(sample.name))
             self.rightListWidget.clear()
@@ -433,7 +433,7 @@ class MixtureAnalysis(CcpnModule):
             self.rightListWidget.currentItemChanged.connect(self._itemClicked)
 
     def _getListWidgetItems(self):  # to do shorter
-        '''Get  Spectra from the right ListWidget '''
+        """Get  Spectra from the right ListWidget """
         itemsRightWidgetList = []
         rightSpectra = []
         for index in range(self.rightListWidget.count()):
@@ -445,7 +445,7 @@ class MixtureAnalysis(CcpnModule):
             if rightSpectrum is not None:
                 rightSpectra.append(rightSpectrum)
 
-        '''Get Spectra from the left ListWidget '''
+        """Get Spectra from the left ListWidget """
         itemsLeftWidgetList = []
         leftSpectra = []
         for index in range(self.leftListWidget.count()):
@@ -471,18 +471,18 @@ class MixtureAnalysis(CcpnModule):
         self.leftListWidget.takeItem(selected)
 
     def _deleteMixture(self):
-        ''' delete the mixture from the project '''
+        """ delete the mixture from the project """
         sample = self.scoringTable.getCurrentObject()
         if sample is not None:
             sample.delete()
         self._upDateScoringTable()
 
     def _upDateScoringTable(self):
-        ''' refresh the scoring table '''
+        """ refresh the scoring table """
         self.scoringTable.setObjects(self._getVirtualSamples())
 
     def _createNewMixture(self):
-        ''' create new mixtures after the items have been moved across the list widgets or a new empty mixture has been selected '''
+        """ create new mixtures after the items have been moved across the list widgets or a new empty mixture has been selected """
         getLeftSpectra = self._getListWidgetItems()['leftSpectra']
         getRightSpectra = self._getListWidgetItems()['rightSpectra']
 
@@ -507,15 +507,15 @@ class MixtureAnalysis(CcpnModule):
         self._confirmNewMixtures()
 
     def _itemsDropped(self):
-        ''' Returns the event of dropping data '''
+        """ Returns the event of dropping data """
         self._changeButtonStatus()
 
     def _itemClicked(self, item):
-        ''' mouse left click, return the item clicked'''
+        """ mouse left click, return the item clicked"""
         pass
 
     def _predictScores(self):  # to do
-        ''' Predict scores before to create a different mixture given the left spectra '''
+        """ Predict scores before to create a different mixture given the left spectra """
         leftSpectra = self._getListWidgetItems()['leftSpectra']
         self.leftCompounds = _getCompounds(leftSpectra)
         leftComponentsScores = self.temporarySampleComponentsScore(self.leftCompounds, self.minimalDistance)
@@ -565,7 +565,7 @@ class MixtureAnalysis(CcpnModule):
         return self.componentsScores
 
     def _temporaryScoringStatus(self):  # to do shorter
-        ''' Disable all the commands so user is forced to take a decision with the new scoring after a mixture has been recalculated '''
+        """ Disable all the commands so user is forced to take a decision with the new scoring after a mixture has been recalculated """
         pass
         # self.pullDownSelection.setEnabled(False)
         # for i in range(3):
@@ -583,25 +583,25 @@ class MixtureAnalysis(CcpnModule):
         # print('Selection Table Disabled. Cancel or apply the new mixtures scores')
 
     def _confirmNewMixtures(self):  # to do shorter
-        ''' restore the normal behavior if the buttons '''
+        """ restore the normal behavior if the buttons """
 
         self._upDateScoringTable()
         self._selectAnOptionState()
         self._populateLeftListWidget()
 
     def _resetMixtureScore(self):
-        ''' restore the first scores calculated  '''
+        """ restore the first scores calculated  """
         self._resetInitialState()
 
     def _getMixtureFromPullDown(self):
-        ''' Documentation '''
+        """ Documentation """
         currentPullDownSelection = self.pullDownSelection.getText()
         mixturePullDown = self.project.getByPid('SA:' + currentPullDownSelection)
         if mixturePullDown is not None:
             return mixturePullDown
 
     def _resetInitialState(self):
-        ''' clears up the right listWidget and restores the buttons  '''
+        """ clears up the right listWidget and restores the buttons  """
         for i in range(3):
             self.tabWidget.setTabEnabled(i, True)
         self.pullDownSelection.setEnabled(True)
@@ -614,13 +614,13 @@ class MixtureAnalysis(CcpnModule):
         self.scoringTable.selectionCallback = self._tableSelection
 
     def _changeLeftMixtureName(self):
-        ''' changes the mixture name '''
+        """ changes the mixture name """
         currentMixture = self.scoringTable.getCurrentObject()
         if self.leftMixtureLineEdit.isModified():
             currentMixture.rename(self.leftMixtureLineEdit.text())
 
     def _changeRightMixtureName(self):
-        ''' changes the mixture name '''
+        """ changes the mixture name """
         currentPullDownSelection = self.pullDownSelection.getText()
         mixturePullDown = self.project.getByPid(currentPullDownSelection)
         if mixturePullDown is not None:
@@ -628,13 +628,13 @@ class MixtureAnalysis(CcpnModule):
                 mixturePullDown.rename(self.rightMixtureLineEdit.text())
 
     def _initialLabelListWidgetRight(self):
-        ''' Creates an initial message on the right ListWidget '''
+        """ Creates an initial message on the right ListWidget """
         item = QtWidgets.QListWidgetItem(' Drag and drop items across to calculate the new scores')
         item.setFlags(QtCore.Qt.NoItemFlags)
         self.rightListWidget.addItem(item)
 
     def _selectAnOptionState(self):
-        ''' Creates an initial status on the right ListWidget '''
+        """ Creates an initial status on the right ListWidget """
         self.pullDownSelection.select('Select An Option')
         self.rightListWidget.clear()
         self.rightListWidget.setEnabled(False)
@@ -644,13 +644,13 @@ class MixtureAnalysis(CcpnModule):
         self.rightMixtureLineEdit.setText('')
 
     def _disableRecalculateButtons(self):
-        ''' disables the buttons until a change occurs  '''
+        """ disables the buttons until a change occurs  """
         for button in self.calculateButtons.buttons:
             button.setEnabled(False)
             # button.setStyleSheet("background-color:#868D9D; color: #000000")
 
     def _changeButtonStatus(self):
-        ''' enables the buttons when a change occurs '''
+        """ enables the buttons when a change occurs """
         for button in self.calculateButtons.buttons:
             button.setEnabled(True)
             # if self.colourScheme == 'dark':
@@ -659,10 +659,10 @@ class MixtureAnalysis(CcpnModule):
             #  button.setStyleSheet("background-color:#bd8413; color: #fdfdfc")
         self.calculateButtons.buttons[2].setEnabled(False)
 
-    ''' ######## ==== Gui Spectrum View properties  ====  ########   '''
+    """ ######## ==== Gui Spectrum View properties  ====  ########   """
 
     def _displayMixture(self, sample):
-        ''' displays all the spectra present in a mixture '''
+        """ displays all the spectra present in a mixture """
         strip = self._clearDisplayView()
         for sampleComponent in sample.sampleComponents:
             if sampleComponent.substance is not None:
@@ -674,7 +674,7 @@ class MixtureAnalysis(CcpnModule):
                         strip.spectrumDisplay.displaySpectrum(spectrum)
 
     def _clearDisplayView(self):
-        ''' Deletes all the spectra from the display '''
+        """ Deletes all the spectra from the display """
         if self.current.strip is None:
             if len(self.project.strips) > 0:
                 strip = self.project.strips[0]
@@ -689,7 +689,7 @@ class MixtureAnalysis(CcpnModule):
         return strip
 
     def _openNewDisplay(self):
-        ''' opens a new spectrum display '''
+        """ opens a new spectrum display """
 
         if len(self.project.spectra) > 0:
             spectrumDisplay = self.mainWindow.createSpectrumDisplay(self.project.spectra[0])
@@ -700,10 +700,10 @@ class MixtureAnalysis(CcpnModule):
             return spectrumDisplay
 
 
-    ''' ######## ==== Settings  ====  ########   '''
+    """ ######## ==== Settings  ====  ########   """
 
     def _createSettingGroup(self):
-        '''GroupBox creates the settingGroup'''
+        """GroupBox creates the settingGroup"""
         self.settingButtons = ButtonList(self, texts=['', '', ],
                                          callbacks=[self._exportMixturesToXlsx, self._openOptimisationModule], icons=[self.exportIcon, self.settingIcon, ],
                                          tipTexts=['', ''], direction='H')
@@ -712,7 +712,7 @@ class MixtureAnalysis(CcpnModule):
         self.settingFrameLayout.addWidget(self.settingButtons)
 
     # def exportToXls(self):
-    # ''' Export a simple xlxs file from the results '''
+    # """ Export a simple xlxs file from the results """
     # self.nameAndPath = ''
     # fType = 'XLS (*.xlsx)'
     # dialog = QtWidgets.QFileDialog
@@ -731,7 +731,7 @@ class MixtureAnalysis(CcpnModule):
     #   self.close()
 
     def _exportMixturesToXlsx(self):
-        ''' Export a simple xlxs file from the results '''
+        """ Export a simple xlxs file from the results """
         dataFrame = self.createMixturesDataFrame()
 
         fType = 'XLSX (*.xlsx)'

@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-25 19:19:38 +0000 (Mon, January 25, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -130,6 +130,10 @@ class HitsAnalysisGuiModule(CcpnModule):
     @property
     def samplesData(self):
         return self.hitAnalysis.samplesData
+
+    @property
+    def spectrumGroupsData(self):
+        return self.hitAnalysis.spectrumGroupsData
 
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
@@ -711,14 +715,15 @@ class HitsAnalysisGuiModule(CcpnModule):
         """
         display reference and match on display
         """
-        strips = self._getStrips()
+        displays = self._getDisplays()
         with notificationEchoBlocking():
-            for strip in strips:
-                if strip:
-                    strip._clear()
-                    for sp in spectra:
-                        if sp is not None:
-                            strip._displaySpectrum(sp, useUndoBlock=False)
+            for display in displays:
+                if display:
+                    display.clear()
+                    if len (display.strips)>0:
+                        for sp in spectra:
+                            if sp is not None:
+                                display.displaySpectrum(sp)
                     self._setStackModeCallback()
 
     def _setStackModeCallback(self):
@@ -898,47 +903,11 @@ if __name__ == '__main__':
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysisGuiModule(mainWindow=None)
 
-    def _rowValues(data, row):
-        ix = row[mv._ID]
-        data.loc[ix, mv.Reference_PeakPosition] = 1.5
-        data.loc[ix, mv.Reference_PeakHeight] = 100
-        data.loc[ix, mv.Reference_PeakVolume] = 1000
-        data.loc[ix, mv.Reference_PeakLw] = 0.5
-        data.loc[ix, mv.Reference_PeakIsConfirmed] = False
-        data.loc[ix, mv.Target_PeakPosition] = 1.5
-        data.loc[ix, mv.Target_PeakHeight] = 800
-        data.loc[ix, mv.Target_PeakVolume] = 8000
-        data.loc[ix, mv.Target_PeakLw] = 0.8
-        data.loc[ix, mv.Control_PeakPosition] = 1.55
-        data.loc[ix, mv.Control_PeakHeight] = 1000
-        data.loc[ix, mv.Control_PeakVolume] = 10000
-        data.loc[ix, mv.Control_PeakLw] = 1
-        data.loc[ix, mv.Displacer_PeakPosition] = 1.55
-        data.loc[ix, mv.Displacer_PeakHeight] = 999
-        data.loc[ix, mv.Displacer_PeakVolume] = 9999
-        data.loc[ix, mv.Displacer_PeakLw] = 1
-        data.loc[ix, mv.Reference_PeakPid] = 'Reference_PeakPid0'
-        data.loc[ix, mv.Control_PeakPid] = 'Control_PeakPid'
-        data.loc[ix, mv.Target_PeakPid] = 'Target_PeakPid'
-        data.loc[ix, mv.Reference_PeakListPid] = 'Reference_PeakListPid'
-        data.loc[ix, mv.Reference_Pid] = 'Reference_Pid'
-        data.loc[ix, mv.Control_Pid] = 'Control_Pid'
-        data.loc[ix, mv.Target_Pid] = 'Target_Pid'
-        data.loc[ix, mv.Target_PeakListPid] = 'Target_PeakListPid'
-        data.loc[ix, mv.Control_PeakListPid] = 'Control_PeakListPid'
-        data.loc[ix, mv.Sample_Name] = 'Sample_Name'
-        data.loc[ix, mv.SpectrumHit_Name] = 'SpectrumHit_Name'
-        data.loc[ix, mv.ExperimentType_Name] = 'ExperimentType_Name'
-        data.loc[ix, mv.SpectrumHit_Score] = 'SpectrumHit_Score'
-        data.loc[ix, mv.Reference_Colour] = '#000000'
-        data.loc[ix, mv.Control_Colour] = '#000000'
-        data.loc[ix, mv.Target_Colour] = '#000000'
-
-    data = mo._getMockPeakMatches1D()
-    # data, row = data.newRow()
-    # _rowValues(data, row)
-    # m.hitAnalysis
+    data = mo._getMockPeakMatches1D(10)
+    # data = data.loc[data.index.repeat(10)]
     m.data = data
+    ii = mo.getDFforSubstancePids(m.data, ['SU:Substance_2','SU:Substance_1'])
+    # print(ii[mv.Reference_Relative_SNRSubstancePid])
     v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
     rdata = m.referencesData
@@ -947,7 +916,6 @@ if __name__ == '__main__':
     # print('W',pa.WLOGSYFactor.calculate(v1, v2))
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
     # print('Fraction', pa.DisplacementFraction.calculate(5, 6, 1))
-
 
     m.hitAnalysis.updateDeltaShifts()
     m.hitAnalysis.updateSignalChangeScores()

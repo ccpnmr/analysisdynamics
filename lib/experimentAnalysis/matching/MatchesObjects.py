@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-25 19:19:39 +0000 (Mon, January 25, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -28,6 +28,8 @@ import typing
 import collections
 import decorator
 import pandas as pd
+import random
+import datetime
 import numpy as np
 from os import path
 from collections import OrderedDict as od
@@ -520,6 +522,7 @@ def recalculateDeltaShiftScores(df):
     :param df: the main df PeakMatches1D
     :return: amended df
     '''
+    # TODO replace with .loc[row,col] = value
     df.set_index(df[mv._ID], inplace=True, drop=False)
     df[mv.Reference_PeakDeltaShift] = (df[mv.Reference_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)
     df[mv.Reference_PeakAbsDeltaShift] = ((df[mv.Reference_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
@@ -824,6 +827,22 @@ def _getDFforReference(df, pid, pidHeader=mv.Reference_Pid ):
     :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
     '''
     return df[df[pidHeader] == pid]
+
+def getDFforSubstancePids(df, pids, pidHeader=mv.Reference_SubstancePid):
+    '''
+    :param pids: lists of str
+    :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
+    '''
+    return df[df[pidHeader].isin(pids)]
+
+def newDSFromSubstancesPids(df, pids, project, name=None, sgDataFrame=None):
+    ii = getDFforSubstancePids(df, pids)
+    if not name:
+        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
+        name = 'New_' + date
+    if project is not None:
+        ds = _newDSfromDF(ii, project, dsName=name, sgDataFrame=sgDataFrame)
+        return ds
 
 def _getDFforSpectrumPid(df, pid, columHeader):
     '''
@@ -1214,52 +1233,55 @@ def _getScreeningDataSets(project):
 #########################################  Mock Data  ###############################################################
 #####################################################################################################################
 
-def _getMockPeakMatches1D():
+def _getMockPeakMatches1D(maxSubstances=10):
     """
     :return: A mock PeakMatches1D dataframe for testing purposes
            # scores are calculated on the testing routines.
     """
     data = PeakMatches1D()
-    data[mv.Reference_PeakPosition] = [1.00]
-    data[mv.Reference_PeakHeight] = [100]
-    data[mv.Reference_PeakVolume] = [1000]
-    data[mv.Reference_PeakLw] = [0.5]
-    data[mv.Reference_PeakSNR] = [30]
-    data[mv.Reference_PeakIsConfirmed] = [False]
-    data[mv.Target_PeakPosition] = [1.01]
-    data[mv.Target_PeakHeight] = [800]
-    data[mv.Target_PeakVolume] = [750]
-    data[mv.Target_PeakLw] = [0.7]
-    data[mv.Target_PeakSNR] = [14]
-    data[mv.Control_PeakPosition] = [1.005]
-    data[mv.Control_PeakHeight] = [1000]
-    data[mv.Control_PeakVolume] = [950]
-    data[mv.Control_PeakLw] = [0.5]
-    data[mv.Control_PeakSNR] = [14]
-    data[mv.Displacer_PeakPosition] = [1.005]
-    data[mv.Displacer_PeakHeight] = [950]
-    data[mv.Displacer_PeakVolume] = [9500]
-    data[mv.Displacer_PeakLw] = [0.5]
-    data[mv.Displacer_PeakSNR] = [14]
-    data[mv.Reference_PeakPid] = ['Reference_PeakPid']
-    data[mv.Control_PeakPid] = ['Control_PeakPid']
-    data[mv.Target_PeakPid] = ['Target_PeakPid']
-    data[mv.Reference_PeakListPid] = ['Reference_PeakListPid']
-    data[mv.Reference_SubstancePid] = ['SU:Substance1']
-    data[mv.Reference_Pid] = ['SP:Reference_Pid']
-    data[mv.Control_Pid] = ['SP:Control_Pid']
-    data[mv.Target_Pid] = ['SP:Target_Pid']
-    data[mv.Target_PeakListPid] = ['PL:Target_PeakListPid']
-    data[mv.Control_PeakListPid] = ['PL:Control_PeakListPid']
-    data[mv.Sample_Name] = ['Sample_Name']
-    data[mv.SpectrumHit_Name] = ['SpectrumHit_Name']
-    data[mv.ExperimentType_Name] = ['ExperimentType_Name']
-    data[mv.SpectrumHit_Score] = ['SpectrumHit_Score']
-    data[mv.Reference_Colour] = ['#000000']
-    data[mv.Control_Colour] = ['#000000']
-    data[mv.Target_Colour] = ['#000000']
-    data[mv.Reference_Flag_Colour] = [mv.HitFlags.get(mv.HIT)]
-    data[mv._ID] = ['6545']
+    for i in range(maxSubstances):
+        for j in range(10, 100, 10):
+            data.loc[(i+j), mv.Reference_PeakHeight] = 100*random.random()
+            data.loc[(i+j), mv.Reference_PeakVolume] = 1000*random.random()
+            data.loc[(i+j), mv.Reference_PeakPosition] = 1.01*random.random()
+            data.loc[(i+j), mv.Reference_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Reference_PeakSNR] = 30*random.random()
+            data.loc[(i+j), mv.Reference_PeakIsConfirmed] = False
+            data.loc[(i+j), mv.Target_PeakPosition] = 1.01*random.random()
+            data.loc[(i+j), mv.Target_PeakHeight] = 800*random.random()
+            data.loc[(i+j), mv.Target_PeakVolume] = 750*random.random()
+            data.loc[(i+j), mv.Target_PeakLw] = 0.7*random.random()
+            data.loc[(i+j), mv.Target_PeakSNR] = 14*random.random()
+            data.loc[(i+j), mv.Control_PeakPosition] = 1.005*random.random()
+            data.loc[(i+j), mv.Control_PeakHeight] = 1000*random.random()
+            data.loc[(i+j), mv.Control_PeakVolume] = 950*random.random()
+            data.loc[(i+j), mv.Control_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Control_PeakSNR] = 14*random.random()
+            data.loc[(i+j), mv.Displacer_PeakPosition] = 1.005*random.random()
+            data.loc[(i+j), mv.Displacer_PeakHeight] = 950*random.random()
+            data.loc[(i+j), mv.Displacer_PeakVolume] = 9500*random.random()
+            data.loc[(i+j), mv.Displacer_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Displacer_PeakSNR] = 14*random.random()
+            data.loc[(i+j), mv.Reference_PeakPid] = 'Reference_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Control_PeakPid] = 'Control_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Target_PeakPid] = 'Target_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Reference_PeakListPid] = 'Reference_PeakListPid_%s'%i
+            data.loc[(i+j), mv.Reference_SubstancePid] = 'SU:Substance_%s'%i
+            data.loc[(i+j), mv.Reference_SubstanceName] = 'Substance_%s'%i
+            data.loc[(i+j), mv.Reference_Pid] = 'SP:Reference_Pid_%s'%i
+            data.loc[(i+j), mv.Control_Pid] = 'SP:Control_Pid_%s'%i
+            data.loc[(i+j), mv.Target_Pid] = 'SP:Target_Pid_%s'%i
+            data.loc[(i+j), mv.Target_PeakListPid] = 'PL:Target_PeakListPid_%s'%i
+            data.loc[(i+j), mv.Control_PeakListPid] = 'PL:Control_PeakListPid_%s'%i
+            data.loc[(i+j), mv.Sample_Name] = 'Sample_Name_%s'%i
+            data.loc[(i+j), mv.SpectrumHit_Name] = 'SpectrumHit_Name_%s'%i
+            data.loc[(i+j), mv.ExperimentType_Name] = 'ExperimentType_Name_%s'%i
+            data.loc[(i+j), mv.SpectrumHit_Score] = 'SpectrumHit_Score_%s'%i
+            data.loc[(i+j), mv.Reference_Colour] = '#000000'
+            data.loc[(i+j), mv.Control_Colour] = '#000000'
+            data.loc[(i+j), mv.Target_Colour] = '#000000'
+            data.loc[(i+j), mv.Reference_Flag_Colour] = mv.HitFlags.get(mv.HIT)
+            data.loc[(i+j), mv._ID] = '6545_%s'%(i+j)
     data.set_index(data[mv._ID], inplace=True, drop=False)
     return data
 

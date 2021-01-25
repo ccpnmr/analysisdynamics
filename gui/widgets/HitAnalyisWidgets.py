@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-25 19:19:38 +0000 (Mon, January 25, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -89,6 +89,7 @@ LastSelectedReferences = 'LastSelectedReferences'
 LastSelectedTargets = 'LastSelectedTargets'
 LastSelectedReferenceSingleMatchIDs = 'LastSelectedReferenceSingleMatchIDs'
 LastSelectedTargetSingleMatchIDs = 'LastSelectedReferenceTargetMatchIDs'
+CopySelected = 'New from Selected'
 c = rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
@@ -284,6 +285,10 @@ class _HitScatterPlot(ScatterPlot):
         items += self._getDefaultMenuItems()
         items += self._getFlagMenuItems()
         items += self._getExportMenuItems()
+        items += [cm._SCMitem(name=CopySelected,
+                        typeItem=cm.ItemTypes.get(cm.ITEM), icon=None,
+                        toolTip='Create a new Screening dataset from selected objects',
+                        callback=self._extractToNewDS)]
         return items
 
     def _getFlagMenuItems(self):
@@ -300,8 +305,15 @@ class _HitScatterPlot(ScatterPlot):
         items = [itm for itm in items if itm is not None]
         return items
 
-
-
+    def _extractToNewDS(self):
+        """
+        :return: Extract selected pid to a new dataset
+        """
+        pids = [sel[mv.Reference_SubstancePid] for sel in self.selectedData]
+        df = self.moduleParent.data
+        sgDf = self.moduleParent.spectrumGroupsData
+        if self.application is not None:
+            ds = mo.newDSFromSubstancesPids(df, pids, self.application.project, name=None, sgDataFrame=sgDf)
 
     def _addSubMenus(self, mainMenu):
         """

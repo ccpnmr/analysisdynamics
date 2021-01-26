@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-25 19:19:38 +0000 (Mon, January 25, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-26 13:57:17 +0000 (Tue, January 26, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -719,7 +719,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         with notificationEchoBlocking():
             for display in displays:
                 if display:
-                    display.clear()
+                    display.clearSpectra()
                     if len (display.strips)>0:
                         for sp in spectra:
                             if sp is not None:

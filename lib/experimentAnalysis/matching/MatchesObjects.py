@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 14:27:23 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 18:18:41 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -45,18 +45,18 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, Ma
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, DecisionTreeClassifier
 
-def _setDataFrameType(klassType):
+def _setDataFrameType(cls):
     """
     used to change the type of a DataFrame to a custom Object when dealing
     with pandas operations that can result in a reversing of the type (to the original DataFrame type)
     """
     @decorator.decorator
-    def theDecorator(*args, **kwds):
+    def theDecorator(*args, **kwargs):
         func = args[0]
         args = args[1:]
         if args and isinstance(args[0], pd.DataFrame):
-            args[0].__class__ = klassType
-        result = func(*args, **kwds)
+            args[0].__class__ = cls
+        result = func(*args, **kwargs)
         return result
     return theDecorator
 
@@ -530,6 +530,8 @@ def recalculateDeltaShiftScores(df):
     df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
+# from ccpn.util.decorators import profile
+# @profile('~/Desktop/profiling/')
 def buildReferencesDataFrame(df, referenceSubstancePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
@@ -871,7 +873,7 @@ def _calculateRelativeSNR(series, columnsHeaders=None, calculationMode='min'):
     Calculate the Signal To Noise ratio based on multiple spectra
     :param columnsHeaders: a list of input columnHeaders eg. [mv.Control_PeakSNR, mv.Displacer_PeakSNR]
                         default: use all ones available (reference, target, control, displacer)
-    :param calculationMode: str. one of:  min, max, std, mean. Default: mean
+    :param calculationMode: str. one of:  min, max, std, mean.
     :return: float
     """
     if columnsHeaders is None:
@@ -902,13 +904,10 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceName = substanceName
     referenceMatches1DRow[mv.Reference_Name] = referenceName
     referenceMatches1DRow[mv.Reference_SubstanceName] = substanceName
-    # referenceDf[mv.SpectrumHit_PeakScore] =
-    # newData = reCalculateScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, funcName=funcName)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
-    # referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     if len(referenceDf[mv.Reference_Comment].values) > 0:
         referenceMatches1DRow[mv.Reference_Comment] = referenceDf[mv.Reference_Comment].values[0]
     if len(referenceDf[mv.Reference_Flag_Colour].values) > 0:

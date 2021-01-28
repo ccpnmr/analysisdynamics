@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 12:48:49 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 18:18:41 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -262,7 +262,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                         '%s: Spectra count miss-matched between SpectrumGroups. Pipe aborted ' % PipeName)
                     return spectra
 
-                getLogger().info('Using, matchingEngine:', matchingEngine)
+                getLogger().info('Using, matchingEngine: %s.' %matchingEngine)
                 peakMatches1D = _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup,
                                                displacerSpectrumGroup,
                                                matchingEngine=matchingEngine,

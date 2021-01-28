@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-26 13:57:17 +0000 (Tue, January 26, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 14:27:23 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -903,7 +903,7 @@ if __name__ == '__main__':
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysisGuiModule(mainWindow=None)
 
-    data = mo._getMockPeakMatches1D(10)
+    data = mo._getMockPeakMatches1D(50, 10)
     # data = data.loc[data.index.repeat(10)]
     m.data = data
     ii = mo.getDFforSubstancePids(m.data, ['SU:Substance_2','SU:Substance_1'])

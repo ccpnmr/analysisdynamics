@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 12:48:49 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 14:27:23 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -1250,14 +1250,15 @@ def _getScreeningDataSets(project):
 #########################################  Mock Data  ###############################################################
 #####################################################################################################################
 
-def _getMockPeakMatches1D(maxSubstances=10):
+def _getMockPeakMatches1D(maxSubstances=10, maxPeaksPerSU=10):
     """
     :return: A mock PeakMatches1D dataframe for testing purposes
            # scores are calculated on the testing routines.
     """
     data = PeakMatches1D()
     for i in range(maxSubstances):
-        for j in range(10, 100, 10):
+        for j in np.linspace(0.1, 0.9, maxPeaksPerSU):
+            ij =  str('%s'%(i+j)).replace('.','')
             data.loc[(i+j), mv.Reference_PeakHeight] = 100*random.random()
             data.loc[(i+j), mv.Reference_PeakVolume] = 1000*random.random()
             data.loc[(i+j), mv.Reference_PeakPosition] = 1.01*random.random()
@@ -1279,9 +1280,9 @@ def _getMockPeakMatches1D(maxSubstances=10):
             data.loc[(i+j), mv.Displacer_PeakVolume] = 9500*random.random()
             data.loc[(i+j), mv.Displacer_PeakLw] = 0.5*random.random()
             data.loc[(i+j), mv.Displacer_PeakSNR] = 14*random.random()
-            data.loc[(i+j), mv.Reference_PeakPid] = 'Reference_PeakPid_%s'%(i+j)
-            data.loc[(i+j), mv.Control_PeakPid] = 'Control_PeakPid_%s'%(i+j)
-            data.loc[(i+j), mv.Target_PeakPid] = 'Target_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Reference_PeakPid] = 'Reference_PeakPid_%s'%(ij)
+            data.loc[(i+j), mv.Control_PeakPid] = 'Control_PeakPid_%s'%(ij)
+            data.loc[(i+j), mv.Target_PeakPid] = 'Target_PeakPid_%s'%(ij)
             data.loc[(i+j), mv.Reference_PeakListPid] = 'Reference_PeakListPid_%s'%i
             data.loc[(i+j), mv.Reference_SubstancePid] = 'SU:Substance_%s'%i
             data.loc[(i+j), mv.Reference_SubstanceName] = 'Substance_%s'%i
@@ -1298,7 +1299,7 @@ def _getMockPeakMatches1D(maxSubstances=10):
             data.loc[(i+j), mv.Control_Colour] = '#000000'
             data.loc[(i+j), mv.Target_Colour] = '#000000'
             data.loc[(i+j), mv.Reference_Flag_Colour] = mv.HitFlags.get(mv.HIT)
-            data.loc[(i+j), mv._ID] = '6545_%s'%(i+j)
+            data.loc[(i+j), mv._ID] = ij
     data.set_index(data[mv._ID], inplace=True, drop=False)
     return data
 

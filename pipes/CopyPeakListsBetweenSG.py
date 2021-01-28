@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-18 12:33:38 +0000 (Mon, January 18, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 12:48:49 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -45,8 +45,8 @@ ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
 TargetSpectrumGroup = 'Target_SpectrumGroup'
 SnapNewPeak = 'Snap_Peaks'
 RefitPeak = 'Refit_Peaks'
-Tolerance = 'tollerance_1D'
-ToleranceFoM = 'Figure_of_Merit'
+Tolerance = 'Max_snap_distance_(ppm)'
+ToleranceFoM = 'Skip_Below_FoM'
 OptimiseReferencing = 'Optimise_ReferencingPoints'
 SGVarNames = [ReferenceSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
@@ -139,6 +139,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                 if not len(controlSpectrumGroup.spectra) == len(targetSpectrumGroup.spectra):
                     getLogger().warning('%s: Spectra count missmatched between SpectrumGroups. Copy aborted ' %PipeName)
                     return spectra
+                shifts = []
                 for controlSpectrum, targetSpectrum in zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra):
                     controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
                     targetPeakList = controlPeakList.copyTo(targetSpectrum)
@@ -152,11 +153,10 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         if targetSpectrum.dimensionCount == 1:
                             optimise = self._kwargs[OptimiseReferencing]
                             if optimise:
-                                snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
+                                shift = snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
+                                shifts.append(shift)
                             else:
                                 snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
-
-
 
                         else:
                             peaks = targetPeakList.peaks, self.application

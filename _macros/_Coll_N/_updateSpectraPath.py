@@ -5,7 +5,7 @@ Update path for spectra in a specific SG.
 
 import glob
 
-mySpectraPath = '/Users/luca/Desktop/PhD/data/novartis/latest_timeXreferenceMixtures_2020-11-25/REF_CF3_0ms_Nov20/'
+mySpectraPath = '/Users/luca/Desktop/PhD/data/novartis/CF3/data/REF_CF3_0ms_Nov20/'
 spectrumGroupPid = 'SG:ReferenceMix_tX'
 
 

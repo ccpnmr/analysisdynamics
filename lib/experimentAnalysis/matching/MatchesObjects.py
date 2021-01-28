@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-25 19:19:39 +0000 (Mon, January 25, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 12:48:49 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -1093,13 +1093,16 @@ def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
                 pdRow[mv.Reference_SubstanceName] = substance.name
 
 
-def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak):
-    for peak, prefix in zip([referencePeak, controlPeak, targetPeak], [mv.Reference_, mv.Control_, mv.Target_]):
-        _fillCommonPeakProperies(pdRow, prefix, peak)
+def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak, displacerPeak):
+    for peak, prefix in zip([referencePeak, controlPeak, targetPeak, displacerPeak],
+                            [mv.Reference_, mv.Control_, mv.Target_, mv.Displacer_]):
+        if peak is not None:
+            _fillCommonPeakProperies(pdRow, prefix, peak)
 
-def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
+def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
+                       matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
     pdRow = peakMatches1D.getRowTemplate()
-    _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak)
+    _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak, displacerPeak)
     targetSpectrum = targetPeak.peakList.spectrum
     pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
     pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
@@ -1132,22 +1135,36 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 
 
-def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeaks, controlPeakList,
-                                       targetPeakList, matchingClassifier, matchingEngine=NearestMatch):
+def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPeaks, targetPeaks, displacerPeaks,
+                                       matchingClassifier, matchingEngine=NearestMatch):
     refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=matchingEngine)
     matchedReferencePeaks = []
     matchedTargetPeaks = []
-    controlPeaks = []
     for refTargMatchedPair in refTargMatches:
         referencePeak, matchedTargetPeak = refTargMatchedPair
-        for i, (controlPeak, targetPeak) in enumerate(zip(controlPeakList.peaks, targetPeakList.peaks)):
+        for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
             if (controlPeak.figureOfMerit >0 and targetPeak.figureOfMerit>0):
                 if matchedTargetPeak == targetPeak:
-                    _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier)
+                    _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
+                                       matchingClassifier)
                     matchedReferencePeaks.append(referencePeak)
                     matchedTargetPeaks.append(matchedTargetPeak)
-                    controlPeaks.append(controlPeak)
     return matchedReferencePeaks, matchedTargetPeaks
+
+def _getSGDataFrame(referencesSpectrumGroup=None, controlSpectrumGroup=None,
+                     targetSpectrumGroup=None, displacerSpectrumGroup=None) -> SGDataFrame:
+
+    sgDataFrame = SGDataFrame()
+    if referencesSpectrumGroup:
+        sgDataFrame[mv.Reference_SgPid] = [referencesSpectrumGroup.pid]
+    if controlSpectrumGroup:
+        sgDataFrame[mv.Control_SgPid] = [controlSpectrumGroup.pid]
+    if targetSpectrumGroup:
+        sgDataFrame[mv.Target_SgPid] = [targetSpectrumGroup.pid]
+    if displacerSpectrumGroup:
+        sgDataFrame[mv.Displacer_SgPid] = [displacerSpectrumGroup.pid]
+
+    return sgDataFrame
 
 
 ########################################################################

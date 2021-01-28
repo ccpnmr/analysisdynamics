@@ -90,14 +90,8 @@ class HitsAnalysis(_DataModuleBase):
     @property
     def spectrumGroupsData(self):
         """:return: a dataframe (SGDataFrame) containing the spectrumGroups Pids """
-        if self._referencesSGroup:
-            self._spectrumGroupsData.loc[0, mv.Reference_SgPid] = self._referencesSGroup.pid
-        if self._controlSGroup:
-            self._spectrumGroupsData.loc[0, mv.Control_SgPid] = self._controlSGroup.pid
-        if self._targetSGroup:
-            self._spectrumGroupsData.loc[0, mv.Target_SgPid] = self._targetSGroup.pid
-        if self._displacerSGroup:
-            self._spectrumGroupsData.loc[0, mv.Displacer_SgPid] = self._displacerSGroup.pid
+        self._spectrumGroupsData = mo._getSGDataFrame(self._referencesSGroup, self._controlSGroup,
+                                                      self._targetSGroup, self._displacerSGroup)
         return self._spectrumGroupsData
 
     @property

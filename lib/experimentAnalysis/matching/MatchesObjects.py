@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 18:18:41 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-30 11:16:01 +0000 (Sat, January 30, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -31,6 +31,7 @@ import pandas as pd
 import random
 import datetime
 import numpy as np
+from tqdm import tqdm
 from os import path
 from collections import OrderedDict as od
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import match1Dpeaks, NearestMatch
@@ -530,8 +531,8 @@ def recalculateDeltaShiftScores(df):
     df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
-# from ccpn.util.decorators import profile
-# @profile('~/Desktop/profiling/')
+from ccpn.util.decorators import profile
+@profile('~/Desktop/profiling/')
 def buildReferencesDataFrame(df, referenceSubstancePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
@@ -546,18 +547,18 @@ def buildReferencesDataFrame(df, referenceSubstancePids,
     :param scaleDeltaScores: rescale to have values 0-1
     :return:
     '''
-    _args = []
+    import time
     df.__class__ = PeakMatches1D
     referenceMatches1D = ReferenceMatches1D()
     referenceMatches1D[mv.Reference_SubstancePid] = referenceSubstancePids
     referenceMatches1D[mv.Reference_Pid] = referenceSubstancePids
     referenceMatches1D.set_index(mv.Reference_SubstancePid, inplace=True, drop=False)
-    for referenceSubstancePid in referenceSubstancePids:
-        _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
-                      referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode)
+
+    _args = [df, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode]
+    list(map(lambda suPid: _tempRefBuild(suPid, *_args), referenceSubstancePids))
+
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
-        # referenceMatches1D[mv.Reference_DisplacementScore] = _normaliseArray(referenceMatches1D[mv.Reference_DisplacementScore].values)
     referenceMatches1D[mv.Serial] = np.arange(1, len(referenceSubstancePids) + 1)
     return referenceMatches1D
 
@@ -663,15 +664,22 @@ def reCalculateScoresByMode(df, mode=mv.Height, funcName=pa.RelativeChange.Metho
                                                    headers=modes.get(mode))
     return df
 
-def recalculateMatchingScores(df):
+def recalculateMatchingScores(df, project, matchingClassifier, refOvT=1, tarOvT=1):
     '''
     :param df: the main df PeakMatches1D
     :return: amended df
     '''
     df.set_index(df[mv._ID], inplace=True, drop=False)
     # df[mv.Reference_PeakMatchScore] = ...
-    #todo
-    getLogger().warning('Not implemented yet')
+    matches = []
+    for i, row in tqdm(df.iterrows()):
+        peaks = [project.getByPid(str(row[h])) for h in [mv.Reference_PeakPid, mv.Target_PeakPid]]
+        if all(peaks):
+            match, conf = _getConfidenceScoreForPeaks(matchingClassifier, *peaks, refOvT=1, tarOvT=1)
+        else:
+            match = None
+        matches.append(match)
+    df[mv.Reference_PeakMatchScore] = matches
     return df
 
 def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='19F'):
@@ -927,7 +935,7 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
-def _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+def _tempRefBuild(referenceSubstancePid, df, referenceMatches1D, referenceDeltaScoreCalcMode,
                   referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):
     referenceDf = _getDFforReference(df, referenceSubstancePid, mv.Reference_SubstancePid)
     referenceMatches1DRow = referenceMatches1D.getRowByIndex(referenceSubstancePid)
@@ -1020,7 +1028,7 @@ def _findClosestShifts(a, value, limit):
     result = abs(shifts)[i]
     return result
 
-def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTreeClassifier):
+def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTreeClassifier, trainingClassifierType=mv.F):
     # Warning this is still a very experimental mechanism.
     '''
     TODO remove this. Use only from the HitAnalysis or main object MatchingClassifier
@@ -1030,7 +1038,7 @@ def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTre
     mc = None
     try:
         if testTrainingFile is None:
-            testTrainingFile = getDefaultTrainingMatchingClassifierFilePath()
+            testTrainingFile = getDefaultTrainingMatchingClassifierFilePath(experimentTypeName=trainingClassifierType)
         df = MatchingClassifier.readTrainingDataset(testTrainingFile)
         dd = DefaultClassifiersInputs.get(theClassifier)
         mc = MatchingClassifier(theClassifier, **dd)
@@ -1055,8 +1063,6 @@ def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, r
     predictions = matchingClassifier.predict(testData)
     score = matchingClassifier.score()
     if len(predictions)==1:
-        # labelsDict = sm().getLabelsDict()
-        # predictedLabel = labelsDict.get(predictions[0])
         return (predictions[0], score)
     return (predictions, score)
 

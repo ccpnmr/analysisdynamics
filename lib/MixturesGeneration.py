@@ -128,8 +128,9 @@ def _getCompounds(spectra):
     for peakList in peakLists:
         if peakList is not None:
             spectrum = peakList.spectrum
-            if spectrum.referenceSubstance is not None:
-                name = spectrum.referenceSubstance.name
+            if len(spectrum.referenceSubstances)>0:
+                substance = spectrum.referenceSubstances[-1]
+                name = substance.name
             else:
                 name = spectrum.name
             compound = [name, [peak.position[0] for peak in peakList.peaks]]
@@ -192,7 +193,7 @@ def _getMixturesFromVirtualSamples(virtualSamples):
 
 
 def _getCurrentVirtualSamples(project):
-    ''' gets all virtual samples from project and converts them to dictionary mixtures'''
+    """ gets all virtual samples from project and converts them to dictionary mixtures"""
     currentVirtualSamples = []
     for sample in project.samples:
         if sample.isVirtual:

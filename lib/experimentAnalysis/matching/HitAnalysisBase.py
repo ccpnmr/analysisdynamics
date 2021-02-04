@@ -34,6 +34,7 @@ class HitsAnalysis(_DataModuleBase):
         self._targetSGroup = None
         self._displacerSGroup = None
         self._spectrumGroups = []
+        self._spectrumGroupsData = mo.SGDataFrame()
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.RelativeChange.MethodName # MethodName
@@ -66,11 +67,11 @@ class HitsAnalysis(_DataModuleBase):
     @referencesData.getter
     def referencesData(self):
         return mo.buildReferencesDataFrame(df=self.data,
-                                          referencePids=self.data[mv.Reference_Pid].dropna().unique(),
-                                          referenceDeltaScoreCalcMode=self.totalScoreEngine,
-                                          referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
-                                          referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
-                                          scaleDeltaScores=self.scaleDeltaScore)
+                                           referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
+                                           referenceDeltaScoreCalcMode=self.totalScoreEngine,
+                                           referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                           referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
+                                           scaleDeltaScores=self.scaleDeltaScore)
 
     @property
     def samplesData(self):
@@ -85,6 +86,13 @@ class HitsAnalysis(_DataModuleBase):
                                        referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
                                        scaleDeltaScores=self.scaleDeltaScore,
                                        project=self.project)
+
+    @property
+    def spectrumGroupsData(self):
+        """:return: a dataframe (SGDataFrame) containing the spectrumGroups Pids """
+        self._spectrumGroupsData = mo._getSGDataFrame(self._referencesSGroup, self._controlSGroup,
+                                                      self._targetSGroup, self._displacerSGroup)
+        return self._spectrumGroupsData
 
     @property
     def matchingClassifier(self):

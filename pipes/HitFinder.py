@@ -48,7 +48,7 @@
 # ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
 # Control_SpectrumGroup = 'Control_SpectrumGroup'
 # Target_SpectrumGroup = 'Target_SpectrumGroup'
-# SC_as_Refs = 'Use_SampleComponents_as_References'
+# RefsFromSU = 'Use_SampleComponents_as_References'
 # SGVarNames = [Target_SpectrumGroup]
 #
 # InitialMatchingTolerance = 'Initial_matching_tolerance(ppm)'

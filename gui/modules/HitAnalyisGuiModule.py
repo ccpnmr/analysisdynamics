@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2020"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -10,9 +10,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2020-11-03 12:10:02 +0000 (Tue, November 03, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2021-01-26 13:57:17 +0000 (Tue, January 26, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -131,6 +131,10 @@ class HitsAnalysisGuiModule(CcpnModule):
     def samplesData(self):
         return self.hitAnalysis.samplesData
 
+    @property
+    def spectrumGroupsData(self):
+        return self.hitAnalysis.spectrumGroupsData
+
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
         if self.data is not None:
@@ -143,8 +147,12 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self.hitAnalysis.updateDisplacementScores()
                 if len(self._peaksChangedQueue)>0:
                     _NotifierHandler._applyChangesToQueue(self)
-                self._buildReferenceTable()
-                self._buildSampleTable()
+                # if referenceTable is selectd
+                viewMode = self.tableModeRadioButtons.getSelectedText()
+                if viewMode == _haWidgets.References:
+                    self._buildReferenceTable()
+                if viewMode == _haWidgets.Samples:
+                    self._buildSampleTable()
                 self._displayTableByMode()
                 self.updateHitScatterPlot()
                 self._setIconUpdatesDone()
@@ -183,10 +191,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         #### top right widgets
         self.topRighTabtwidget = Tabs(self._mainFrame, setLayout=True)
         self.tabOneFrame = Frame(self._mainFrame, setLayout=True)
-        self.topRighTabtwidget.addTab(self.tabOneFrame, 'References Scores')
-        self.tabTwoFrame = Frame(self._mainFrame, setLayout=True)
-        self.topRighTabtwidget.addTab(self.tabTwoFrame, 'Samples Scores')
-        self.topRighTabtwidget.setTabEnabled(1, False)
+        self.topRighTabtwidget.addTab(self.tabOneFrame, 'Scores')
+        # self.tabTwoFrame = Frame(self._mainFrame, setLayout=True)
+        # self.topRighTabtwidget.addTab(self.tabTwoFrame, 'Samples Scores')
+        # self.topRighTabtwidget.setTabEnabled(1, False)
         self.tabThreeFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabThreeFrame, _haWidgets.OtherPlots)
         ##### bottom left widgets
@@ -245,7 +253,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
         self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
                                                   texts=[_haWidgets.References, _haWidgets.Samples],
-                                                  selectedInd=0,
+                                                  selectedInd=1,
                                                   callback=self._displayTableByMode,
                                                   grid=(0, 3))
         self.updateButton = Button(parent=self.topLeftSubFrame,
@@ -282,9 +290,9 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                          application=self.application,
                                                          dataFrame=pd.DataFrame(), grid=(0, 0))
 
-        self.sampleGraphWidget = _haWidgets._HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
-                                                    backgroundColour=BackgroundColour,
-                                                    leftLabel='Sample Score', bottomLabel='Sample #', grid=(0, 0))
+        # self.sampleGraphWidget = _haWidgets._HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
+        #                                             backgroundColour=BackgroundColour,
+        #                                             leftLabel='Sample Score', bottomLabel='Sample #', grid=(0, 0))
         self.otherPlotsWidget = _haWidgets._ExtraPlots(self.tabThreeFrame, moduleParent=self, grid=(0, 0))
         self.topRighTabtwidget.tabBarClicked.connect(self._tabClicked)
 
@@ -631,6 +639,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.sampleTable.hide()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids) > 0:
+                self.hitScatterPlot.dataFrame = self.referencesData
+                self.hitScatterPlot.updatePlot()
                 _selectRowsOnTable(self.hitTable, values=lastSelectedReferencesPids, doCallback=True)
                 _selectRowsOnTable(self.matchingTable,
                                    values=self._lastTablesSelections.get(
@@ -702,22 +712,21 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.displaysWidget.pulldownList.setData(texts=ll)
 
     def _displaySpectra(self, spectra):
-        '''
+        """
         display reference and match on display
-        '''
-        strips = self._getStrips()
+        """
+        displays = self._getDisplays()
         with notificationEchoBlocking():
-            for strip in strips:
-                if strip:
-                    strip._clear()
-                    for sp in spectra:
-                        if sp is not None:
-                            strip._displaySpectrum(sp, useUndoBlock=False)
+            for display in displays:
+                if display:
+                    display.clearSpectra()
+                    if len (display.strips)>0:
+                        for sp in spectra:
+                            if sp is not None:
+                                display.displaySpectrum(sp)
                     self._setStackModeCallback()
 
     def _setStackModeCallback(self):
-        '''
-        '''
         strips = self._getStrips()
         for strip in strips:
             state = self.stackSpectraCheckBox.get()
@@ -866,9 +875,9 @@ class _NotifierHandler():
 
     @staticmethod
     def _datasetDeleted(guiModule, data):
-        '''
-        
-        '''
+        """
+
+        """
         deletedDataSet = data['object']
         selectedDataSet = guiModule._datasetsListPulldown.get()
         if deletedDataSet == selectedDataSet:
@@ -894,56 +903,19 @@ if __name__ == '__main__':
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysisGuiModule(mainWindow=None)
 
-    def _rowValues(data, row):
-        ix = row[mv._ID]
-        data.loc[ix, mv.Reference_PeakPosition] = 1.5
-        data.loc[ix, mv.Reference_PeakHeight] = 100
-        data.loc[ix, mv.Reference_PeakVolume] = 1000
-        data.loc[ix, mv.Reference_PeakLw] = 0.5
-        data.loc[ix, mv.Reference_PeakIsConfirmed] = False
-        data.loc[ix, mv.Target_PeakPosition] = 1.5
-        data.loc[ix, mv.Target_PeakHeight] = 800
-        data.loc[ix, mv.Target_PeakVolume] = 8000
-        data.loc[ix, mv.Target_PeakLw] = 0.8
-        data.loc[ix, mv.Control_PeakPosition] = 1.55
-        data.loc[ix, mv.Control_PeakHeight] = 1000
-        data.loc[ix, mv.Control_PeakVolume] = 10000
-        data.loc[ix, mv.Control_PeakLw] = 1
-        data.loc[ix, mv.Displacer_PeakPosition] = 1.55
-        data.loc[ix, mv.Displacer_PeakHeight] = 999
-        data.loc[ix, mv.Displacer_PeakVolume] = 9999
-        data.loc[ix, mv.Displacer_PeakLw] = 1
-        data.loc[ix, mv.Reference_PeakPid] = 'Reference_PeakPid0'
-        data.loc[ix, mv.Control_PeakPid] = 'Control_PeakPid'
-        data.loc[ix, mv.Target_PeakPid] = 'Target_PeakPid'
-        data.loc[ix, mv.Reference_PeakListPid] = 'Reference_PeakListPid'
-        data.loc[ix, mv.Reference_Pid] = 'Reference_Pid'
-        data.loc[ix, mv.Control_Pid] = 'Control_Pid'
-        data.loc[ix, mv.Target_Pid] = 'Target_Pid'
-        data.loc[ix, mv.Target_PeakListPid] = 'Target_PeakListPid'
-        data.loc[ix, mv.Control_PeakListPid] = 'Control_PeakListPid'
-        data.loc[ix, mv.Sample_Name] = 'Sample_Name'
-        data.loc[ix, mv.SpectrumHit_Name] = 'SpectrumHit_Name'
-        data.loc[ix, mv.ExperimentType_Name] = 'ExperimentType_Name'
-        data.loc[ix, mv.SpectrumHit_Score] = 'SpectrumHit_Score'
-        data.loc[ix, mv.Reference_Colour] = '#000000'
-        data.loc[ix, mv.Control_Colour] = '#000000'
-        data.loc[ix, mv.Target_Colour] = '#000000'
-
-    data = mo._getMockPeakMatches1D()
-    # data, row = data.newRow()
-    # _rowValues(data, row)
-    # m.hitAnalysis
+    data = mo._getMockPeakMatches1D(10)
+    # data = data.loc[data.index.repeat(10)]
     m.data = data
+    ii = mo.getDFforSubstancePids(m.data, ['SU:Substance_2','SU:Substance_1'])
+    # print(ii[mv.Reference_Relative_SNRSubstancePid])
     v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
     rdata = m.referencesData
-    print('R SNR', rdata[mv.Reference_Relative_SNR])
+    a =  rdata[mv.Reference_Relative_SNR].values
     # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
     # print('W',pa.WLOGSYFactor.calculate(v1, v2))
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
     # print('Fraction', pa.DisplacementFraction.calculate(5, 6, 1))
-
 
     m.hitAnalysis.updateDeltaShifts()
     m.hitAnalysis.updateSignalChangeScores()

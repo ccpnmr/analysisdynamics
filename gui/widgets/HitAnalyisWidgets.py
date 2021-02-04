@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2020"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -10,9 +10,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2020-11-03 12:10:02 +0000 (Tue, November 03, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2021-01-25 19:19:38 +0000 (Mon, January 25, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -23,7 +23,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 #=========================================================================================
 
 # Warning:
-# This series of custom Widgets are appositely created for the main HitAnalysis GUIModule.
+# These Widgets are appositely created for the main HitAnalysis GUIModule.
 # These are not meant to be used elsewhere.
 
 ######## core imports ########
@@ -89,6 +89,7 @@ LastSelectedReferences = 'LastSelectedReferences'
 LastSelectedTargets = 'LastSelectedTargets'
 LastSelectedReferenceSingleMatchIDs = 'LastSelectedReferenceSingleMatchIDs'
 LastSelectedTargetSingleMatchIDs = 'LastSelectedReferenceTargetMatchIDs'
+CopySelected = 'New from Selected'
 c = rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
@@ -150,15 +151,16 @@ class _ExtraPlots(Widget):
         self.rightFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
 
     def _displayMolecules(self, references=None):
-        '''  displays the molecules on compoundViewers '''
+        """  displays the molecules on compoundViewers """
         if self.moduleParent.project:
             if references is None:
                 references = self.moduleParent.hitTable._getSelectedReferences()
             if len(references)>0:
                 self._deleteMoleculeViewers()
                 for i, spectrum in enumerate(references):
-                    if spectrum.referenceSubstance is not None:
-                        smiles = spectrum.referenceSubstance.smiles
+                    if len(spectrum.referenceSubstances)>0:
+                        substance = spectrum.referenceSubstances[-1]
+                        smiles = substance.smiles
                         if smiles is not None:
                             w = Widget(self.compoundFrame, grid=(i+1, 0) , setLayout=True)
                             l = Label(w, text=spectrum.name, grid=(0, 0))
@@ -167,7 +169,7 @@ class _ExtraPlots(Widget):
                             c.resetView()
 
     def _deleteMoleculeViewers(self):
-        ''' '''
+        """ """
         layout = self.compoundFrame.getLayout()
         items = [layout.itemAt(i) for i in range(layout.count())]
         if len(items) > 0:
@@ -175,7 +177,7 @@ class _ExtraPlots(Widget):
                 item.widget().deleteLater()
 
     def _showMoleculeOnViewer(self, substance):
-        ''' Documentation '''
+        """ Documentation """
 
         if substance is not None:
             if substance.smiles is not None:
@@ -191,7 +193,7 @@ class _HitScatterPlot(ScatterPlot):
                                 (mv.Hash, _ItemBC(
                                     selectorName=mv.Hash,
                                     headerValueName=mv.Serial,
-                                    headerPidName=mv.Reference_Pid,
+                                    headerPidName=mv.Reference_SubstancePid,
                                     headerHexColour = mv.Reference_Flag_Colour,
                                 )),
                                 (mv.Reference_Score, _ItemBC(
@@ -216,7 +218,7 @@ class _HitScatterPlot(ScatterPlot):
                                 )),
                                 ])
         self.setAxesDefinitions(self.axesDefinitions, updateWidgets=True)
-        self._pidHeader = mv.Reference_Pid
+        self._pidHeader = mv.Reference_SubstancePid
         self.dataSelectedSignal.connect(self._onDataSelected)
         self.flagMenu = None
         # if self.xAxisSelector.get() == self.yAxisSelector:
@@ -283,6 +285,10 @@ class _HitScatterPlot(ScatterPlot):
         items += self._getDefaultMenuItems()
         items += self._getFlagMenuItems()
         items += self._getExportMenuItems()
+        items += [cm._SCMitem(name=CopySelected,
+                        typeItem=cm.ItemTypes.get(cm.ITEM), icon=None,
+                        toolTip='Create a new Screening dataset from selected objects',
+                        callback=self._extractToNewDS)]
         return items
 
     def _getFlagMenuItems(self):
@@ -299,8 +305,15 @@ class _HitScatterPlot(ScatterPlot):
         items = [itm for itm in items if itm is not None]
         return items
 
-
-
+    def _extractToNewDS(self):
+        """
+        :return: Extract selected pid to a new dataset
+        """
+        pids = [sel[mv.Reference_SubstancePid] for sel in self.selectedData]
+        df = self.moduleParent.data
+        sgDf = self.moduleParent.spectrumGroupsData
+        if self.application is not None:
+            ds = mo.newDSFromSubstancesPids(df, pids, self.application.project, name=None, sgDataFrame=sgDf)
 
     def _addSubMenus(self, mainMenu):
         """
@@ -322,182 +335,37 @@ class _HitScatterPlot(ScatterPlot):
             self._updateBrushes()
 
 
-class _HitBarGraphWidget(bg.BarGraphWidget):
-    def __init__(self, parent, application, moduleParent, leftLabel='',bottomLabel='', **kwds):
-        super().__init__(parent, application=application, **kwds)
-        BarGraph.mouseClickEvent = self._barGraphClickEvent
-        self.moduleParent = moduleParent
-        self.project =  self.moduleParent.project
-        self.setViewBoxLimits(0, None, 0, None)
-        self.xLine.setPos(DefaultThreshould)
-        self.xLine.sigPositionChangeFinished.connect(self._threshouldLineMoved)
-        self.customViewBox.mouseClickEvent = self._mouseClickEventHBG
-        self.customViewBox.selectAboveThreshold = self._selectAboveThreshold
-        self.plotWidget.plotItem.getAxis('bottom').setPen(GridPen)
-        self.plotWidget.plotItem.getAxis('left').setPen(GridPen)
-        self.plotWidget.plotItem.getAxis('bottom').tickFont = GridFont
-        self.plotWidget.plotItem.getAxis('left').tickFont = GridFont
-        self.plotWidget.plotItem.setLabel('bottom', bottomLabel)
-        self.plotWidget.plotItem.setLabel('left', leftLabel)
-        self.customViewBox.itemsSelected.connect(self.onItemsSelected)
-
-    def _updateDataValues(self, threshold=None):
-        if not threshold:
-            threshold = self.xLine.pos().y()
-        df = self.moduleParent.hitTable.dataFrame
-        dd = {}
-
-        if not df.empty:
-            if self.project:
-                aboveCond = (df[mv.Reference_Score] > threshold) & (df[mv.Reference_isConfirmed] == True)
-                belowCond = (df[mv.Reference_Score] < threshold) & (df[mv.Reference_isConfirmed] == True)
-                notConfirmedCond = df[mv.Reference_isConfirmed] == False
-                allAboveCond = df[mv.Reference_Score] > threshold
-                pidsAllAboveThr = (df[mv.Reference_Pid][allAboveCond]).values
-                pidsAboveThr = (df[mv.Reference_Pid][aboveCond]).values
-                pidsBelowThr = (df[mv.Reference_Pid][belowCond]).values
-                pidsNotConfirm = (df[mv.Reference_Pid][notConfirmedCond]).values
-                dd.update({bg.AboveObjects :_getObjectsByPids(self.project, pidsAboveThr)})
-                dd.update({bg.AllAboveObjects:_getObjectsByPids(self.project, pidsAllAboveThr)})
-                dd.update({bg.BelowObjects :_getObjectsByPids(self.project, pidsBelowThr)})
-                dd.update({bg.DisappearedObjects : _getObjectsByPids(self.project, pidsNotConfirm)})
-                dd.update({bg.AboveY : (df[mv.Reference_Score][aboveCond]).values})
-                dd.update({bg.BelowY : (df[mv.Reference_Score][belowCond]).values})
-                dd.update({bg.DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
-                dd.update({bg.AboveX : (df[mv.Serial][aboveCond]).values})
-                dd.update({bg.BelowX : (df[mv.Serial][belowCond]).values})
-                dd.update({bg.DisappearedX : (df[mv.Serial][notConfirmedCond]).values})
-                dd.update({bg.AboveBrush : Colours.get(self.moduleParent.aboveThresholdColourBox.getText())})
-                dd.update({bg.BelowBrush :  Colours.get(self.moduleParent.belowThresholdColourBox.getText())})
-                dd.update({bg.DisappearedBrush: Colours.get(self.moduleParent.notConfirmedThresholdColourBox.getText())})
-                dd.update({bg.DrawLabels: False})
-        return dd
-
-    def _threshouldLineMoved(self):
-        self._updateBarGraph()
-
-    def _changeThresholdLineColour(self, value):
-        colour = Colours.get(value)
-        pen = pg.functions.mkPen(hexToRgb(colour), width=0.5, style=QtCore.Qt.SolidLine)
-        self.xLine.setPen(pen)
-
-    def _setBarGraphDefaultThreshold(self):
-        sigma = self.moduleParent.defaultThresholdSpinBox.get()
-        v = mo._getReferenceScoreThreshold(self.moduleParent.hitTable.dataFrame, sigma)
-        if v is None:
-            v = DefaultThreshould
-        self.moduleParent.thresholdSpinBox.set(v)
-
-    def _updateThresholdLineValue(self, value):
-        self.xLine.setPos(value)
-        self._updateBarGraph()
-
-    def _updateBarGraph(self, *args):
-        dd = self._updateDataValues()
-        self._lineMoved(**dd)
-
-    def _selectAboveThreshold(self):
-        dd = self._updateDataValues()
-        allAboveObjects = dd.get(bg.AllAboveObjects)
-        self.onItemsSelected(data = allAboveObjects)
-
-    def selectLabelsByPids(self, pids, clearSelection=True):
-        if clearSelection:
-            self.customViewBox.clearSelection()
-        self.customViewBox._selectLabelsByTexts(pids)
-
-    def onItemsSelected(self, data):
-        pids = [o.pid for o in data]
-        self.customViewBox._selectLabelsByTexts(pids)
-        hitTable = self.moduleParent.hitTable
-        tableSelected = hitTable.getSelectedObjects() or []
-        selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
-        self.moduleParent.tableModeRadioButtons.set(References)
-        _selectRowsOnTable(hitTable, values=selectedTablePids+pids, doCallback=True, scrollToSelection=True)
-
-    def _addMenuItems(self):
-        menu = self.customViewBox._getContextMenu()
-        self.customViewBox.labelsAction.setChecked(False)
-        self.customViewBox.labelsAction.setEnabled(False)
-        self.customViewBox.showAboveThresholdAction.setEnabled(False)
-        if menu:
-            lastAction= menu.actions()[-1]
-            ca = menu.addAction('Confirm All Above Threshold', self._confirmAllAboveThreshold)
-            cs = menu.addAction('Confirm selected', self._confirmSelected)
-            ua = menu.addAction('Un-Confirm All', self._unconfirmAllCallback)
-            menu.insertActions(lastAction, [ca,cs,ua])
-            menu.addSeparator()
-        return menu
-
-    def _raiseContextMenu(self, ev):
-        menu = self._addMenuItems()
-        menu.exec_(ev.screenPos().toPoint())
-
-    def _confirmSelected(self):
-        hitTable = self.moduleParent.hitTable
-        df = self.moduleParent.data
-        tableSelected = hitTable.getSelectedObjects() or []
-        selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
-        for pid in selectedTablePids:
-            df = mo.setReferenceConfirmed(df, pid, True)
-        self.moduleParent.data = df
-        self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False)
-
-    def _unconfirmAllCallback(self):
-        df = self.moduleParent.data
-        pids = self.moduleParent.hitTable.dataFrame[mv.Reference_Pid]
-        for pid in pids:
-            df = mo.setReferenceConfirmed(df, pid, False)
-        self.moduleParent.data = df
-        self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False)
-
-    def _confirmAllAboveThreshold(self):
-        dd = self._updateDataValues()
-        allAboveObjects = dd.get(bg.AllAboveObjects)
-        pids = [o.pid for o in allAboveObjects]
-        df = self.moduleParent.data
-        for pid in pids:
-            df = mo.setReferenceConfirmed(df, pid, True)
-        self.moduleParent.data = df
-        self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False)
-
-    def _mouseClickEventHBG(self, event):
-        if event.button() == QtCore.Qt.RightButton:
-            self._raiseContextMenu(event)
-            self.customViewBox._resetBoxes()
-            event.accept()
-
-        elif event.button() == QtCore.Qt.LeftButton:
-            self.customViewBox._resetBoxes()
-            self.moduleParent.hitTable.clearSelection()
-            event.accept()
-
-    def _barGraphClickEvent(self, event):
-
-        position = int(event.pos().x())
-        hitTable = self.moduleParent.hitTable
-        df = hitTable.dataFrame
-        referencesPids = df[mv.Reference_Pid][df[mv.Serial] == position]
-        tableSelected = hitTable.getSelectedObjects() or []
-        selectedTablePids = [sel[mv.Reference_Pid] for sel in tableSelected]
-        if len(referencesPids)>0:
-            if leftMouse(event):
-                self.moduleParent.tableModeRadioButtons.set(References)
-                _selectRowsOnTable(self.moduleParent.hitTable, referencesPids,  doCallback=True, scrollToSelection=True)
-                event.accept()
-            elif controlLeftMouse(event):
-                # Control-left-click;  add to selection
-                values = list(referencesPids.values)+ list(selectedTablePids)
-                self.moduleParent.tableModeRadioButtons.set(References)
-                _selectRowsOnTable(hitTable, values=values,
-                                   doCallback=True, scrollToSelection=True)
-                event.accept()
-            else:
-                event.ignore()
-
-    def _clear(self):
-        self._dataDict.clear()
-        self._updateBarGraph()
+## Not in use.... keep as a temp example
+# class _HitBarGraphWidget(bg.BarGraphWidget):
+#     def __init__(self, parent, application, moduleParent, leftLabel='',bottomLabel='', **kwds):
+#         super().__init__(parent, application=application, **kwds)
+#
+#     def _updateDataValues(self, threshold=None):
+#         if not threshold:
+#             threshold = self.xLine.pos().y()
+#         df = self.moduleParent.hitTable.dataFrame
+#         dd = {}
+#         if not df.empty:
+#             if self.project:
+#                 aboveCond = (df[mv.Reference_Score] > threshold) & (df[mv.Reference_isConfirmed] == True)
+#                 belowCond = (df[mv.Reference_Score] < threshold) & (df[mv.Reference_isConfirmed] == True)
+#                 notConfirmedCond = df[mv.Reference_isConfirmed] == False
+#                 allAboveCond = df[mv.Reference_Score] > threshold
+#                 dd.update({bg.AboveObjects :_getObjectsByPids(self.project, pidsAboveThr)})
+#                 dd.update({bg.AllAboveObjects:_getObjectsByPids(self.project, pidsAllAboveThr)})
+#                 dd.update({bg.BelowObjects :_getObjectsByPids(self.project, pidsBelowThr)})
+#                 dd.update({bg.DisappearedObjects : _getObjectsByPids(self.project, pidsNotConfirm)})
+#                 dd.update({bg.AboveY : (df[mv.Reference_Score][aboveCond]).values})
+#                 dd.update({bg.BelowY : (df[mv.Reference_Score][belowCond]).values})
+#                 dd.update({bg.DisappearedY : (df[mv.Reference_Score][notConfirmedCond]).values})
+#                 dd.update({bg.AboveX : (df[mv.Serial][aboveCond]).values})
+#                 dd.update({bg.BelowX : (df[mv.Serial][belowCond]).values})
+#                 dd.update({bg.DisappearedX : (df[mv.Serial][notConfirmedCond]).values})
+#                 dd.update({bg.AboveBrush : Colours.get(self.moduleParent.aboveThresholdColourBox.getText())})
+#                 dd.update({bg.BelowBrush :  Colours.get(self.moduleParent.belowThresholdColourBox.getText())})
+#                 dd.update({bg.DisappearedBrush: Colours.get(self.moduleParent.notConfirmedThresholdColourBox.getText())})
+#                 dd.update({bg.DrawLabels: False})
+#         return dd
 
 XMIN = 'xMin'
 XMAX = 'xMax'
@@ -664,9 +532,9 @@ class _ListWidgetPair(Widget):
         MessageDialog.showNotImplementedMessage()
 
     def _removeSelected(self):
-        '''
+        """
         remove selected item from matches
-        '''
+        """
         pids = self.leftList.getSelectedTexts()
 
         for pid in pids:
@@ -728,7 +596,7 @@ class _ReferenceTable(GuiTable):
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-            ('Reference', lambda row: _getValueByHeader(row, mv.Reference_Name), '', None, None),
+            ('Reference \nSubstance', lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
             ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
             ('Displacement \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, '%0.4f'),
             ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
@@ -737,7 +605,7 @@ class _ReferenceTable(GuiTable):
             ('Relative SNR', lambda row: _getValueByHeader(row, mv.Reference_Relative_SNR), '', None, '%0.3f'),
             (mv.Flag, lambda row: _getValueByHeader(row, mv.Reference_Flag_Colour), '', None, None),
             (mv.FlagLabel, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
-
+            (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
@@ -746,7 +614,7 @@ class _ReferenceTable(GuiTable):
              lambda row, value: _ReferenceTable._setFreeText(self, row, mv.Comment, value), None)
         ])
 
-        self._hiddenColumns = [mv.Reference_Pid, mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
+        self._hiddenColumns = [mv.Reference_Pid, mv.Reference_SubstancePid, mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -776,21 +644,21 @@ class _ReferenceTable(GuiTable):
         self.moduleParent.listWidgetPair.clear()
         selectedSeries = self.getSelectedObjects()  or []
         _mainData = self.moduleParent.data
-        referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
+        pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
         dfs = []
-        for pid in referencePids:
-            matchingData = mo._getDFforReference(_mainData, pid)
+        for pid in pids:
+            matchingData = mo._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         self._displaySpectraOnSelection()
-        self.moduleParent.hitScatterPlot.selectByPids(referencePids)
-        # self.moduleParent.barGraphWidget.selectLabelsByPids(referencePids)
+        self.moduleParent.hitScatterPlot.selectByPids(pids)
+        # self.moduleParent.barGraphWidget.selectLabelsByPids(referenceSubstancePids)
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
             self.moduleParent.otherPlotsWidget._displayMolecules()
-        self.moduleParent._lastTablesSelections.update({LastSelectedReferences: referencePids})
+        self.moduleParent._lastTablesSelections.update({LastSelectedReferences: pids})
 
 
     def _displaySpectraOnSelection(self):
@@ -807,24 +675,26 @@ class _ReferenceTable(GuiTable):
     def _getSpectraFromSelection(self):
         if self.project:
             selectedSeries = self.getSelectedObjects()  or []
-            referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
+            referenceSuPids = [sel[mv.Reference_Pid] for sel in selectedSeries]
             controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
             displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
-            references =_getObjectsByPids(self.project, referencePids)
+            referenceSubstances =_getObjectsByPids(self.project, referenceSuPids)
+            references = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra)>0]
+            # references = list(filter(None, map(lambda x: x.referenceSpectra[-1], referenceSubstances)))
             controls =_getObjectsByPids(self.project, controlPids)
             targets =_getObjectsByPids(self.project, targetPids)
             displacers =_getObjectsByPids(self.project, displacerPids)
             return references, controls, targets, displacers
 
-    def _getSelectedReferencePids(self):
+    def _getSelectedReferenceSubstancePids(self):
         selectedSeries = self.getSelectedObjects()
         if selectedSeries is not None:
-            return [sel[mv.Reference_Pid] for sel in selectedSeries]
+            return [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
         return []
 
     def _getSelectedReferences(self):
-        pids = self._getSelectedReferencePids()
+        pids = self._getSelectedReferenceSubstancePids()
         objs =_getObjectsByPids(self.project, pids)
         return objs
 
@@ -834,8 +704,8 @@ class _ReferenceTable(GuiTable):
     def actionCheckBox(self, data):
         state = data.get('checked')
         row = data.get('object')
-        referencePid = row[mv.Reference_Pid]
-        df = mo.setReferenceConfirmed(self.moduleParent.data, referencePid, state)
+        referenceSuPid = row[mv.Reference_SubstancePid]
+        df = mo.setReferenceSubstanceConfirmed(self.moduleParent.data, referenceSuPid, state)
         self.moduleParent.data = df
         self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False,)
 
@@ -874,8 +744,8 @@ class _ReferenceTable(GuiTable):
 
     @staticmethod
     def _setFreeText(table, row, header, value):
-        referencePid = row[mv.Reference_Pid]
-        mo.setReferenceComment(table.moduleParent.data, referencePid, value )
+        pid = row[mv.Reference_SubstancePid]
+        mo.setReferenceComment(table.moduleParent.data, pid, value )
         row = _setValueByHeader(row, header, value)
         return row
 
@@ -904,7 +774,7 @@ class _ReferenceTable(GuiTable):
     def _flagMenuCallback(self, cleanFlag=False, *args):
         selected = self.getSelectedObjects()
         if len(selected)>0:
-            pids = self._getSelectedReferencePids()
+            pids = self._getSelectedReferenceSubstancePids()
             flag = self.sender().text()
             if cleanFlag:
                 flag = None
@@ -989,7 +859,6 @@ class _SampleTable(GuiTable):
         selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         _mainData = self.moduleParent.data
-        self._displaySpectraOnSelection()
         dfs = []
         for pid in targetPids:
             matchingData = mo._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
@@ -998,11 +867,23 @@ class _SampleTable(GuiTable):
         matchingDataFrame = pd.concat(dfs)
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
+        referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
+        if self.project:
+            referencesSpectra = _getObjectsByPids(self.project, referencesPids)
+            self._displaySpectraOnSelection(referencesSpectra)
+
+        referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
+        tempReferDataFrame = mo.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
+        # self.moduleParent.hitScatterPlot.clear()
+        self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
+        self.moduleParent.hitScatterPlot.updatePlot()
         self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
-    def _displaySpectraOnSelection(self):
+    def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
             references, controls, targets, displacers = self._getSampleSpectraFromSelection()
+            if len(referenceSpectra)>0:
+                references =  referenceSpectra
             spectra = []
             if self.moduleParent._displayControlSpectraCheckBox.get():
                 spectra += controls
@@ -1085,6 +966,7 @@ class _SingleMatchPeakTable(GuiTable):
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
+            ('Reference \nSubstance', lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.4f'),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.4f'),
             (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.4f'),
@@ -1107,19 +989,19 @@ class _SingleMatchPeakTable(GuiTable):
             ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
             # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
             ('Reference \n colour', lambda row: _getValueByHeader(row, mv.Reference_Colour), '', None, None),
+            (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
             (mv.Reference_Pid, lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv._ID, lambda row: _getValueByHeader(row, mv._ID), '', None, None),
             ])
-
         self._hiddenColumns = [
             mv.Control_PeakPosition,
             mv._ControlPeakHeight, mv._TargetPeakHeight,
             mv._ControlPeakLW, mv._TargetPeakLW,
             mv._ControlPeakVolume, mv._TargetPeakVolume,
             mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
-            mv.Control_Pid, mv.Target_Pid
+            mv.Control_Pid, mv.Target_Pid, mv.Reference_Pid
             ]
         self._dataFrame = dataFrame
         # self.build(dataFrame)
@@ -1229,9 +1111,9 @@ class _SingleMatchPeakTable(GuiTable):
         return _ids
 
     def removeSelectedRows(self):
-        '''
+        """
         remove all matches from the row(s)
-        '''
+        """
         _ids = self.getSelectedIDs()
         _mainData = self.moduleParent.data
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)

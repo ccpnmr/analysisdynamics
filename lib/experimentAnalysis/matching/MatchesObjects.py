@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2020-05-15 09:32:25 +0000 (Fri, May 15, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__dateModified__ = "$dateModified: 2021-01-28 12:48:49 +0000 (Thu, January 28, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -28,6 +28,8 @@ import typing
 import collections
 import decorator
 import pandas as pd
+import random
+import datetime
 import numpy as np
 from os import path
 from collections import OrderedDict as od
@@ -195,6 +197,7 @@ class ReferenceMatches1D(MatchesDataFrame):
                             # Basics info
                             (mv.Serial, ''),
                             (mv.Reference_Name, ''),
+                            (mv.Reference_SubstanceName, ''),
                             (mv.Reference_Score, None),
                             (mv.Reference_DisplacementScore, None),
                             (mv.SpectrumHit_Name, ''),
@@ -211,6 +214,7 @@ class ReferenceMatches1D(MatchesDataFrame):
                             (mv.Reference_Relative_SNR, None),
                             # pids
                             (mv.Reference_Pid, None),
+                            (mv.Reference_SubstancePid, ''),
                             (mv.Reference_PeakListPid, None),
                             (mv.Control_Pid, None),
                             (mv.Target_Pid, None),
@@ -328,6 +332,9 @@ class PeakMatches1D(MatchesDataFrame):
                                 (mv.Sample_Name, None),
                                 (mv.SpectrumHit_Name, None),
                                 (mv.ExperimentType_Name, None),
+                                (mv.Reference_SubstanceName, None),
+                                (mv.Reference_SubstancePid, None),
+
                                 ## ROW ID (private)
                                 (mv._ID, None),
                               ))
@@ -341,9 +348,9 @@ class PeakMatches1D(MatchesDataFrame):
         self._applyID()
 
     def _applyID(self):
-        '''
+        """
         :return: DF with an unique ID for each row.
-        '''
+        """
         self[mv._ID] = self[mv._ID].apply(_getID, args=[self[mv._ID].values,])
 
     def _setIndexFromPids(self, referencePeaks):
@@ -430,43 +437,43 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
             df.loc[index, columnPrefix+mv.Peak+mv.SNR] = newPeak.signalToNoiseRatio
     return df
 
-def setReferenceConfirmed(df, referencePid, state):
+def setReferenceSubstanceConfirmed(df, referenceSuPid, state):
     '''
     :param df: the main dataFrame
-    :param referencePid: pid
+    :param referenceSuPid: pid
     :param state: Bool
     :return: amended dataFrame.
     '''
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    dfRef = _getDFforReference(df, referencePid)
+    dfRef = _getDFforReference(df, referenceSuPid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state]*len(indexes)
     return df
 
-def setReferenceComment(df, referencePid, comment):
+def setReferenceComment(df, pid, comment):
     '''
     :param df: the main dataFrame
-    :param referencePid: pid
+    :param pid: str
     :param comment: str
     :return: amended dataFrame.
     '''
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    dfRef = _getDFforReference(df, referencePid)
+    dfRef = _getDFforReference(df, pid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Comment] = [comment]*len(indexes)
     return df
 
-def setReferenceFlagLabel(df, referencePid, flagLabel):
+def setReferenceFlagLabel(df, pid, flagLabel):
     '''
     :param df: the main dataFrame
-    :param referencePid: pid
+    :param pid: pid
     :param flagLabel: str one of the key predefined in mv.HitFlags
     :return: amended dataFrame.
     '''
 
     flagColour = mv.HitFlags.get(flagLabel)
     df.set_index(df[mv._ID], inplace=True, drop=False)
-    dfRef = _getDFforReference(df, referencePid)
+    dfRef = _getDFforReference(df, pid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Flag_Label] = [flagLabel]*len(indexes)
     df.loc[indexes, mv.Reference_Flag_Colour] = [flagColour] * len(indexes)
@@ -515,6 +522,7 @@ def recalculateDeltaShiftScores(df):
     :param df: the main df PeakMatches1D
     :return: amended df
     '''
+    # TODO replace with .loc[row,col] = value
     df.set_index(df[mv._ID], inplace=True, drop=False)
     df[mv.Reference_PeakDeltaShift] = (df[mv.Reference_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)
     df[mv.Reference_PeakAbsDeltaShift] = ((df[mv.Reference_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
@@ -522,7 +530,7 @@ def recalculateDeltaShiftScores(df):
     df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
-def buildReferencesDataFrame(df, referencePids,
+def buildReferencesDataFrame(df, referenceSubstancePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
                              referenceRelativeSNRCalcMode='mean',
@@ -530,7 +538,7 @@ def buildReferencesDataFrame(df, referencePids,
     '''
 
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
-    :param references: spectra used as references in the screening calculation
+    :param referenceSubstancePids: list of Substance Pid linked to reference spectrum used in the screening calculation
     :param referenceDeltaScoreCalcMode: method to use for calculating the total score for a reference based on single
                                         matched peaks to the control/target signalChange score
     :param scaleDeltaScores: rescale to have values 0-1
@@ -539,21 +547,22 @@ def buildReferencesDataFrame(df, referencePids,
     _args = []
     df.__class__ = PeakMatches1D
     referenceMatches1D = ReferenceMatches1D()
-    referenceMatches1D[mv.Reference_Pid] = referencePids
-    referenceMatches1D.set_index(mv.Reference_Pid, inplace=True, drop=False)
-    for referencePid in referencePids:
-        _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+    referenceMatches1D[mv.Reference_SubstancePid] = referenceSubstancePids
+    referenceMatches1D[mv.Reference_Pid] = referenceSubstancePids
+    referenceMatches1D.set_index(mv.Reference_SubstancePid, inplace=True, drop=False)
+    for referenceSubstancePid in referenceSubstancePids:
+        _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
                       referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode)
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
         # referenceMatches1D[mv.Reference_DisplacementScore] = _normaliseArray(referenceMatches1D[mv.Reference_DisplacementScore].values)
-    referenceMatches1D[mv.Serial] = np.arange(1, len(referencePids)+1)
+    referenceMatches1D[mv.Serial] = np.arange(1, len(referenceSubstancePids) + 1)
     return referenceMatches1D
 
 def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, scaleDeltaScores=False, project=None):
-    '''
+    """
     create a dataframe filtered by the sample property from the main PeakMatches1D
-    '''
+    """
     df.__class__ = PeakMatches1D
     sampleMatches1D = SamplesMatches1D()
     # sampleMatches1D[mv.Target_Pid] = _getPidsFromObjects(targetSpectra)
@@ -812,12 +821,28 @@ def _updatePeakOnDF(df, peakPid, project, deletePeak=False, recalculateDeltaShif
 
 # from ccpn.core.lib.Cache import cached
 # @cached('DFforReference', maxItems=2000, debug=False)
-def _getDFforReference(df, referencePid):
+def _getDFforReference(df, pid, pidHeader=mv.Reference_Pid ):
     '''
-    :param referencePid:
+    :param pid: str
     :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
     '''
-    return df[df[mv.Reference_Pid] == referencePid]
+    return df[df[pidHeader] == pid]
+
+def getDFforSubstancePids(df, pids, pidHeader=mv.Reference_SubstancePid):
+    '''
+    :param pids: lists of str
+    :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
+    '''
+    return df[df[pidHeader].isin(pids)]
+
+def newDSFromSubstancesPids(df, pids, project, name=None, sgDataFrame=None):
+    ii = getDFforSubstancePids(df, pids)
+    if not name:
+        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
+        name = 'New_' + date
+    if project is not None:
+        ds = _newDSfromDF(ii, project, dsName=name, sgDataFrame=sgDataFrame)
+        return ds
 
 def _getDFforSpectrumPid(df, pid, columHeader):
     '''
@@ -856,19 +881,34 @@ def _calculateRelativeSNR(series, columnsHeaders=None, calculationMode='min'):
         func = getattr(col, calculationMode)
         return func(axis=1).values[0]
 
-def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRow,
+def _getNameFromPid(aPidStr):
+    """
+    get the  name from pid without to be coupled to Project.
+    Project must be decoupled, hence this function.
+    In this situation  e.g. a dataframe can be handled without having the object or the project but only a str.
+    :param aPidStr: a string
+    :return: the string between ":" and first "."  excluded.
+    """
+    import re
+    temp = re.sub(r'^.*?:',"", aPidStr) #removes anything before ":" (e.g.:  "SP:")
+    name = re.sub(r'\..*',"", temp)     #removes anything after "." (e.g.: ".labelling")
+    return name
+
+def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMatches1DRow,
                                  referenceDeltaScoreCalcMode='sum',
                                  referenceMatchingScoreCalcMode='mean',
                                  referenceRelativeSNRCalcMode='mean'):
-    referenceName = referencePid.split('SP:')[-1]
+    substanceName = _getNameFromPid(referenceSubstancePid)
+    referenceName = substanceName
     referenceMatches1DRow[mv.Reference_Name] = referenceName
+    referenceMatches1DRow[mv.Reference_SubstanceName] = substanceName
     # referenceDf[mv.SpectrumHit_PeakScore] =
     # newData = reCalculateScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, funcName=funcName)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
-    referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
+    # referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     if len(referenceDf[mv.Reference_Comment].values) > 0:
         referenceMatches1DRow[mv.Reference_Comment] = referenceDf[mv.Reference_Comment].values[0]
     if len(referenceDf[mv.Reference_Flag_Colour].values) > 0:
@@ -888,11 +928,11 @@ def _updateReferenceDFfromMainDF(referencePid, referenceDf, referenceMatches1DRo
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
-def _tempRefBuild(df, referencePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+def _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
                   referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):
-    referenceDf = _getDFforReference(df, referencePid)
-    referenceMatches1DRow = referenceMatches1D.getRowByIndex(referencePid)
-    _updateReferenceDFfromMainDF(referencePid=referencePid, referenceDf=referenceDf,
+    referenceDf = _getDFforReference(df, referenceSubstancePid, mv.Reference_SubstancePid)
+    referenceMatches1DRow = referenceMatches1D.getRowByIndex(referenceSubstancePid)
+    _updateReferenceDFfromMainDF(referenceSubstancePid=referenceSubstancePid, referenceDf=referenceDf,
                                  referenceMatches1DRow=referenceMatches1DRow,
                                  referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
@@ -946,7 +986,8 @@ def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
             arrays = [] # prepare data for avoiding unsupported operations
             for h in headers:
                 a = df[h].values
-                a[a==None] = np.inf # this avoids Numpy Type errors
+                if not all(a):
+                    a[a==None] = np.inf # this avoids Numpy Type errors
                 arrays.append(np.array(list(a))) # this conversion to a new array avoids any Zero Div Errors not trapped by the context
             df[resultHeader] = func(*arrays)
     return df
@@ -1020,7 +1061,8 @@ def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, r
         return (predictions[0], score)
     return (predictions, score)
 
-def _fillCommonPeakProperies(pdRow, prefix, peak):
+def _fillCommonPeakProperies(pdRow, prefix, peak, fetchSuPidFromPkAnnotation=True):
+
     pdRow[prefix + mv.Peak + mv.Pid] = peak.pid
     pdRow[prefix + mv.Peak + mv.Height] = peak.height
     pdRow[prefix + mv.Peak + mv.Position] = peak.position[0]
@@ -1030,14 +1072,37 @@ def _fillCommonPeakProperies(pdRow, prefix, peak):
     pdRow[prefix + mv.Pid] = peak.peakList.spectrum.pid
     pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
     pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
+    _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix)
 
-def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak):
-    for peak, prefix in zip([referencePeak, controlPeak, targetPeak], [mv.Reference_, mv.Control_, mv.Target_]):
-        _fillCommonPeakProperies(pdRow, prefix, peak)
+def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
+    if prefix == mv.Reference_:  # add link to substance
+        if fetchSuPidFromPkAnnotation:
+            project = peak.project
+            annotation = peak.annotation
+            if annotation is not None:
+                for su in project.substances:
+                    if su.name in annotation:
+                        pdRow[mv.Reference_SubstancePid] = su.pid
+                        pdRow[mv.Reference_SubstanceName] = su.name
+                        break
+        else:
+            sp = peak.peakList.spectrum
+            if len(sp.referenceSubstances) > 0:
+                substance = sp.referenceSubstances[-1]
+                pdRow[mv.Reference_SubstancePid] = substance.pid
+                pdRow[mv.Reference_SubstanceName] = substance.name
 
-def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
+
+def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak, displacerPeak):
+    for peak, prefix in zip([referencePeak, controlPeak, targetPeak, displacerPeak],
+                            [mv.Reference_, mv.Control_, mv.Target_, mv.Displacer_]):
+        if peak is not None:
+            _fillCommonPeakProperies(pdRow, prefix, peak)
+
+def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
+                       matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
     pdRow = peakMatches1D.getRowTemplate()
-    _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak)
+    _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak, displacerPeak)
     targetSpectrum = targetPeak.peakList.spectrum
     pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
     pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
@@ -1070,22 +1135,36 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 
 
-def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, targetPeaks, controlPeakList,
-                                       targetPeakList, matchingClassifier, matchingEngine=NearestMatch):
+def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPeaks, targetPeaks, displacerPeaks,
+                                       matchingClassifier, matchingEngine=NearestMatch):
     refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=matchingEngine)
     matchedReferencePeaks = []
     matchedTargetPeaks = []
-    controlPeaks = []
     for refTargMatchedPair in refTargMatches:
         referencePeak, matchedTargetPeak = refTargMatchedPair
-        for i, (controlPeak, targetPeak) in enumerate(zip(controlPeakList.peaks, targetPeakList.peaks)):
+        for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
             if (controlPeak.figureOfMerit >0 and targetPeak.figureOfMerit>0):
                 if matchedTargetPeak == targetPeak:
-                    _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, matchingClassifier)
+                    _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
+                                       matchingClassifier)
                     matchedReferencePeaks.append(referencePeak)
                     matchedTargetPeaks.append(matchedTargetPeak)
-                    controlPeaks.append(controlPeak)
     return matchedReferencePeaks, matchedTargetPeaks
+
+def _getSGDataFrame(referencesSpectrumGroup=None, controlSpectrumGroup=None,
+                     targetSpectrumGroup=None, displacerSpectrumGroup=None) -> SGDataFrame:
+
+    sgDataFrame = SGDataFrame()
+    if referencesSpectrumGroup:
+        sgDataFrame[mv.Reference_SgPid] = [referencesSpectrumGroup.pid]
+    if controlSpectrumGroup:
+        sgDataFrame[mv.Control_SgPid] = [controlSpectrumGroup.pid]
+    if targetSpectrumGroup:
+        sgDataFrame[mv.Target_SgPid] = [targetSpectrumGroup.pid]
+    if displacerSpectrumGroup:
+        sgDataFrame[mv.Displacer_SgPid] = [displacerSpectrumGroup.pid]
+
+    return sgDataFrame
 
 
 ########################################################################
@@ -1161,9 +1240,9 @@ def _updateDataFrameinDataSet(dataset, dataframe, sgDataFrame=None):
                 data.setParameter(mv.SGpids, sgDataFrame)
 
 def _getScreeningDataSets(project):
-    '''
+    """
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
-    '''
+    """
     return [ds for ds in project.dataSets if ds.uuid == mv.DSkey if not ds.isDeleted]
 
 
@@ -1171,52 +1250,58 @@ def _getScreeningDataSets(project):
 #########################################  Mock Data  ###############################################################
 #####################################################################################################################
 
-def _getMockPeakMatches1D():
+def _getMockPeakMatches1D(maxSubstances=10):
     """
     :return: A mock PeakMatches1D dataframe for testing purposes
            # scores are calculated on the testing routines.
     """
     data = PeakMatches1D()
-    data[mv.Reference_PeakPosition] = [1.00]
-    data[mv.Reference_PeakHeight] = [100]
-    data[mv.Reference_PeakVolume] = [1000]
-    data[mv.Reference_PeakLw] = [0.5]
-    data[mv.Reference_PeakSNR] = [30]
-    data[mv.Reference_PeakIsConfirmed] = [False]
-    data[mv.Target_PeakPosition] = [1.01]
-    data[mv.Target_PeakHeight] = [800]
-    data[mv.Target_PeakVolume] = [750]
-    data[mv.Target_PeakLw] = [0.7]
-    data[mv.Target_PeakSNR] = [14]
-    data[mv.Control_PeakPosition] = [1.005]
-    data[mv.Control_PeakHeight] = [1000]
-    data[mv.Control_PeakVolume] = [950]
-    data[mv.Control_PeakLw] = [0.5]
-    data[mv.Control_PeakSNR] = [14]
-    data[mv.Displacer_PeakPosition] = [1.005]
-    data[mv.Displacer_PeakHeight] = [950]
-    data[mv.Displacer_PeakVolume] = [9500]
-    data[mv.Displacer_PeakLw] = [0.5]
-    data[mv.Displacer_PeakSNR] = [14]
-    data[mv.Reference_PeakPid] = ['Reference_PeakPid']
-    data[mv.Control_PeakPid] = ['Control_PeakPid']
-    data[mv.Target_PeakPid] = ['Target_PeakPid']
-    data[mv.Reference_PeakListPid] = ['Reference_PeakListPid']
-    data[mv.Reference_Pid] = ['Reference_Pid']
-    data[mv.Control_Pid] = ['Control_Pid']
-    data[mv.Target_Pid] = ['Target_Pid']
-    data[mv.Target_PeakListPid] = ['Target_PeakListPid']
-    data[mv.Control_PeakListPid] = ['Control_PeakListPid']
-    data[mv.Sample_Name] = ['Sample_Name']
-    data[mv.SpectrumHit_Name] = ['SpectrumHit_Name']
-    data[mv.ExperimentType_Name] = ['ExperimentType_Name']
-    data[mv.SpectrumHit_Score] = ['SpectrumHit_Score']
-    data[mv.Reference_Colour] = ['#000000']
-    data[mv.Control_Colour] = ['#000000']
-    data[mv.Target_Colour] = ['#000000']
-    data[mv.Reference_Flag_Colour] = [mv.HitFlags.get(mv.HIT)]
-    data[mv._ID] = ['6545']
+    for i in range(maxSubstances):
+        for j in range(10, 100, 10):
+            data.loc[(i+j), mv.Reference_PeakHeight] = 100*random.random()
+            data.loc[(i+j), mv.Reference_PeakVolume] = 1000*random.random()
+            data.loc[(i+j), mv.Reference_PeakPosition] = 1.01*random.random()
+            data.loc[(i+j), mv.Reference_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Reference_PeakSNR] = 30*random.random()
+            data.loc[(i+j), mv.Reference_PeakIsConfirmed] = False
+            data.loc[(i+j), mv.Target_PeakPosition] = 1.01*random.random()
+            data.loc[(i+j), mv.Target_PeakHeight] = 800*random.random()
+            data.loc[(i+j), mv.Target_PeakVolume] = 750*random.random()
+            data.loc[(i+j), mv.Target_PeakLw] = 0.7*random.random()
+            data.loc[(i+j), mv.Target_PeakSNR] = 14*random.random()
+            data.loc[(i+j), mv.Control_PeakPosition] = 1.005*random.random()
+            data.loc[(i+j), mv.Control_PeakHeight] = 1000*random.random()
+            data.loc[(i+j), mv.Control_PeakVolume] = 950*random.random()
+            data.loc[(i+j), mv.Control_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Control_PeakSNR] = 14*random.random()
+            data.loc[(i+j), mv.Displacer_PeakPosition] = 1.005*random.random()
+            data.loc[(i+j), mv.Displacer_PeakHeight] = 950*random.random()
+            data.loc[(i+j), mv.Displacer_PeakVolume] = 9500*random.random()
+            data.loc[(i+j), mv.Displacer_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Displacer_PeakSNR] = 14*random.random()
+            data.loc[(i+j), mv.Reference_PeakPid] = 'Reference_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Control_PeakPid] = 'Control_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Target_PeakPid] = 'Target_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Reference_PeakListPid] = 'Reference_PeakListPid_%s'%i
+            data.loc[(i+j), mv.Reference_SubstancePid] = 'SU:Substance_%s'%i
+            data.loc[(i+j), mv.Reference_SubstanceName] = 'Substance_%s'%i
+            data.loc[(i+j), mv.Reference_Pid] = 'SP:Reference_Pid_%s'%i
+            data.loc[(i+j), mv.Control_Pid] = 'SP:Control_Pid_%s'%i
+            data.loc[(i+j), mv.Target_Pid] = 'SP:Target_Pid_%s'%i
+            data.loc[(i+j), mv.Target_PeakListPid] = 'PL:Target_PeakListPid_%s'%i
+            data.loc[(i+j), mv.Control_PeakListPid] = 'PL:Control_PeakListPid_%s'%i
+            data.loc[(i+j), mv.Sample_Name] = 'Sample_Name_%s'%i
+            data.loc[(i+j), mv.SpectrumHit_Name] = 'SpectrumHit_Name_%s'%i
+            data.loc[(i+j), mv.ExperimentType_Name] = 'ExperimentType_Name_%s'%i
+            data.loc[(i+j), mv.SpectrumHit_Score] = 'SpectrumHit_Score_%s'%i
+            data.loc[(i+j), mv.Reference_Colour] = '#000000'
+            data.loc[(i+j), mv.Control_Colour] = '#000000'
+            data.loc[(i+j), mv.Target_Colour] = '#000000'
+            data.loc[(i+j), mv.Reference_Flag_Colour] = mv.HitFlags.get(mv.HIT)
+            data.loc[(i+j), mv._ID] = '6545_%s'%(i+j)
     data.set_index(data[mv._ID], inplace=True, drop=False)
     return data
 
 
+# df = _getMockPeakMatches1D()
+# df.to_excel('/Users/luca/Desktop/test.xlsx')

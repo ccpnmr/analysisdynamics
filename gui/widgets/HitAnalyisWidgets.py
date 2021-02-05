@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-25 19:19:38 +0000 (Mon, January 25, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 18:18:40 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -614,7 +614,9 @@ class _ReferenceTable(GuiTable):
              lambda row, value: _ReferenceTable._setFreeText(self, row, mv.Comment, value), None)
         ])
 
-        self._hiddenColumns = [mv.Reference_Pid, mv.Reference_SubstancePid, mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
+        self._hiddenColumns = [mv.Reference_Pid, mv.Reference_SubstancePid,
+                               mv.Flag,
+                               mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -739,8 +741,6 @@ class _ReferenceTable(GuiTable):
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
-        if not dataFrame.empty:
-            _colourTableByValue(self, dataFrame[mv.Reference_Flag_Colour], removeValueFromTable=True)
 
     @staticmethod
     def _setFreeText(table, row, header, value):

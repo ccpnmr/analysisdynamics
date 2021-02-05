@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 12:48:49 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-30 11:16:01 +0000 (Sat, January 30, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -31,6 +31,7 @@ import pandas as pd
 import random
 import datetime
 import numpy as np
+from tqdm import tqdm
 from os import path
 from collections import OrderedDict as od
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import match1Dpeaks, NearestMatch
@@ -45,18 +46,18 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, Ma
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, DecisionTreeClassifier
 
-def _setDataFrameType(klassType):
+def _setDataFrameType(cls):
     """
     used to change the type of a DataFrame to a custom Object when dealing
     with pandas operations that can result in a reversing of the type (to the original DataFrame type)
     """
     @decorator.decorator
-    def theDecorator(*args, **kwds):
+    def theDecorator(*args, **kwargs):
         func = args[0]
         args = args[1:]
         if args and isinstance(args[0], pd.DataFrame):
-            args[0].__class__ = klassType
-        result = func(*args, **kwds)
+            args[0].__class__ = cls
+        result = func(*args, **kwargs)
         return result
     return theDecorator
 
@@ -530,6 +531,8 @@ def recalculateDeltaShiftScores(df):
     df[mv.SpectrumHit_PeakAbsDeltaShift] = ((df[mv.Control_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)).abs()
     return df
 
+from ccpn.util.decorators import profile
+@profile('~/Desktop/profiling/')
 def buildReferencesDataFrame(df, referenceSubstancePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
@@ -544,18 +547,18 @@ def buildReferencesDataFrame(df, referenceSubstancePids,
     :param scaleDeltaScores: rescale to have values 0-1
     :return:
     '''
-    _args = []
+    import time
     df.__class__ = PeakMatches1D
     referenceMatches1D = ReferenceMatches1D()
     referenceMatches1D[mv.Reference_SubstancePid] = referenceSubstancePids
     referenceMatches1D[mv.Reference_Pid] = referenceSubstancePids
     referenceMatches1D.set_index(mv.Reference_SubstancePid, inplace=True, drop=False)
-    for referenceSubstancePid in referenceSubstancePids:
-        _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
-                      referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode)
+
+    _args = [df, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode]
+    list(map(lambda suPid: _tempRefBuild(suPid, *_args), referenceSubstancePids))
+
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
-        # referenceMatches1D[mv.Reference_DisplacementScore] = _normaliseArray(referenceMatches1D[mv.Reference_DisplacementScore].values)
     referenceMatches1D[mv.Serial] = np.arange(1, len(referenceSubstancePids) + 1)
     return referenceMatches1D
 
@@ -661,15 +664,22 @@ def reCalculateScoresByMode(df, mode=mv.Height, funcName=pa.RelativeChange.Metho
                                                    headers=modes.get(mode))
     return df
 
-def recalculateMatchingScores(df):
+def recalculateMatchingScores(df, project, matchingClassifier, refOvT=1, tarOvT=1):
     '''
     :param df: the main df PeakMatches1D
     :return: amended df
     '''
     df.set_index(df[mv._ID], inplace=True, drop=False)
     # df[mv.Reference_PeakMatchScore] = ...
-    #todo
-    getLogger().warning('Not implemented yet')
+    matches = []
+    for i, row in tqdm(df.iterrows()):
+        peaks = [project.getByPid(str(row[h])) for h in [mv.Reference_PeakPid, mv.Target_PeakPid]]
+        if all(peaks):
+            match, conf = _getConfidenceScoreForPeaks(matchingClassifier, *peaks, refOvT=1, tarOvT=1)
+        else:
+            match = None
+        matches.append(match)
+    df[mv.Reference_PeakMatchScore] = matches
     return df
 
 def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='19F'):
@@ -871,7 +881,7 @@ def _calculateRelativeSNR(series, columnsHeaders=None, calculationMode='min'):
     Calculate the Signal To Noise ratio based on multiple spectra
     :param columnsHeaders: a list of input columnHeaders eg. [mv.Control_PeakSNR, mv.Displacer_PeakSNR]
                         default: use all ones available (reference, target, control, displacer)
-    :param calculationMode: str. one of:  min, max, std, mean. Default: mean
+    :param calculationMode: str. one of:  min, max, std, mean.
     :return: float
     """
     if columnsHeaders is None:
@@ -902,13 +912,10 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceName = substanceName
     referenceMatches1DRow[mv.Reference_Name] = referenceName
     referenceMatches1DRow[mv.Reference_SubstanceName] = substanceName
-    # referenceDf[mv.SpectrumHit_PeakScore] =
-    # newData = reCalculateScoresByMode(self.data, mode=mode, invertControlTarget=ucaf, funcName=funcName)
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
-    # referenceMatches1DRow[mv.Reference_isConfirmed] = referenceDf[mv.Reference_PeakIsConfirmed].all()
     if len(referenceDf[mv.Reference_Comment].values) > 0:
         referenceMatches1DRow[mv.Reference_Comment] = referenceDf[mv.Reference_Comment].values[0]
     if len(referenceDf[mv.Reference_Flag_Colour].values) > 0:
@@ -928,7 +935,7 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     if len(referenceDf[mv.ExperimentType_Name].values) > 0:
         referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
 
-def _tempRefBuild(df, referenceSubstancePid, referenceMatches1D, referenceDeltaScoreCalcMode,
+def _tempRefBuild(referenceSubstancePid, df, referenceMatches1D, referenceDeltaScoreCalcMode,
                   referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):
     referenceDf = _getDFforReference(df, referenceSubstancePid, mv.Reference_SubstancePid)
     referenceMatches1DRow = referenceMatches1D.getRowByIndex(referenceSubstancePid)
@@ -1021,7 +1028,7 @@ def _findClosestShifts(a, value, limit):
     result = abs(shifts)[i]
     return result
 
-def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTreeClassifier):
+def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTreeClassifier, trainingClassifierType=mv.F):
     # Warning this is still a very experimental mechanism.
     '''
     TODO remove this. Use only from the HitAnalysis or main object MatchingClassifier
@@ -1031,7 +1038,7 @@ def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTre
     mc = None
     try:
         if testTrainingFile is None:
-            testTrainingFile = getDefaultTrainingMatchingClassifierFilePath()
+            testTrainingFile = getDefaultTrainingMatchingClassifierFilePath(experimentTypeName=trainingClassifierType)
         df = MatchingClassifier.readTrainingDataset(testTrainingFile)
         dd = DefaultClassifiersInputs.get(theClassifier)
         mc = MatchingClassifier(theClassifier, **dd)
@@ -1056,8 +1063,6 @@ def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, r
     predictions = matchingClassifier.predict(testData)
     score = matchingClassifier.score()
     if len(predictions)==1:
-        # labelsDict = sm().getLabelsDict()
-        # predictedLabel = labelsDict.get(predictions[0])
         return (predictions[0], score)
     return (predictions, score)
 
@@ -1250,14 +1255,15 @@ def _getScreeningDataSets(project):
 #########################################  Mock Data  ###############################################################
 #####################################################################################################################
 
-def _getMockPeakMatches1D(maxSubstances=10):
+def _getMockPeakMatches1D(maxSubstances=10, maxPeaksPerSU=10):
     """
     :return: A mock PeakMatches1D dataframe for testing purposes
            # scores are calculated on the testing routines.
     """
     data = PeakMatches1D()
     for i in range(maxSubstances):
-        for j in range(10, 100, 10):
+        for j in np.linspace(0.1, 0.9, maxPeaksPerSU):
+            ij =  str('%s'%(i+j)).replace('.','')
             data.loc[(i+j), mv.Reference_PeakHeight] = 100*random.random()
             data.loc[(i+j), mv.Reference_PeakVolume] = 1000*random.random()
             data.loc[(i+j), mv.Reference_PeakPosition] = 1.01*random.random()
@@ -1279,9 +1285,9 @@ def _getMockPeakMatches1D(maxSubstances=10):
             data.loc[(i+j), mv.Displacer_PeakVolume] = 9500*random.random()
             data.loc[(i+j), mv.Displacer_PeakLw] = 0.5*random.random()
             data.loc[(i+j), mv.Displacer_PeakSNR] = 14*random.random()
-            data.loc[(i+j), mv.Reference_PeakPid] = 'Reference_PeakPid_%s'%(i+j)
-            data.loc[(i+j), mv.Control_PeakPid] = 'Control_PeakPid_%s'%(i+j)
-            data.loc[(i+j), mv.Target_PeakPid] = 'Target_PeakPid_%s'%(i+j)
+            data.loc[(i+j), mv.Reference_PeakPid] = 'Reference_PeakPid_%s'%(ij)
+            data.loc[(i+j), mv.Control_PeakPid] = 'Control_PeakPid_%s'%(ij)
+            data.loc[(i+j), mv.Target_PeakPid] = 'Target_PeakPid_%s'%(ij)
             data.loc[(i+j), mv.Reference_PeakListPid] = 'Reference_PeakListPid_%s'%i
             data.loc[(i+j), mv.Reference_SubstancePid] = 'SU:Substance_%s'%i
             data.loc[(i+j), mv.Reference_SubstanceName] = 'Substance_%s'%i
@@ -1298,7 +1304,7 @@ def _getMockPeakMatches1D(maxSubstances=10):
             data.loc[(i+j), mv.Control_Colour] = '#000000'
             data.loc[(i+j), mv.Target_Colour] = '#000000'
             data.loc[(i+j), mv.Reference_Flag_Colour] = mv.HitFlags.get(mv.HIT)
-            data.loc[(i+j), mv._ID] = '6545_%s'%(i+j)
+            data.loc[(i+j), mv._ID] = ij
     data.set_index(data[mv._ID], inplace=True, drop=False)
     return data
 

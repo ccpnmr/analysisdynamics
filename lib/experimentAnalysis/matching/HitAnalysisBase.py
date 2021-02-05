@@ -45,7 +45,8 @@ class HitsAnalysis(_DataModuleBase):
         self._relativeSNRatioEngine = mv.Mean
         self._scaleDeltaScore = False
         self._matchingScoreEngine = cl.RandomForest
-        self._trainingMatchingClassifierFilePath = mo.getDefaultTrainingMatchingClassifierFilePath('19F') # str, Default
+        self._trainingMatchingClassifierExpType = mv.F
+        self._trainingMatchingClassifierFilePath = None
         ##### Matching classifier
         self._matchingClassifier = None
         self._setupMatchingClassifier(self._matchingScoreEngine)
@@ -120,9 +121,9 @@ class HitsAnalysis(_DataModuleBase):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""
         self.data = mo.recalculateDeltaShiftScores(self.data)
 
-    def updateMatchingScores(self):
+    def updateMatchingScores(self,  refOvT=1, tarOvT=1):
         """ update the MatchingScores on self.data when a peak has changed/deleted"""
-        pass
+        self.data = mo.recalculateMatchingScores(self.data, self.project, self.matchingClassifier, refOvT, tarOvT)
 
     @sc.register
     def update(self, *args, **kwargs):
@@ -139,19 +140,49 @@ class HitsAnalysis(_DataModuleBase):
             self._displacerSGroup = self.project.getByPid(sgDict.get(mv.Displacer_SgPid))
             self._spectrumGroups = [self._referencesSGroup,self._controlSGroup,self._targetSGroup,self._displacerSGroup]
 
-    def _setupMatchingClassifier(self, classifierName, **kwargs):
+    def _setupMatchingClassifier(self, classifierName, trainingPath=None, expType=mv.F, **kwargs):
         """
         :param classifierName: One of ClassifiersNames.keys e.g.: RandomForest, DecisionTree
         :param kwargs: kwargs for the Classifier object. More info and options in the main class
         :return: The trained classifier based on the _trainingMatchingClassifierFilePath
         """
         theClassifier = cl.ClassifiersNames.get(classifierName)
-        df = cl.MatchingClassifier.readTrainingDataset(self._trainingMatchingClassifierFilePath)
         dd = cl.DefaultClassifiersInputs.get(theClassifier)
         dd.update(kwargs)
         self._matchingClassifier = cl.MatchingClassifier(theClassifier, **dd)
+        self._setTrainingClassifierFilePath(trainingPath, expType)
+        df = cl.MatchingClassifier.readTrainingDataset(self._trainingMatchingClassifierFilePath)
         self._matchingClassifier.setTrainingData(df, fit=True)
         return self._matchingClassifier
+
+    def _setTrainingClassifierFilePath(self, trainingPath=None, expType=mv.F):
+        """
+        :param trainingPath: The .xlsx file containing the training set
+        :param expType: If the trainingPath is not given, define which
+        :return:
+        """
+        if trainingPath is None and self._trainingMatchingClassifierFilePath is not None:
+            trainingPath = self._trainingMatchingClassifierFilePath
+        else:
+            if expType in mv.MatchTrainingSet4Exp:
+                self._trainingMatchingClassifierExpType = expType
+                trainingPath = mo.getDefaultTrainingMatchingClassifierFilePath(self._trainingMatchingClassifierExpType)
+        if trainingPath is not None:
+            self._trainingMatchingClassifierFilePath = trainingPath
+
+    def scoreMatchingPeaks(self, referencePeak, targetPeak, *args):
+        """
+        :param referencePeak: any 1D peak obj
+        :param targetPeak: any 1D peak obj
+        :param args:
+               referenceOverlapsTolerance: float, consider two peaks overlapped if below this threshold (ppm)
+               targetOverlapsTolerance: float consider a match dubious if a target peak has a
+                                        neighbour peak within this threshold (ppm)
+        :return: (label_ID, confidence)
+                label_ID: int 0-5 as the matching label index (0 = Unlikely, 5 = VeryHigh).
+                confidence: float 0-1, confidence of the assigned label
+        """
+        return mo._getConfidenceScoreForPeaks(self.matchingClassifier, referencePeak, targetPeak,  *args)
 
     def addNewMatches(self, peaks):
         """

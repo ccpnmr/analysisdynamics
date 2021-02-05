@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-26 13:57:17 +0000 (Tue, January 26, 2021) $"
+__dateModified__ = "$dateModified: 2021-01-28 18:18:40 +0000 (Thu, January 28, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -135,6 +135,8 @@ class HitsAnalysisGuiModule(CcpnModule):
     def spectrumGroupsData(self):
         return self.hitAnalysis.spectrumGroupsData
 
+    # from ccpn.util.decorators import profile
+    # @profile('/Users/luca/Desktop/profiling/')
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
         if self.data is not None:
@@ -149,10 +151,10 @@ class HitsAnalysisGuiModule(CcpnModule):
                     _NotifierHandler._applyChangesToQueue(self)
                 # if referenceTable is selectd
                 viewMode = self.tableModeRadioButtons.getSelectedText()
-                if viewMode == _haWidgets.References:
-                    self._buildReferenceTable()
-                if viewMode == _haWidgets.Samples:
-                    self._buildSampleTable()
+                # if viewMode == _haWidgets.References: # don't build a table if not displayed.
+                self._buildReferenceTable()
+                # if viewMode == _haWidgets.Samples:
+                self._buildSampleTable()
                 self._displayTableByMode()
                 self.updateHitScatterPlot()
                 self._setIconUpdatesDone()
@@ -638,7 +640,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.hitTable.show()
             self.sampleTable.hide()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
-            if len(lastSelectedReferencesPids) > 0:
+            if len(lastSelectedReferencesPids)>0:
                 self.hitScatterPlot.dataFrame = self.referencesData
                 self.hitScatterPlot.updatePlot()
                 _selectRowsOnTable(self.hitTable, values=lastSelectedReferencesPids, doCallback=True)
@@ -903,7 +905,7 @@ if __name__ == '__main__':
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysisGuiModule(mainWindow=None)
 
-    data = mo._getMockPeakMatches1D(10)
+    data = mo._getMockPeakMatches1D(50, 10)
     # data = data.loc[data.index.repeat(10)]
     m.data = data
     ii = mo.getDFforSubstancePids(m.data, ['SU:Substance_2','SU:Substance_1'])

@@ -5,7 +5,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -15,8 +15,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2017-07-07 16:32:25 +0100 (Fri, July 07, 2017) $"
-__version__ = "$Revision: 3.0.0 $"
+__dateModified__ = "$dateModified: 2021-02-10 18:09:04 +0000 (Wed, February 10, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -52,7 +52,7 @@ def initMacro(project, directoryPath, type='csv'):
     spectrum.intensities = intensities
     spectrum.referencePoints = (0.0,)
     spectrum.referenceValues = (spectrum.positions[0],)
-    spectrum.pointCounts = (len(spectrum._intensities),)
+    spectrum.pointCounts = (len(spectrum.intensities),)
     spectrum.spectralWidths = ((spectrum.positions[0] + abs(spectrum.positions[-1])),)
 
   ## create dataset to store the positions and intensities.

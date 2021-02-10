@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 18:18:40 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-02-10 13:00:29 +0000 (Wed, February 10, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -807,7 +807,7 @@ class _SampleTable(GuiTable):
             ('SpectrumHit \n(Target spectrum)', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
             ('Displacement \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
-            ('Matching \nCondidence', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
+            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),

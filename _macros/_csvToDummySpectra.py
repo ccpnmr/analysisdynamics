@@ -15,7 +15,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-02-10 18:09:04 +0000 (Wed, February 10, 2021) $"
+__dateModified__ = "$dateModified: 2021-02-10 18:13:31 +0000 (Wed, February 10, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -65,7 +65,7 @@ ds.positions = [0,1,2,3,4,5]
 ds.intensities = [0,0,22,0,0,0]
 ds.pointCounts = (len(ds.intensities),)
 ds.referenceValues = (ds.positions[0],)
-ds.totalPointCounts = (len(ds.intensities),)
+ds.pointCounts = (len(ds.intensities),)
 ds.aliasingLimits = ((0,5),)
 print(ds.aliasingLimits, ds.spectrumLimits)
 from ccpn.util.Hdf5 import convertDataToHdf5

@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 18:18:40 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-02-23 15:39:37 +0000 (Tue, February 23, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -92,7 +92,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self)
         self._updateSilent = True
-        self.updatesOnPeakChanged = True
+        self.updatesOnPeakChanged = False
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
         self._dataSet = None
         self._data = None
@@ -248,13 +248,13 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _addMainWidgets(self):
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
-        self.runLabel = Label(self.topLeftSubFrame, text='Run Name:', vAlign='l', grid=(0, 0))
+        self.runLabel = Label(self.topLeftSubFrame, text='Dataset:', vAlign='l', grid=(0, 0))
         self._datasetsListPulldown = PulldownList(parent=self.topLeftSubFrame,
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 1))
         self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
         self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
-                                                  texts=[_haWidgets.References, _haWidgets.Samples],
+                                                  texts=[_haWidgets.Substances, _haWidgets.Samples],
                                                   selectedInd=1,
                                                   callback=self._displayTableByMode,
                                                   grid=(0, 3))
@@ -274,7 +274,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._setupPlotWidgets()
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
-        self.matchingTableLabel = Label(self.bottomLeftSubFrame, text='Single scores', vAlign='t', grid=(0, 0))
+        self.matchingTableLabel = Label(self.bottomLeftSubFrame, text='Peak Binding Scores', vAlign='t', grid=(0, 0))
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default

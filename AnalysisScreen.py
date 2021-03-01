@@ -13,8 +13,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-01-22 15:44:46 +0000 (Fri, January 22, 2021) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2021-02-11 16:56:18 +0000 (Thu, February 11, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -85,6 +85,7 @@ class Screen(Assign):
         """
         showSa = MixtureAnalysis(mainWindow=self.ui.mainWindow)
         self.ui.mainWindow.moduleArea.addModule(showSa, position=position, relativeTo=relativeTo)
+        return showSa
 
     @logCommand('application.')
     def showScreeningPipeline(self, position='bottom', relativeTo=None):
@@ -92,6 +93,7 @@ class Screen(Assign):
         """
         guiPipeline = GuiPipeline(mainWindow=self.ui.mainWindow, pipes=loadedPipes, templates=None)
         self.ui.mainWindow.moduleArea.addModule(guiPipeline, position='bottom')
+        return guiPipeline
 
     @logCommand('application.')
     def showHitAnalysisModule(self, position='top', relativeTo=None):
@@ -99,6 +101,7 @@ class Screen(Assign):
         """
         self.showScreeningHits = HitsAnalysisGuiModule(mainWindow=self.ui.mainWindow)
         self.ui.mainWindow.moduleArea.addModule(self.showScreeningHits, position, None)
+        return self.showScreeningHits
 
     @logCommand('application.')
     def showDecompositionModule(self):
@@ -109,6 +112,7 @@ class Screen(Assign):
 
             pcaModule = PcaModule(mainWindow=self.ui.mainWindow)
             self.ui.mainWindow.moduleArea.addModule(pcaModule, position='bottom')
+            return pcaModule
         except ImportError as ir:
             MessageDialog.showError("PCA Not Available", "The Metabolomics package is required for this module.")
 

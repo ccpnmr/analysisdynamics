@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-30 11:16:01 +0000 (Sat, January 30, 2021) $"
+__dateModified__ = "$dateModified: 2021-02-23 15:39:37 +0000 (Tue, February 23, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -31,11 +31,14 @@ Reference = 'Reference'                                 # Prefix: Used to create
 Control = 'Control'                                     # Prefix: Used to create and query headers when un-linking matches
 Target = 'Target'                                       # Prefix: Used to create and query headers when un-linking matches
 Displacer = 'Displacer'
+Sample = 'Sample'
+Substance = 'Substance'
+
 Reference_ = Reference+_                                 # Prefix: Used to create and query headers, e.g. when un-linking matches
 Control_ = Control+_                                     # Prefix: Used to create and query headers when un-linking matches
 Target_ = Target+_                                      # Prefix: Used to create and query headers when un-linking matches
 Displacer_ = Displacer+_
-Sample_ = 'Sample_'
+Sample_ = Sample+_
 SpectrumHit_ = 'SpectrumHit_'
 ExperimentType_ = 'ExperimentType_'
 Serial = 'Serial_'
@@ -45,7 +48,7 @@ SpectrumGroup_ = 'SpectrumGroup_'
 Name = 'Name'
 Pid = 'Pid'
 SNR = 'SNR'
-Substance = 'Substance_'
+Substance_ = Substance+_
 PeakList = 'PeakList'
 Peak = 'Peak'
 Matches1Dname = 'matches1D'
@@ -57,22 +60,26 @@ LW = 'LW'
 Volume = 'Volume'
 Position = 'Position'
 Delta = '\u0394'
+Shift = 'Shift'
 Score = 'Score'
 Colour = 'Colour'
-Displacement = 'Displacement_'
+Displacement = 'Displacement'
 MatchScore = 'MatchScore'
-DisplacementScore = Displacement+Score
+DisplacementScore = Displacement+_+Score
 Hash = '#'
+Binding = 'Binding'
+Matching = 'Matching'
 Relative_ = 'Relative'
 Comment = 'Comment'
 Flag = 'Flag'
 Label = 'Label'
 FlagLabel = Flag+_+Label
-
+SN = 'S/N'
+Ratio = 'Ratio'
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
-Reference_SubstanceName = Reference_ + Substance+Name     # -> str   | substance Name linked to the reference spectrum
-Reference_SubstancePid = Reference_ + Substance+Pid       # -> str   | substance Pid linked to the reference spectrum
+Reference_SubstanceName = Reference_ + Substance_+Name     # -> str   | substance Name linked to the reference spectrum
+Reference_SubstancePid = Reference_ + Substance_+Pid       # -> str   | substance Pid linked to the reference spectrum
 
 Reference_PeakHeight = Reference_+Peak+Height             # -> Float | Height of the reference peak
 Reference_PeakVolume = Reference_+Peak+Volume             # -> Float | Volume of the reference peak
@@ -179,21 +186,45 @@ MatchTrainingSet4Exp = [F, H]
 
 ######## Used in GUI TABLES ##########
 
-_RefPeakPosition = 'Reference \n'+Position
-_ControlPeakPosition = 'Control \n'+Position
-_ControlPeakHeight = 'Control \n'+Height
-_ControlPeakLW = 'Control \n'+LW
-_ControlPeakVolume = 'Control \n'+Volume
+_RefPeakPosition = '%s %s \n%s' %(Peak, Position, Reference)
+_ControlPeakPosition = '%s %s \n%s' %(Peak, Position, Control)
+_ControlPeakHeight = '%s %s \n%s' %(Peak, Height, Control)
+_ControlPeakLW = '%s %s \n%s' %(Peak, LW, Control)
+_ControlPeakVolume = '%s %s \n%s' %(Peak, Volume, Control)
 
-_TargetPeakPosition = 'Target \n'+Position
-_TargetPeakHeight = 'Target \n'+Height
-_TargetPeakLW = 'Target \n'+LW
-_TargetPeakVolume = 'Target \n'+Volume
+_TargetPeakPosition = '%s %s \n%s' %(Peak, Position, Target)
+_TargetPeakHeight = '%s %s \n%s' %(Peak, Height, Target)
+_TargetPeakLW = '%s %s \n%s' %(Peak, LW, Target)
+_TargetPeakVolume = '%s %s \n%s' %(Peak, Volume, Target)
 
-_RTDeltaShift = 'Reference/Target \n'+Delta+'Shift'
-_CTDeltaShift = 'Control/Target \n'+Delta+'Shift'
+_BS = '%s %s' % (Binding, Score)
+_DS = '%s %s' % (Displacement, Score)
+_MS = '%s %s' % (Matching, Score)
+
+_PBS = '%s \n%s %s' % (Peak, Binding, Score)
+_PDS = '%s \n%s %s' % (Peak, Displacement, Score)
+_PMS = '%s \n%s %s' % (Peak, Matching, Score)
+
+_SaBS = '%s \n%s %s' % (Sample, Binding, Score)
+_SaDS = '%s \n%s %s' % (Sample, Displacement, Score)
+_SaMS = '%s \n%s %s' % (Sample, Matching, Score)
+
+_SuBS = '%s \n%s %s' % (Substance, Binding, Score)
+_SuDS = '%s \n%s %s' % (Substance, Displacement, Score)
+_SuMS = '%s \n%s %s' % (Substance, Matching, Score)
+
+_RefSpectColour =  '%s \n%s' % (Reference, Colour)
+_RTDeltaShift = '%s-%s \n%s %s' %(Reference, Target, Delta, Shift)
+_CTDeltaShift = '%s-%s \n%s %s' %(Control, Target, Delta, Shift)
 _AbsRTDeltaShift = '|%s|'%_RTDeltaShift
 _AbsCTDeltaShift = '|%s|'%_CTDeltaShift
+
+_SuName = '%s \n%s'%(Substance, Name)
+_SaName = '%s \n%s'%(Sample, Name)
+_TaName = '%s \n%s'%(Target, Name)
+
+_SuLabel = '%s \n%s'%(Substance, Label)
+_RelSNR = '%s \n%s %s'%(Relative_, SN, Ratio)
 
 ######## Hit Labelling ########
 

@@ -5,7 +5,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -15,8 +15,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2017-07-07 16:32:25 +0100 (Fri, July 07, 2017) $"
-__version__ = "$Revision: 3.0.0 $"
+__dateModified__ = "$dateModified: 2021-02-10 18:13:31 +0000 (Wed, February 10, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -50,8 +50,8 @@ for path in input_paths:
   x = dataFrame.as_matrix(columns=['x']).ravel()
   y = dataFrame.as_matrix(columns=['y']).ravel()
   ds = project.createDummySpectrum(('H',), str(fileName))
-  ds._positions = x
-  ds._intensities = y
+  ds.positions = x
+  ds.intensities = y
   ds.pointCounts = (len(y),)
 
 from ccpn.util.Hdf5 import convertDataToHdf5
@@ -63,9 +63,9 @@ for spectrum in  project.spectra:
 ds = project.createDummySpectrum(('H',), str("TEST"))
 ds.positions = [0,1,2,3,4,5]
 ds.intensities = [0,0,22,0,0,0]
-ds.pointCounts = (len(ds._intensities),)
+ds.pointCounts = (len(ds.intensities),)
 ds.referenceValues = (ds.positions[0],)
-ds.totalPointCounts = (len(ds._intensities),)
+ds.pointCounts = (len(ds.intensities),)
 ds.aliasingLimits = ((0,5),)
 print(ds.aliasingLimits, ds.spectrumLimits)
 from ccpn.util.Hdf5 import convertDataToHdf5
@@ -90,7 +90,7 @@ ds.positions = np.around(xArray,3)
 ds.intensities = yArray
 ds.referencePoints = (0.0,)
 ds.referenceValues = (ds.positions[0],)
-ds.pointCounts = (len(ds._intensities),)
+ds.pointCounts = (len(ds.intensities),)
 ds.spectralWidths = ((ds.positions[0] + abs(ds.positions[-1])),)
 from ccpn.util.Hdf5 import convertDataToHdf5
 convertDataToHdf5(ds, outputPath="/Users/luca/Desktop/cpd_WL.hdf5" )

@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-20 11:51:39 +0000 (Wed, January 20, 2021) $"
+__dateModified__ = "$dateModified: 2021-02-10 18:09:04 +0000 (Wed, February 10, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -47,8 +47,8 @@ for path in input_paths:
   x = dataFrame.as_matrix(columns=['x']).ravel()
   y = dataFrame.as_matrix(columns=['y']).ravel()
   ds = project.createDummySpectrum(('H',), str(fileName))
-  ds._positions = x
-  ds._intensities = y
+  ds.positions = x
+  ds.intensities = y
   ds.pointCounts = (len(y),)
 
 from ccpn.util.Hdf5 import convertDataToHdf5

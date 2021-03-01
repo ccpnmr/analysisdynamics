@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-28 18:18:40 +0000 (Thu, January 28, 2021) $"
+__dateModified__ = "$dateModified: 2021-02-23 15:39:37 +0000 (Tue, February 23, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -83,6 +83,7 @@ _SelectMatchesToAdd = 'Select any matching row to add to list.'
 _DragAndDropOnto = 'Drag&Drop onto left to replace a peak.'
 OtherPlots= 'Other Plots'
 References = 'References'
+Substances = 'Substances'
 Samples = 'Samples'
 DSName = 'Name'
 LastSelectedReferences = 'LastSelectedReferences'
@@ -150,20 +151,18 @@ class _ExtraPlots(Widget):
         self.scrollArea.setWidget(self.rightFrame)
         self.rightFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
 
-    def _displayMolecules(self, references=None):
+    def _displayMolecules(self, substances=None):
         """  displays the molecules on compoundViewers """
         if self.moduleParent.project:
-            if references is None:
-                references = self.moduleParent.hitTable._getSelectedReferences()
-            if len(references)>0:
+            if substances is None:
+                substances = self.moduleParent.hitTable._getSelectedReferences()
+            if len(substances)>0:
                 self._deleteMoleculeViewers()
-                for i, spectrum in enumerate(references):
-                    if len(spectrum.referenceSubstances)>0:
-                        substance = spectrum.referenceSubstances[-1]
+                for i, substance in enumerate(substances):
                         smiles = substance.smiles
                         if smiles is not None:
                             w = Widget(self.compoundFrame, grid=(i+1, 0) , setLayout=True)
-                            l = Label(w, text=spectrum.name, grid=(0, 0))
+                            l = Label(w, text=substance.name, grid=(0, 0))
                             c = CompoundView(w, smiles=smiles, preferences=self.moduleParent.preferences, grid=(1, 0))
                             # c.setMaximumWidth(180)
                             c.resetView()
@@ -196,23 +195,23 @@ class _HitScatterPlot(ScatterPlot):
                                     headerPidName=mv.Reference_SubstancePid,
                                     headerHexColour = mv.Reference_Flag_Colour,
                                 )),
-                                (mv.Reference_Score, _ItemBC(
-                                    selectorName=mv.Reference_Score,
+                                (mv._SuBS.replace('\n', ''), _ItemBC(
+                                    selectorName=mv._SuBS,
                                     headerValueName=mv.Reference_Score,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
-                                (mv.DisplacementScore, _ItemBC(
-                                    selectorName=mv.DisplacementScore,
+                                (mv._SuDS.replace('\n', ''), _ItemBC(
+                                    selectorName=mv._SuDS,
                                     headerValueName=mv.Reference_DisplacementScore,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
-                                (mv.MatchScore, _ItemBC(
-                                    selectorName=mv.Reference_MatchScore,
+                                (mv._SuMS.replace('\n', ''), _ItemBC(
+                                    selectorName=mv._SuMS,
                                     headerValueName=mv.Reference_MatchScore,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
-                                (mv.Reference_Relative_SNR, _ItemBC(
-                                    selectorName=mv.Reference_Relative_SNR,
+                                (mv._RelSNR.replace('\n', ''), _ItemBC(
+                                    selectorName=mv._RelSNR,
                                     headerValueName=mv.Reference_Relative_SNR,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
@@ -580,7 +579,7 @@ class _ReferenceTable(GuiTable):
     Table containing reference information. Scores and values are calculated on the fly from the main dataframe
     stored in datasets.
     """
-    className = '_ReferenceTable'
+    className = '_SubstanceTable'
     OBJECT = 'object'
     TABLE = 'table'
 
@@ -596,15 +595,15 @@ class _ReferenceTable(GuiTable):
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-            ('Reference \nSubstance', lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-            ('Reference \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
-            ('Displacement \nTot Score', lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, '%0.4f'),
-            ('SpectrumHit', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            ('Sample',lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
-            ('Relative SNR', lambda row: _getValueByHeader(row, mv.Reference_Relative_SNR), '', None, '%0.3f'),
+            (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
+            (mv._SuBS, lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
+            (mv._SuDS, lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, '%0.4f'),
+            (mv._SuMS, lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
+            (mv._SuLabel, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
             (mv.Flag, lambda row: _getValueByHeader(row, mv.Reference_Flag_Colour), '', None, None),
-            (mv.FlagLabel, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
+            (mv._RelSNR, lambda row: _getValueByHeader(row, mv.Reference_Relative_SNR), '', None, '%0.3f'),
+            (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
+            (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
             (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
@@ -615,7 +614,7 @@ class _ReferenceTable(GuiTable):
         ])
 
         self._hiddenColumns = [mv.Reference_Pid, mv.Reference_SubstancePid,
-                               mv.Flag,
+                               mv.Flag, mv.Target,
                                mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
@@ -803,11 +802,11 @@ class _SampleTable(GuiTable):
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-            ('Sample', lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            ('SpectrumHit \n(Target spectrum)', lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            ('SpectrumHit \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
-            ('Displacement \nTot Score', lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
-            ('Matching \nCondidence', lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
+            (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
+            (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
+            (mv._SaBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
+            (mv._SaDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
+            (mv._SaMS, lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
@@ -966,7 +965,8 @@ class _SingleMatchPeakTable(GuiTable):
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
-            ('Reference \nSubstance', lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
+
+            (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.4f'),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.4f'),
             (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.4f'),
@@ -980,13 +980,15 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, '%0.4f'),
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.4f'),
 
-            (mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
-            ('Displacement\n%s' %mv.Score, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
+            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
+            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
+            (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
+
             (mv._RTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.4f'),
             (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsCTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift), '', None, '%0.4f'),
-            ('Matching \nConfidence', lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
+
             # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
             ('Reference \n colour', lambda row: _getValueByHeader(row, mv.Reference_Colour), '', None, None),
             (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),

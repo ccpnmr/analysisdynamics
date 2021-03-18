@@ -10,8 +10,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-02-23 15:39:37 +0000 (Tue, February 23, 2021) $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2021-03-18 13:10:44 +0000 (Thu, March 18, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -590,7 +590,7 @@ class _ReferenceTable(GuiTable):
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
-                            selectionCallback=self.selection,  _applyPostSort=False,
+                            selectionCallback=self.selection,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
@@ -798,7 +798,7 @@ class _SampleTable(GuiTable):
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
-                            selectionCallback=self.selection,  _applyPostSort=False,
+                            selectionCallback=self.selection,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
@@ -961,7 +961,7 @@ class _SingleMatchPeakTable(GuiTable):
 
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=False,  selectionCallback=self.selection,
-                            enableMouseMoveEvent=False, _applyPostSort=False,
+                            enableMouseMoveEvent=False,
                             actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([

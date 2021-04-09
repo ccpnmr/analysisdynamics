@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2019"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
 __credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2020-05-15 09:32:25 +0000 (Fri, May 15, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__dateModified__ = "$dateModified: 2021-04-08 13:14:07 +0100 (Thu, April 08, 2021) $"
+__version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -147,7 +147,7 @@ class DisplacementFraction(_SignalChange):
     .. [1] TODO
 
     '''
-    Description = '[(V3/V2)-(V1/V2)]/[1-(V1/V2)]'
+    Description = '[(V3/V1)-(V2/V1)]/[1-(V2/V1)]'
     MethodName = 'DisplacementFraction'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
@@ -157,7 +157,7 @@ class DisplacementFraction(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, v3, *args):
-        return ((v3/v2)-(v1/v2))/((1-(v1/v2)))
+        return ((v3/v1)-(v2/v1)) / (1-(v2/v1))
 
 
 class Ttest(_SignalChange):

@@ -15,7 +15,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-02-10 18:09:04 +0000 (Wed, February 10, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-14 19:56:56 +0100 (Wed, April 14, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -47,7 +47,7 @@ def initMacro(project, directoryPath, type='csv'):
     intensities = dataFrame.as_matrix(columns=['y']).ravel()
 
     ## create spectrum
-    spectrum = project.createDummySpectrum(('H',), str(fileName))
+    spectrum = project.newEmptySpectrum(isotopeCodes=['1H'], name = str(fileName))
     spectrum.positions = positions
     spectrum.intensities = intensities
     spectrum.referencePoints = (0.0,)

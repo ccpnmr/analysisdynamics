@@ -15,7 +15,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-02-10 18:13:31 +0000 (Wed, February 10, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-14 19:56:56 +0100 (Wed, April 14, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -49,7 +49,7 @@ for path in input_paths:
   dataFrame.columns = ['','x', 'y']
   x = dataFrame.as_matrix(columns=['x']).ravel()
   y = dataFrame.as_matrix(columns=['y']).ravel()
-  ds = project.createDummySpectrum(('H',), str(fileName))
+  ds = project.newEmptySpectrum(isotopeCodes=['1H'], name = str(fileName))
   ds.positions = x
   ds.intensities = y
   ds.pointCounts = (len(y),)
@@ -60,7 +60,7 @@ for spectrum in  project.spectra:
   spectrumPath = str(output_path)+str(spectrum.name)+'.hdf5'
   convertDataToHdf5(spectrum, spectrumPath)
 
-ds = project.createDummySpectrum(('H',), str("TEST"))
+ds = project.newEmptySpectrum(isotopeCodes=['1H'], name = str('TEST'))
 ds.positions = [0,1,2,3,4,5]
 ds.intensities = [0,0,22,0,0,0]
 ds.pointCounts = (len(ds.intensities),)
@@ -85,7 +85,7 @@ for line in lines:
 xArray = np.array(x)
 yArray = np.array(y)
 
-ds = project.createDummySpectrum(('H',), str("TEST"))
+ds =  project.newEmptySpectrum(isotopeCodes=['1H'], name = str('TEST'))
 ds.positions = np.around(xArray,3)
 ds.intensities = yArray
 ds.referencePoints = (0.0,)

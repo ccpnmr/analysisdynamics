@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-02-23 15:39:37 +0000 (Tue, February 23, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-16 16:53:01 +0100 (Fri, April 16, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -196,6 +196,11 @@ _TargetPeakPosition = '%s %s \n%s' %(Peak, Position, Target)
 _TargetPeakHeight = '%s %s \n%s' %(Peak, Height, Target)
 _TargetPeakLW = '%s %s \n%s' %(Peak, LW, Target)
 _TargetPeakVolume = '%s %s \n%s' %(Peak, Volume, Target)
+
+_DisplacerPeakPosition = '%s %s \n%s' %(Peak, Position, Displacer)
+_DisplacerPeakHeight = '%s %s \n%s' %(Peak, Height, Displacer)
+_DisplacerPeakLW = '%s %s \n%s' %(Peak, LW, Displacer)
+_DisplacerPeakVolume = '%s %s \n%s' %(Peak, Volume, Displacer)
 
 _BS = '%s %s' % (Binding, Score)
 _DS = '%s %s' % (Displacement, Score)

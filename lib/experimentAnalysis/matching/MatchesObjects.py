@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-06 12:46:26 +0100 (Tue, April 06, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-16 16:53:01 +0100 (Fri, April 16, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -1207,6 +1207,9 @@ def getSGroupsFromMatchingDataset(dataset):
         data = dataset.getData(dataset.uuid)
         if data:
             df = data.parameters.get(mv.SGpids)
+            if not isinstance(df, pd.DataFrame):
+                getLogger().warning('SpectrumGroups Not Defined.')
+                return sgDict
             df = df.where(pd.notnull(df), None)
             if isinstance(df, pd.DataFrame):
                 sgDict.update({v:df[v].values[-1] for v in vv})

@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-09 17:22:54 +0100 (Fri, April 09, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-16 16:53:01 +0100 (Fri, April 16, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -434,6 +434,7 @@ class _ROILimits(Widget):
 
 class _ListWidgetPair(Widget):
     """
+    ## To be replaced with the ABC dropPairListWidget (as spectrumGroups etc) if possible
     Define a pair of listWidgets such that information can be cpoied from one side
     to the other and vise-versa
     """
@@ -498,10 +499,11 @@ class _ListWidgetPair(Widget):
                     droppedPeakPid = rls[-1]
                     # droppedPeak = self.moduleParent.project.getByPid(rtext)
         self.leftList._removeDuplicate()
-        prefix_ = MessageDialog.showMulti(title='Dropping %s'%droppedPeakPid,
-                                          message='Drop in the category: '
-                                          , texts=[mv.Reference_, mv.Control_, mv.Target_, cancel])
-        if prefix_ == cancel :
+        prefix = MessageDialog.showMulti(title='Dropping %s'%droppedPeakPid,
+                                          message='Drop in the category: ',
+                                          texts=[mv.Reference, mv.Control, mv.Target, mv.Displacer, cancel])
+
+        if prefix == cancel:
             return
 
         selectedMatchingSeries = self.moduleParent.matchingTable.getSelectedObjects()
@@ -511,7 +513,7 @@ class _ListWidgetPair(Widget):
                 _ID = selectedRow[mv._ID]
 
                 newData = mo.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
-                                    project=self.moduleParent.project, columnPrefix=prefix_)
+                                    project=self.moduleParent.project, columnPrefix=prefix+mv._)
 
                 self.moduleParent.data = newData
                 self.moduleParent.updateAll()
@@ -849,8 +851,7 @@ class _SampleTable(GuiTable):
         references = makeIterableList(references)
         return references, controls, targets, displacers
     #
-    # from ccpn.util.decorators import profile
-    # @profile
+
     def selection(self, *args):
         if self.current:
             self.current.peaks = []
@@ -970,15 +971,19 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.4f'),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.4f'),
             (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.4f'),
+            (mv._DisplacerPeakPosition, lambda row: _getValueByHeader(row, mv.Displacer_PeakPosition), '', None, '%0.4f'),
 
             (mv._ControlPeakHeight, lambda row: _getValueByHeader(row, mv.Control_PeakHeight), '', None, '%0.4f'),
             (mv._TargetPeakHeight, lambda row: _getValueByHeader(row, mv.Target_PeakHeight), '', None, '%0.4f'),
+            (mv._DisplacerPeakHeight, lambda row: _getValueByHeader(row, mv.Displacer_PeakHeight), '', None, '%0.4f'),
 
             (mv._ControlPeakLW, lambda row: _getValueByHeader(row, mv.Control_PeakLw), '', None, '%0.4f'),
             (mv._TargetPeakLW, lambda row: _getValueByHeader(row, mv.Target_PeakLw), '', None, '%0.4f'),
+            (mv._DisplacerPeakLW, lambda row: _getValueByHeader(row, mv.Displacer_PeakLw), '', None, '%0.4f'),
 
             (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, '%0.4f'),
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.4f'),
+            (mv._DisplacerPeakVolume, lambda row: _getValueByHeader(row, mv.Displacer_PeakVolume), '', None, '%0.4f'),
 
             (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
             (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
@@ -999,9 +1004,9 @@ class _SingleMatchPeakTable(GuiTable):
             ])
         self._hiddenColumns = [
             mv.Control_PeakPosition,
-            mv._ControlPeakHeight, mv._TargetPeakHeight,
-            mv._ControlPeakLW, mv._TargetPeakLW,
-            mv._ControlPeakVolume, mv._TargetPeakVolume,
+            mv._ControlPeakHeight, mv._TargetPeakHeight, mv._DisplacerPeakHeight,
+            mv._ControlPeakLW, mv._TargetPeakLW, mv._DisplacerPeakLW,
+            mv._ControlPeakVolume, mv._TargetPeakVolume, mv._DisplacerPeakVolume,
             mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
             mv.Control_Pid, mv.Target_Pid, mv.Reference_Pid
             ]
@@ -1022,10 +1027,7 @@ class _SingleMatchPeakTable(GuiTable):
             self.moduleParent.listWidgetPair.clear()
             for index in _ids:
                 row = _mainData.getRowByIndex(index)
-                referencePeakPid = row[mv.Reference_PeakPid]
-                controlPeakPid = row[mv.Control_PeakPid]
-                targetPeakPid = row[mv.Target_PeakPid]
-                pids = [referencePeakPid, controlPeakPid, targetPeakPid]
+                pids = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
                 ll = [x for x in pids if type(x) != float or not isnan(x)] # need to remove first the np.NAN which is a float and not a None type and crashes if there are str!!
                 pids = [x for x in ll if x is not None ]
                 peaks = [self.moduleParent.project.getByPid(x) for x in pids]
@@ -1033,9 +1035,9 @@ class _SingleMatchPeakTable(GuiTable):
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
-                    usePeak = self.moduleParent.project.getByPid(targetPeakPid)
+                    usePeak = self.moduleParent.project.getByPid(row[mv.Target_PeakPid])
                 else:
-                    usePeak  = self.moduleParent.project.getByPid(referencePeakPid)
+                    usePeak = self.moduleParent.project.getByPid(row[mv.Reference_PeakPid])
                 self._navigateToPeakPositionInStrips(usePeak)
                 if self.moduleParent.addMarOnSelectionCheckBox.get():
                     self._addMarkAtPeakPosition(usePeak)

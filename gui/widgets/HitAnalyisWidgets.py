@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-16 16:53:01 +0100 (Fri, April 16, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-16 19:16:19 +0100 (Fri, April 16, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -593,7 +593,7 @@ class _ReferenceTable(GuiTable):
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
                             selectionCallback=self.selection,
-                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
@@ -801,7 +801,7 @@ class _SampleTable(GuiTable):
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
                             selectionCallback=self.selection,
-                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
@@ -1018,6 +1018,20 @@ class _SingleMatchPeakTable(GuiTable):
         self._selectOverride = True
         self._lastMark = None
 
+    def isValidValue(self, value):
+        import math
+        if value is None:
+            return False
+        if isinstance(value, float):
+            if math.isnan(value) or math.isinf(value):
+                return False
+            else:
+                return True
+        else:
+            return False
+
+
+
     def selection(self, *args):
         if self.moduleParent.project:
             selectedSeries = self.getSelectedObjects() or []
@@ -1027,10 +1041,9 @@ class _SingleMatchPeakTable(GuiTable):
             self.moduleParent.listWidgetPair.clear()
             for index in _ids:
                 row = _mainData.getRowByIndex(index)
-                pids = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
-                ll = [x for x in pids if type(x) != float or not isnan(x)] # need to remove first the np.NAN which is a float and not a None type and crashes if there are str!!
-                pids = [x for x in ll if x is not None ]
-                peaks = [self.moduleParent.project.getByPid(x) for x in pids]
+                values = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
+                vv = [x for x in values if isinstance(x, str)]
+                peaks = [self.moduleParent.project.getByPid(x) for x in vv]
                 self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()

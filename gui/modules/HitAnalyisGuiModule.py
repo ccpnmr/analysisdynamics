@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-02-23 15:39:37 +0000 (Tue, February 23, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-16 19:16:19 +0100 (Fri, April 16, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -119,6 +119,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         :param dataFrame: Main PeakMatchs1D dataframe containing all information about the screening
         sets data, and starts the (re)population of widgets.
         '''
+
         self.hitAnalysis.data = dataFrame
         mo._updateDataFrameinDataSet(self._dataSet, dataFrame) # update dataset object
         self.updateAll()

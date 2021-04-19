@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-08 13:14:07 +0100 (Thu, April 08, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-19 14:35:39 +0100 (Mon, April 19, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -65,6 +65,23 @@ class SimpleRatio(_SignalChange):
         return v1/v2
 
 
+class AbsoluteRelativeChange(_SignalChange):
+    '''
+    References
+    ----------
+    .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
+
+    '''
+    Description = '|V2-V1|/|V2|'
+    MethodName = 'AbsoluteRelativeChange'
+    Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
+           'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
+           'A higher value indicates a greater value change. E.g. a larger Intensity drop.'
+
+    @staticmethod
+    def calculate(v1, v2, *args):
+        return abs(v2-v1)/abs(v2)
+
 class RelativeChange(_SignalChange):
     '''
     References
@@ -72,7 +89,7 @@ class RelativeChange(_SignalChange):
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
     '''
-    Description = '|V1-V2|/V2'
+    Description = '(V2-V1)/V2'
     MethodName = 'RelativeChange'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
@@ -80,9 +97,9 @@ class RelativeChange(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        return abs(v1-v2)/v2
+        return (v2-v1)/v2
 
-class RelativeDifference(_SignalChange):
+class AbsoluteRelativeDifference(_SignalChange):
     '''
     References
     ----------
@@ -90,7 +107,7 @@ class RelativeDifference(_SignalChange):
 
     '''
     Description = '|V2-V1|/(|V1+V2|/2)'
-    MethodName = 'RelativeDifference'
+    MethodName = 'AbsoluteRelativeDifference'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
            'A higher value indicates a greater value change. E.g. a larger Intensity drop. ' \
@@ -189,7 +206,8 @@ class Ttest(_SignalChange):
 CalculationEngineList = [
                         SimpleRatio,
                         RelativeChange,
-                        RelativeDifference,
+                        AbsoluteRelativeChange,
+                        AbsoluteRelativeDifference,
                         STDEfficiency,
                         WLOGSYFactor,
                         ]

@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-16 19:16:19 +0100 (Fri, April 16, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-19 18:42:24 +0100 (Mon, April 19, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -994,8 +994,6 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsCTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift), '', None, '%0.4f'),
 
-            # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
-            ('Reference \n colour', lambda row: _getValueByHeader(row, mv.Reference_Colour), '', None, None),
             (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
             (mv.Reference_Pid, lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
@@ -1151,8 +1149,7 @@ class _SingleMatchPeakTable(GuiTable):
         self.clear()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns, hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
-        if not dataFrame.empty:
-            _colourTableByValue(self, dataFrame[mv.Reference_Colour], removeValueFromTable=True)
+
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):
         """Subclass guiTable to add new items to context menu

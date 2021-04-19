@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-19 14:35:39 +0100 (Mon, April 19, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-19 14:39:27 +0100 (Mon, April 19, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -24,6 +24,8 @@ __date__ = "$Date: 2021-04-19 14:31:10 +0100 (Mon, April 19, 2021) $"
 
 
 #### GUI IMPORTS
+from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
+from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS

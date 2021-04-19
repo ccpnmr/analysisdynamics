@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-19 18:42:24 +0100 (Mon, April 19, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-19 19:34:09 +0100 (Mon, April 19, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -665,15 +665,26 @@ class _ReferenceTable(GuiTable):
 
 
     def _displaySpectraOnSelection(self):
+
         if self.project:
-            references, controls, targets, displacer = self._getSpectraFromSelection()
-            spectra = []
-            if self.moduleParent._displayControlSpectraCheckBox.get():
-                spectra += controls
-            spectra += targets
-            spectra += displacer
-            spectra += references
-            self.moduleParent._displaySpectra(spectra)
+            selectedItems =  self.getSelectedObjects()
+            displays = self.moduleParent._getDisplays()
+            if displays:
+                if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
+                    isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
+                                                          'Do you want to continue displaying all selected spectra?')
+                else:
+                    isToDisplay = True
+                if isToDisplay:
+                    references, controls, targets, displacers = self._getSpectraFromSelection()
+                    spectra = []
+                    if self.moduleParent._displayControlSpectraCheckBox.get():
+                        spectra += list(set(controls))
+                    spectra += list(set(targets))
+                    spectra += list(set(displacers))
+                    spectra += list(set(references))
+                    self.moduleParent._displaySpectra(spectra)
+
 
     def _getSpectraFromSelection(self):
         if self.project:
@@ -881,16 +892,25 @@ class _SampleTable(GuiTable):
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
-            references, controls, targets, displacers = self._getSampleSpectraFromSelection()
-            if len(referenceSpectra)>0:
-                references =  referenceSpectra
-            spectra = []
-            if self.moduleParent._displayControlSpectraCheckBox.get():
-                spectra += controls
-            spectra += targets
-            spectra += displacers
-            spectra += references
-            self.moduleParent._displaySpectra(spectra)
+            selectedItems =  self.getSelectedObjects()
+            displays = self.moduleParent._getDisplays()
+            if displays:
+                if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
+                    isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
+                                                          'Do you want to continue displaying all selected spectra?')
+                else:
+                    isToDisplay = True
+                if isToDisplay:
+                    references, controls, targets, displacers = self._getSampleSpectraFromSelection()
+                    if len(referenceSpectra)>0:
+                        references =  referenceSpectra
+                    spectra = []
+                    if self.moduleParent._displayControlSpectraCheckBox.get():
+                        spectra += list(set(controls))
+                    spectra += list(set(targets))
+                    spectra += list(set(displacers))
+                    spectra += list(set(references))
+                    self.moduleParent._displaySpectra(spectra)
 
     def _getSpectraFromSelection(self):
         pass

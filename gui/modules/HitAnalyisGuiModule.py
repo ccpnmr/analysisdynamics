@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-02-23 15:39:37 +0000 (Tue, February 23, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-17 11:46:07 +0100 (Sat, April 17, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -119,6 +119,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         :param dataFrame: Main PeakMatchs1D dataframe containing all information about the screening
         sets data, and starts the (re)population of widgets.
         '''
+
         self.hitAnalysis.data = dataFrame
         mo._updateDataFrameinDataSet(self._dataSet, dataFrame) # update dataset object
         self.updateAll()
@@ -253,10 +254,14 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 1))
         self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
+        texts = [_haWidgets.Substances, _haWidgets.Samples]
+        objectNames = ['view_' + x for x in texts]
         self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
-                                                  texts=[_haWidgets.Substances, _haWidgets.Samples],
+                                                  texts=texts,
                                                   selectedInd=1,
                                                   callback=self._displayTableByMode,
+                                                  objectName='tableMode',
+                                                  objectNames=objectNames,
                                                   grid=(0, 3))
         self.updateButton = Button(parent=self.topLeftSubFrame,
                                                   text='',
@@ -291,10 +296,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hitScatterPlot = _haWidgets._HitScatterPlot(parent=self.tabOneFrame, moduleParent=self,
                                                          application=self.application,
                                                          dataFrame=pd.DataFrame(), grid=(0, 0))
-
-        # self.sampleGraphWidget = _haWidgets._HitBarGraphWidget(self.tabTwoFrame, application=self.application, moduleParent=self,
-        #                                             backgroundColour=BackgroundColour,
-        #                                             leftLabel='Sample Score', bottomLabel='Sample #', grid=(0, 0))
         self.otherPlotsWidget = _haWidgets._ExtraPlots(self.tabThreeFrame, moduleParent=self, grid=(0, 0))
         self.topRighTabtwidget.tabBarClicked.connect(self._tabClicked)
 
@@ -329,7 +330,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.update1Label = Label(pw, 'Auto-Update on setting(s) changed', grid=(row, 0))
-        self.updateOnSettingsChangeCheckBox = CheckBox(pw, checked=True, callback=self._setEnabledUpdatesOnSettingChanged, grid=(row, 1))
+        self.updateOnSettingsChangeCheckBox = CheckBox(pw, checked=False, callback=self._setEnabledUpdatesOnSettingChanged, grid=(row, 1))
         row += 1
         self.update2Label = Label(pw, 'Auto-Update on peak(s) changed', grid=(row, 0))
         self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=self.updatesOnPeakChanged,
@@ -378,23 +379,31 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setCalculationWidgets(self, pw):
         row = 0
         self.calculationModeLabel = Label(pw, 'Mode', grid=(row, 0))
-        self.calculationModeOptions = EditableRadioButtons(pw, selectedInd=0, texts=[mv.Height, mv.LW, mv.Volume],
+        texts = [mv.Height, mv.LW, mv.Volume]
+        objectNames = ['calculationMode_'+x for x in texts]
+        self.calculationModeOptions = EditableRadioButtons(pw, selectedInd=0, texts=texts,
                                                    direction='v',
                                                    callback=partial(self._haSettingsChanged, mv.CalculationMode),
+                                                   objectName='calculationMode',
+                                                   objectNames=objectNames,
                                                    grid=(row, 1))
 
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
         row += 1
         self.calculationEngineLabel = Label(pw, 'Engine', grid=(row, 0))
+        texts = list(pa.EngineNamesDict.keys()) + ['']
+        objectNames = ['calculationEngine_' + x for x in list(pa.EngineNamesDict.keys())] + ['CalculationEngine_user_']
         tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(pa.EngineNamesDict.values())))
         self.calculationEngineOptions = EditableRadioButtons(pw,
-                                                     texts = list(pa.EngineNamesDict.keys()) + [''],
+                                                     texts = texts,
                                                      tipTexts = tipTexts + ['User Defined'],
                                                      backgroundTexts=['']*len(pa.EngineNamesDict) + ['abs(V1)/abs(V2)'],
                                                      editables=[''] * len(pa.EngineNamesDict) + [True],
                                                      selectedInd=1,
                                                      direction='v',
+                                                     objectName='calculationEngine',
+                                                     objectNames=objectNames,
                                                      callback=partial(self._haSettingsChanged, mv.CalculationEngine),
                                                      grid=(row, 1))
         row += 1
@@ -403,12 +412,16 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self.displacementEngine = Label(pw, 'Displacement Engine', grid=(row, 0))
         tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(pa.DisplacementEngineNamesDict.values())))
-        self.displacementEngineOptions = EditableRadioButtons(pw, texts=list(pa.DisplacementEngineNamesDict.keys()) + [''],
+        texts = list(pa.DisplacementEngineNamesDict.keys()) + ['']
+        objectNames = ['displacementEngine_' + x for x in list(pa.DisplacementEngineNamesDict.keys())] + ['DisplacementEngine_user_']
+        self.displacementEngineOptions = EditableRadioButtons(pw, texts=texts,
                                                      tipTexts=tipTexts + ['User Defined'],
                                                      backgroundTexts=['','v1/(V2+V3)'],
                                                      editables=[False,True],
                                                      selectedInd=0,
                                                      direction='v',
+                                                     objectName='displacementEngine',
+                                                     objectNames=objectNames,
                                                      callback=partial(self._haSettingsChanged, mv.DisplacementEngine),
                                                      grid=(row, 1))
 
@@ -416,10 +429,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.totalScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
-        self.totalScoreOptions = EditableRadioButtons(pw, texts=mv.CalcOptions,
+        texts = mv.CalcOptions
+        objectNames = ['totalScore_'+x for x in texts]
+        self.totalScoreOptions = EditableRadioButtons(pw, texts=texts,
                                                          # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
                                                          selectedInd=-1,
                                                          callback=partial(self._haSettingsChanged, mv.TotalScoreEngine),
+                                                         objectName='totalScoreMode',
+                                                         objectNames=objectNames,
                                                          direction='v', grid=(row, 1))
         row += 1
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
@@ -428,39 +445,37 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
-        self.defaultThresholdLineValueLabel = Label(pw, text='Default Threshold value', grid=(row, 0))
-        w = Widget(pw, setLayout=True, grid=(row, 1))
-        self.defaultThresholdSpinBox = DoubleSpinbox(w, value=DefaultSigmaThreshould, step=1,
-                                              decimals=2, callback=None,
-                                              tipText='Sigmas for calculating the threshold value in the BarGraph',
-                                              grid=(0, 0))
-        self.defaultThresholdSpinBoxLabel = Label(w, text='Sigma',grid=(0, 1))
-        row += 1
-        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
-        row += 1
         self.relativeSNRLabel = Label(pw, 'Relative SNR', grid=(row, 0))
+        texts = mv.CalcSNROptions
+        objectNames = ['relativeSNR_'+x for x in texts]
         self.relativeSNROptions = EditableRadioButtons(pw, texts=mv.CalcSNROptions,
                                                       # tipTexts=_haWidgets.RelativeNoiseTipText,
                                                        selectedInd=-1,
-                                                      callback=partial(self._haSettingsChanged, mv.RelativeSNRatioEngine),
-                                                      direction='v', grid=(row, 1))
+                                                       callback=partial(self._haSettingsChanged, mv.RelativeSNRatioEngine),
+                                                       objectName='relativeSNRmode',
+                                                       objectNames=objectNames,
+                                                       direction='v', grid=(row, 1))
 
     def _setMatchingScoreWidgets(self, pw):
 
         row = 0
         self.matchingEngineLabel = Label(pw, 'Engine', grid=(row, 0))
         self.matchingEngineOptions = EditableRadioButtons(pw, texts=list(ClassifiersNames.keys()),
-                                                     direction='v',
-                                                     callback=None, grid=(row, 1))
+                                                direction='v',
+                                                objectNames=['matchEngine_' + x for x in list(ClassifiersNames.keys())],
+                                                objectName='matchingEngineMode',
+                                                callback=None, grid=(row, 1))
         self.matchingEngineOptions.setEnabled(False) #tobe enabled
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.totalMatchingScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
         self.totalMatchingScoreOptions = EditableRadioButtons(pw, texts=mv.CalcMatchingOptions, selectedInd=None,
-                                              direction='v',
-                                              callback=partial(self._haSettingsChanged, mv.TotalMatchingScoreEngine),
-                                              grid=(row, 1))
+                                            direction='v',
+                                            objectName='totalMatchingScoreMode',
+                                            objectNames=['totMatchMode_'+x for x in mv.CalcMatchingOptions],
+                                            callback=partial(self._haSettingsChanged, mv.TotalMatchingScoreEngine),
+                                            grid=(row, 1))
         row += 1
         self.selectTrainingSetLabel = Label(pw, 'TrainingSet', grid=(row, 0))
         self.selectTrainingSetButton = Button(pw, 'Select ...', grid=(row, 1))

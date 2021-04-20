@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-09 17:22:54 +0100 (Fri, April 09, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-19 19:34:09 +0100 (Mon, April 19, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -434,6 +434,7 @@ class _ROILimits(Widget):
 
 class _ListWidgetPair(Widget):
     """
+    ## To be replaced with the ABC dropPairListWidget (as spectrumGroups etc) if possible
     Define a pair of listWidgets such that information can be cpoied from one side
     to the other and vise-versa
     """
@@ -498,10 +499,11 @@ class _ListWidgetPair(Widget):
                     droppedPeakPid = rls[-1]
                     # droppedPeak = self.moduleParent.project.getByPid(rtext)
         self.leftList._removeDuplicate()
-        prefix_ = MessageDialog.showMulti(title='Dropping %s'%droppedPeakPid,
-                                          message='Drop in the category: '
-                                          , texts=[mv.Reference_, mv.Control_, mv.Target_, cancel])
-        if prefix_ == cancel :
+        prefix = MessageDialog.showMulti(title='Dropping %s'%droppedPeakPid,
+                                          message='Drop in the category: ',
+                                          texts=[mv.Reference, mv.Control, mv.Target, mv.Displacer, cancel])
+
+        if prefix == cancel:
             return
 
         selectedMatchingSeries = self.moduleParent.matchingTable.getSelectedObjects()
@@ -511,7 +513,7 @@ class _ListWidgetPair(Widget):
                 _ID = selectedRow[mv._ID]
 
                 newData = mo.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
-                                    project=self.moduleParent.project, columnPrefix=prefix_)
+                                    project=self.moduleParent.project, columnPrefix=prefix+mv._)
 
                 self.moduleParent.data = newData
                 self.moduleParent.updateAll()
@@ -591,7 +593,7 @@ class _ReferenceTable(GuiTable):
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
                             selectionCallback=self.selection,
-                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
@@ -663,15 +665,26 @@ class _ReferenceTable(GuiTable):
 
 
     def _displaySpectraOnSelection(self):
+
         if self.project:
-            references, controls, targets, displacer = self._getSpectraFromSelection()
-            spectra = []
-            if self.moduleParent._displayControlSpectraCheckBox.get():
-                spectra += controls
-            spectra += targets
-            spectra += displacer
-            spectra += references
-            self.moduleParent._displaySpectra(spectra)
+            selectedItems =  self.getSelectedObjects()
+            displays = self.moduleParent._getDisplays()
+            if displays:
+                if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
+                    isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
+                                                          'Do you want to continue displaying all selected spectra?')
+                else:
+                    isToDisplay = True
+                if isToDisplay:
+                    references, controls, targets, displacers = self._getSpectraFromSelection()
+                    spectra = []
+                    if self.moduleParent._displayControlSpectraCheckBox.get():
+                        spectra += list(set(controls))
+                    spectra += list(set(targets))
+                    spectra += list(set(displacers))
+                    spectra += list(set(references))
+                    self.moduleParent._displaySpectra(spectra)
+
 
     def _getSpectraFromSelection(self):
         if self.project:
@@ -799,7 +812,7 @@ class _SampleTable(GuiTable):
                             setLayout=True, autoResize=True, multiSelect=True,
                             enableMouseMoveEvent=False,
                             selectionCallback=self.selection,
-                            actionCallback=self.action, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
@@ -849,8 +862,7 @@ class _SampleTable(GuiTable):
         references = makeIterableList(references)
         return references, controls, targets, displacers
     #
-    # from ccpn.util.decorators import profile
-    # @profile
+
     def selection(self, *args):
         if self.current:
             self.current.peaks = []
@@ -880,16 +892,25 @@ class _SampleTable(GuiTable):
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
-            references, controls, targets, displacers = self._getSampleSpectraFromSelection()
-            if len(referenceSpectra)>0:
-                references =  referenceSpectra
-            spectra = []
-            if self.moduleParent._displayControlSpectraCheckBox.get():
-                spectra += controls
-            spectra += targets
-            spectra += displacers
-            spectra += references
-            self.moduleParent._displaySpectra(spectra)
+            selectedItems =  self.getSelectedObjects()
+            displays = self.moduleParent._getDisplays()
+            if displays:
+                if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
+                    isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
+                                                          'Do you want to continue displaying all selected spectra?')
+                else:
+                    isToDisplay = True
+                if isToDisplay:
+                    references, controls, targets, displacers = self._getSampleSpectraFromSelection()
+                    if len(referenceSpectra)>0:
+                        references =  referenceSpectra
+                    spectra = []
+                    if self.moduleParent._displayControlSpectraCheckBox.get():
+                        spectra += list(set(controls))
+                    spectra += list(set(targets))
+                    spectra += list(set(displacers))
+                    spectra += list(set(references))
+                    self.moduleParent._displaySpectra(spectra)
 
     def _getSpectraFromSelection(self):
         pass
@@ -970,15 +991,19 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.4f'),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.4f'),
             (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.4f'),
+            (mv._DisplacerPeakPosition, lambda row: _getValueByHeader(row, mv.Displacer_PeakPosition), '', None, '%0.4f'),
 
             (mv._ControlPeakHeight, lambda row: _getValueByHeader(row, mv.Control_PeakHeight), '', None, '%0.4f'),
             (mv._TargetPeakHeight, lambda row: _getValueByHeader(row, mv.Target_PeakHeight), '', None, '%0.4f'),
+            (mv._DisplacerPeakHeight, lambda row: _getValueByHeader(row, mv.Displacer_PeakHeight), '', None, '%0.4f'),
 
             (mv._ControlPeakLW, lambda row: _getValueByHeader(row, mv.Control_PeakLw), '', None, '%0.4f'),
             (mv._TargetPeakLW, lambda row: _getValueByHeader(row, mv.Target_PeakLw), '', None, '%0.4f'),
+            (mv._DisplacerPeakLW, lambda row: _getValueByHeader(row, mv.Displacer_PeakLw), '', None, '%0.4f'),
 
             (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, '%0.4f'),
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.4f'),
+            (mv._DisplacerPeakVolume, lambda row: _getValueByHeader(row, mv.Displacer_PeakVolume), '', None, '%0.4f'),
 
             (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
             (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
@@ -989,8 +1014,6 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsCTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift), '', None, '%0.4f'),
 
-            # ('Reference shifted\nover tollerance', lambda row: _getValueByHeader(row, mv.Reference_ShiftedOverTolerance), '', None, None),
-            ('Reference \n colour', lambda row: _getValueByHeader(row, mv.Reference_Colour), '', None, None),
             (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
             (mv.Reference_Pid, lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
@@ -999,9 +1022,9 @@ class _SingleMatchPeakTable(GuiTable):
             ])
         self._hiddenColumns = [
             mv.Control_PeakPosition,
-            mv._ControlPeakHeight, mv._TargetPeakHeight,
-            mv._ControlPeakLW, mv._TargetPeakLW,
-            mv._ControlPeakVolume, mv._TargetPeakVolume,
+            mv._ControlPeakHeight, mv._TargetPeakHeight, mv._DisplacerPeakHeight,
+            mv._ControlPeakLW, mv._TargetPeakLW, mv._DisplacerPeakLW,
+            mv._ControlPeakVolume, mv._TargetPeakVolume, mv._DisplacerPeakVolume,
             mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
             mv.Control_Pid, mv.Target_Pid, mv.Reference_Pid
             ]
@@ -1013,6 +1036,20 @@ class _SingleMatchPeakTable(GuiTable):
         self._selectOverride = True
         self._lastMark = None
 
+    def isValidValue(self, value):
+        import math
+        if value is None:
+            return False
+        if isinstance(value, float):
+            if math.isnan(value) or math.isinf(value):
+                return False
+            else:
+                return True
+        else:
+            return False
+
+
+
     def selection(self, *args):
         if self.moduleParent.project:
             selectedSeries = self.getSelectedObjects() or []
@@ -1022,20 +1059,16 @@ class _SingleMatchPeakTable(GuiTable):
             self.moduleParent.listWidgetPair.clear()
             for index in _ids:
                 row = _mainData.getRowByIndex(index)
-                referencePeakPid = row[mv.Reference_PeakPid]
-                controlPeakPid = row[mv.Control_PeakPid]
-                targetPeakPid = row[mv.Target_PeakPid]
-                pids = [referencePeakPid, controlPeakPid, targetPeakPid]
-                ll = [x for x in pids if type(x) != float or not isnan(x)] # need to remove first the np.NAN which is a float and not a None type and crashes if there are str!!
-                pids = [x for x in ll if x is not None ]
-                peaks = [self.moduleParent.project.getByPid(x) for x in pids]
+                values = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
+                vv = [x for x in values if isinstance(x, str)]
+                peaks = [self.moduleParent.project.getByPid(x) for x in vv]
                 self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
-                    usePeak = self.moduleParent.project.getByPid(targetPeakPid)
+                    usePeak = self.moduleParent.project.getByPid(row[mv.Target_PeakPid])
                 else:
-                    usePeak  = self.moduleParent.project.getByPid(referencePeakPid)
+                    usePeak = self.moduleParent.project.getByPid(row[mv.Reference_PeakPid])
                 self._navigateToPeakPositionInStrips(usePeak)
                 if self.moduleParent.addMarOnSelectionCheckBox.get():
                     self._addMarkAtPeakPosition(usePeak)
@@ -1136,8 +1169,7 @@ class _SingleMatchPeakTable(GuiTable):
         self.clear()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns, hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
-        if not dataFrame.empty:
-            _colourTableByValue(self, dataFrame[mv.Reference_Colour], removeValueFromTable=True)
+
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):
         """Subclass guiTable to add new items to context menu

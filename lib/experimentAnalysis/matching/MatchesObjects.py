@@ -11,7 +11,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-06 12:46:26 +0100 (Tue, April 06, 2021) $"
+__dateModified__ = "$dateModified: 2021-04-19 18:35:04 +0100 (Mon, April 19, 2021) $"
 __version__ = "$Revision: 3.0.3 $"
 #=========================================================================================
 # Created
@@ -1088,7 +1088,7 @@ def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
                     if su.name in annotation:
                         pdRow[mv.Reference_SubstancePid] = su.pid
                         pdRow[mv.Reference_SubstanceName] = su.name
-                        break
+                        # break
         else:
             sp = peak.peakList.spectrum
             if len(sp.referenceSubstances) > 0:
@@ -1207,6 +1207,9 @@ def getSGroupsFromMatchingDataset(dataset):
         data = dataset.getData(dataset.uuid)
         if data:
             df = data.parameters.get(mv.SGpids)
+            if not isinstance(df, pd.DataFrame):
+                getLogger().warning('SpectrumGroups Not Defined.')
+                return sgDict
             df = df.where(pd.notnull(df), None)
             if isinstance(df, pd.DataFrame):
                 sgDict.update({v:df[v].values[-1] for v in vv})

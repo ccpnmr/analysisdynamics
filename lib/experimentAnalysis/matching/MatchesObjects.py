@@ -45,6 +45,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, DecisionTreeClassifier
+from ccpn.core.Substance import _getSubstanceByName
 
 def _setDataFrameType(cls):
     """
@@ -1079,23 +1080,20 @@ def _fillCommonPeakProperies(pdRow, prefix, peak, fetchSuPidFromPkAnnotation=Tru
     _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix)
 
 def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
+    substance = None
     if prefix == mv.Reference_:  # add link to substance
         if fetchSuPidFromPkAnnotation:
             project = peak.project
             annotation = peak.annotation
             if annotation is not None:
-                for su in project.substances:
-                    if su.name in annotation:
-                        pdRow[mv.Reference_SubstancePid] = su.pid
-                        pdRow[mv.Reference_SubstanceName] = su.name
-                        # break
+                substance = _getSubstanceByName(project, name=annotation)
         else:
             sp = peak.peakList.spectrum
             if len(sp.referenceSubstances) > 0:
                 substance = sp.referenceSubstances[-1]
-                pdRow[mv.Reference_SubstancePid] = substance.pid
-                pdRow[mv.Reference_SubstanceName] = substance.name
-
+    if substance:
+        pdRow[mv.Reference_SubstancePid] = substance.pid
+        pdRow[mv.Reference_SubstanceName] = substance.name
 
 def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak, displacerPeak):
     for peak, prefix in zip([referencePeak, controlPeak, targetPeak, displacerPeak],

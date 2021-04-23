@@ -1048,8 +1048,6 @@ class _SingleMatchPeakTable(GuiTable):
         else:
             return False
 
-
-
     def selection(self, *args):
         if self.moduleParent.project:
             selectedSeries = self.getSelectedObjects() or []

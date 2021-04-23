@@ -92,7 +92,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self)
         self._updateSilent = True
-        self.updatesOnPeakChanged = False
+        self.updatesOnPeakChanged = True
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
         self._dataSet = None
         self._data = None
@@ -330,7 +330,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.update1Label = Label(pw, 'Auto-Update on setting(s) changed', grid=(row, 0))
-        self.updateOnSettingsChangeCheckBox = CheckBox(pw, checked=False, callback=self._setEnabledUpdatesOnSettingChanged, grid=(row, 1))
+        self.updateOnSettingsChangeCheckBox = CheckBox(pw, checked=True, callback=self._setEnabledUpdatesOnSettingChanged, grid=(row, 1))
         row += 1
         self.update2Label = Label(pw, 'Auto-Update on peak(s) changed', grid=(row, 0))
         self.updateOnPeakChangeCheckBox = CheckBox(pw, checked=self.updatesOnPeakChanged,

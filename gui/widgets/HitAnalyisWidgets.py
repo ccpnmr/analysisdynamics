@@ -433,11 +433,6 @@ class _ROILimits(Widget):
         self.setRoi(self.roiDefault)
 
 class _ListWidgetPair(Widget):
-    """
-    ## To be replaced with the ABC dropPairListWidget (as spectrumGroups etc) if possible
-    Define a pair of listWidgets such that information can be cpoied from one side
-    to the other and vise-versa
-    """
 
     def __init__(self, parent, moduleParent, **kwds):
         """

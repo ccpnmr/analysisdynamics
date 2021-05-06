@@ -27,6 +27,7 @@ __date__ = "$Date: 2021-04-19 14:31:10 +0100 (Mon, April 19, 2021) $"
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
+from ccpn.ui.gui.widgets.Label import Label
 
 #### NON GUI IMPORTS
 from pprint import pformat

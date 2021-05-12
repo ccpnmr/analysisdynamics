@@ -32,6 +32,7 @@ import pandas as pd
 import random
 import datetime
 import numpy as np
+from pandas.core.dtypes.common import is_hashable
 from tqdm import tqdm
 from os import path
 from collections import OrderedDict as od
@@ -110,6 +111,30 @@ class MatchesDataFrame(pd.DataFrame):
         else:
             # TODO add with undo features?
             super().__setitem__(key, value)
+    #
+    def __getitem__(self, key):
+        """
+        Subclass to avoid hard crashes if a requested a column header which is not present in the dataFrame.
+        If a header is not present, then an empty (nans) dataframe is returned for that key.
+        This will enable future back compatibilities. When changing reserved names,
+        older dataframes can crash or not load correctly, example in GUI modules.
+        """
+
+        if is_hashable(key):
+            if not key in self.columns:
+                # TODO add checker for a missing key which was used in the past so try to map to the new version if possible
+                emptyValues = np.full(self.shape[0], np.nan)
+                result = pd.DataFrame(emptyValues, columns=[key], index=self.index)
+                getLogger().warn('Requested header (%s) is not available in the current DataFrame.' %key)
+            else:
+                result = super().__getitem__(key)
+            return result
+        else:
+            try:
+                return super().__getitem__(key)
+            except:
+                getLogger().warn('Requested header (%s) is not available in the current DataFrame.' % key)
+
 
     def getRowTemplate(self) -> collections.OrderedDict:
         """

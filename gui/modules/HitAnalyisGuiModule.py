@@ -756,6 +756,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateAll()
 
     def _closeModule(self):
+        print('closing')
         _NotifierHandler._unRegisterNotifiers()
         super()._closeModule()
 

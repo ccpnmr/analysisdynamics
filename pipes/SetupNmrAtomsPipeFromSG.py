@@ -108,4 +108,4 @@ class SetupNmrAtomsFromSGroupPipe(SpectraPipe):
         return spectra
 
 
-SetupNmrAtomsFromSGroupPipe.register()  # Registers the pipe in the pipeline
+# SetupNmrAtomsFromSGroupPipe.register()  # Registers the pipe in the pipeline

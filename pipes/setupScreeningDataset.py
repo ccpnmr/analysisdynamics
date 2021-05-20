@@ -147,7 +147,9 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
-            getLogger().warning('%s: Peak count mismatched between peakLists: %s,%s. This functionality will be available soon'
+            # Deal with a mismatch, although can lead to ambiguity.
+            getLogger().warning('%s: Peak count mismatched between peakLists: %s,%s. '
+                                'Make sure the two peakLists have the same number of comparable peaks. Skipped.'
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue
         if useSUreferenceSpectra:

@@ -26,7 +26,14 @@ import numpy as np
 
 def _getReferencesFromSample(spectrum):
     """
-    Gets the reference spectra from a spectrum through its linked sample.
+    For a given spectrum recorded for a sample made by a mixture of multiple substances,
+    Gets reference spectra recorded for each substance in the mixture.
+
+    Links:
+        spectrum -> sample -> sample.sampleComponents
+            sampleComponent -> substance
+                substance -> referenceSpectra
+
     """
     spectra = []
     sample = spectrum.sample

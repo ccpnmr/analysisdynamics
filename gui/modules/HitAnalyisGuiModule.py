@@ -115,10 +115,10 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     @data.setter
     def data(self, dataFrame):
-        '''
+        """
         :param dataFrame: Main PeakMatchs1D dataframe containing all information about the screening
         sets data, and starts the (re)population of widgets.
-        '''
+        """
 
         self.hitAnalysis.data = dataFrame
         mo._updateDataFrameinDataSet(self._dataSet, dataFrame) # update dataset object
@@ -756,7 +756,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateAll()
 
     def _closeModule(self):
-        print('closing')
         _NotifierHandler._unRegisterNotifiers()
         super()._closeModule()
 
@@ -863,10 +862,10 @@ class _NotifierHandler():
 
     @staticmethod
     def _peakDeleted(guiModule, data):
-        '''
+        """
         TODO remove peak in any places from the main dataset
         check if the peak belongs to any of the peaklists in the dataframe
-        '''
+        """
         peak = data[Notifier.OBJECT]
         if guiModule.updatesOnPeakChanged:
             if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
@@ -880,11 +879,11 @@ class _NotifierHandler():
 
     @staticmethod
     def _peakCreated(guiModule, data):
-        '''
-        TODO add a row in the main dataset
-        check if the peak belongs to any of the peaklists in the dataframe
-        '''
-        getLogger().warn('_peakCreated notifier not implemeted')
+        """
+        To be defined. Maybe automatically add a row in the main dataset?
+        """
+        pass
+        # getLogger().warn('_peakCreated notifier not implemeted')
 
     #### DATASETS ####
     @staticmethod
@@ -906,10 +905,10 @@ class _NotifierHandler():
     #### SPECTRUM ####
     @staticmethod
     def _spectrumChanged(guiModule, data):
-        '''
+        """
         TODO change spectrum property. This is dangerous one because we can't specify what has changed,
         therefore difficult to say what we need to replace in the gui/dataframe
-        '''
+        """
         getLogger().warn('_spectrumChanged notifier not implemented')
 
 

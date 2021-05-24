@@ -113,19 +113,19 @@ class MatchesDataFrame(pd.DataFrame):
             super().__setitem__(key, value)
 
     def getRowTemplate(self) -> collections.OrderedDict:
-        '''
+        """
         :return: a copy of the reserved columns as orderedDict. Used for adding a new row to the dataFrame
         :rtype:
-        '''
+        """
         return self._reservedColumns.copy()
 
     def getRowByIndex(self, ix):
-        '''
+        """
         get a row by  index label using .loc method.
         dataFrame is assumed to be index by strings
         :param ix: str, a value to identify the index
         :return: a series row for the relative index label
-        '''
+        """
         ix = str(ix)
         if ix in self.index:
             row = self.loc[ix]
@@ -135,11 +135,11 @@ class MatchesDataFrame(pd.DataFrame):
             return
 
     def _setIndexFromPids(self, pids):
-        '''
+        """
         Overridden in subclasses. Set the dataframe index from the pid columns
         :param pids: list of strings
         :return: None
-        '''
+        """
         pass
 
     def addRowFromDict(self, theDict):
@@ -162,11 +162,11 @@ class MatchesDataFrame(pd.DataFrame):
         pass
 
     def deleteRowByValue(self, queryHeader:str, value):
-        '''
+        """
         :param queryHeader: str. header name where to search for a value
         :param value: any value to search
         :return: self without the deleted row.
-        '''
+        """
         df = self
         if queryHeader in df:
             df = df[df[queryHeader] != value]
@@ -364,10 +364,10 @@ class PeakMatches1D(MatchesDataFrame):
         self.set_index(mv.Reference_PeakPid, inplace=True, drop=False)
 
     def _getColumnsByPrefix(self, prefix:str):
-        '''
+        """
         :param prefix: str. One of column header prefix like Reference_
         :return: list of str. List of column headers containing the prefix in their name.
-        '''
+        """
         columns = [i for i in self._reservedColumns if prefix in i]
         return columns
 
@@ -412,7 +412,7 @@ class SGDataFrame(MatchesDataFrame):
 
 @_setDataFrameType(PeakMatches1D)
 def replacePeak(df, index, newPeakPid, project, columnPrefix):
-    '''
+    """
     :param df: the main dataFrame
     :param index: the _ID value. unique identifier for the row
     :param newPeakPid: pid if None, will just remove the information.
@@ -420,7 +420,7 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
     :param columnPrefix: the column prefix for the relative peak to replace. E.g. given in
                         Reference_ will wipe all info relative to the reference peak...
     :return: amended dataFrame. NB: scores are not automatically recalculated. Use rebuild functions.
-    '''
+    """
     columns = df._getColumnsByPrefix(columnPrefix)
     df.set_index(df[mv._ID], inplace=True, drop=False)
     df.loc[index, columns] = [None]*len(columns) # clean all info for columns containing the prefix
@@ -440,12 +440,12 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
     return df
 
 def setReferenceSubstanceConfirmed(df, referenceSuPid, state):
-    '''
+    """
     :param df: the main dataFrame
     :param referenceSuPid: pid
     :param state: Bool
     :return: amended dataFrame.
-    '''
+    """
     df.set_index(df[mv._ID], inplace=True, drop=False)
     dfRef = _getDFforReference(df, referenceSuPid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
@@ -453,12 +453,12 @@ def setReferenceSubstanceConfirmed(df, referenceSuPid, state):
     return df
 
 def setReferenceComment(df, pid, comment):
-    '''
+    """
     :param df: the main dataFrame
     :param pid: str
     :param comment: str
     :return: amended dataFrame.
-    '''
+    """
     df.set_index(df[mv._ID], inplace=True, drop=False)
     dfRef = _getDFforReference(df, pid, mv.Reference_SubstancePid)
     indexes = dfRef[mv._ID]
@@ -466,12 +466,12 @@ def setReferenceComment(df, pid, comment):
     return df
 
 def setReferenceFlagLabel(df, pid, flagLabel):
-    '''
+    """
     :param df: the main dataFrame
     :param pid: pid
     :param flagLabel: str one of the key predefined in mv.HitFlags
     :return: amended dataFrame.
-    '''
+    """
 
     flagColour = mv.HitFlags.get(flagLabel)
     df.set_index(df[mv._ID], inplace=True, drop=False)
@@ -487,19 +487,19 @@ def _setFlagLabelToReferences(df, referencesPids, flagLabel):
     return df
 
 def getIndexesFromPid(df, pid):
-    '''
+    """
     get indeces of the selected pid
     :return: masked df
-    '''
+    """
     indeces = df[df.isin([pid])].stack(0).reset_index()[mv._ID].values
     return indeces
 
 @_setDataFrameType(PeakMatches1D)
 def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None):
-    '''
+    """
     get a masked df where just the selected pids are present
     :return: masked df
-    '''
+    """
 
     df.set_index(df[mv._ID], inplace=True, drop=False)
     masks = []
@@ -520,10 +520,10 @@ def getRowsFromPids(df, refPeakPid=None, targetPeakPid=None, controlPeakPid=None
     return maskedRows
 
 def recalculateDeltaShiftScores(df):
-    '''
+    """
     :param df: the main df PeakMatches1D
     :return: amended df
-    '''
+    """
     # TODO replace with .loc[row,col] = value
     df.set_index(df[mv._ID], inplace=True, drop=False)
     df[mv.Reference_PeakDeltaShift] = (df[mv.Reference_PeakPosition].astype(float) - df[mv.Target_PeakPosition].astype(float)).round(3)
@@ -538,7 +538,7 @@ def buildReferencesDataFrame(df, referenceSubstancePids,
                              referenceMatchingScoreCalcMode='mean',
                              referenceRelativeSNRCalcMode='mean',
                              scaleDeltaScores=False):
-    '''
+    """
 
     :param df: PeakMaches1D. main df containing all the info from an automated calculation
     :param referenceSubstancePids: list of Substance Pid linked to reference spectrum used in the screening calculation
@@ -546,7 +546,7 @@ def buildReferencesDataFrame(df, referenceSubstancePids,
                                         matched peaks to the control/target signalChange score
     :param scaleDeltaScores: rescale to have values 0-1
     :return:
-    '''
+    """
     import time
     df.__class__ = PeakMatches1D
     referenceMatches1D = ReferenceMatches1D()
@@ -589,26 +589,26 @@ def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatching
     return sampleMatches1D
 
 def reCalculateSignalChangeScores(df, func, resultHeader, variables):
-    '''
+    """
     Recalculates the single peak signalChange score based on the column values in header1 and header2.
     :param df:
     :param func: callable. Valid functions are defined in ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis
     :param v1: str. column header present in the PeakMatches df
     :param v2: str. same as header1
     :return: the amended df
-    '''
+    """
     df = _applyFuncToDf(df, func, resultHeader, variables)
     return df
 
 def reCalculateSignalChangeScoresFromEval(df, text, resultHeader, headers):
-    '''
+    """
     Recalculates the single peak signalChange score based on the column values in v1 and v2 and an eval text.
     :param df:
     :param header1: str. column header present in the PeakMatches df. e.g Target_PeakHeight
     :param header2: str. same as v1
     :param text: a string containing an Equation in the Python syntax
     :return: the amended df
-    '''
+    """
     # TobeReimplemented as more generic and flexible.
     allowedVariables = ['V1', 'V2', 'V3'] # Target, control, displacer
     if text:
@@ -631,13 +631,13 @@ def reCalculateSignalChangeScoresFromEval(df, text, resultHeader, headers):
     return df
 
 def reCalculateScoresByMode(df, mode=mv.Height, funcName=pa.RelativeChange.MethodName, calculation=mv.CalculationEngine):
-    '''
+    """
     Recalculates the single peak signalChange score based on the peak property.
     :param df:
     :param mode: str. One of: mv.Height/LW/Volume
     :param funcName: func name as Defined in PeakAnalysis
     :return: the amended df
-    '''
+    """
     modes = {
             mv.Height: (mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight),
             mv.LW: (mv.Target_PeakLw, mv.Control_PeakLw, mv.Displacer_PeakLw),
@@ -665,10 +665,10 @@ def reCalculateScoresByMode(df, mode=mv.Height, funcName=pa.RelativeChange.Metho
     return df
 
 def recalculateMatchingScores(df, project, matchingClassifier, refOvT=1, tarOvT=1):
-    '''
+    """
     :param df: the main df PeakMatches1D
     :return: amended df
-    '''
+    """
     df.set_index(df[mv._ID], inplace=True, drop=False)
     # df[mv.Reference_PeakMatchScore] = ...
     matches = []
@@ -800,11 +800,11 @@ def _pidIsInDf(df, pid):
     return len(getIndexesFromPid(df, pid)) > 0
 
 def _getColumnPrefixesByPeakPid(df, peakPid):
-    '''
+    """
     :param df: the main df PeakMatches1D
     :param peakPid: str
     :return: str, prefix_ as mv.References_
-    '''
+    """
 
     columns = collections.OrderedDict([
                                       (mv.Reference_, mv.Reference_PeakPid),
@@ -832,17 +832,17 @@ def _updatePeakOnDF(df, peakPid, project, deletePeak=False, recalculateDeltaShif
 # from ccpn.core.lib.Cache import cached
 # @cached('DFforReference', maxItems=2000, debug=False)
 def _getDFforReference(df, pid, pidHeader=mv.Reference_Pid ):
-    '''
+    """
     :param pid: str
     :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
-    '''
+    """
     return df[df[pidHeader] == pid]
 
 def getDFforSubstancePids(df, pids, pidHeader=mv.Reference_SubstancePid):
-    '''
+    """
     :param pids: lists of str
     :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
-    '''
+    """
     return df[df[pidHeader].isin(pids)]
 
 def newDSFromSubstancesPids(df, pids, project, name=None, sgDataFrame=None):
@@ -855,20 +855,20 @@ def newDSFromSubstancesPids(df, pids, project, name=None, sgDataFrame=None):
         return ds
 
 def _getDFforSpectrumPid(df, pid, columHeader):
-    '''
+    """
     :param pid: str
     :param columHeader: str
     :return: a dataframe where the pid is present in the selected columHeader
-    '''
+    """
     return df[df[columHeader] == pid]
 
 def _applyTotScoreCalcMode(series, totScoreCalcMode='sum'):
-    '''
+    """
 
     :param series: series containing floats relative to a score.
     :param totScoreCalcMode: str. one of:  min, max, std, mean, sum
     :return: a float or None
-    '''
+    """
     if totScoreCalcMode in ['min', 'max', 'std', 'mean', 'sum', 'median']:
         func = getattr(series, totScoreCalcMode)
         if func is not None:
@@ -946,11 +946,11 @@ def _tempRefBuild(referenceSubstancePid, df, referenceMatches1D, referenceDeltaS
                                  referenceRelativeSNRCalcMode=referenceRelativeSNRCalcMode)
 
 def _calculatePercPeakMatchSpectrumHit(df, project):
-    '''
+    """
     :param df:
     :param peaks:
     :return:  float. calculate how many peaks they have been matched out of the total available in the peaklist
-    '''
+    """
     peakListPids = df[mv.Target_PeakListPid].values
     if len(peakListPids)>0:
         peakList = project.getByPid(peakListPids[0])
@@ -963,11 +963,11 @@ def _calculatePercPeakMatchSpectrumHit(df, project):
     return 0.0
 
 def _calculatePercPeakMatch(df, project):
-    '''
+    """
     :param df:
     :param peaks:
     :return:  float. calculate how many peaks they have been matched out of the total available in the peaklist
-    '''
+    """
     peakListPids = df[mv.Reference_PeakListPid].values
     if len(peakListPids)>0:
         peakList = project.getByPid(peakListPids[0])
@@ -981,13 +981,13 @@ def _calculatePercPeakMatch(df, project):
     return 0.0
 
 def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
-    '''
+    """
     :param df: pd.DataFrame. the dataframe of interest, E.G. PeakMatches1D
     :param func: the function to apply to the arrays to get the desired result. E.G. percentageChange. The function must take two args.
     :param resultHeader: str. header name where to add the results. existing header or will create a new one.
     :param headers: list of headers to use as variable for the func.
     :return: df
-    '''
+    """
     if pd.Series(headers).isin(df.columns).all():
         with np.errstate(all='ignore'):
             arrays = [] # prepare data for avoiding unsupported operations
@@ -1030,11 +1030,11 @@ def _findClosestShifts(a, value, limit):
 
 def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTreeClassifier, trainingClassifierType=mv.F):
     # Warning this is still a very experimental mechanism.
-    '''
+    """
     TODO remove this. Use only from the HitAnalysis or main object MatchingClassifier
     :param testTrainingFile:
     :return: The trained classifier based on the testTrainingFile
-    '''
+    """
     mc = None
     try:
         if testTrainingFile is None:
@@ -1079,6 +1079,12 @@ def _fillCommonPeakProperies(pdRow, prefix, peak, fetchSuPidFromPkAnnotation=Tru
     pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
     _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix)
 
+def _fetchSubstanceFromReferenceSpectrum(spectrum):
+    substance = None
+    if len(spectrum.referenceSubstances) == 1:
+        substance = spectrum.referenceSubstances[-1]
+    return substance
+
 def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
     substance = None
     if prefix == mv.Reference_:  # add link to substance
@@ -1087,10 +1093,12 @@ def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
             annotation = peak.annotation
             if annotation is not None:
                 substance = _getSubstanceByName(project, name=annotation)
+                print(substance, 'annotation')
+            else:
+                substance = _fetchSubstanceFromReferenceSpectrum(peak.peakList.spectrum)
         else:
-            sp = peak.peakList.spectrum
-            if len(sp.referenceSubstances) > 0:
-                substance = sp.referenceSubstances[-1]
+            substance = _fetchSubstanceFromReferenceSpectrum(peak.peakList.spectrum)
+
     if substance:
         pdRow[mv.Reference_SubstancePid] = substance.pid
         pdRow[mv.Reference_SubstanceName] = substance.name
@@ -1181,12 +1189,12 @@ def newMatchingDataSet(project, name):
     return _newDSfromDF(dataFrame, sgDataFrame=sgDataFrame, project=project, dsName=name)
 
 def getDataFrameFromMatchingDataset(dataset):
-    '''
+    """
     Get a screening matching Dataframe from a ccpn Dataset.
     The dataFrame containing the Matching Pandas DataFrame is stored in the Data object of a dataset.
     Data is named with the uuid defined in the MatchingVariable file.
     The actual dataframe is stored in the Data dict and retrieved with the dataset uuid.
-    '''
+    """
     if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
         if data:
@@ -1195,10 +1203,10 @@ def getDataFrameFromMatchingDataset(dataset):
                 return df
 
 def getSGroupsFromMatchingDataset(dataset):
-    '''
+    """
     Get a the stored spectrumGroups used in the matching calculations as input data.
     :return dict {mv.S:thePid ... }
-    '''
+    """
     vv = [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]
     sgDict = {v:None for v in vv}
     if dataset is not None and not dataset.isDeleted:
@@ -1214,10 +1222,10 @@ def getSGroupsFromMatchingDataset(dataset):
     return sgDict
 
 def updateSGroupsInMatchingDataset(dataset, sgDict):
-    '''
+    """
     Get a the stored spectrumGroups used in the matching calculations as input data.
     :return dict {mv.S:thePid ... }
-    '''
+    """
     if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
         if data:
@@ -1229,12 +1237,15 @@ def updateSGroupsInMatchingDataset(dataset, sgDict):
 
 def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
     from ccpn.util.Common import _incrementObjectName
-    dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
-    dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
-    ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
-    ccpnData.setParameter(dataSet.uuid, dataFrame)
-    ccpnData.setParameter(mv.SGpids, sgDataFrame)
-    return dataSet
+    from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
+
+    with undoBlockWithoutSideBar():
+        dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
+        dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
+        ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
+        ccpnData.setParameter(dataSet.uuid, dataFrame)
+        ccpnData.setParameter(mv.SGpids, sgDataFrame)
+        return dataSet
 
 def _updateDataFrameinDataSet(dataset, dataframe, sgDataFrame=None):
     if dataset:

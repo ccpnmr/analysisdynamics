@@ -130,7 +130,11 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     if useSUreferenceSpectra: ## gets references spectra from the link sample-component-substance-referenceSpectra
         referencesSpectra = [None]*len(controlSpectrumGroup.spectra)
     else:
-        referencesSpectra = referencesSpectrumGroup.spectra
+        if not referencesSpectrumGroup:
+            getLogger().error('References SpectrumGroup not given')
+            referencesSpectra = [None] * len(controlSpectrumGroup.spectra)
+        else:
+            referencesSpectra = referencesSpectrumGroup.spectra
 
     if not displacerSpectrumGroup: ## gets references spectra from the link sample-component-substance-referenceSpectra
         displacerSpectra = [None]*len(controlSpectrumGroup.spectra)
@@ -148,7 +152,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
             # Deal with a mismatch, although can lead to ambiguity.
-            getLogger().warning('%s: Peak count mismatched between peakLists: %s,%s. '
+            getLogger().error('%s: Peak count mismatched between peakLists: %s,%s. '
                                 'Make sure the two peakLists have the same number of comparable peaks. Skipped.'
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue

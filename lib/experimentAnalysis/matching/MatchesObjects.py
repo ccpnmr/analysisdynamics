@@ -1093,7 +1093,6 @@ def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
             annotation = peak.annotation
             if annotation is not None:
                 substance = _getSubstanceByName(project, name=annotation)
-                print(substance, 'annotation')
             else:
                 substance = _fetchSubstanceFromReferenceSpectrum(peak.peakList.spectrum)
         else:

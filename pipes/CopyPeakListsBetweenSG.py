@@ -41,8 +41,8 @@ from ccpn.util.Logging import getLogger
 ########################################################################################################################
 
 PipeName = 'Copy PeakLists'
-ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
-TargetSpectrumGroup = 'Target_SpectrumGroup'
+ReferenceSpectrumGroup = 'Origin_SpectrumGroup'
+TargetSpectrumGroup = 'Destination_SpectrumGroup'
 SnapNewPeak = 'Snap_Peaks'
 RefitPeak = 'Refit_Peaks'
 Tolerance = 'Max_snap_distance_(ppm)'

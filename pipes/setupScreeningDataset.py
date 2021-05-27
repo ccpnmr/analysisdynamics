@@ -194,7 +194,6 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                         unmatchedTargetPeaks.append(targetPeak)
                         unmatchedControlPeaks.append(controlPeak)
                         mo._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
-                        print('targetPeak: ', targetPeak, ' === ', targetPeak.position[0])
 
 
     peakMatches1D.__class__ = mo.PeakMatches1D

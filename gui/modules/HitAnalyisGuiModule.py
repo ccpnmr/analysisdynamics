@@ -173,6 +173,9 @@ class HitsAnalysisGuiModule(CcpnModule):
             data = self.hitAnalysis.addNewMatches(peaks)
             self.data = data
 
+    def _exportRawData(self, path='~/table.xlsx'):
+        from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
+        exportTableDialog(self.data, path=path)
 
     #################################################################
     #####################      Widgets    ###########################

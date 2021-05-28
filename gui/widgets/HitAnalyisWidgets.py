@@ -765,13 +765,18 @@ class _ReferenceTable(GuiTable):
             _topMenuItem = _actions[0]
             _topSeparator = self.tableMenu.insertSeparator(_topMenuItem)
             self.flagMenu = Menu(FlagMenuTitle, self.tableMenu)
-            self.tableMenu.addMenu(self.flagMenu)
             _addFlagsToContextMenu(self, self.flagMenu)
             # move flags to the top of the list
             self.tableMenu.insertMenu(_topSeparator, self.flagMenu)
-            for action in _actions:
-                if action.text() == 'Delete':
-                    action.setEnabled(False)
+            ra = self.tableMenu.addAction('Export Raw Data', self._exportRawData)
+            self.tableMenu.moveActionAboveName(ra, 'Export Visible Table')
+            deleteAction = self.tableMenu.getActionByName('Delete')
+            if deleteAction:
+                deleteAction.setEnabled(False)
+
+    def _exportRawData(self):
+        if self.moduleParent:
+            self.moduleParent._exportRawData()
 
     def deleteObjFromTable(self):
         return

@@ -28,6 +28,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 
 ######## core imports ########
 import pandas as pd
+import numpy as np
 from math import isnan
 from functools import partial
 from collections import OrderedDict as od, defaultdict
@@ -1209,12 +1210,13 @@ class SGselectionPulldownWidget(Widget):
     """
     return a dictionary of selected spectrumGroups. Keys > spectrumGroupsLabels
     """
-    def __init__(self, parent, spectrumGroupsLabels, selection=[],
+    def __init__(self, parent, spectrumGroupsData, isEditMode = False,
                  mainWindow=None, setLayout=True, maxWidths=(250,170), **kwds):
         super().__init__(parent=parent, setLayout=setLayout, **kwds)
         self._parent = parent
         self._mainWindow = mainWindow
-        self.spectrumGroupsLabels = spectrumGroupsLabels
+        self.spectrumGroupsData = spectrumGroupsData # dataset containing the spectrum group pids
+        self.spectrumGroupsLabels = self.spectrumGroupsData.columns
         self._spectrumGroupsWidgets = {px: None for px in self.spectrumGroupsLabels}
         i = 0
         for l in self._spectrumGroupsWidgets.keys():
@@ -1224,11 +1226,24 @@ class SGselectionPulldownWidget(Widget):
                                       showSelectName=True, grid=(i, 0))
             w.setFixedWidths(maxWidths)
             self._spectrumGroupsWidgets.update({l: w.pulldownList})
-            self._guessSelection(w, l)
             i += 1
+            if not isEditMode:
+                self._guessSelection(w, l)
+
+        if isEditMode:
+            self._setFromSpectrumGroupsData()
+
 
     def get(self):
         return {p:w.getText() for p, w in self._spectrumGroupsWidgets.items()}
+
+    def _setFromSpectrumGroupsData(self):
+        for k, wid in self._spectrumGroupsWidgets.items( ):
+            s = self.spectrumGroupsData.get(k, np.array([]))
+            if len(s)>0:
+                wid.select(s.values[-1])
+
+
 
     def _guessSelection(self, widget, prefix):
         toSelect = None
@@ -1245,19 +1260,27 @@ class SGselectionPulldownWidget(Widget):
 class _SetupNewHAPopup(CcpnDialogMainWidget):
 
     def __init__(self, parent=None, moduleParent=None,
-                 title='Setup New Dataset', dsName=DSName, dsNameEditable=True, **kwargs):
+                 title='Setup New Dataset', dsName=None, spectrumGroupsData=None,
+                 dsNameEditable=True, isEditMode=True, **kwargs):
         CcpnDialogMainWidget.__init__(self, parent, setLayout=True, windowTitle=title, **kwargs)
         self._parent = parent
         self.mainWindow = None
+        self.isEditMode = isEditMode
         if moduleParent:
             self.mainWindow = moduleParent.mainWindow
+        self.spectrumGroupsData = spectrumGroupsData
         self._kwargs = {}
         i = 0
-        self.dsName = EntryCompoundWidget(self.mainWidget, labelText=dsName,
-                                          default=mv.DSkey, editable=dsNameEditable, compoundKwds={},grid=(i,0))
+
+        self.dsName = dsName
+        self.dsName = EntryCompoundWidget(self.mainWidget, labelText='Dataset Name', entryText=dsName,
+                                          editable=dsNameEditable, compoundKwds={},grid=(i,0))
         self.dsName.setFixedWidths((200,170))
         i += 1
-        self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, mv.SGsPrefixes, mainWindow=self.mainWindow,
+
+        self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, spectrumGroupsData=self.spectrumGroupsData,
+                                                     isEditMode=isEditMode,
+                                                     mainWindow=self.mainWindow,
                                                      maxWidths=(200,170), grid=(i,0))
         i += 1
         self.setOkButton(callback=self._ok)

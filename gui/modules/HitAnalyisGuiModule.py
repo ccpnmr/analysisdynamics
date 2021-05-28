@@ -535,29 +535,34 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.selectDataset(selectedObject)
 
     def _createEmptyDataset(self):
-        popup = _haWidgets._SetupNewHAPopup(moduleParent=self)
+        sgDataFrame = mo.SGDataFrame()
+        popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsData=sgDataFrame,
+                                            dsNameEditable=True, isEditMode=False, title='Setup New Dataset')
         popup.show()
         popup.raise_()
         if popup.exec_():
             dd = popup._kwargs
             dsName = dd.get(_haWidgets.DSName)
             peakMatches1D = mo.PeakMatches1D()
-            sgDataFrame = mo.SGDataFrame()
             for v in mv.SGsPrefixes:
                 sgDataFrame[v] = [dd.get(v)]
             dataset = mo._newDSfromDF(peakMatches1D, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
             return dataset
 
     def _showEditSpGroups(self):
+
         if self._dataSet:
             popup = _haWidgets._SetupNewHAPopup(moduleParent=self, dsName=self._dataSet.name,
-                                                dsNameEditable=False, title='Set SpectrumGroups')
+                                                spectrumGroupsData = self.spectrumGroupsData,
+                                                dsNameEditable=False, isEditMode=True, title='Edit SpectrumGroups')
             popup.show()
             popup.raise_()
             if popup.exec_():
                 sgDict = popup._kwargs
                 mo.updateSGroupsInMatchingDataset(self._dataSet, sgDict)
                 self.hitAnalysis._setSpectrumGroups(sgDict)
+        else:
+            MessageDialog.showWarning('', 'Select a dataset first')
 
 
     def _haSettingsChanged(self, theProperty, value):

@@ -75,11 +75,11 @@ def _getAnnotation(spectrum, _kwargs):
 ########################################################################################################################
 
 
-class SetPeakAnnotationsFromSpectrumPipeGuiPipe(GuiPipe):
+class SetPeakAnnotationsFromSpectrumGuiPipe(GuiPipe):
     pipeName = PipeName
 
     def __init__(self, name=pipeName, parent=None, project=None, **kw):
-        super(SetPeakAnnotationsFromSpectrumPipeGuiPipe, self)
+        super(SetPeakAnnotationsFromSpectrumGuiPipe, self)
         GuiPipe.__init__(self, parent=parent, name=name, project=project, **kw)
         self.parent = parent
 
@@ -106,7 +106,7 @@ class  SetPeakAnnotationsFromSpectrumPipe(SpectraPipe):
         - others to be implemented ( such as a free entry Regex text )
     """
 
-    guiPipe = SetPeakAnnotationsFromSpectrumPipeGuiPipe
+    guiPipe = SetPeakAnnotationsFromSpectrumGuiPipe
     pipeName = PipeName
     pipeCategory = PIPE_SCREEN
 
@@ -131,6 +131,7 @@ class  SetPeakAnnotationsFromSpectrumPipe(SpectraPipe):
                 for sp in spectra:
                     for pk in sp.peakLists[DefaultPeakListIndice].peaks:
                         pk.annotation = _getAnnotation(sp, self._kwargs)
+        return spectra
 
 
 SetPeakAnnotationsFromSpectrumPipe.register()  # Registers the pipe in the pipeline

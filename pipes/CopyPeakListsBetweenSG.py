@@ -134,6 +134,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
 
+
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
                 if not len(controlSpectrumGroup.spectra) == len(targetSpectrumGroup.spectra):

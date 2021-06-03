@@ -29,6 +29,7 @@ from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox, ScientificDoubleSpinBox
+from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
@@ -45,6 +46,10 @@ from ccpn.core.lib.ContextManagers import undoBlock, notificationEchoBlocking, \
 
 PipeName = 'Propagate Peaks From References'
 Propagate_ToSG = 'Propagate_To'
+PeakListLabel = 'PeakList'
+Last = 'Last'
+New = 'New'
+PlistOptions = [Last, New]
 SnapNewPeak = 'Snap_Peaks'
 Tollerance = 'tollerance_1D'
 SGVarNames = [Propagate_ToSG]
@@ -75,6 +80,13 @@ class PropagatePeaksFromReferencesGuiPipe(GuiPipe):
         hw._addSGpulldowns(self, row, SGVarNames)
         row += len(SGVarNames)
 
+        self.snapPeaksLabel = Label(self.pipeFrame, PeakListLabel, grid=(row, 0))
+        setattr(self, PeakListLabel, RadioButtons(self.pipeFrame,
+                                                    texts=PlistOptions, selectedInd=0,
+                                                    direction='v',
+                                                    callback=None, grid=(row, 1)))
+
+        row += 1
         self.snapPeaksLabel = Label(self.pipeFrame, SnapNewPeak, grid=(row, 0))
         setattr(self, SnapNewPeak, CheckBox(self.pipeFrame, checked=DefaultSnap, callback=None, grid=(row, 1)))
 
@@ -106,6 +118,7 @@ class  PropagatePeaksFromReferencesPipe(SpectraPipe):
         Propagate_ToSG: 'ControlSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
         SnapNewPeak: DefaultSnap,
         Tollerance : DefaultSnap,
+        PeakListLabel : Last,
             }
     def runPipe(self, spectra):
         '''
@@ -115,6 +128,8 @@ class  PropagatePeaksFromReferencesPipe(SpectraPipe):
         # self.project.blankNotification()
 
         propagate_ToSG = self._getSpectrumGroup(self._kwargs[Propagate_ToSG])
+        createNewPL = True if self._kwargs[PeakListLabel] == New else False
+
         with undoBlockWithoutSideBar():
             if self.project is not None:
                 if propagate_ToSG is not None:
@@ -125,7 +140,10 @@ class  PropagatePeaksFromReferencesPipe(SpectraPipe):
                             allPeaks += spectrum.peakLists[-1].peaks
 
                         # create a newPeakList where to  paste the references peaks
-                        pl= controlSpectrum.newPeakList()
+                        if createNewPL:
+                            pl= controlSpectrum.newPeakList()
+                        else:
+                            pl = controlSpectrum.peakLists[-1] or controlSpectrum.newPeakList() # New PL if None avail
                         for peak in allPeaks:
                             peak.copyTo(pl)
                         if self._kwargs[SnapNewPeak]:

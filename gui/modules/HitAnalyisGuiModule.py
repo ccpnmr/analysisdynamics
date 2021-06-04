@@ -765,6 +765,9 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()
+        self.sampleTable._close()
+        self.hitTable._close()
+        self.matchingTable._close()
         super()._closeModule()
 
 

@@ -2,7 +2,8 @@
 # Licence, Reference and Credits
 #=========================================================================================
 __copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -10,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-19 19:34:09 +0100 (Mon, April 19, 2021) $"
-__version__ = "$Revision: 3.0.3 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2021-06-04 19:38:32 +0100 (Fri, June 04, 2021) $"
+__version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -28,6 +29,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 
 ######## core imports ########
 import pandas as pd
+import numpy as np
 from math import isnan
 from functools import partial
 from collections import OrderedDict as od, defaultdict
@@ -765,13 +767,18 @@ class _ReferenceTable(GuiTable):
             _topMenuItem = _actions[0]
             _topSeparator = self.tableMenu.insertSeparator(_topMenuItem)
             self.flagMenu = Menu(FlagMenuTitle, self.tableMenu)
-            self.tableMenu.addMenu(self.flagMenu)
             _addFlagsToContextMenu(self, self.flagMenu)
             # move flags to the top of the list
             self.tableMenu.insertMenu(_topSeparator, self.flagMenu)
-            for action in _actions:
-                if action.text() == 'Delete':
-                    action.setEnabled(False)
+            ra = self.tableMenu.addAction('Export Raw Data', self._exportRawData)
+            self.tableMenu.moveActionAboveName(ra, 'Export Visible Table')
+            deleteAction = self.tableMenu.getActionByName('Delete')
+            if deleteAction:
+                deleteAction.setEnabled(False)
+
+    def _exportRawData(self):
+        if self.moduleParent:
+            self.moduleParent._exportRawData()
 
     def deleteObjFromTable(self):
         return
@@ -1204,12 +1211,13 @@ class SGselectionPulldownWidget(Widget):
     """
     return a dictionary of selected spectrumGroups. Keys > spectrumGroupsLabels
     """
-    def __init__(self, parent, spectrumGroupsLabels, selection=[],
+    def __init__(self, parent, spectrumGroupsData, isEditMode = False,
                  mainWindow=None, setLayout=True, maxWidths=(250,170), **kwds):
         super().__init__(parent=parent, setLayout=setLayout, **kwds)
         self._parent = parent
         self._mainWindow = mainWindow
-        self.spectrumGroupsLabels = spectrumGroupsLabels
+        self.spectrumGroupsData = spectrumGroupsData # dataset containing the spectrum group pids
+        self.spectrumGroupsLabels = self.spectrumGroupsData.columns
         self._spectrumGroupsWidgets = {px: None for px in self.spectrumGroupsLabels}
         i = 0
         for l in self._spectrumGroupsWidgets.keys():
@@ -1219,11 +1227,24 @@ class SGselectionPulldownWidget(Widget):
                                       showSelectName=True, grid=(i, 0))
             w.setFixedWidths(maxWidths)
             self._spectrumGroupsWidgets.update({l: w.pulldownList})
-            self._guessSelection(w, l)
             i += 1
+            if not isEditMode:
+                self._guessSelection(w, l)
+
+        if isEditMode:
+            self._setFromSpectrumGroupsData()
+
 
     def get(self):
         return {p:w.getText() for p, w in self._spectrumGroupsWidgets.items()}
+
+    def _setFromSpectrumGroupsData(self):
+        for k, wid in self._spectrumGroupsWidgets.items( ):
+            s = self.spectrumGroupsData.get(k, np.array([]))
+            if len(s)>0:
+                wid.select(s.values[-1])
+
+
 
     def _guessSelection(self, widget, prefix):
         toSelect = None
@@ -1240,19 +1261,27 @@ class SGselectionPulldownWidget(Widget):
 class _SetupNewHAPopup(CcpnDialogMainWidget):
 
     def __init__(self, parent=None, moduleParent=None,
-                 title='Setup New Dataset', dsName=DSName, dsNameEditable=True, **kwargs):
+                 title='Setup New Dataset', dsName=None, spectrumGroupsData=None,
+                 dsNameEditable=True, isEditMode=True, **kwargs):
         CcpnDialogMainWidget.__init__(self, parent, setLayout=True, windowTitle=title, **kwargs)
         self._parent = parent
         self.mainWindow = None
+        self.isEditMode = isEditMode
         if moduleParent:
             self.mainWindow = moduleParent.mainWindow
+        self.spectrumGroupsData = spectrumGroupsData
         self._kwargs = {}
         i = 0
-        self.dsName = EntryCompoundWidget(self.mainWidget, labelText=dsName,
-                                          default=mv.DSkey, editable=dsNameEditable, compoundKwds={},grid=(i,0))
+
+        self.dsName = dsName
+        self.dsName = EntryCompoundWidget(self.mainWidget, labelText='Dataset Name', entryText=dsName,
+                                          editable=dsNameEditable, compoundKwds={},grid=(i,0))
         self.dsName.setFixedWidths((200,170))
         i += 1
-        self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, mv.SGsPrefixes, mainWindow=self.mainWindow,
+
+        self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, spectrumGroupsData=self.spectrumGroupsData,
+                                                     isEditMode=isEditMode,
+                                                     mainWindow=self.mainWindow,
                                                      maxWidths=(200,170), grid=(i,0))
         i += 1
         self.setOkButton(callback=self._ok)

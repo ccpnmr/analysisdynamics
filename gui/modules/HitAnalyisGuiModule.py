@@ -2,7 +2,8 @@
 # Licence, Reference and Credits
 #=========================================================================================
 __copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -10,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-17 11:46:07 +0100 (Sat, April 17, 2021) $"
-__version__ = "$Revision: 3.0.3 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2021-06-04 19:38:32 +0100 (Fri, June 04, 2021) $"
+__version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -115,10 +116,10 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     @data.setter
     def data(self, dataFrame):
-        '''
+        """
         :param dataFrame: Main PeakMatchs1D dataframe containing all information about the screening
         sets data, and starts the (re)population of widgets.
-        '''
+        """
 
         self.hitAnalysis.data = dataFrame
         mo._updateDataFrameinDataSet(self._dataSet, dataFrame) # update dataset object
@@ -173,6 +174,9 @@ class HitsAnalysisGuiModule(CcpnModule):
             data = self.hitAnalysis.addNewMatches(peaks)
             self.data = data
 
+    def _exportRawData(self, path='~/table.xlsx'):
+        from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
+        exportTableDialog(self.data, path=path)
 
     #################################################################
     #####################      Widgets    ###########################
@@ -532,29 +536,34 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.selectDataset(selectedObject)
 
     def _createEmptyDataset(self):
-        popup = _haWidgets._SetupNewHAPopup(moduleParent=self)
+        sgDataFrame = mo.SGDataFrame()
+        popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsData=sgDataFrame,
+                                            dsNameEditable=True, isEditMode=False, title='Setup New Dataset')
         popup.show()
         popup.raise_()
         if popup.exec_():
             dd = popup._kwargs
             dsName = dd.get(_haWidgets.DSName)
             peakMatches1D = mo.PeakMatches1D()
-            sgDataFrame = mo.SGDataFrame()
             for v in mv.SGsPrefixes:
                 sgDataFrame[v] = [dd.get(v)]
             dataset = mo._newDSfromDF(peakMatches1D, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
             return dataset
 
     def _showEditSpGroups(self):
+
         if self._dataSet:
             popup = _haWidgets._SetupNewHAPopup(moduleParent=self, dsName=self._dataSet.name,
-                                                dsNameEditable=False, title='Set SpectrumGroups')
+                                                spectrumGroupsData = self.spectrumGroupsData,
+                                                dsNameEditable=False, isEditMode=True, title='Edit SpectrumGroups')
             popup.show()
             popup.raise_()
             if popup.exec_():
                 sgDict = popup._kwargs
                 mo.updateSGroupsInMatchingDataset(self._dataSet, sgDict)
                 self.hitAnalysis._setSpectrumGroups(sgDict)
+        else:
+            MessageDialog.showWarning('', 'Select a dataset first')
 
 
     def _haSettingsChanged(self, theProperty, value):
@@ -757,8 +766,10 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()
+        self.sampleTable._close()
+        self.hitTable._close()
+        self.matchingTable._close()
         super()._closeModule()
-
 
 
 class _NotifierHandler():
@@ -862,10 +873,10 @@ class _NotifierHandler():
 
     @staticmethod
     def _peakDeleted(guiModule, data):
-        '''
+        """
         TODO remove peak in any places from the main dataset
         check if the peak belongs to any of the peaklists in the dataframe
-        '''
+        """
         peak = data[Notifier.OBJECT]
         if guiModule.updatesOnPeakChanged:
             if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
@@ -879,11 +890,11 @@ class _NotifierHandler():
 
     @staticmethod
     def _peakCreated(guiModule, data):
-        '''
-        TODO add a row in the main dataset
-        check if the peak belongs to any of the peaklists in the dataframe
-        '''
-        getLogger().warn('_peakCreated notifier not implemeted')
+        """
+        To be defined. Maybe automatically add a row in the main dataset?
+        """
+        pass
+        # getLogger().warn('_peakCreated notifier not implemeted')
 
     #### DATASETS ####
     @staticmethod
@@ -905,10 +916,10 @@ class _NotifierHandler():
     #### SPECTRUM ####
     @staticmethod
     def _spectrumChanged(guiModule, data):
-        '''
+        """
         TODO change spectrum property. This is dangerous one because we can't specify what has changed,
         therefore difficult to say what we need to replace in the gui/dataframe
-        '''
+        """
         getLogger().warn('_spectrumChanged notifier not implemented')
 
 

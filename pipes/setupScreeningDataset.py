@@ -2,7 +2,8 @@
 # Licence, Reference and Credits
 #=========================================================================================
 __copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -10,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-19 18:35:04 +0100 (Mon, April 19, 2021) $"
-__version__ = "$Revision: 3.0.3 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2021-06-04 19:38:33 +0100 (Fri, June 04, 2021) $"
+__version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -130,7 +131,11 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     if useSUreferenceSpectra: ## gets references spectra from the link sample-component-substance-referenceSpectra
         referencesSpectra = [None]*len(controlSpectrumGroup.spectra)
     else:
-        referencesSpectra = referencesSpectrumGroup.spectra
+        if not referencesSpectrumGroup:
+            getLogger().error('References SpectrumGroup not given')
+            referencesSpectra = [None] * len(controlSpectrumGroup.spectra)
+        else:
+            referencesSpectra = referencesSpectrumGroup.spectra
 
     if not displacerSpectrumGroup: ## gets references spectra from the link sample-component-substance-referenceSpectra
         displacerSpectra = [None]*len(controlSpectrumGroup.spectra)
@@ -147,7 +152,9 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
-            getLogger().warning('%s: Peak count mismatched between peakLists: %s,%s. This functionality will be available soon'
+            # Deal with a mismatch, although can lead to ambiguity.
+            getLogger().error('%s: Peak count mismatched between peakLists: %s,%s. '
+                                'Make sure the two peakLists have the same number of comparable peaks. Skipped.'
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue
         if useSUreferenceSpectra:
@@ -188,7 +195,6 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                         unmatchedTargetPeaks.append(targetPeak)
                         unmatchedControlPeaks.append(controlPeak)
                         mo._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
-                        print('targetPeak: ', targetPeak, ' === ', targetPeak.position[0])
 
 
     peakMatches1D.__class__ = mo.PeakMatches1D

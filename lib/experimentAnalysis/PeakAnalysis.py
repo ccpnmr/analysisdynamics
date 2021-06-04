@@ -2,7 +2,8 @@
 # Licence, Reference and Credits
 #=========================================================================================
 __copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -10,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-19 14:35:39 +0100 (Mon, April 19, 2021) $"
-__version__ = "$Revision: 3.0.3 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2021-06-04 19:38:32 +0100 (Fri, June 04, 2021) $"
+__version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -30,24 +31,24 @@ import abc
 from ccpn.util.Logging import getLogger
 
 class _SignalChange(abc.ABC):
-    '''
+    """
     Used in Screening for calculating/scoring differences between peak signal properties (height, volume, lw).
     The only method this class should have is "calculate".
     It can be called in a vectorised manner for example from Pandas DataFrames,
     therefore each argument can be an array and the return value is an array as well.
     This will boost the execution speed and there is no need of a ZeroDivision error catching.
     Subclass it for custom calculations. Include the @staticmethod decorator so that it can be called outside its class.
-    '''
+    """
     Info = '' # Brief description of the used equation
     Description = '' # e.g. a simplified representation of the used equation.
     MethodName = '' # method name
 
     @abc.abstractmethod
     def calculate(self, *args):
-        '''
+        """
         :param args: values to be compared
         :return: the calculated value as same type of inputs (float, ints or np.array) or None
-        '''
+        """
         pass
 
 
@@ -66,12 +67,12 @@ class SimpleRatio(_SignalChange):
 
 
 class AbsoluteRelativeChange(_SignalChange):
-    '''
+    """
     References
     ----------
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
-    '''
+    """
     Description = '|V2-V1|/|V2|'
     MethodName = 'AbsoluteRelativeChange'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
@@ -83,12 +84,12 @@ class AbsoluteRelativeChange(_SignalChange):
         return abs(v2-v1)/abs(v2)
 
 class RelativeChange(_SignalChange):
-    '''
+    """
     References
     ----------
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
-    '''
+    """
     Description = '(V2-V1)/V2'
     MethodName = 'RelativeChange'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
@@ -100,12 +101,12 @@ class RelativeChange(_SignalChange):
         return (v2-v1)/v2
 
 class AbsoluteRelativeDifference(_SignalChange):
-    '''
+    """
     References
     ----------
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
-    '''
+    """
     Description = '|V2-V1|/(|V1+V2|/2)'
     MethodName = 'AbsoluteRelativeDifference'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
@@ -121,13 +122,13 @@ class AbsoluteRelativeDifference(_SignalChange):
         return n / d
 
 class STDEfficiency(_SignalChange):
-    '''
+    """
     References
     ----------
     .. [1]  Characterization of Ligand Binding by Saturation Transfer Difference NMR Spectroscopy.
             Mayer and Meyer, Angew Chem Int Ed Engl. 1999 Jun 14;38(12):1784-1788.
             doi: 10.1002/(SICI)1521-3773(19990614)38:12<1784::AID-ANIE1784>3.0.CO;2-Q. PMID: 29711196.
-    '''
+    """
     Description = '|off−on|/|off|'
     MethodName = 'STDefficiency'
     Info = 'V1 -> Off : Ligand signal from the Off resonance spectrum. \n' \
@@ -139,13 +140,13 @@ class STDEfficiency(_SignalChange):
         return (abs(v1 - v2)) / abs(v1)
 
 class WLOGSYFactor(_SignalChange):
-    '''
+    """
     References
     ----------
     .. [1]  Source: 1D NMR WaterLOGSY as an efficient method for fragment-based lead discovery
             Raingeval et al.,  (2019) Journal of Enzyme Inhibition and Medicinal Chemistry,
             34:1, 1218-1225, DOI: 10.1080/14756366.2019.1636235
-    '''
+    """
     MethodName = 'WLOGSYFactor'
     Description = '|V1 – V2|/|V2|'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
@@ -158,12 +159,12 @@ class WLOGSYFactor(_SignalChange):
 
 
 class DisplacementFraction(_SignalChange):
-    '''
+    """
     References
     ----------
     .. [1] TODO
 
-    '''
+    """
     Description = '[(V3/V1)-(V2/V1)]/[1-(V2/V1)]'
     MethodName = 'DisplacementFraction'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
@@ -179,14 +180,14 @@ class DisplacementFraction(_SignalChange):
 
 class Ttest(_SignalChange):
 
-    '''
+    """
     NB not fully tested for screening
 
     References
     ----------
     .. [1] https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ttest_ind.html
     .. [2] https://en.wikipedia.org/wiki/T-test#Independent_two-sample_t-test
-    '''
+    """
     MethodName = 'Ttest'
     Description = ''
     Info = "2-sided T-test for the null-hypothesis that 2 independent samples have identical (average) values."

@@ -684,8 +684,8 @@ class MixtureAnalysis(CcpnModule):
                 strip = self._openNewDisplay()
         else:
             strip = self.current.strip
-        for spectrumView in strip.spectrumViews:
-            spectrumView.delete()
+        display = strip.spectrumDisplay
+        display.clearSpectra()
         return strip
 
     def _openNewDisplay(self):

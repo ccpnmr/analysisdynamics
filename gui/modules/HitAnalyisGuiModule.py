@@ -35,7 +35,7 @@ from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
-import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisBase import HitsAnalysis
 
 ######## gui/ui imports ########
@@ -122,7 +122,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         """
 
         self.hitAnalysis.data = dataFrame
-        mo._updateDataFrameinDataSet(self._dataSet, dataFrame) # update dataset object
+        hLib._updateDataFrameinDataSet(self._dataSet, dataFrame) # update dataset object
         self.updateAll()
 
     @property
@@ -516,8 +516,8 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def selectDataset(self, dataSet):
         self._dataSet = dataSet
-        df = mo.getDataFrameFromMatchingDataset(dataSet)
-        sgDict = mo.getSGroupsFromMatchingDataset(dataSet)
+        df = hLib.getDataFrameFromMatchingDataset(dataSet)
+        sgDict = hLib.getSGroupsFromMatchingDataset(dataSet)
         self.hitAnalysis._setSpectrumGroups(sgDict)
         self.data = df
 
@@ -531,7 +531,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.selectDataset(selectedObject)
 
     def _createEmptyDataset(self):
-        sgDataFrame = mo.SGDataFrame()
+        sgDataFrame = hLib.SGDataFrame()
         popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsData=sgDataFrame,
                                             dsNameEditable=True, isEditMode=False, title='Setup New Dataset')
         popup.show()
@@ -540,10 +540,10 @@ class HitsAnalysisGuiModule(CcpnModule):
             _kwargs = popup._kwargs
             dsName = _kwargs.get(_haWidgets.DSName)
             ### create PeakMatchesDataframe
-            df = mo.PeakMatches1D()
+            df = hLib.PeakMatches1D()
 
             ### create Main DataSet
-            dataset = mo._newDSfromDF(df, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
+            dataset = hLib._newDSfromDF(df, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
 
             ### Update SGroups in their Dataframe
             for v in mv.SGsPrefixes:
@@ -554,8 +554,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             if addPlaceholders:
                 sgPids = list(sgDataFrame.loc[0,mv.SGsPrefixes].values)
                 sgs = [self.project.getByPid(sg) for sg in sgPids]
-                df = mo._setupMinimalDFFromSG(df, *sgs)
-            mo._updateDataFrameinDataSet(dataset, df, sgDataFrame=sgDataFrame)
+                df = hLib._setupMinimalDFFromSG(df, *sgs)
+            hLib._updateDataFrameinDataSet(dataset, df, sgDataFrame=sgDataFrame)
 
             ### Finally select the new dataset from pulldown. This will take care of setting on the HA base and updates
             self._datasetsListPulldown.select(dataset)
@@ -573,7 +573,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             popup.raise_()
             if popup.exec_():
                 sgDict = popup._kwargs
-                mo.updateSGroupsInMatchingDataset(self._dataSet, sgDict)
+                hLib.updateSGroupsInMatchingDataset(self._dataSet, sgDict)
                 self.hitAnalysis._setSpectrumGroups(sgDict)
         else:
             MessageDialog.showWarning('', 'Select a dataset first')
@@ -647,7 +647,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _updateDataSetPulldown(self, datasets=None, selectObj=None):
         if not datasets:
-            datasets = mo._getScreeningDataSets(self.project)
+            datasets = hLib._getScreeningDataSets(self.project)
         if not selectObj:
             selectObj = self._datasetsListPulldown.getSelected()
         texts = [NEW] + [x.name for x in datasets]
@@ -703,7 +703,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         return objs
 
     def _cleanData(self):
-        self.data = mo.PeakMatches1D()
+        self.data = hLib.PeakMatches1D()
         self.hitScatterPlot.clear()
 
     def _addMarkSelectionCallback(self):
@@ -858,8 +858,8 @@ class _NotifierHandler():
     def _peakChanged(guiModule, data):
         peak = data[Notifier.OBJECT]
         if guiModule.updatesOnPeakChanged:
-            if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
-                df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
+            if peak and not peak.isDeleted and hLib._pidIsInDf(guiModule.data, peak.pid):
+                df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
                 guiModule.data = df
                 # guiModule.updateAll(updateDeltaShift=False, updateSignalChangeScores=True,)
         else:
@@ -873,14 +873,14 @@ class _NotifierHandler():
         for peak in peaks:
             if peak.isDeleted:
                 pid = peak.pid.strip('-Deleted')
-                if mo._pidIsInDf(guiModule.data, pid):
-                    df = mo._updatePeakOnDF(guiModule.data, pid, guiModule.project, deletePeak=True, recalculateDeltaShifts=False)
+                if hLib._pidIsInDf(guiModule.data, pid):
+                    df = hLib._updatePeakOnDF(guiModule.data, pid, guiModule.project, deletePeak=True, recalculateDeltaShifts=False)
             else:
-                if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
-                    df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=False)
+                if peak and not peak.isDeleted and hLib._pidIsInDf(guiModule.data, peak.pid):
+                    df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=False)
         if df is not None:
             guiModule.hitAnalysis.data = df
-            mo._updateDataFrameinDataSet(guiModule._dataSet, df)  # update dataset objec
+            hLib._updateDataFrameinDataSet(guiModule._dataSet, df)  # update dataset objec
             guiModule.hitAnalysis.updateDeltaShifts()
             guiModule.hitAnalysis.updateSignalChangeScores()
             guiModule.hitAnalysis.updateDisplacementScores()
@@ -893,9 +893,9 @@ class _NotifierHandler():
         """
         peak = data[Notifier.OBJECT]
         if guiModule.updatesOnPeakChanged:
-            if peak and not peak.isDeleted and mo._pidIsInDf(guiModule.data, peak.pid):
-                df = mo._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, deletePeak=True,
-                                        recalculateDeltaShifts=True)
+            if peak and not peak.isDeleted and hLib._pidIsInDf(guiModule.data, peak.pid):
+                df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, deletePeak=True,
+                                          recalculateDeltaShifts=True)
                 guiModule.data = df
                 guiModule.updateAll(updateDeltaShift=False, updateDeltaScores=True)
         else:
@@ -924,7 +924,7 @@ class _NotifierHandler():
         selectedDataSet = guiModule._datasetsListPulldown.get()
         if deletedDataSet == selectedDataSet:
             guiModule._cleanData()
-        datasets = [x for x in mo._getScreeningDataSets(guiModule.project) if x != deletedDataSet]
+        datasets = [x for x in hLib._getScreeningDataSets(guiModule.project) if x != deletedDataSet]
         guiModule._updateDataSetPulldown(datasets, selectedDataSet)
 
     #### SPECTRUM ####
@@ -945,10 +945,10 @@ if __name__ == '__main__':
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = HitsAnalysisGuiModule(mainWindow=None)
 
-    data = mo._getMockPeakMatches1D(50, 10)
+    data = hLib._getMockPeakMatches1D(50, 10)
     # data = data.loc[data.index.repeat(10)]
     m.data = data
-    ii = mo.getDFforSubstancePids(m.data, ['SU:Substance_2','SU:Substance_1'])
+    ii = hLib.getDFforSubstancePids(m.data, ['SU:Substance_2', 'SU:Substance_1'])
     # print(ii[mv.Reference_Relative_SNRSubstancePid])
     v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])

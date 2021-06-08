@@ -33,7 +33,7 @@ from math import isnan
 from functools import partial
 from collections import OrderedDict as od, defaultdict
 from collections import defaultdict
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import MatchingVariables as mv, MatchesObjects as mo
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import MatchingVariables as mv, HitAnalysisLib as hLib
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
@@ -313,7 +313,7 @@ class _HitScatterPlot(ScatterPlot):
         df = self.moduleParent.data
         sgDf = self.moduleParent.spectrumGroupsData
         if self.application is not None:
-            ds = mo.newDSFromSubstancesPids(df, pids, self.application.project, name=None, sgDataFrame=sgDf)
+            ds = hLib.newDSFromSubstancesPids(df, pids, self.application.project, name=None, sgDataFrame=sgDf)
 
     def _addSubMenus(self, mainMenu):
         """
@@ -330,7 +330,7 @@ class _HitScatterPlot(ScatterPlot):
             if cleanFlag:
                 flag = None
             df = self.moduleParent.data
-            newDf = mo._setFlagLabelToReferences(df, pids, flag)
+            newDf = hLib._setFlagLabelToReferences(df, pids, flag)
             self.moduleParent.data = newDf
             self._updateBrushes()
 
@@ -508,8 +508,8 @@ class _ListWidgetPair(Widget):
                 selectedRow = selectedMatchingSeries[0]
                 _ID = selectedRow[mv._ID]
 
-                newData = mo.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
-                                    project=self.moduleParent.project, columnPrefix=prefix+mv._)
+                newData = hLib.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
+                                           project=self.moduleParent.project, columnPrefix=prefix+mv._)
 
                 self.moduleParent.data = newData
                 self.moduleParent.updateAll()
@@ -548,8 +548,8 @@ class _ListWidgetPair(Widget):
                                (mv.Displacer_, mv.Displacer_PeakPid)])
                     for prefix, columnName in columns.items():
                         if row[columnName] == pid:
-                            newData = mo.replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
-                                                  project=self.moduleParent.project, columnPrefix=prefix)
+                            newData = hLib.replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
+                                                       project=self.moduleParent.project, columnPrefix=prefix)
                             self.moduleParent.data = newData
                             break
                     break
@@ -646,7 +646,7 @@ class _ReferenceTable(GuiTable):
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
         dfs = []
         for pid in pids:
-            matchingData = mo._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
+            matchingData = hLib._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
@@ -715,7 +715,7 @@ class _ReferenceTable(GuiTable):
         state = data.get('checked')
         row = data.get('object')
         referenceSuPid = row[mv.Reference_SubstancePid]
-        df = mo.setReferenceSubstanceConfirmed(self.moduleParent.data, referenceSuPid, state)
+        df = hLib.setReferenceSubstanceConfirmed(self.moduleParent.data, referenceSuPid, state)
         self.moduleParent.data = df
         self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False,)
 
@@ -724,7 +724,7 @@ class _ReferenceTable(GuiTable):
         columnPrefix = mv.Reference_
         referencesPeakListPids = df[mv.Reference_PeakListPid].dropna().unique()
         for pid in referencesPeakListPids:
-            df = mo._addUnmatchedPeaksToDFfromPeakListPid(df, pid, self.moduleParent.project, columnPrefix)
+            df = hLib._addUnmatchedPeaksToDFfromPeakListPid(df, pid, self.moduleParent.project, columnPrefix)
         self.moduleParent.data = df
 
     def clean(self):
@@ -753,7 +753,7 @@ class _ReferenceTable(GuiTable):
     @staticmethod
     def _setFreeText(table, row, header, value):
         pid = row[mv.Reference_SubstancePid]
-        mo.setReferenceComment(table.moduleParent.data, pid, value )
+        hLib.setReferenceComment(table.moduleParent.data, pid, value)
         row = _setValueByHeader(row, header, value)
         return row
 
@@ -781,7 +781,7 @@ class _ReferenceTable(GuiTable):
         if len(selected) > 0:
             pids = self._getSelectedReferenceSubstancePids()
             # newDf = self.moduleParent.hitAnalysis.removeSubstancesData(pids)
-            df = mo._removeRowsByValues(self.moduleParent.data, pids, mv.Reference_SubstancePid)
+            df = hLib._removeRowsByValues(self.moduleParent.data, pids, mv.Reference_SubstancePid)
             self.moduleParent.data = df
 
     def _flagMenuCallback(self, cleanFlag=False, *args):
@@ -792,7 +792,7 @@ class _ReferenceTable(GuiTable):
             if cleanFlag:
                 flag = None
             df = self.moduleParent.data
-            newDf = mo._setFlagLabelToReferences(df, pids, flag)
+            newDf = hLib._setFlagLabelToReferences(df, pids, flag)
             self.moduleParent.data = newDf
             self.moduleParent.hitScatterPlot._updateBrushes()
 
@@ -870,7 +870,7 @@ class _SampleTable(GuiTable):
         _mainData = self.moduleParent.data
         dfs = []
         for pid in targetPids:
-            matchingData = mo._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
+            matchingData = hLib._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
@@ -890,7 +890,7 @@ class _SampleTable(GuiTable):
             self._displaySpectraOnSelection(referencesSpectra)
 
         referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
-        tempReferDataFrame = mo.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
+        tempReferDataFrame = hLib.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
         # self.moduleParent.hitScatterPlot.clear()
         self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
         self.moduleParent.hitScatterPlot.updatePlot()
@@ -970,7 +970,7 @@ class _SampleTable(GuiTable):
         matchingDataFrame = self._getMatchingDataForSelection(self)
         if len(matchingDataFrame)>0:
             saNames = matchingDataFrame[mv.Sample_Name].values
-            df = mo._removeRowsByValues(self.moduleParent.data, saNames, mv.Sample_Name)
+            df = hLib._removeRowsByValues(self.moduleParent.data, saNames, mv.Sample_Name)
             self.moduleParent.data = df
 
 

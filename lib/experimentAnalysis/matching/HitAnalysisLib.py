@@ -161,20 +161,6 @@ class MatchesDataFrame(pd.DataFrame):
         # use df.drop
         pass
 
-    def deleteRowByValue(self, queryHeader:str, value):
-        """
-        :param queryHeader: str. header name where to search for a value
-        :param value: any value to search
-        :return: self without the deleted row.
-        """
-        df = self
-        if queryHeader in df:
-            df = df[df[queryHeader] != value]
-        return df
-
-    def getDuplicatedRows(self):
-        #todo
-        pass
 
 
 

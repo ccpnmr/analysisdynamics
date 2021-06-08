@@ -23,7 +23,7 @@ __date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
 #=========================================================================================
 
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects import _findClosestShifts
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib import _findClosestShifts
 import numpy as np
 import pandas as pd
 import abc

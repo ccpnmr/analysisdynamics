@@ -1,7 +1,7 @@
 import pandas as pd
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
-import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier as cl
 from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
 
@@ -25,16 +25,16 @@ class HitsAnalysis(_DataModuleBase):
     def __init__(self, project, **kwds):
         super(HitsAnalysis, self).__init__(project=project, **kwds)
         #### Main dataframes
-        self._data = mo.PeakMatches1D()
-        self._referencesData = mo.ReferenceMatches1D()
-        self._samplesData = mo.SamplesMatches1D()
+        self._data = hLib.PeakMatches1D()
+        self._referencesData = hLib.ReferenceMatches1D()
+        self._samplesData = hLib.SamplesMatches1D()
         ##### SpectrumGroups pointers (optional)
         self._referencesSGroup = None
         self._controlSGroup = None
         self._targetSGroup = None
         self._displacerSGroup = None
         self._spectrumGroups = []
-        self._spectrumGroupsData = mo.SGDataFrame()
+        self._spectrumGroupsData = hLib.SGDataFrame()
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.RelativeChange.MethodName # MethodName
@@ -56,7 +56,7 @@ class HitsAnalysis(_DataModuleBase):
         return self._data
 
     @data.setter
-    @mo._setDataFrameType(mo.PeakMatches1D)
+    @hLib._setDataFrameType(hLib.PeakMatches1D)
     def data(self, df):
         self._data = df
 
@@ -67,12 +67,12 @@ class HitsAnalysis(_DataModuleBase):
 
     @referencesData.getter
     def referencesData(self):
-        return mo.buildReferencesDataFrame(df=self.data,
-                                           referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
-                                           referenceDeltaScoreCalcMode=self.totalScoreEngine,
-                                           referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
-                                           referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
-                                           scaleDeltaScores=self.scaleDeltaScore)
+        return hLib.buildReferencesDataFrame(df=self.data,
+                                             referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
+                                             referenceDeltaScoreCalcMode=self.totalScoreEngine,
+                                             referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                             referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
+                                             scaleDeltaScores=self.scaleDeltaScore)
 
     @property
     def samplesData(self):
@@ -81,18 +81,18 @@ class HitsAnalysis(_DataModuleBase):
 
     @samplesData.getter
     def samplesData(self):
-        return mo.buildSamplesDataFrame(df=self.data,
-                                       targetSpectraPids=self.data[mv.Target_Pid].dropna().unique(),
-                                       totScoreCalc=self.totalScoreEngine,
-                                       referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
-                                       scaleDeltaScores=self.scaleDeltaScore,
-                                       project=self.project)
+        return hLib.buildSamplesDataFrame(df=self.data,
+                                          targetSpectraPids=self.data[mv.Target_Pid].dropna().unique(),
+                                          totScoreCalc=self.totalScoreEngine,
+                                          referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                          scaleDeltaScores=self.scaleDeltaScore,
+                                          project=self.project)
 
     @property
     def spectrumGroupsData(self):
         """:return: a dataframe (SGDataFrame) containing the spectrumGroups Pids """
-        self._spectrumGroupsData = mo._getSGDataFrame(self._referencesSGroup, self._controlSGroup,
-                                                      self._targetSGroup, self._displacerSGroup)
+        self._spectrumGroupsData = hLib._getSGDataFrame(self._referencesSGroup, self._controlSGroup,
+                                                        self._targetSGroup, self._displacerSGroup)
         return self._spectrumGroupsData
 
     @property
@@ -104,26 +104,26 @@ class HitsAnalysis(_DataModuleBase):
         return self._matchingClassifier
 
     def updateSignalChangeScores(self):
-        self.data = mo.reCalculateScoresByMode(self.data,
-                                               mode=self.calculationMode,
-                                               funcName=self.calculationEngine,
-                                               calculation = mv.CalculationEngine
-                                               )
+        self.data = hLib.reCalculateScoresByMode(self.data,
+                                                 mode=self.calculationMode,
+                                                 funcName=self.calculationEngine,
+                                                 calculation = mv.CalculationEngine
+                                                 )
 
     def updateDisplacementScores(self):
-        self.data = mo.reCalculateScoresByMode(self.data,
-                                               mode=self.calculationMode,
-                                               funcName=self.displacementEngine,
-                                               calculation = mv.DisplacementEngine
-                                               )
+        self.data = hLib.reCalculateScoresByMode(self.data,
+                                                 mode=self.calculationMode,
+                                                 funcName=self.displacementEngine,
+                                                 calculation = mv.DisplacementEngine
+                                                 )
 
     def updateDeltaShifts(self):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""
-        self.data = mo.recalculateDeltaShiftScores(self.data)
+        self.data = hLib.recalculateDeltaShiftScores(self.data)
 
     def updateMatchingScores(self,  refOvT=1, tarOvT=1):
         """ update the MatchingScores on self.data when a peak has changed/deleted"""
-        self.data = mo.recalculateMatchingScores(self.data, self.project, self.matchingClassifier, refOvT, tarOvT)
+        self.data = hLib.recalculateMatchingScores(self.data, self.project, self.matchingClassifier, refOvT, tarOvT)
 
     @sc.register
     def update(self, *args, **kwargs):
@@ -166,7 +166,7 @@ class HitsAnalysis(_DataModuleBase):
         else:
             if expType in mv.MatchTrainingSet4Exp:
                 self._trainingMatchingClassifierExpType = expType
-                trainingPath = mo.getDefaultTrainingMatchingClassifierFilePath(self._trainingMatchingClassifierExpType)
+                trainingPath = hLib.getDefaultTrainingMatchingClassifierFilePath(self._trainingMatchingClassifierExpType)
         if trainingPath is not None:
             self._trainingMatchingClassifierFilePath = trainingPath
 
@@ -182,7 +182,7 @@ class HitsAnalysis(_DataModuleBase):
                 label_ID: int 0-5 as the matching label index (0 = Unlikely, 5 = VeryHigh).
                 confidence: float 0-1, confidence of the assigned label
         """
-        return mo._getConfidenceScoreForPeaks(self.matchingClassifier, referencePeak, targetPeak,  *args)
+        return hLib._getConfidenceScoreForPeaks(self.matchingClassifier, referencePeak, targetPeak, *args)
 
     def addNewMatches(self, peaks):
         """
@@ -216,7 +216,7 @@ class HitsAnalysis(_DataModuleBase):
 
         For complex operation and unevenly distributed peaks, use PeakMatching Algorithms instead.
         """
-        self.data = mo._addNewPeaksToDF(self.data, peaks, self._spectrumGroups)
+        self.data = hLib._addNewPeaksToDF(self.data, peaks, self._spectrumGroups)
         return self.data
 
     def addInitialPlaceHolders(self):
@@ -225,7 +225,7 @@ class HitsAnalysis(_DataModuleBase):
         This will allow the GUI module table to display all spectra in the correct order facilitating
         the manual/semi-automatic analysis
         """
-        df = mo._setupMinimalDFFromSG(self.data, *self._spectrumGroups)
+        df = hLib._setupMinimalDFFromSG(self.data, *self._spectrumGroups)
         self.data = df
         return self.data
 
@@ -235,7 +235,7 @@ class HitsAnalysis(_DataModuleBase):
         Here are used Pids instead of names (like for sample),
         because Substance pids are made by the name plus labelling, so using the name alone can give a wrong result.
         """
-        df = mo._removeRowsByValues(self.data, pids, mv.Reference_SubstancePid)
+        df = hLib._removeRowsByValues(self.data, pids, mv.Reference_SubstancePid)
         self.data = df
         return self.data
 
@@ -243,7 +243,7 @@ class HitsAnalysis(_DataModuleBase):
         """
         Remove all rows associated to a list of Sample Names
         """
-        df = mo._removeRowsByValues(self.data, names, mv.Sample_Name)
+        df = hLib._removeRowsByValues(self.data, names, mv.Sample_Name)
         self.data = df
         return self.data
 
@@ -256,7 +256,7 @@ if __name__ == '__main__':
         print('Value changed:', args)
 
     pd.set_option("display.max_rows", 10, "display.max_columns", 20)
-    data = mo._getMockPeakMatches1D()
+    data = hLib._getMockPeakMatches1D()
     md = HitsAnalysis(project=None)
     md.settingsChanged.register(testCallback)
     md.data = data

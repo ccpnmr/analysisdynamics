@@ -71,7 +71,7 @@ import pyqtgraph as pg
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.PulldownListsForObjects import SpectrumGroupPulldown
-from ccpn.ui.gui.widgets.CompoundWidgets import EntryCompoundWidget
+from ccpn.ui.gui.widgets.CompoundWidgets import EntryCompoundWidget, CheckBoxCompoundWidget
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
 
 ###################################################################################
@@ -771,18 +771,18 @@ class _ReferenceTable(GuiTable):
             self.tableMenu.insertMenu(_topSeparator, self.flagMenu)
             ra = self.tableMenu.addAction('Export Raw Data', self._exportRawData)
             self.tableMenu.moveActionAboveName(ra, 'Export Visible Table')
-            deleteAction = self.tableMenu.getActionByName('Delete')
-            if deleteAction:
-                deleteAction.setEnabled(False)
 
     def _exportRawData(self):
         if self.moduleParent:
             self.moduleParent._exportRawData()
 
     def deleteObjFromTable(self):
-        return
         selected = self.getSelectedObjects()
-        #TODO ('Tobe deleted. Not implemeted yet')
+        if len(selected) > 0:
+            pids = self._getSelectedReferenceSubstancePids()
+            # newDf = self.moduleParent.hitAnalysis.removeSubstancesData(pids)
+            df = mo._removeRowsByValues(self.moduleParent.data, pids, mv.Reference_SubstancePid)
+            self.moduleParent.data = df
 
     def _flagMenuCallback(self, cleanFlag=False, *args):
         selected = self.getSelectedObjects()
@@ -864,10 +864,7 @@ class _SampleTable(GuiTable):
         return references, controls, targets, displacers
     #
 
-    def selection(self, *args):
-        if self.current:
-            self.current.peaks = []
-        self.moduleParent.listWidgetPair.clear()
+    def _getMatchingDataForSelection(self, *args):
         selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         _mainData = self.moduleParent.data
@@ -877,6 +874,14 @@ class _SampleTable(GuiTable):
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
+        return matchingDataFrame
+
+    def selection(self, *args):
+        if self.current:
+            self.current.peaks = []
+        self.moduleParent.listWidgetPair.clear()
+        matchingDataFrame = self._getMatchingDataForSelection(self)
+        targetPids = matchingDataFrame[mv.Target_Pid]
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
@@ -953,19 +958,20 @@ class _SampleTable(GuiTable):
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
-    def _setContextMenu(self, enableExport=True, enableDelete=False):
+    def _setContextMenu(self, enableExport=True, enableDelete=True):
         """Subclass guiTable to add new items to context menu
         """
         super()._setContextMenu(enableExport=enableExport, enableDelete=enableDelete)
         _actions = self.tableMenu.actions()
-        for action in _actions:
-            if action.text() == 'Delete':
-                action.setEnabled(False)
+
 
     def deleteObjFromTable(self):
-        return
-        selected = self.getSelectedObjects()
-        # TODO ('Tobe deleted. Not implemeted yet')
+
+        matchingDataFrame = self._getMatchingDataForSelection(self)
+        if len(matchingDataFrame)>0:
+            saNames = matchingDataFrame[mv.Sample_Name].values
+            df = mo._removeRowsByValues(self.moduleParent.data, saNames, mv.Sample_Name)
+            self.moduleParent.data = df
 
 
 class _SingleMatchPeakTable(GuiTable):
@@ -1065,13 +1071,20 @@ class _SingleMatchPeakTable(GuiTable):
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
-                    usePeak = self.moduleParent.project.getByPid(row[mv.Target_PeakPid])
+                    pid = row[mv.Target_PeakPid]
+                    if isinstance(pid, (float)):
+                        pid = ''
+                    usePeak = self.moduleParent.project.getByPid(pid)
                 else:
-                    usePeak = self.moduleParent.project.getByPid(row[mv.Reference_PeakPid])
-                self._navigateToPeakPositionInStrips(usePeak)
-                if self.moduleParent.addMarOnSelectionCheckBox.get():
-                    self._addMarkAtPeakPosition(usePeak)
-                 # allow only one selection for the moment
+                    pid = row[mv.Reference_PeakPid]
+                    if isinstance(pid, (float)):
+                        pid = ''
+                    usePeak = self.moduleParent.project.getByPid(pid)
+                if usePeak:
+                    self._navigateToPeakPositionInStrips(usePeak)
+                    if self.moduleParent.addMarOnSelectionCheckBox.get():
+                        self._addMarkAtPeakPosition(usePeak)
+                # allow only one selection for the moment
                 # is it selecting from sample or reference tables:
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
@@ -1283,6 +1296,10 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
                                                      mainWindow=self.mainWindow,
                                                      maxWidths=(200,170), grid=(i,0))
         i += 1
+        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add placeholders from spectra',
+                                             checked=True,
+                                             compoundKwds={}, grid=(i, 0))
+        i += 1
         self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)
         self.setDefaultButton(CcpnDialogMainWidget.OKBUTTON)
@@ -1290,7 +1307,8 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.getButton(self.OKBUTTON).setEnabled(True)
 
     def _ok(self):
-        self._kwargs = {DSName:self.dsName.getText()}
+
+        self._kwargs = {DSName:self.dsName.getText(), mv.AddPlaceholders:self.addPlaceholders.get()}
         sgs = self.sgPulldownW.get()
         self._kwargs.update(**sgs)
         self.accept()

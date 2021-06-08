@@ -219,6 +219,34 @@ class HitsAnalysis(_DataModuleBase):
         self.data = mo._addNewPeaksToDF(self.data, peaks, self._spectrumGroups)
         return self.data
 
+    def addInitialPlaceHolders(self):
+        """
+        Setup dataFrame so that each row has a Reference-Control-Target-Displacer pointer from the SpectrumGroups.
+        This will allow the GUI module table to display all spectra in the correct order facilitating
+        the manual/semi-automatic analysis
+        """
+        df = mo._setupMinimalDFFromSG(self.data, *self._spectrumGroups)
+        self.data = df
+        return self.data
+
+    def removeSubstancesData(self, pids):
+        """
+        Remove all rows associated to a list of  Substance Pids.
+        Here are used Pids instead of names (like for sample),
+        because Substance pids are made by the name plus labelling, so using the name alone can give a wrong result.
+        """
+        df = mo._removeRowsByValues(self.data, pids, mv.Reference_SubstancePid)
+        self.data = df
+        return self.data
+
+    def removeSamplesData(self, names):
+        """
+        Remove all rows associated to a list of Sample Names
+        """
+        df = mo._removeRowsByValues(self.data, names, mv.Sample_Name)
+        self.data = df
+        return self.data
+
 
 if __name__ == '__main__':
     ### Testing with Mock data ####

@@ -254,6 +254,8 @@ CalcOptions = ['min', 'max', 'std', 'mean', 'sum']
 CalcMatchingOptions = ['min', 'max', 'mean']
 CalcSNROptions = ['min', 'max', 'mean', 'std','median']
 
+AddPlaceholders = 'AddPlaceholders'
+
 # hitAnalysis base class watchable variable
 CalculationMode = 'calculationMode'
 CalculationEngine = 'calculationEngine'

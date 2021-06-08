@@ -525,12 +525,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         selectedObject = self._datasetsListPulldown.getObject()
         selectedText = self._datasetsListPulldown.getText()
         if selectedText == NEW:
-            ds = self._createEmptyDataset()
-            if ds is not None:
-                selectedObject = ds
-                self._datasetsListPulldown.select(ds)
-            else: #creation was cancelled, reselect the previous
-                self._datasetsListPulldown.select(self._dataSet)
+            self._createEmptyDataset()
         else:
             if selectedObject is not None:
                 self.selectDataset(selectedObject)
@@ -542,13 +537,31 @@ class HitsAnalysisGuiModule(CcpnModule):
         popup.show()
         popup.raise_()
         if popup.exec_():
-            dd = popup._kwargs
-            dsName = dd.get(_haWidgets.DSName)
-            peakMatches1D = mo.PeakMatches1D()
+            _kwargs = popup._kwargs
+            dsName = _kwargs.get(_haWidgets.DSName)
+            ### create PeakMatchesDataframe
+            df = mo.PeakMatches1D()
+
+            ### create Main DataSet
+            dataset = mo._newDSfromDF(df, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
+
+            ### Update SGroups in their Dataframe
             for v in mv.SGsPrefixes:
-                sgDataFrame[v] = [dd.get(v)]
-            dataset = mo._newDSfromDF(peakMatches1D, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
-            return dataset
+                sgDataFrame.loc[0,v] = _kwargs.get(v)
+
+            ### Add empty placeholders on PeakMatchesDataframe
+            addPlaceholders = _kwargs.get(mv.AddPlaceholders, False)
+            if addPlaceholders:
+                sgPids = list(sgDataFrame.loc[0,mv.SGsPrefixes].values)
+                sgs = [self.project.getByPid(sg) for sg in sgPids]
+                df = mo._setupMinimalDFFromSG(df, *sgs)
+            mo._updateDataFrameinDataSet(dataset, df, sgDataFrame=sgDataFrame)
+
+            ### Finally select the new dataset from pulldown. This will take care of setting on the HA base and updates
+            self._datasetsListPulldown.select(dataset)
+
+        else:  # creation was cancelled, reselect the previous
+            self._datasetsListPulldown.select(self._dataSet)
 
     def _showEditSpGroups(self):
 

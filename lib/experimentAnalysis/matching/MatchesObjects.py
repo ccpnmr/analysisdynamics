@@ -1281,6 +1281,19 @@ def _setupMinimalDFFromSG(df, referenceSG=None, controlSG=None, targetSG=None, d
             df.loc[_ID, mv._ID] = _ID
     return df
 
+def _removeRows4EmptyColumns(df, columns):
+    """
+    Remove rows where are missing the values for given columns. Return the filtered dataframe
+    """
+    df = df.dropna(subset=columns, how='all')
+    return df
+
+def _removeRows4DuplicatedColumns(df, columns):
+    """
+    Remove rows where are duplicated values for given columns. Return the filtered dataframe
+    """
+    df = df.drop_duplicates(subset=columns, keep='last')
+    return df
 
 ########################################################################
 ################## Links to Datasets and data objects ##################

@@ -53,7 +53,7 @@ SGVarNames = [ReferenceSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
 DefaultRefit = True
-DefaultTolerance = 0.01 #ppm
+DefaultTolerance = 0.1 #ppm
 DefaultToleranceFoM = 0.5 #ppm
 DefaultOptimiseReferencing = True
 

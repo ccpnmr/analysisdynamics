@@ -769,6 +769,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.sampleTable._close()
         self.hitTable._close()
         self.matchingTable._close()
+        self.hitAnalysis.settingsChanged.deregister()
         super()._closeModule()
 
 

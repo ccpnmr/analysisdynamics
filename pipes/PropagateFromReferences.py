@@ -53,11 +53,11 @@ Last = 'Last'
 New = 'New'
 PlistOptions = [Last, New]
 SnapNewPeak = 'Snap_Peaks'
-Tollerance = 'tollerance_1D'
+Tolerance = 'Max_snap_distance_(ppm)'
 SGVarNames = [Propagate_ToSG]
 defaultPeakListIndice = -1
 DefaultSnap = True
-DefaultTollerance = 0.01 #ppm
+DefaultTolerance = 0.1 #ppm
 
 
 ########################################################################################################################
@@ -93,8 +93,8 @@ class PropagatePeaksFromReferencesGuiPipe(GuiPipe):
         setattr(self, SnapNewPeak, CheckBox(self.pipeFrame, checked=DefaultSnap, callback=None, grid=(row, 1)))
 
         row += 1
-        self.tolleranceLabel = Label(self.pipeFrame, text=Tollerance, grid=(row, 0))
-        setattr(self, Tollerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTollerance, min=0.0001,
+        self.ToleranceLabel = Label(self.pipeFrame, text=Tolerance, grid=(row, 0))
+        setattr(self, Tolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTolerance, min=0.0001,
                                                 step=0.01, decimals=3, grid=(row, 1)))
         self._updateWidgets()
 
@@ -119,7 +119,7 @@ class  PropagatePeaksFromReferencesPipe(SpectraPipe):
     _kwargs = {
         Propagate_ToSG: 'ControlSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
         SnapNewPeak: DefaultSnap,
-        Tollerance : DefaultSnap,
+        Tolerance : DefaultSnap,
         PeakListLabel : Last,
             }
     def runPipe(self, spectra):
@@ -149,7 +149,7 @@ class  PropagatePeaksFromReferencesPipe(SpectraPipe):
                         for peak in allPeaks:
                             peak.copyTo(pl)
                         if self._kwargs[SnapNewPeak]:
-                            snap1DPeaksToExtrema(allPeaks, self._kwargs[Tollerance])
+                            snap1DPeaksToExtrema(allPeaks, self._kwargs[Tolerance])
                     return spectra
                 else:
                     getLogger().warning('Spectra not present. Add spectra first')

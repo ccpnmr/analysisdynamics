@@ -276,8 +276,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateButton.setFixedHeight(25)
         self.updateButton.setFixedWidth(25)
         self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
-        self.hitTable = _haWidgets._ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                        dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
+        self.hitTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                                   dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
         self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                         dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._setupPlotWidgets()

@@ -577,7 +577,7 @@ class _ListWidgetPair(Widget):
         self._addHeader(self.leftList, _SelectMatchesToAdd)
 
 
-class _ReferenceTable(GuiTable):
+class _SubstanceTable(GuiTable):
     """
     Table containing reference information. Scores and values are calculated on the fly from the main dataframe
     stored in datasets.
@@ -613,7 +613,7 @@ class _ReferenceTable(GuiTable):
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
             (mv.Comment, lambda row: _getValueByHeader(row, mv.Reference_Comment), None,
-             lambda row, value: _ReferenceTable._setFreeText(self, row, mv.Comment, value), None)
+             lambda row, value: _SubstanceTable._setFreeText(self, row, mv.Comment, value), None)
         ])
 
         self._hiddenColumns = [mv.Reference_Pid, mv.Reference_SubstancePid,

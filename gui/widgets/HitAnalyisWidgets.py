@@ -1287,23 +1287,25 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
             self.mainWindow = moduleParent.mainWindow
         self.spectrumGroupsData = spectrumGroupsData
         self._kwargs = {}
+        FixedSizes = (200,170)
         i = 0
 
         self.dsName = dsName
         self.dsName = EntryCompoundWidget(self.mainWidget, labelText='Dataset Name', entryText=dsName,
                                           editable=dsNameEditable, compoundKwds={},grid=(i,0))
-        self.dsName.setFixedWidths((200,170))
+        self.dsName.setFixedWidths(FixedSizes)
         i += 1
 
         self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, spectrumGroupsData=self.spectrumGroupsData,
                                                      isEditMode=isEditMode,
                                                      mainWindow=self.mainWindow,
-                                                     maxWidths=(200,170), grid=(i,0))
+                                                     maxWidths=FixedSizes, grid=(i,0))
         i += 1
         self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add Placeholders',
                                              checked=False,
                                              compoundKwds={'tipText':PlaceHolderTipText},
                                              tipText=PlaceHolderTipText, grid=(i, 0))
+        self.addPlaceholders.setFixedWidths(FixedSizes)
         i += 1
         self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)

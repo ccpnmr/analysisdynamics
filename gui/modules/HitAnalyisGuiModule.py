@@ -526,6 +526,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         selectedText = self._datasetsListPulldown.getText()
         if selectedText == NEW:
             self._createEmptyDataset()
+            return
+        if selectedText == EmptySpace:
+            return
         else:
             if selectedObject is not None:
                 self.selectDataset(selectedObject)
@@ -561,7 +564,11 @@ class HitsAnalysisGuiModule(CcpnModule):
             self._datasetsListPulldown.select(dataset)
 
         else:  # creation was cancelled, reselect the previous
-            self._datasetsListPulldown.select(self._dataSet)
+            if self._dataSet:
+                self._datasetsListPulldown.select(self._dataSet)
+            else:
+                self._datasetsListPulldown.select(EmptySpace)
+
 
     def _showEditSpGroups(self):
 

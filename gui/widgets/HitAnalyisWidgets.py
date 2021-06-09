@@ -1301,7 +1301,7 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
                                                      maxWidths=(200,170), grid=(i,0))
         i += 1
         self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add Placeholders',
-                                             checked=True,
+                                             checked=False,
                                              compoundKwds={'tipText':PlaceHolderTipText},
                                              tipText=PlaceHolderTipText, grid=(i, 0))
         i += 1

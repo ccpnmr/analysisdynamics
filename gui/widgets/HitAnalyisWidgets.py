@@ -34,7 +34,7 @@ from math import isnan
 from functools import partial
 from collections import OrderedDict as od, defaultdict
 from collections import defaultdict
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import MatchingVariables as mv, MatchesObjects as mo
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import MatchingVariables as mv, HitAnalysisLib as hLib
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
@@ -72,7 +72,7 @@ import pyqtgraph as pg
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.PulldownListsForObjects import SpectrumGroupPulldown
-from ccpn.ui.gui.widgets.CompoundWidgets import EntryCompoundWidget
+from ccpn.ui.gui.widgets.CompoundWidgets import EntryCompoundWidget, CheckBoxCompoundWidget
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
 
 ###################################################################################
@@ -314,7 +314,7 @@ class _HitScatterPlot(ScatterPlot):
         df = self.moduleParent.data
         sgDf = self.moduleParent.spectrumGroupsData
         if self.application is not None:
-            ds = mo.newDSFromSubstancesPids(df, pids, self.application.project, name=None, sgDataFrame=sgDf)
+            ds = hLib.newDSFromSubstancesPids(df, pids, self.application.project, name=None, sgDataFrame=sgDf)
 
     def _addSubMenus(self, mainMenu):
         """
@@ -331,7 +331,7 @@ class _HitScatterPlot(ScatterPlot):
             if cleanFlag:
                 flag = None
             df = self.moduleParent.data
-            newDf = mo._setFlagLabelToReferences(df, pids, flag)
+            newDf = hLib._setFlagLabelToReferences(df, pids, flag)
             self.moduleParent.data = newDf
             self._updateBrushes()
 
@@ -509,8 +509,8 @@ class _ListWidgetPair(Widget):
                 selectedRow = selectedMatchingSeries[0]
                 _ID = selectedRow[mv._ID]
 
-                newData = mo.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
-                                    project=self.moduleParent.project, columnPrefix=prefix+mv._)
+                newData = hLib.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
+                                           project=self.moduleParent.project, columnPrefix=prefix+mv._)
 
                 self.moduleParent.data = newData
                 self.moduleParent.updateAll()
@@ -549,8 +549,8 @@ class _ListWidgetPair(Widget):
                                (mv.Displacer_, mv.Displacer_PeakPid)])
                     for prefix, columnName in columns.items():
                         if row[columnName] == pid:
-                            newData = mo.replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
-                                                  project=self.moduleParent.project, columnPrefix=prefix)
+                            newData = hLib.replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
+                                                       project=self.moduleParent.project, columnPrefix=prefix)
                             self.moduleParent.data = newData
                             break
                     break
@@ -647,7 +647,7 @@ class _ReferenceTable(GuiTable):
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
         dfs = []
         for pid in pids:
-            matchingData = mo._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
+            matchingData = hLib._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
@@ -716,7 +716,7 @@ class _ReferenceTable(GuiTable):
         state = data.get('checked')
         row = data.get('object')
         referenceSuPid = row[mv.Reference_SubstancePid]
-        df = mo.setReferenceSubstanceConfirmed(self.moduleParent.data, referenceSuPid, state)
+        df = hLib.setReferenceSubstanceConfirmed(self.moduleParent.data, referenceSuPid, state)
         self.moduleParent.data = df
         self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False,)
 
@@ -725,7 +725,7 @@ class _ReferenceTable(GuiTable):
         columnPrefix = mv.Reference_
         referencesPeakListPids = df[mv.Reference_PeakListPid].dropna().unique()
         for pid in referencesPeakListPids:
-            df = mo._addUnmatchedPeaksToDFfromPeakListPid(df, pid, self.moduleParent.project, columnPrefix)
+            df = hLib._addUnmatchedPeaksToDFfromPeakListPid(df, pid, self.moduleParent.project, columnPrefix)
         self.moduleParent.data = df
 
     def clean(self):
@@ -754,7 +754,7 @@ class _ReferenceTable(GuiTable):
     @staticmethod
     def _setFreeText(table, row, header, value):
         pid = row[mv.Reference_SubstancePid]
-        mo.setReferenceComment(table.moduleParent.data, pid, value )
+        hLib.setReferenceComment(table.moduleParent.data, pid, value)
         row = _setValueByHeader(row, header, value)
         return row
 
@@ -772,18 +772,18 @@ class _ReferenceTable(GuiTable):
             self.tableMenu.insertMenu(_topSeparator, self.flagMenu)
             ra = self.tableMenu.addAction('Export Raw Data', self._exportRawData)
             self.tableMenu.moveActionAboveName(ra, 'Export Visible Table')
-            deleteAction = self.tableMenu.getActionByName('Delete')
-            if deleteAction:
-                deleteAction.setEnabled(False)
 
     def _exportRawData(self):
         if self.moduleParent:
             self.moduleParent._exportRawData()
 
     def deleteObjFromTable(self):
-        return
         selected = self.getSelectedObjects()
-        #TODO ('Tobe deleted. Not implemeted yet')
+        if len(selected) > 0:
+            pids = self._getSelectedReferenceSubstancePids()
+            # newDf = self.moduleParent.hitAnalysis.removeSubstancesData(pids)
+            df = hLib._removeRowsByValues(self.moduleParent.data, pids, mv.Reference_SubstancePid)
+            self.moduleParent.data = df
 
     def _flagMenuCallback(self, cleanFlag=False, *args):
         selected = self.getSelectedObjects()
@@ -793,7 +793,7 @@ class _ReferenceTable(GuiTable):
             if cleanFlag:
                 flag = None
             df = self.moduleParent.data
-            newDf = mo._setFlagLabelToReferences(df, pids, flag)
+            newDf = hLib._setFlagLabelToReferences(df, pids, flag)
             self.moduleParent.data = newDf
             self.moduleParent.hitScatterPlot._updateBrushes()
 
@@ -865,19 +865,24 @@ class _SampleTable(GuiTable):
         return references, controls, targets, displacers
     #
 
-    def selection(self, *args):
-        if self.current:
-            self.current.peaks = []
-        self.moduleParent.listWidgetPair.clear()
+    def _getMatchingDataForSelection(self, *args):
         selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         _mainData = self.moduleParent.data
         dfs = []
         for pid in targetPids:
-            matchingData = mo._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
+            matchingData = hLib._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
             if matchingData is not None:
                 dfs.append(matchingData)
         matchingDataFrame = pd.concat(dfs)
+        return matchingDataFrame
+
+    def selection(self, *args):
+        if self.current:
+            self.current.peaks = []
+        self.moduleParent.listWidgetPair.clear()
+        matchingDataFrame = self._getMatchingDataForSelection(self)
+        targetPids = matchingDataFrame[mv.Target_Pid]
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
@@ -886,7 +891,7 @@ class _SampleTable(GuiTable):
             self._displaySpectraOnSelection(referencesSpectra)
 
         referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
-        tempReferDataFrame = mo.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
+        tempReferDataFrame = hLib.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
         # self.moduleParent.hitScatterPlot.clear()
         self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
         self.moduleParent.hitScatterPlot.updatePlot()
@@ -954,19 +959,20 @@ class _SampleTable(GuiTable):
                                          hiddenColumns=self._hiddenColumns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
 
-    def _setContextMenu(self, enableExport=True, enableDelete=False):
+    def _setContextMenu(self, enableExport=True, enableDelete=True):
         """Subclass guiTable to add new items to context menu
         """
         super()._setContextMenu(enableExport=enableExport, enableDelete=enableDelete)
         _actions = self.tableMenu.actions()
-        for action in _actions:
-            if action.text() == 'Delete':
-                action.setEnabled(False)
+
 
     def deleteObjFromTable(self):
-        return
-        selected = self.getSelectedObjects()
-        # TODO ('Tobe deleted. Not implemeted yet')
+
+        matchingDataFrame = self._getMatchingDataForSelection(self)
+        if len(matchingDataFrame)>0:
+            saNames = matchingDataFrame[mv.Sample_Name].values
+            df = hLib._removeRowsByValues(self.moduleParent.data, saNames, mv.Sample_Name)
+            self.moduleParent.data = df
 
 
 class _SingleMatchPeakTable(GuiTable):
@@ -1066,13 +1072,20 @@ class _SingleMatchPeakTable(GuiTable):
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
-                    usePeak = self.moduleParent.project.getByPid(row[mv.Target_PeakPid])
+                    pid = row[mv.Target_PeakPid]
+                    if isinstance(pid, (float)):
+                        pid = ''
+                    usePeak = self.moduleParent.project.getByPid(pid)
                 else:
-                    usePeak = self.moduleParent.project.getByPid(row[mv.Reference_PeakPid])
-                self._navigateToPeakPositionInStrips(usePeak)
-                if self.moduleParent.addMarOnSelectionCheckBox.get():
-                    self._addMarkAtPeakPosition(usePeak)
-                 # allow only one selection for the moment
+                    pid = row[mv.Reference_PeakPid]
+                    if isinstance(pid, (float)):
+                        pid = ''
+                    usePeak = self.moduleParent.project.getByPid(pid)
+                if usePeak:
+                    self._navigateToPeakPositionInStrips(usePeak)
+                    if self.moduleParent.addMarOnSelectionCheckBox.get():
+                        self._addMarkAtPeakPosition(usePeak)
+                # allow only one selection for the moment
                 # is it selecting from sample or reference tables:
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
@@ -1284,6 +1297,10 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
                                                      mainWindow=self.mainWindow,
                                                      maxWidths=(200,170), grid=(i,0))
         i += 1
+        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add placeholders from spectra',
+                                             checked=True,
+                                             compoundKwds={}, grid=(i, 0))
+        i += 1
         self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)
         self.setDefaultButton(CcpnDialogMainWidget.OKBUTTON)
@@ -1291,7 +1308,8 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.getButton(self.OKBUTTON).setEnabled(True)
 
     def _ok(self):
-        self._kwargs = {DSName:self.dsName.getText()}
+
+        self._kwargs = {DSName:self.dsName.getText(), mv.AddPlaceholders:self.addPlaceholders.get()}
         sgs = self.sgPulldownW.get()
         self._kwargs.update(**sgs)
         self.accept()

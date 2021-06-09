@@ -40,7 +40,7 @@ from ccpn.util.Logging import getLogger
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import NearestMatch,\
     MatchingAlgorithmsNames, MatchingAlgorithmsDict
-import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects as mo
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 
@@ -123,8 +123,8 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     :param kwargs:
     :return:
     """
-    peakMatches1D = mo.PeakMatches1D()
-    matchingClassifier = mo._getMatchingScoreClassifier(trainingClassifierType=trainingClassifierType)
+    peakMatches1D = hLib.PeakMatches1D()
+    matchingClassifier = hLib._getMatchingScoreClassifier(trainingClassifierType=trainingClassifierType)
     getLogger().info('Matching spectral peaks')
 
 
@@ -173,18 +173,18 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
             displacerPeaks = [None]*len(controlPeaks)
         ## do the actual match and fill dataframe
         groupPeaks = [referencePeaks, controlPeaks, targetPeaks, displacerPeaks]
-        matchedReferencePeaks, matchedTargetPeaks = mo._getMatchedReferenceAndTargetPeaks(peakMatches1D,
-                                                                                          *groupPeaks,
-                                                                                          matchingClassifier,
-                                                                                          matchingEngine=matchingEngine)
+        matchedReferencePeaks, matchedTargetPeaks = hLib._getMatchedReferenceAndTargetPeaks(peakMatches1D,
+                                                                                            *groupPeaks,
+                                                                                            matchingClassifier,
+                                                                                            matchingEngine=matchingEngine)
         ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
         if addUnmatchedReferences:
             unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
             for refPeak in unmatchedReferencePeaks:
                 pdRow = peakMatches1D.getRowTemplate()
                 if refPeak.figureOfMerit >0:
-                    mo._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
-                    peakMatches1D.loc[mo._getUniqueID()] = pdRow  # add row to df
+                    hLib._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
+                    peakMatches1D.loc[hLib._getUniqueID()] = pdRow  # add row to df
         ## add unmatched Target-Control peaks on dataset but only if Figure of Merit is > 0
         if addUnmatchedToReference:
             unmatchedTargetPeaks = []
@@ -194,10 +194,10 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                     if (controlPeak.figureOfMerit > 0 and targetPeak.figureOfMerit > 0):
                         unmatchedTargetPeaks.append(targetPeak)
                         unmatchedControlPeaks.append(controlPeak)
-                        mo._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+                        hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
 
 
-    peakMatches1D.__class__ = mo.PeakMatches1D
+    peakMatches1D.__class__ = hLib.PeakMatches1D
     peakMatches1D._applyID()
     return peakMatches1D
 
@@ -307,8 +307,8 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                                                trainingClassifierType=trainingClassifierType,
                                                addUnmatchedReferences=includeUnmatchedSubstances,
                                                addUnmatchedToReference=includeUnmatchedSubstances)
-                sgDataFrame = mo._getSGDataFrame(*groups)
-                dataset =  mo._newDSfromDF(peakMatches1D, self.project, runName, sgDataFrame=sgDataFrame)
+                sgDataFrame = hLib._getSGDataFrame(*groups)
+                dataset =  hLib._newDSfromDF(peakMatches1D, self.project, runName, sgDataFrame=sgDataFrame)
                 return spectra
             else:
                 getLogger().warning('Impossible to run Screening Matching without the Control or Target SpectrumGroup')

@@ -162,20 +162,6 @@ class MatchesDataFrame(pd.DataFrame):
         # use df.drop
         pass
 
-    def deleteRowByValue(self, queryHeader:str, value):
-        """
-        :param queryHeader: str. header name where to search for a value
-        :param value: any value to search
-        :return: self without the deleted row.
-        """
-        df = self
-        if queryHeader in df:
-            df = df[df[queryHeader] != value]
-        return df
-
-    def getDuplicatedRows(self):
-        #todo
-        pass
 
 
 
@@ -839,12 +825,41 @@ def _getDFforReference(df, pid, pidHeader=mv.Reference_Pid ):
     """
     return df[df[pidHeader] == pid]
 
-def getDFforSubstancePids(df, pids, pidHeader=mv.Reference_SubstancePid):
+def _getDFforValues(df, values, headerName):
+    return df[df[headerName].isin(values)]
+
+def getDFforSubstancePids(df, pids):
     """
     :param pids: lists of str
     :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
     """
-    return df[df[pidHeader].isin(pids)]
+    return _getDFforValues(df, pids, mv.Reference_SubstancePid)
+
+def _removeRowsByValues(df, values, headerName):
+    """
+    Remove all rows where values appears for the given headerName column
+    """
+    filterDf = _getDFforValues(df, values, headerName)
+    df = df.drop(index=filterDf[mv._ID].values, errors='ignore')
+    return df
+
+def getDFforSubstanceNames(df, names):
+    """
+    :param names: lists of str
+    :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
+    Warning.
+    Multiple Substances can have the same name but different labelling (which makes a different pid). Use
+    getDFforSubstancePids instead.
+    """
+    return _getDFforValues(df, names, mv.Reference_SubstanceName)
+
+def getDFforSampleNames(df, names):
+    """
+    :param names: lists of str
+    :return: a dataframe containing info relative to a sample from the main df
+    """
+    return _getDFforValues(df, names, mv.Sample_Name)
+
 
 def newDSFromSubstancesPids(df, pids, project, name=None, sgDataFrame=None):
     ii = getDFforSubstancePids(df, pids)
@@ -1176,6 +1191,96 @@ def _getSGDataFrame(referencesSpectrumGroup=None, controlSpectrumGroup=None,
 
     return sgDataFrame
 
+
+def _setupMinimalDFFromSG(df, referenceSG=None, controlSG=None, targetSG=None, displacerSG=None,
+                          getReferencesFromSample=True):
+    """
+    Setup dataFrame so that each row has a Reference-Control-Target-Displacer pointer
+    from the given SpectrumGroup spectra.
+    This will allow the HitAnalyis module table to display all spectra in the correct order facilitating
+    the manual/semi-automatic analysis
+    Minimal necessary columns are:
+    MinimalColumns = [
+                   'Reference_Pid','Control_Pid','Target_Pid','Displacer_Pid', # spectra Pids from SGs
+                   'Reference_Substance_Name','Reference_Substance_Pid',
+                   '_ID'
+                   ]
+    """
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
+
+    ##### error checking #####
+    if not all([controlSG, targetSG]):
+        getLogger().warning('Cannot setup Data without Control/Target SpectrumGroup')
+        return df
+
+    controlSpectra = controlSG.spectra
+    targetSpectra = targetSG.spectra
+    displacerSpectra = []  # not mandatory
+    referenceSpectra = []  # not mandatory
+
+    if len(controlSpectra) == 0:
+        getLogger().warning('Cannot setup Data without Control/Target Spectra')
+        return df
+    if not displacerSG:
+        displacerSpectra = [None]*len(controlSpectra) # make the same length of other Groups
+    else:
+        displacerSpectra = displacerSG.spectra
+    if not referenceSG:
+        referenceSpectra = [None]*len(controlSpectra) # make the same length of other Groups
+    else:
+        referenceSpectra = referenceSG.spectra
+
+    allSpectraGroups = [controlSpectra, targetSpectra, displacerSpectra]
+    spectraLenghts = [len(ll) for ll in allSpectraGroups]
+    if not len(set(spectraLenghts)) == 1:
+        getLogger().warning('Cannot setup Data with a spectra count mismatched among SpectrumGroups')
+        return df
+
+    ####### ok to continue #######
+    for i, (controlSP, targetSP, displacerSP) in enumerate(zip(*allSpectraGroups)):
+        _ID = _getUniqueID()
+        if getReferencesFromSample: #get the singleton from the target spectrum linked sample
+            references = _getReferencesFromSample(targetSP)
+            for j, singletonRef in enumerate(references):
+                substance = _fetchSubstanceFromReferenceSpectrum(singletonRef)
+                _ID = _getUniqueID()
+                if singletonRef in referenceSpectra:
+                    df.loc[_ID, mv.Reference_Pid] = singletonRef.pid
+                if substance:
+                    df.loc[_ID, mv.Reference_SubstancePid] = substance.pid
+                    df.loc[_ID, mv.Reference_SubstanceName] = substance.name
+                df.loc[_ID, mv.Control_Pid] = controlSP.pid
+                df.loc[_ID, mv.Target_Pid] = targetSP.pid
+                if displacerSP is not None:
+                    df.loc[_ID, mv.Displacer_Pid] = displacerSP.pid
+                if targetSP.sample is not None:
+                    df.loc[_ID, mv.Sample_Name] = targetSP.sample.name
+                df.loc[_ID, mv._ID] = _ID
+        else:
+            try:
+                referenceSP = referenceSpectra.pop(i)
+                if referenceSP:
+                    df.loc[_ID, mv.Reference_Pid] = referenceSP.pid
+            except:
+                getLogger().warning('Cannot fully setup dataSet. Reference Spectrum not found')
+            df.loc[_ID, mv.Control_Pid] = controlSP.pid
+            df.loc[_ID, mv.Target_Pid] = targetSP.pid
+            df.loc[_ID, mv._ID] = _ID
+    return df
+
+def _removeRows4EmptyColumns(df, columns):
+    """
+    Remove rows where are missing the values for given columns. Return the filtered dataframe
+    """
+    df = df.dropna(subset=columns, how='all')
+    return df
+
+def _removeRows4DuplicatedColumns(df, columns):
+    """
+    Remove rows where are duplicated values for given columns. Return the filtered dataframe
+    """
+    df = df.drop_duplicates(subset=columns, keep='last')
+    return df
 
 ########################################################################
 ################## Links to Datasets and data objects ##################

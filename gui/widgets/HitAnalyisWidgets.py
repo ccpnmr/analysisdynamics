@@ -106,14 +106,14 @@ FlagMenuToolTip='Set a flag to selected object(s)'
 
 
 
-RelativeNoiseTipText = 'Use one of these options to calculate the relative Signal to Noise ratio for a reference.' \
-                       '\n The value will be determined by all available spectra and peaks matched to a reference.',
+RelativeNoiseTipText = """Use one of these options to calculate the relative Signal to Noise ratio for a reference.
+                          \nThe value will be determined by all available spectra and peaks matched to a reference.""",
 
-PlaceHolderTipText = '''"Add empty placeholders to organise Substances and Samples on Tables.
+PlaceHolderTipText = """Add empty placeholders to organise Substances and Samples on Tables.
                         \nThis will allow the HitAnalyis module table to display all spectra in the correct order,
                          \nfacilitating the manual/semi-automatic analysis.
-                         \nTo enable this feature is required to provide the Control and Target SpectrumGroup\n
-                          and the project must contain Samples/Substances loaded from an Excel lookup file."'''
+                         \nTo enable this feature is required to provide the Control and Target SpectrumGroup and the
+                          project must contain Samples/Substances loaded from an Excel lookup file."""
 
 def _addFlagsToContextMenu(obj, flagMenu):
     if flagMenu is not None:
@@ -998,6 +998,11 @@ class _SingleMatchPeakTable(GuiTable):
         self.columns = ColumnClass([
 
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
+
+            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
+            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
+            (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
+
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.4f'),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.4f'),
             (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.4f'),
@@ -1014,10 +1019,6 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, '%0.4f'),
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.4f'),
             (mv._DisplacerPeakVolume, lambda row: _getValueByHeader(row, mv.Displacer_PeakVolume), '', None, '%0.4f'),
-
-            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
-            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
-            (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
 
             (mv._RTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.4f'),

@@ -179,6 +179,7 @@ EquationVariablesColumnShortcuts = {
 SuffixPeakProperties = [Position, Height, Volume, LW, SNR]
 CommonPrefixes = [Reference_, Control_, Target_, Displacer_]
 SGsPrefixes = [Reference_SgPid, Control_SgPid, Target_SgPid, Displacer_SgPid]
+PeakPropertiesOnChange = [Pid, Position, Height, Volume, LW, SNR]
 
 F = '19F'
 H = '1H'

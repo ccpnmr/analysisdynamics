@@ -104,11 +104,9 @@ class MatchesDataFrame(pd.DataFrame):
 
         columnTypeData = self._reservedColumns.get(key)
         if columnTypeData is None:
-            # print(' Not a reserved column name - set the value. No echoing or undo.')
             super().__setitem__(key, value)
 
         else:
-            # print('Reserved column name (which must be a plain string)')
             # TODO add with undo features?
             super().__setitem__(key, value)
 
@@ -397,6 +395,22 @@ class SGDataFrame(MatchesDataFrame):
 ######################################## run-time calculations #########################################################
 ########################################################################################################################
 
+def updatePeakOnChange(df, index, peakPid, project, columnPrefix):
+    df = df.set_index(df[mv._ID], drop=False)
+    peak = project.getByPid(peakPid)
+    if peak:
+        dd = {mv.Pid: peak.pid, mv.Position: peak.position[0], mv.Height: peak.height,
+              mv.Volume: peak.volume, mv.LW: peak.lineWidths[0], mv.SNR: peak.signalToNoiseRatio}
+        for suffix, value in dd.items():
+            df.loc[index, columnPrefix + mv.Peak + suffix] = value
+    return df
+
+def _getSubstanceFromPeak(peak):
+    if peak.annotation is not None:
+        return  _getSubstanceByName(peak.project, name=peak.annotation)
+    else:
+        return _fetchSubstanceFromReferenceSpectrum(peak.peakList.spectrum)
+
 @_setDataFrameType(PeakMatches1D)
 def replacePeak(df, index, newPeakPid, project, columnPrefix):
     """
@@ -409,21 +423,27 @@ def replacePeak(df, index, newPeakPid, project, columnPrefix):
     :return: amended dataFrame. NB: scores are not automatically recalculated. Use rebuild functions.
     """
     columns = df._getColumnsByPrefix(columnPrefix)
-    df.set_index(df[mv._ID], inplace=True, drop=False)
+    df = df.set_index(df[mv._ID], drop=False)
     df.loc[index, columns] = [None]*len(columns) # clean all info for columns containing the prefix
-    if project: # update properties
-        newPeak = project.getByPid(newPeakPid)
-        if newPeak:
-            # todo replace this block with _fillCommonPeakProperies()
-            df.loc[index, columnPrefix+mv.Pid] = newPeak.peakList.spectrum.pid
-            df.loc[index, columnPrefix + mv.Colour] = newPeak.peakList.spectrum.sliceColour
-            df.loc[index, columnPrefix+mv.PeakList+mv.Pid] = newPeak.peakList.pid
-            df.loc[index, columnPrefix+mv.Peak+mv.Pid] = newPeak.pid
-            df.loc[index, columnPrefix+mv.Peak+mv.Position] = newPeak.position[0]
-            df.loc[index, columnPrefix+mv.Peak+mv.Height] = newPeak.height
-            df.loc[index, columnPrefix+mv.Peak+mv.Volume] = newPeak.volume
-            df.loc[index, columnPrefix+mv.Peak+mv.LW] = newPeak.lineWidths[0]
-            df.loc[index, columnPrefix+mv.Peak+mv.SNR] = newPeak.signalToNoiseRatio
+    if project:
+        peak = project.getByPid(newPeakPid)
+        if peak:
+            peakDD = {mv.Pid   : peak.pid, mv.Position: peak.position[0], mv.Height: peak.height,
+                      mv.Volume: peak.volume, mv.LW: peak.lineWidths[0], mv.SNR: peak.signalToNoiseRatio}
+            spDD = {mv.Pid : peak.peakList.spectrum.pid, mv.Colour: peak.peakList.spectrum.sliceColour}
+            # update peak properties
+            for suffix, value in peakDD.items():
+                df.loc[index, columnPrefix + mv.Peak + suffix] = value
+            # update peak.spectrum properties
+            for suffix, value in spDD.items():
+                df.loc[index, columnPrefix + suffix] = value
+            df.loc[index, columnPrefix+mv.PeakList+mv.Pid] = peak.peakList.pid
+            # update Substance properties
+            if columnPrefix == mv.Reference_:
+                substance = _getSubstanceFromPeak(peak)
+                if substance:
+                    df.loc[index, mv.Reference_SubstancePid] = substance.pid
+                    df.loc[index, mv.Reference_SubstanceName] = substance.name
     return df
 
 def setReferenceSubstanceConfirmed(df, referenceSuPid, state):
@@ -796,7 +816,8 @@ def _getColumnPrefixesByPeakPid(df, peakPid):
     columns = collections.OrderedDict([
                                       (mv.Reference_, mv.Reference_PeakPid),
                                       (mv.Target_, mv.Target_PeakPid),
-                                      (mv.Control_, mv.Control_PeakPid)
+                                      (mv.Control_, mv.Control_PeakPid),
+                                      (mv.Displacer_, mv.Displacer_PeakPid)
                                       ])
     prefixes = []
     for prefix, columnName in columns.items():
@@ -811,7 +832,8 @@ def _updatePeakOnDF(df, peakPid, project, deletePeak=False, recalculateDeltaShif
         for index in indexes:
             if deletePeak:
                 peakPid = None
-            df = replacePeak(df, index, peakPid, project, columnPrefix)
+            # df = replacePeak(df, index, peakPid, project, columnPrefix)
+            df = updatePeakOnChange(df, index, peakPid, project, columnPrefix)
     if recalculateDeltaShifts:
         df = recalculateDeltaShiftScores(df)
     return df
@@ -928,28 +950,17 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceName = substanceName
     referenceMatches1DRow[mv.Reference_Name] = referenceName
     referenceMatches1DRow[mv.Reference_SubstanceName] = substanceName
+    # apply calculation Functions
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
-    if len(referenceDf[mv.Reference_Comment].values) > 0:
-        referenceMatches1DRow[mv.Reference_Comment] = referenceDf[mv.Reference_Comment].values[0]
-    if len(referenceDf[mv.Reference_Flag_Colour].values) > 0:
-        referenceMatches1DRow[mv.Reference_Flag_Colour] = referenceDf[mv.Reference_Flag_Colour].values[0]
-    if len(referenceDf[mv.Reference_Flag_Label].values) > 0:
-        referenceMatches1DRow[mv.Reference_Flag_Label] = referenceDf[mv.Reference_Flag_Label].values[0]
-    if len(referenceDf[mv.Control_Pid].values) > 0:
-        referenceMatches1DRow[mv.Control_Pid] = referenceDf[mv.Control_Pid].values[0]
-    if len(referenceDf[mv.Target_Pid].values) > 0:
-        referenceMatches1DRow[mv.Target_Pid] = referenceDf[mv.Target_Pid].values[0]
-    if len(referenceDf[mv.Displacer_Pid].values) > 0:
-        referenceMatches1DRow[mv.Displacer_Pid] = referenceDf[mv.Displacer_Pid].values[0]
-    if len(referenceDf[mv.SpectrumHit_Name].values) > 0:
-        referenceMatches1DRow[mv.SpectrumHit_Name] = referenceDf[mv.SpectrumHit_Name].values[0]
-    if len(referenceDf[mv.Sample_Name].values) > 0:
-        referenceMatches1DRow[mv.Sample_Name] = referenceDf[mv.Sample_Name].values[0]
-    if len(referenceDf[mv.ExperimentType_Name].values) > 0:
-        referenceMatches1DRow[mv.ExperimentType_Name] = referenceDf[mv.ExperimentType_Name].values[0]
+    # add other properties
+    headers = [mv.Reference_Comment, mv.Reference_Flag_Colour, mv.Reference_Flag_Label, mv.Control_Pid, mv.Target_Pid,
+                mv.Displacer_Pid, mv.SpectrumHit_Name, mv.Sample_Name]
+    for header in headers:
+        if len(referenceDf[header].values) > 0:
+            referenceMatches1DRow[header] = referenceDf[header].values[0]
 
 def _tempRefBuild(referenceSubstancePid, df, referenceMatches1D, referenceDeltaScoreCalcMode,
                   referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):

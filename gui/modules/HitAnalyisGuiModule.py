@@ -860,6 +860,7 @@ class _NotifierHandler():
         if guiModule.updatesOnPeakChanged:
             if peak and not peak.isDeleted and hLib._pidIsInDf(guiModule.data, peak.pid):
                 df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
+
                 guiModule.data = df
                 # guiModule.updateAll(updateDeltaShift=False, updateSignalChangeScores=True,)
         else:

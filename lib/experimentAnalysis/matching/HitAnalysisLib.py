@@ -323,8 +323,9 @@ class PeakMatches1D(MatchesDataFrame):
                                 (mv.Reference_SubstanceName, None),
                                 (mv.Reference_SubstancePid, None),
 
-                                ## ROW ID (private)
+                                ## Private tags
                                 (mv._ID, None),
+                                (mv._IsPlaceHolder, False)
                               ))
                             )
 
@@ -1191,19 +1192,31 @@ def _getSGDataFrame(referencesSpectrumGroup=None, controlSpectrumGroup=None,
     return sgDataFrame
 
 
-def _setupMinimalDFFromSG(df, referenceSG=None, controlSG=None, targetSG=None, displacerSG=None,
-                          getReferencesFromSample=True):
+def _addPlaceHolders(df, referenceSG=None, controlSG=None, targetSG=None, displacerSG=None,
+                     getReferencesFromSample=True):
     """
+
+    A placeholder is a row containing the minimum amount of information needed to organise the Substance/Sample
+    related spectra on GUI Tables.
     Setup dataFrame so that each row has a Reference-Control-Target-Displacer pointer
     from the given SpectrumGroup spectra.
     This will allow the HitAnalyis module table to display all spectra in the correct order facilitating
-    the manual/semi-automatic analysis
+    the manual/semi-automatic analysis and identification of matches.
     Minimal necessary columns are:
-    MinimalColumns = [
+
+    :param df: the main dataframe of instance PeakMatches1D
+    :param referenceSG: Mandatory. the spectrumGroup containing the reference Spectra.
+    :param controlSG:   Mandatory. the spectrumGroup containing the Control Spectra.
+    :param targetSG:    Mandatory. the spectrumGroup containing the Target Spectra.
+    :param displacerSG: Optional.  the spectrumGroup containing the Displacer Spectra.
+    :param getReferencesFromSample: Fetch the reference spectra from the Link
+                                    targetSpectrum.Sample > SampleComponents > Substances > reference Spectra
+
+    # MinimalColumns = [
                    'Reference_Pid','Control_Pid','Target_Pid','Displacer_Pid', # spectra Pids from SGs
-                   'Reference_Substance_Name','Reference_Substance_Pid',
-                   '_ID'
+                   'Reference_Substance_Name','Reference_Substance_Pid', '_IsPlaceHolder','_ID'
                    ]
+
     """
     from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 
@@ -1255,6 +1268,8 @@ def _setupMinimalDFFromSG(df, referenceSG=None, controlSG=None, targetSG=None, d
                 if targetSP.sample is not None:
                     df.loc[_ID, mv.Sample_Name] = targetSP.sample.name
                 df.loc[_ID, mv._ID] = _ID
+                df.loc[_ID, mv._IsPlaceHolder] = True
+
         else:
             try:
                 referenceSP = referenceSpectra.pop(i)
@@ -1265,7 +1280,19 @@ def _setupMinimalDFFromSG(df, referenceSG=None, controlSG=None, targetSG=None, d
             df.loc[_ID, mv.Control_Pid] = controlSP.pid
             df.loc[_ID, mv.Target_Pid] = targetSP.pid
             df.loc[_ID, mv._ID] = _ID
+            df.loc[_ID, mv._IsPlaceHolder] = True
+
     return df
+
+
+def _removePlaceHolders(df):
+    """
+    Filter out all placeholders from the DataFrame.
+    """
+    if mv._IsPlaceHolder in df.columns:
+        df = df[~df[mv._IsPlaceHolder].astype(bool)]
+    return df
+
 
 def _removeRows4EmptyColumns(df, columns):
     """

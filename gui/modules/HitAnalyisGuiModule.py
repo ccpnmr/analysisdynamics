@@ -554,7 +554,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             if addPlaceholders:
                 sgPids = list(sgDataFrame.loc[0,mv.SGsPrefixes].values)
                 sgs = [self.project.getByPid(sg) for sg in sgPids]
-                df = hLib._setupMinimalDFFromSG(df, *sgs)
+                df = hLib._addPlaceHolders(df, *sgs)
             hLib._updateDataFrameinDataSet(dataset, df, sgDataFrame=sgDataFrame)
 
             ### Finally select the new dataset from pulldown. This will take care of setting on the HA base and updates

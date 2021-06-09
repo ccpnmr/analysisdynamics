@@ -55,6 +55,7 @@ Matches1Dname = 'matches1D'
 SGpids = 'SpectrumGroupPids'
 DSkey = 'MatchingDataSet'                                 # -> str   | Private. key identifier for Data object including uuid
 _ID = '_ID'                                               # -> str.  | Private. Used to create a unique row identifier
+_IsPlaceHolder = '_isPlaceHolder'                             # -> bool. | Private. Used to include/exclude row on GUI table
 Height = 'Height'
 LW = 'LW'
 Volume = 'Volume'

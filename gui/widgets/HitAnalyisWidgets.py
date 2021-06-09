@@ -109,6 +109,11 @@ FlagMenuToolTip='Set a flag to selected object(s)'
 RelativeNoiseTipText = 'Use one of these options to calculate the relative Signal to Noise ratio for a reference.' \
                        '\n The value will be determined by all available spectra and peaks matched to a reference.',
 
+PlaceHolderTipText = '''"Add empty placeholders to organise Substances and Samples on Tables.
+                        \nThis will allow the HitAnalyis module table to display all spectra in the correct order,
+                         \nfacilitating the manual/semi-automatic analysis.
+                         \nTo enable this feature is required to provide the Control and Target SpectrumGroup\n
+                          and the project must contain Samples/Substances loaded from an Excel lookup file."'''
 
 def _addFlagsToContextMenu(obj, flagMenu):
     if flagMenu is not None:
@@ -644,12 +649,8 @@ class _ReferenceTable(GuiTable):
         selectedSeries = self.getSelectedObjects()  or []
         _mainData = self.moduleParent.data
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
-        dfs = []
-        for pid in pids:
-            matchingData = hLib._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
-            if matchingData is not None:
-                dfs.append(matchingData)
-        matchingDataFrame = pd.concat(dfs)
+        matchingDataFrame = hLib.getDFforSubstancePids(_mainData, pids)
+        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         self._displaySpectraOnSelection()
@@ -881,8 +882,10 @@ class _SampleTable(GuiTable):
             self.current.peaks = []
         self.moduleParent.listWidgetPair.clear()
         matchingDataFrame = self._getMatchingDataForSelection(self)
+        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
         targetPids = matchingDataFrame[mv.Target_Pid]
         matchingTable = self.moduleParent.matchingTable
+
         matchingTable.dataFrame = matchingDataFrame
         referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
         if self.project:
@@ -1296,9 +1299,10 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
                                                      mainWindow=self.mainWindow,
                                                      maxWidths=(200,170), grid=(i,0))
         i += 1
-        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add placeholders from spectra',
+        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add Placeholders',
                                              checked=True,
-                                             compoundKwds={}, grid=(i, 0))
+                                             compoundKwds={'tipText':PlaceHolderTipText},
+                                             tipText=PlaceHolderTipText, grid=(i, 0))
         i += 1
         self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)

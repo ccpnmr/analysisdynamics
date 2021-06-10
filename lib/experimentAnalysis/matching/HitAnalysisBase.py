@@ -225,7 +225,7 @@ class HitsAnalysis(_DataModuleBase):
         This will allow the GUI module table to display all spectra in the correct order facilitating
         the manual/semi-automatic analysis
         """
-        df = hLib._setupMinimalDFFromSG(self.data, *self._spectrumGroups)
+        df = hLib._addPlaceHolders(self.data, *self._spectrumGroups)
         self.data = df
         return self.data
 

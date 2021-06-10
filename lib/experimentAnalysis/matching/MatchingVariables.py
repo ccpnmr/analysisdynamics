@@ -55,6 +55,7 @@ Matches1Dname = 'matches1D'
 SGpids = 'SpectrumGroupPids'
 DSkey = 'MatchingDataSet'                                 # -> str   | Private. key identifier for Data object including uuid
 _ID = '_ID'                                               # -> str.  | Private. Used to create a unique row identifier
+_IsPlaceHolder = '_isPlaceHolder'                             # -> bool. | Private. Used to include/exclude row on GUI table
 Height = 'Height'
 LW = 'LW'
 Volume = 'Volume'
@@ -178,6 +179,7 @@ EquationVariablesColumnShortcuts = {
 SuffixPeakProperties = [Position, Height, Volume, LW, SNR]
 CommonPrefixes = [Reference_, Control_, Target_, Displacer_]
 SGsPrefixes = [Reference_SgPid, Control_SgPid, Target_SgPid, Displacer_SgPid]
+PeakPropertiesOnChange = [Pid, Position, Height, Volume, LW, SNR]
 
 F = '19F'
 H = '1H'

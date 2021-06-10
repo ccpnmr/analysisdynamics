@@ -276,8 +276,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateButton.setFixedHeight(25)
         self.updateButton.setFixedWidth(25)
         self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
-        self.hitTable = _haWidgets._ReferenceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                        dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
+        self.topLeftSubFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
+        self.hitTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                                   dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
         self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                         dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._setupPlotWidgets()
@@ -526,6 +527,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         selectedText = self._datasetsListPulldown.getText()
         if selectedText == NEW:
             self._createEmptyDataset()
+            return
+        if selectedText == EmptySpace:
+            return
         else:
             if selectedObject is not None:
                 self.selectDataset(selectedObject)
@@ -554,14 +558,18 @@ class HitsAnalysisGuiModule(CcpnModule):
             if addPlaceholders:
                 sgPids = list(sgDataFrame.loc[0,mv.SGsPrefixes].values)
                 sgs = [self.project.getByPid(sg) for sg in sgPids]
-                df = hLib._setupMinimalDFFromSG(df, *sgs)
+                df = hLib._addPlaceHolders(df, *sgs)
             hLib._updateDataFrameinDataSet(dataset, df, sgDataFrame=sgDataFrame)
 
             ### Finally select the new dataset from pulldown. This will take care of setting on the HA base and updates
             self._datasetsListPulldown.select(dataset)
 
         else:  # creation was cancelled, reselect the previous
-            self._datasetsListPulldown.select(self._dataSet)
+            if self._dataSet:
+                self._datasetsListPulldown.select(self._dataSet)
+            else:
+                self._datasetsListPulldown.select(EmptySpace)
+
 
     def _showEditSpGroups(self):
 
@@ -860,6 +868,7 @@ class _NotifierHandler():
         if guiModule.updatesOnPeakChanged:
             if peak and not peak.isDeleted and hLib._pidIsInDf(guiModule.data, peak.pid):
                 df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
+
                 guiModule.data = df
                 # guiModule.updateAll(updateDeltaShift=False, updateSignalChangeScores=True,)
         else:

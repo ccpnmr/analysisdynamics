@@ -107,9 +107,14 @@ FlagMenuToolTip='Set a flag to selected object(s)'
 
 
 
-RelativeNoiseTipText = 'Use one of these options to calculate the relative Signal to Noise ratio for a reference.' \
-                       '\n The value will be determined by all available spectra and peaks matched to a reference.',
+RelativeNoiseTipText = """Use one of these options to calculate the relative Signal to Noise ratio for a reference.
+                          \nThe value will be determined by all available spectra and peaks matched to a reference.""",
 
+PlaceHolderTipText = """Add empty placeholders to organise Substances and Samples on Tables.
+                        \nThis will allow the HitAnalyis module table to display all spectra in the correct order,
+                         \nfacilitating the manual/semi-automatic analysis.
+                         \nTo enable this feature is required to provide the Control and Target SpectrumGroup and the
+                          project must contain Samples/Substances loaded from an Excel lookup file."""
 
 def _addFlagsToContextMenu(obj, flagMenu):
     if flagMenu is not None:
@@ -573,7 +578,7 @@ class _ListWidgetPair(Widget):
         self._addHeader(self.leftList, _SelectMatchesToAdd)
 
 
-class _ReferenceTable(GuiTable):
+class _SubstanceTable(GuiTable):
     """
     Table containing reference information. Scores and values are calculated on the fly from the main dataframe
     stored in datasets.
@@ -609,7 +614,7 @@ class _ReferenceTable(GuiTable):
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
             (mv.Comment, lambda row: _getValueByHeader(row, mv.Reference_Comment), None,
-             lambda row, value: _ReferenceTable._setFreeText(self, row, mv.Comment, value), None)
+             lambda row, value: _SubstanceTable._setFreeText(self, row, mv.Comment, value), None)
         ])
 
         self._hiddenColumns = [mv.Reference_Pid, mv.Reference_SubstancePid,
@@ -645,12 +650,8 @@ class _ReferenceTable(GuiTable):
         selectedSeries = self.getSelectedObjects()  or []
         _mainData = self.moduleParent.data
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
-        dfs = []
-        for pid in pids:
-            matchingData = hLib._getDFforReference(_mainData, pid, mv.Reference_SubstancePid)
-            if matchingData is not None:
-                dfs.append(matchingData)
-        matchingDataFrame = pd.concat(dfs)
+        matchingDataFrame = hLib.getDFforSubstancePids(_mainData, pids)
+        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         self._displaySpectraOnSelection()
@@ -882,8 +883,10 @@ class _SampleTable(GuiTable):
             self.current.peaks = []
         self.moduleParent.listWidgetPair.clear()
         matchingDataFrame = self._getMatchingDataForSelection(self)
+        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
         targetPids = matchingDataFrame[mv.Target_Pid]
         matchingTable = self.moduleParent.matchingTable
+
         matchingTable.dataFrame = matchingDataFrame
         referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
         if self.project:
@@ -996,6 +999,11 @@ class _SingleMatchPeakTable(GuiTable):
         self.columns = ColumnClass([
 
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
+
+            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
+            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
+            (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
+
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.4f'),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.4f'),
             (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.4f'),
@@ -1012,10 +1020,6 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, '%0.4f'),
             (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.4f'),
             (mv._DisplacerPeakVolume, lambda row: _getValueByHeader(row, mv.Displacer_PeakVolume), '', None, '%0.4f'),
-
-            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.4f'),
-            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.4f'),
-            (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
 
             (mv._RTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift), '', None, '%0.4f'),
             (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.4f'),
@@ -1284,22 +1288,25 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
             self.mainWindow = moduleParent.mainWindow
         self.spectrumGroupsData = spectrumGroupsData
         self._kwargs = {}
+        FixedSizes = (200,170)
         i = 0
 
         self.dsName = dsName
         self.dsName = EntryCompoundWidget(self.mainWidget, labelText='Dataset Name', entryText=dsName,
                                           editable=dsNameEditable, compoundKwds={},grid=(i,0))
-        self.dsName.setFixedWidths((200,170))
+        self.dsName.setFixedWidths(FixedSizes)
         i += 1
 
         self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, spectrumGroupsData=self.spectrumGroupsData,
                                                      isEditMode=isEditMode,
                                                      mainWindow=self.mainWindow,
-                                                     maxWidths=(200,170), grid=(i,0))
+                                                     maxWidths=FixedSizes, grid=(i,0))
         i += 1
-        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add placeholders from spectra',
-                                             checked=True,
-                                             compoundKwds={}, grid=(i, 0))
+        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add Placeholders',
+                                             checked=False,
+                                             compoundKwds={'tipText':PlaceHolderTipText},
+                                             tipText=PlaceHolderTipText, grid=(i, 0))
+        self.addPlaceholders.setFixedWidths(FixedSizes)
         i += 1
         self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)

@@ -1242,7 +1242,7 @@ class SGselectionPulldownWidget(Widget):
                                       labelText=text,
                                       showSelectName=True, grid=(i, 0))
             w.setFixedWidths(maxWidths)
-            self._spectrumGroupsWidgets.update({l: w.pulldownList})
+            self._spectrumGroupsWidgets.update({l: w})
             i += 1
             if not isEditMode:
                 self._guessSelection(w, l)
@@ -1250,15 +1250,24 @@ class SGselectionPulldownWidget(Widget):
         if isEditMode:
             self._setFromSpectrumGroupsData()
 
-
     def get(self):
-        return {p:w.getText() for p, w in self._spectrumGroupsWidgets.items()}
+        """
+        Get the values as a dictionary {SpectrumGroupType : 'pid or empty string' }
+        """
+        dd = {}
+        for p, w in self._spectrumGroupsWidgets.items():
+            obj = w.getSelectedObject()
+            if obj is not None:
+                dd.update({p:obj.pid})
+            else:
+                dd.update({p:''})
+        return dd
 
     def _setFromSpectrumGroupsData(self):
         for k, wid in self._spectrumGroupsWidgets.items( ):
             s = self.spectrumGroupsData.get(k, np.array([]))
             if len(s)>0:
-                wid.select(s.values[-1])
+                wid.pulldownList.select(s.values[-1])
 
 
 

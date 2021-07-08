@@ -110,7 +110,7 @@ FlagMenuToolTip='Set a flag to selected object(s)'
 RelativeNoiseTipText = """Use one of these options to calculate the relative Signal to Noise ratio for a reference.
                           \nThe value will be determined by all available spectra and peaks matched to a reference.""",
 
-PlaceHolderTipText = """Add empty placeholders to organise Substances and Samples on Tables.
+PlaceHolderTipText = """Add empty placeholders to organise Substances and Samples from your project on their tables.
                         \nThis will allow the HitAnalyis module table to display all spectra in the correct order,
                          \nfacilitating the manual/semi-automatic analysis.
                          \nTo enable this feature is required to provide the Control and Target SpectrumGroup and the
@@ -1311,7 +1311,7 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
                                                      mainWindow=self.mainWindow,
                                                      maxWidths=FixedSizes, grid=(i,0))
         i += 1
-        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Add Placeholders',
+        self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Pre-populate Tables',
                                              checked=False,
                                              compoundKwds={'tipText':PlaceHolderTipText},
                                              tipText=PlaceHolderTipText, grid=(i, 0))

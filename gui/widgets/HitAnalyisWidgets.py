@@ -1111,7 +1111,7 @@ class _SingleMatchPeakTable(GuiTable):
         with notificationEchoBlocking():
             if isinstance(peak, Peak):
                 c = peak.peakList.spectrum.sliceColour
-                self._lastMark = self.moduleParent.project.newMark(colour=c,
+                self._lastMark = self.mainWindow.newMark(colour=c,
                                                                positions=peak.position,
                                                                axisCodes=peak.axisCodes,
                                                                style='simple',

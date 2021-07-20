@@ -29,6 +29,7 @@ import pandas as pd
 from functools import partial
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
+from ccpn.core.Spectrum import Spectrum
 from ccpn.core.DataSet import DataSet
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
@@ -78,7 +79,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     settingsPosition = 'left'
     className = 'HitAnalysis'
 
-    def __init__(self, mainWindow, name='Hit Analysis (beta)', **kwds):
+    def __init__(self, mainWindow, name='Hit Analysis', **kwds):
         super(HitsAnalysisGuiModule, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None
@@ -769,7 +770,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                     display.clearSpectra()
                     if len (display.strips)>0:
                         for sp in spectra:
-                            if sp is not None:
+                            if isinstance(sp, Spectrum):
                                 display.displaySpectrum(sp)
                     self._setStackModeCallback()
 

@@ -60,7 +60,7 @@ from ccpn.ui.gui.widgets.ScrollArea import ScrollArea
 from ccpn.ui.gui.widgets.Widget import Widget
 from ccpn.ui.gui.popups.Dialog import CcpnDialog
 from ccpn.ui.gui.widgets.Menu import Menu
-from ccpn.ui.gui.widgets.BarGraph import BarGraph
+from ccpn.ui.gui.widgets.PlotterWidget import PlotterWidget
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets import MessageDialog, BarGraphWidget as bg
@@ -134,21 +134,27 @@ class _ExtraPlots(Widget):
         self.rightFrame = Frame(self, setLayout=True, grid=(0,1))
         self.otherPlotsLabel = Label(self.leftFrame, 'Density plots', grid=(0,0))
         self.otherPlotsButtonList = ButtonList(self.leftFrame,
-                                               texts=['Total Scores',
-                                                      'Reference/Target Delta shifts',
-                                                      'Control/Target Delta shifts',
-                                                      'Peaks S/N',
+                                               texts=['Total Binding Scores',
+                                                      'Reference vs Target Delta shifts',
+                                                      'Control vs Target Delta shifts',
+                                                      'Total Binding Score vs Chemical Shifts',
                                                       'Custom...'],
-                                               callbacks=[None,
-                                                      None,
-                                                      None,
-                                                      None,
+                                               tipTexts=['Plot the Total Binding Scores using Boxes and Whiskers',
+                                                      'Plot the Reference vs Target Delta shifts using a Distribution plot',
+                                                      'Plot the Control vs Target Delta shifts using a Distribution plot',
+                                                      'Plot the Total Binding Score vs Chemical Shifts using a KDE plot',
+                                                      'Define a custom plot'],
+                                               callbacks=[self._showTotalScoresBoxPlot,
+                                                      self._showRefTargDeltaShiftsDistPlot,
+                                                      self._showContTarDeltaShiftsDistPlot,
+                                                      self._showCSBindScoreKDEPlot,
                                                       None],
                                                direction = 'v',
                                                setMinimumWidth=False,
                                                grid=(1,0)
                                                )
-        self.otherPlotsButtonList.setEnabled(False)
+        self.otherPlotsButtonList.buttons[-1].setEnabled(False)
+        self.otherPlotsButtonList.setStyleSheet("Text-align:left")
         self.leftFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft | QtCore.Qt.AlignTop)
         self.referenceText = 'Molecular Viewer'
         self.substanceDetailsLabel = Label(self.rightFrame, text=self.referenceText, grid=(0, 0))
@@ -189,6 +195,55 @@ class _ExtraPlots(Widget):
             if substance.smiles is not None:
                 smiles = substance.smiles
                 self.compoundView.setSmiles(smiles)
+
+    def _showTotalScoresBoxPlot(self):
+        """
+        Plot the total binding scores using a box plot
+        """
+        data = self.moduleParent.data
+        scores = data[mv.SpectrumHit_PeakScore]
+        plotter = PlotterWidget()
+        plotter.plotBoxAndWhisker(scores)
+        plotter.show(windowTitle='Total binding scores distribution',
+                     yAxisTitle='Total binding scores', size=(500, 500))
+
+    def _showRefTargDeltaShiftsDistPlot(self):
+        """
+        Plot Reference | Target Delta shifts univariate distribution plot.
+        """
+        data = self.moduleParent.data
+        deltas = data[mv.Reference_PeakDeltaShift]
+        plotter = PlotterWidget()
+        plotter.plotDistribution(deltas)
+        plotter.show(windowTitle='Delta shifts univariate distribution plot',
+                     xAxisTitle=' Reference | Target Delta shifts (ppm)',
+                     yAxisTitle= 'Density', size=(500, 500))
+
+    def _showContTarDeltaShiftsDistPlot(self):
+        """
+        Plot Control | Target Delta shifts univariate distribution plot.
+        """
+        data = self.moduleParent.data
+        deltas = data[mv.Reference_PeakDeltaShift]
+        plotter = PlotterWidget()
+        plotter.plotDistribution(deltas)
+        plotter.show(windowTitle='Delta shifts univariate distribution plot',
+                     xAxisTitle=' Control | Target Delta shifts (ppm)',
+                     yAxisTitle= 'Density', size=(500, 500))
+
+    def _showCSBindScoreKDEPlot(self):
+        """
+        Total Binding Score | Chemical Shifts KDE.
+        """
+        data = self.moduleParent.data
+        scores = data[mv.Reference_PeakDeltaShift]
+        shifts = data[mv.Reference_PeakPosition]
+        plotter = PlotterWidget()
+        plotter.plotKDE(x=shifts, y=scores)
+        plotter.show(windowTitle='Total Binding Score | Chemical Shifts, Kernel Density Estimate (KDE) plot ',
+                     xAxisTitle= 'Chemical Shifts (Distribution)',
+                     yAxisTitle= 'Total Binding Score (Distribution)', size=(500, 500))
+
 
 class _HitScatterPlot(ScatterPlot):
     def __init__(self, moduleParent, application, dataFrame, **kwds):

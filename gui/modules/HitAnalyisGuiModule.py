@@ -62,7 +62,7 @@ from ccpn.ui.gui.widgets import MessageDialog
 import ccpn.ui.gui.guiSettings as gs
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
-
+from ccpn.ui.gui.widgets.SettingsWidgets import SpectrumDisplaySelectionWidget
 LASTDISPLAY = 'Last Opened'
 NEW = '<New Item...>'
 EmptySpace = '< >'
@@ -308,17 +308,16 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setSettingsGuiWidgets(self, pw):
         row = 0
         self.displayLabel = Label(pw, 'Show on display(s)', grid=(row, 0))
-        self.displaysWidget = ListCompoundWidget(pw,
+        self.displaysWidget = SpectrumDisplaySelectionWidget(pw,
+                                                 mainWindow=self.mainWindow,
                                                  grid=(row, 1), vAlign='top', hAlign='left',
                                                  vPolicy='minimum', orientation='top',
                                                  labelText='', # don't use this label, offsets the layout
                                                  tipText='SpectrumDisplay modules to respond to double-click',
-                                                 texts= [LASTDISPLAY], # + [display.pid for display in
-                                                                # self.application.ui.mainWindow.spectrumDisplays],
-                                                 defaults=[LASTDISPLAY]
+
                                                  )
         self.displaysWidget.setMaximumHeight(100)
-        self.displaysWidget.setPreSelect(self._fillDisplayWidget)
+
         row +=1
         self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra on selection', grid=(row, 0))
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
@@ -723,26 +722,26 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     ###### Display callbacks ######
 
-    def _getDisplays(self):
-        """
-        Return the selected display in the setting listWidget
-        """
-        displays = []
-        # check for valid displays
-        gids = self.displaysWidget.getTexts()
-
-        if len(gids) == 0:
-            getLogger().warning('No Display(s). Open or select a Display')
-            return []
-        for gid in gids:
-            if gid == LASTDISPLAY:
-                availableDisplays =  self.mainWindow.spectrumDisplays
-                if len(availableDisplays)>0:
-                    displays.append(availableDisplays[-1])
-            else:
-                display = self.application.getByGid(gid)
-                displays.append(display)
-        return list(set(displays))
+    # def _getDisplays(self):
+    #     """
+    #     Return the selected display in the setting listWidget
+    #     """
+    #     displays = []
+    #     # check for valid displays
+    #     gids = self.displaysWidget.getTexts()
+    #
+    #     if len(gids) == 0:
+    #         getLogger().warning('No Display(s). Open or select a Display')
+    #         return []
+    #     for gid in gids:
+    #         if gid == LASTDISPLAY:
+    #             availableDisplays =  self.mainWindow.spectrumDisplays
+    #             if len(availableDisplays)>0:
+    #                 displays.append(availableDisplays[-1])
+    #         else:
+    #             display = self.application.getByGid(gid)
+    #             displays.append(display)
+    #     return list(set(displays))
 
     def _getStrips(self):
         displays = self._getDisplays()
@@ -755,9 +754,6 @@ class HitsAnalysisGuiModule(CcpnModule):
                         strips.append(strip)
         return strips
 
-    def _fillDisplayWidget(self):
-        ll = ['> select-to-add <'] + [LASTDISPLAY] + [display.pid for display in self.mainWindow.spectrumDisplays]
-        self.displaysWidget.pulldownList.setData(texts=ll)
 
     def _displaySpectra(self, spectra):
         """

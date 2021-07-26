@@ -721,7 +721,7 @@ class _SubstanceTable(GuiTable):
 
         if self.project:
             selectedItems =  self.getSelectedObjects()
-            displays = self.moduleParent._getDisplays()
+            displays = self.moduleParent.displaysWidget.getDisplays()
             if displays:
                 if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
                     isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
@@ -958,7 +958,7 @@ class _SampleTable(GuiTable):
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
             selectedItems =  self.getSelectedObjects()
-            displays = self.moduleParent._getDisplays()
+            displays = self.moduleParent.displaysWidget.getDisplays()
             if displays:
                 if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
                     isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',

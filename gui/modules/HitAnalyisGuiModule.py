@@ -314,8 +314,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                  vPolicy='minimum', orientation='top',
                                                  labelText='', # don't use this label, offsets the layout
                                                  tipText='SpectrumDisplay modules to respond to double-click',
-                                                 standardListItems=[UseLastOpened, UseCurrent]
-
+                                                 standardListItems=[UseLastOpened],
+                                                 defaults = [UseLastOpened]
                                                  )
         self.displaysWidget.setMaximumHeight(100)
 

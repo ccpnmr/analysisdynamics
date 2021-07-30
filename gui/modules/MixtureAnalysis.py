@@ -647,16 +647,11 @@ class MixtureAnalysis(CcpnModule):
         """ disables the buttons until a change occurs  """
         for button in self.calculateButtons.buttons:
             button.setEnabled(False)
-            # button.setStyleSheet("background-color:#868D9D; color: #000000")
 
     def _changeButtonStatus(self):
         """ enables the buttons when a change occurs """
         for button in self.calculateButtons.buttons:
             button.setEnabled(True)
-            # if self.colourScheme == 'dark':
-            #   button.setStyleSheet("background-color:#535a83; color: #bec4f3")
-            # else:
-            #  button.setStyleSheet("background-color:#bd8413; color: #fdfdfc")
         self.calculateButtons.buttons[2].setEnabled(False)
 
     """ ######## ==== Gui Spectrum View properties  ====  ########   """
@@ -707,7 +702,6 @@ class MixtureAnalysis(CcpnModule):
         self.settingButtons = ButtonList(self, texts=['', '', ],
                                          callbacks=[self._exportMixturesToXlsx, self._openOptimisationModule], icons=[self.exportIcon, self.settingIcon, ],
                                          tipTexts=['', ''], direction='H')
-        self.settingButtons.setStyleSheet("background-color: transparent")
         self.settingFrameLayout.addStretch(1)
         self.settingFrameLayout.addWidget(self.settingButtons)
 
@@ -732,14 +726,9 @@ class MixtureAnalysis(CcpnModule):
 
     def _exportMixturesToXlsx(self):
         """ Export a simple xlxs file from the results """
-        dataFrame = self.createMixturesDataFrame()
+        from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
+        exportTableDialog(self.createMixturesDataFrame())
 
-        fType = 'XLSX (*.xlsx)'
-        # FIXME
-        dialog = QtWidgets.QFileDialog
-        filePath = dialog.getSaveFileName(self, filter=fType)
-        if len(filePath) > 0:
-            dataFrame.to_excel(filePath[0], sheet_name='Mixtures', index=False)
 
     def _openOptimisationModule(self):
         mixtureOptimisation = MixtureOptimisation(mainWindow=self.mainWindow, virtualSamples=self._getVirtualSamples(),

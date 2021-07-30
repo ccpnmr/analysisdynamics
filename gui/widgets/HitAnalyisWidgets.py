@@ -652,7 +652,7 @@ class _SubstanceTable(GuiTable):
                             selectionCallback=self.selection,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
-        self.columns = ColumnClass([
+        self._columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
             (mv._SuBS, lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
@@ -803,9 +803,9 @@ class _SubstanceTable(GuiTable):
     def build(self, dataFrame):
         self.clear()
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns,
                                          hiddenColumns=self._hiddenColumns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
     @staticmethod
     def _setFreeText(table, row, header, value):
@@ -871,7 +871,7 @@ class _SampleTable(GuiTable):
                             enableMouseMoveEvent=False,
                             selectionCallback=self.selection,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
-        self.columns = ColumnClass([
+        self._columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
@@ -1013,9 +1013,9 @@ class _SampleTable(GuiTable):
     def build(self, dataFrame):
         self.clear()
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns,
                                          hiddenColumns=self._hiddenColumns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):
         """Subclass guiTable to add new items to context menu
@@ -1051,7 +1051,7 @@ class _SingleMatchPeakTable(GuiTable):
                             enableMouseMoveEvent=False,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
-        self.columns = ColumnClass([
+        self._columns = ColumnClass([
 
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
 
@@ -1239,8 +1239,8 @@ class _SingleMatchPeakTable(GuiTable):
 
     def build(self, dataFrame):
         self.clear()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns, hiddenColumns=self._hiddenColumns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns, hiddenColumns=self._hiddenColumns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):

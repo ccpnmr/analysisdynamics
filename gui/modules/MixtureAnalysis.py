@@ -2,7 +2,8 @@
 # Licence, Reference and Credits
 #=========================================================================================
 __copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -10,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-24 17:58:21 +0000 (Sun, January 24, 2021) $"
-__version__ = "$Revision: 3.0.3 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2021-07-30 20:44:25 +0100 (Fri, July 30, 2021) $"
+__version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -372,9 +373,6 @@ class MixtureAnalysis(CcpnModule):
                 #   self.leftListWidget.addItem(item)
         self.rightListWidget.dropped.connect(self._itemsDropped)
         self.leftListWidget.dropped.connect(self._itemsDropped)
-
-        # self.connect(self.rightListWidget, QtCore.SIGNAL("dropped"), self._itemsDropped)
-        # self.connect(self.leftListWidget, QtCore.SIGNAL("dropped"), self._itemsDropped)
         self.leftListWidget.currentItemChanged.connect(self._itemClicked)
 
     def _populatePullDownSelection(self):
@@ -427,8 +425,6 @@ class MixtureAnalysis(CcpnModule):
                             item = QtWidgets.QListWidgetItem(str(spectrum.pid) + ' Single Score = ' + str(sampleComponent.score))
                             self.rightListWidget.addItem(item)
             self.rightListWidget.currentItemChanged.connect(self._getListWidgetItems)
-
-            # self.connect(self.rightListWidget, QtCore.SIGNAL("dropped"), self._itemsDropped)
             self.rightListWidget.dropped.connect(self._itemsDropped)
             self.rightListWidget.currentItemChanged.connect(self._itemClicked)
 
@@ -693,7 +689,6 @@ class MixtureAnalysis(CcpnModule):
                 self.current.strip.autoRange()
             self.moduleArea.moveModule(spectrumDisplay, position='top', neighbor=self)
             return spectrumDisplay
-
 
     """ ######## ==== Settings  ====  ########   """
 

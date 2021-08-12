@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-06-04 19:38:32 +0100 (Fri, June 04, 2021) $"
+__dateModified__ = "$dateModified: 2021-08-12 19:24:54 +0100 (Thu, August 12, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -803,8 +803,7 @@ class _SubstanceTable(GuiTable):
     def build(self, dataFrame):
         self.clear()
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns,
-                                         hiddenColumns=self._hiddenColumns)
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
     @staticmethod
@@ -1013,8 +1012,7 @@ class _SampleTable(GuiTable):
     def build(self, dataFrame):
         self.clear()
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns,
-                                         hiddenColumns=self._hiddenColumns)
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):
@@ -1239,7 +1237,7 @@ class _SingleMatchPeakTable(GuiTable):
 
     def build(self, dataFrame):
         self.clear()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns, hiddenColumns=self._hiddenColumns)
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
 

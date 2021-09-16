@@ -77,6 +77,7 @@ Label = 'Label'
 FlagLabel = Flag+_+Label
 SN = 'S/N'
 Ratio = 'Ratio'
+SubstanceSplitter = _
 ## References
 Reference_PeakPosition = Reference_+Peak+Position         # -> Float | position of the reference peak
 Reference_SubstanceName = Reference_ + Substance_+Name     # -> str   | substance Name linked to the reference spectrum

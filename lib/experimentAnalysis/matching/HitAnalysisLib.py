@@ -1145,7 +1145,13 @@ def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
             project = peak.project
             annotation = peak.annotation
             if annotation is not None:
-                substance = _getSubstanceByName(project, name=annotation)
+                # check if A Substance Splitter is present. annotation  is in the format: SubstanceName_AnyTag.
+                #  Need to check for multiple splitters....
+                if mv.SubstanceSplitter in annotation:
+                    substanceName, *tags = annotation.split(mv.SubstanceSplitter)
+                    substance = _getSubstanceByName(project, name=substanceName)
+                else:
+                    substance = _getSubstanceByName(project, name=annotation)
             else:
                 substance = _fetchSubstanceFromReferenceSpectrum(peak.peakList.spectrum)
         else:

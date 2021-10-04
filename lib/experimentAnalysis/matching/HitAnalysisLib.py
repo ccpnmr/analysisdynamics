@@ -1381,7 +1381,7 @@ def getSGroupsFromMatchingDataset(dataset):
     Get a the stored spectrumGroups used in the matching calculations as input data.
     :return dict {mv.S:thePid ... }
     """
-    vv = [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]
+    vv = mv.SGsPrefixes
     sgDict = {v:None for v in vv}
     if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
@@ -1395,6 +1395,16 @@ def getSGroupsFromMatchingDataset(dataset):
                 sgDict.update({v:df[v].values[-1] for v in vv})
     return sgDict
 
+def _getSpectrumGroupFromDict(project, sgDict,  keyName):
+    """
+    Get a spectrumGroup from a dict of pids.
+    """
+    try:
+        sg = project.getByPid(sgDict.get(keyName))
+        return sg
+    except Exception as e:
+        getLogger().debug2('No spectrumGroup found for %s. Error: %s' %(keyName,e))
+
 def updateSGroupsInMatchingDataset(dataset, sgDict):
     """
     Get a the stored spectrumGroups used in the matching calculations as input data.
@@ -1405,7 +1415,7 @@ def updateSGroupsInMatchingDataset(dataset, sgDict):
         if data:
             df = data.parameters.get(mv.SGpids)
             if isinstance(df, pd.DataFrame):
-                for v in [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]:
+                for v in mv.SGsPrefixes:
                     df[v] = [sgDict.get(v)]
 
 

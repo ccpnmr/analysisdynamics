@@ -1,3 +1,4 @@
+
 import pandas as pd
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
@@ -134,10 +135,10 @@ class HitsAnalysis(_DataModuleBase):
 
     def _setSpectrumGroups(self, sgDict):
         if isinstance(sgDict, dict):
-            self._referencesSGroup = self.project.getByPid(sgDict.get(mv.Reference_SgPid))
-            self._controlSGroup = self.project.getByPid(sgDict.get(mv.Control_SgPid))
-            self._targetSGroup = self.project.getByPid(sgDict.get(mv.Target_SgPid))
-            self._displacerSGroup = self.project.getByPid(sgDict.get(mv.Displacer_SgPid))
+            self._referencesSGroup = hLib._getSpectrumGroupFromDict(self.project, sgDict, mv.Reference_SgPid)
+            self._controlSGroup = hLib._getSpectrumGroupFromDict(self.project, sgDict, mv.Control_SgPid)
+            self._targetSGroup = hLib._getSpectrumGroupFromDict(self.project, sgDict, mv.Target_SgPid)
+            self._displacerSGroup = hLib._getSpectrumGroupFromDict(self.project, sgDict, mv.Displacer_SgPid)
             self._spectrumGroups = [self._referencesSGroup,self._controlSGroup,self._targetSGroup,self._displacerSGroup]
 
     def _setupMatchingClassifier(self, classifierName, trainingPath=None, expType=mv.F, **kwargs):

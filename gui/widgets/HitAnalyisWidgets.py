@@ -708,9 +708,9 @@ class _SubstanceTable(GuiTable):
         matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
         matchingTable = self.moduleParent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
+        matchingTable.selectFirstRow()
         self._displaySpectraOnSelection()
         self.moduleParent.hitScatterPlot.selectByPids(pids)
-        # self.moduleParent.barGraphWidget.selectLabelsByPids(referenceSubstancePids)
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
             self.moduleParent.otherPlotsWidget._displayMolecules()
         self.moduleParent._lastTablesSelections.update({LastSelectedReferences: pids})
@@ -942,6 +942,7 @@ class _SampleTable(GuiTable):
         matchingTable = self.moduleParent.matchingTable
 
         matchingTable.dataFrame = matchingDataFrame
+        matchingTable.selectFirstRow()
         referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
         if self.project:
             referencesSpectra = _getObjectsByPids(self.project, referencesPids)
@@ -1151,6 +1152,9 @@ class _SingleMatchPeakTable(GuiTable):
                 else:
                     self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: [index]})
                 break
+
+    def selectFirstRow(self):
+        self.selectIndex(0, doCallback=True)
 
     def _getSelectedIDs(self):
         selectedSeries = self.getSelectedObjects()

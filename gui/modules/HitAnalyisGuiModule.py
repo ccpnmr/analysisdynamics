@@ -328,6 +328,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
         self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
+        self.autoZoomPeaksLabel = Label(pw, 'Auto-zoom on selected Peaks', grid=(row, 0))
+        self.autoZoomPeaksCheckBox = CheckBox(pw, checked=True, callback=self._setStackModeCallback, grid=(row, 1))
+        row += 1
         self.addMarkLabel = Label(pw, 'Add mark on selection', tipText='Add mark at the reference peak position',
                                   grid=(row, 0))
         self.addMarOnSelectionCheckBox = CheckBox(pw, checked=True, callback=self._addMarkSelectionCallback, grid=(row, 1))
@@ -698,9 +701,16 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
         if strip is not None:
-            if peak is not None:
-                widths = _getCurrentZoomRatio(strip.viewRange())
-                navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
+            if peak is not None and peak.spectrum.dimensionCount==1:
+                if self.autoZoomPeaksCheckBox.get():
+                    xRange = [peak.position[0] - 0.2, peak.position[0] + 0.2]  # x range to be ~0.5ppm
+                    yRange =  [0, peak.height * 1.5] # slightly hiegher than the peak height to read the labels
+                    strip.zoom( xRange, yRange)
+
+                else: # default behaviour for navigate to peakPosition
+                    widths = _getCurrentZoomRatio(strip.viewRange())
+                    navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
+
 
     def _tabClicked(self, _int):
         if self.topRighTabtwidget.tabText(_int) == _haWidgets.OtherPlots:

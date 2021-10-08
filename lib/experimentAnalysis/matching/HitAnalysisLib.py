@@ -31,6 +31,7 @@ import pandas as pd
 import random
 import datetime
 import numpy as np
+from pandas.core.dtypes.common import is_hashable
 from tqdm import tqdm
 from os import path
 from collections import OrderedDict as od
@@ -109,6 +110,30 @@ class MatchesDataFrame(pd.DataFrame):
         else:
             # TODO add with undo features?
             super().__setitem__(key, value)
+    #
+    def __getitem__(self, key):
+        """
+        Subclass to avoid hard crashes if a requested a column header which is not present in the dataFrame.
+        If a header is not present, then an empty (nans) dataframe is returned for that key.
+        This will enable future back compatibilities. When changing reserved names,
+        older dataframes can crash or not load correctly, example in GUI modules.
+        """
+
+        if is_hashable(key):
+            if not key in self.columns:
+                # TODO add checker for a missing key which was used in the past so try to map to the new version if possible
+                emptyValues = np.full(self.shape[0], np.nan)
+                result = pd.DataFrame(emptyValues, columns=[key], index=self.index)
+                getLogger().warn('Requested header (%s) is not available in the current DataFrame.' %key)
+            else:
+                result = super().__getitem__(key)
+            return result
+        else:
+            try:
+                return super().__getitem__(key)
+            except:
+                getLogger().warn('Requested header (%s) is not available in the current DataFrame.' % key)
+
 
     def getRowTemplate(self) -> collections.OrderedDict:
         """
@@ -1355,7 +1380,7 @@ def getSGroupsFromMatchingDataset(dataset):
     Get a the stored spectrumGroups used in the matching calculations as input data.
     :return dict {mv.S:thePid ... }
     """
-    vv = [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]
+    vv = mv.SGsPrefixes
     sgDict = {v:None for v in vv}
     if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
@@ -1369,6 +1394,16 @@ def getSGroupsFromMatchingDataset(dataset):
                 sgDict.update({v:df[v].values[-1] for v in vv})
     return sgDict
 
+def _getSpectrumGroupFromDict(project, sgDict,  keyName):
+    """
+    Get a spectrumGroup from a dict of pids.
+    """
+    try:
+        sg = project.getByPid(sgDict.get(keyName))
+        return sg
+    except Exception as e:
+        getLogger().debug2('No spectrumGroup found for %s. Error: %s' %(keyName,e))
+
 def updateSGroupsInMatchingDataset(dataset, sgDict):
     """
     Get a the stored spectrumGroups used in the matching calculations as input data.
@@ -1379,7 +1414,7 @@ def updateSGroupsInMatchingDataset(dataset, sgDict):
         if data:
             df = data.parameters.get(mv.SGpids)
             if isinstance(df, pd.DataFrame):
-                for v in [mv.Reference_SgPid, mv.Control_SgPid, mv.Target_SgPid, mv.Displacer_SgPid]:
+                for v in mv.SGsPrefixes:
                     df[v] = [sgDict.get(v)]
 
 

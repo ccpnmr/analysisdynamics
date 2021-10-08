@@ -320,8 +320,7 @@ class MixtureGenerationPopup(CcpnDialog):
         if len(mixtures) > 0:
             for mixture in mixtures:
                 mixture.delete()
-        if 'MIXTURE ANALYSIS' in self.moduleArea.findAll()[1]:
-            self.moduleArea.modules['MIXTURE ANALYSIS'].close()
+
 
     def _showSAsettings(self):
         self.saPopup = SAsettingPopup(parent=self, project=self.project, params=self.simulatedAnnealingParams[-1])

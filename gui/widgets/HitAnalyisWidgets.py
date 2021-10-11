@@ -302,7 +302,7 @@ class _HitScatterPlot(ScatterPlot):
 
     def _onDataSelected(self, series):
         pids = self._getPidsFromSeries(series)
-        mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+        mode = self.moduleParent.viewMode
         if mode == Samples:
             matchingTable = self.moduleParent.matchingTable
             _selectRowsOnTable(matchingTable, values=pids, doCallback=True, scrollToSelection=True)
@@ -1135,7 +1135,7 @@ class _SingleMatchPeakTable(GuiTable):
                 peaks = [self.moduleParent.project.getByPid(x) for x in vv]
                 self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
-                mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+                mode = self.moduleParent.viewMode
                 if mode == Samples:
                     peakPid = row[mv.Target_PeakPid]
                     if isinstance(peakPid, (float)):
@@ -1155,7 +1155,6 @@ class _SingleMatchPeakTable(GuiTable):
                         self._addMarkAtPeakPosition(usePeak)
                 # allow only one selection for the moment
                 # is it selecting from sample or reference tables:
-                mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
                     self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: [index]})
                 else:
@@ -1202,7 +1201,7 @@ class _SingleMatchPeakTable(GuiTable):
         MessageDialog.showNotImplementedMessage()
 
     def _resetLastSelections(self):
-        mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+        mode = self.moduleParent.viewMode
         if mode == Samples:
             self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: []})
         else:

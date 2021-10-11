@@ -68,6 +68,11 @@ EmptySpace = '< >'
 DefaultSigmaThreshould = 3
 BackgroundColour = gs.getColours()[gs.CCPNGLWIDGET_HEXBACKGROUND]
 
+SampleViewMode = _haWidgets.Samples
+SubstanceViewMode = _haWidgets.Substances
+ViewModes = [SubstanceViewMode, SampleViewMode]
+
+
 #####################################################################
 #######################  The main GUI Module ########################
 #####################################################################
@@ -77,6 +82,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     maxSettingsState = 2
     settingsPosition = 'left'
     className = 'HitAnalysis'
+    _viewMode = None
 
     def __init__(self, mainWindow, name='Hit Analysis (beta)', **kwds):
         super(HitsAnalysisGuiModule, self)
@@ -137,6 +143,18 @@ class HitsAnalysisGuiModule(CcpnModule):
     def spectrumGroupsData(self):
         return self.hitAnalysis.spectrumGroupsData
 
+    @property
+    def viewMode(self):
+        return self._viewMode
+
+    @viewMode.setter
+    def viewMode(self, value):
+        if value not in ViewModes:
+            raise ValueError(f'View mode not allowed. Use one of {ViewModes}')
+        self._viewMode = value
+        # update graphics
+        self._displayTableByMode(value)
+
     # from ccpn.util.decorators import profile
     # @profile('/Users/luca/Desktop/profiling/')
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
@@ -153,11 +171,9 @@ class HitsAnalysisGuiModule(CcpnModule):
                     _NotifierHandler._applyChangesToQueue(self)
                 # if referenceTable is selectd
                 viewMode = self.tableModeRadioButtons.getSelectedText()
-                # if viewMode == _haWidgets.References: # don't build a table if not displayed.
                 self._buildReferenceTable()
-                # if viewMode == _haWidgets.Samples:
                 self._buildSampleTable()
-                self._displayTableByMode()
+                self._displayTableByMode(viewMode)
                 self.updateHitScatterPlot()
                 self._setIconUpdatesDone()
                 self.listWidgetPair.clear()
@@ -258,15 +274,15 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 1))
         self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
-        texts = [_haWidgets.Substances, _haWidgets.Samples]
-        objectNames = ['view_' + x for x in texts]
+        objectNames = ['view_' + x for x in ViewModes]
         self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
-                                                  texts=texts,
+                                                  texts=ViewModes,
                                                   selectedInd=1,
-                                                  callback=self._displayTableByMode,
+                                                  callback=self._viewModeChanged,
                                                   objectName='tableMode',
                                                   objectNames=objectNames,
                                                   grid=(0, 3))
+
         self.updateButton = Button(parent=self.topLeftSubFrame,
                                                   text='',
                                                   icon= Icon('icons/update'),
@@ -294,7 +310,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                                          callbacks=[self.matchingTable.removeSelectedRows, self._addNewMatches, ],
                                          grid=(1,0))
         self.listWidgetPair = _haWidgets._ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0, 0))
-        self._displayTableByMode()
+
+        self.viewMode = self.tableModeRadioButtons.getSelectedText()
 
     def _setupPlotWidgets(self):
 
@@ -668,13 +685,17 @@ class HitsAnalysisGuiModule(CcpnModule):
                                       headerEnabled=False,
                                       objects=objects )
         self._datasetsListPulldown.select(selectObj)
+        # pulldownList.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
 
     def updateHitScatterPlot(self):
         self.hitScatterPlot.updatePlot()
 
-    def _displayTableByMode(self):
+    def _viewModeChanged(self):
         viewMode = self.tableModeRadioButtons.getSelectedText()
-        if viewMode == _haWidgets.Samples:
+        self.viewMode = viewMode
+
+    def _displayTableByMode(self, viewMode):
+        if viewMode == SampleViewMode:
             self.substanceTable.hide()
             self.sampleTable.show()
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)

@@ -304,10 +304,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['Remove row', 'New from current'],
-                                         tipTexts=['Remove matches from selected row',
-                                                   'Add new matches from selected peaks'],
-                                         callbacks=[self.matchingTable.removeSelectedRows, self._addNewMatches, ],
+        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['New match from current'],
+                                         tipTexts=['Add new matches from selected peaks'],
+                                         callbacks=[self._addNewMatches, ],
                                          grid=(1,0))
         self.listWidgetPair = _haWidgets._ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0, 0))
 
@@ -379,6 +378,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.RoiLabel = Label(pw, 'Roi Limits', grid=(row, 0))
         self.roiLimits = _haWidgets._ROILimits(pw, moduleParent=self, grid=(row, 1))
         self.hitScatterPlot.roiItem.sigRegionChangeFinished.connect(self.roiLimits._roiMovedCallback)
+        row += 1
+        self.roiLinkLabel = Label(pw, 'Link Roi with selection box', grid=(row, 0))
+        self.roiLink = CheckBox(pw, checked=True, callback=self.hitScatterPlot._setLinkRoiCallback, grid=(row, 1))
+        self.hitScatterPlot._setLinkRoiCallback(self.roiLink.get())
         row += 1
         self.roiColourBoxLabel = Label(pw, text='ROI line colour', grid=(row, 0))
         self.roiColourBox = PulldownList(pw, callback=self.hitScatterPlot._changeROILineColour,  grid=(row, 1))

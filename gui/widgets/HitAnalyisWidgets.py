@@ -342,6 +342,10 @@ class _HitScatterPlot(ScatterPlot):
             s = float(size)
             self.setPointSize(s)
 
+    def _setLinkRoiCallback(self, value):
+        state = self.moduleParent.roiLink.get()
+        self.roiIsLinkedToSelection = state
+
     def setupContextMenu(self):
         """
         :return: extend the default menus
@@ -703,7 +707,6 @@ class _SubstanceTable(GuiTable):
         self.moduleParent.hitScatterPlot.selectByPids([])
 
     def selection(self, *args):
-        print('SELECTING SUB')
         if self.current:
             self.current.peaks = []
         self.moduleParent.listWidgetPair.clear()

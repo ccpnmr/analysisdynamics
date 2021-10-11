@@ -277,8 +277,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateButton.setFixedWidth(25)
         self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
         self.topLeftSubFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
-        self.hitTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                                   dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
+        self.substanceTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                                         dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
         self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                         dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._setupPlotWidgets()
@@ -323,7 +323,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
         row += 1
         self._addUnmatchedPeaks = Label(pw, 'Show unmatched reference peaks', grid=(row, 0))
-        self._addUnmatchedPeaksCheckBox = CheckBox(pw, checked=False, callback=self.hitTable._addunMatchedPeaks, grid=(row, 1))
+        self._addUnmatchedPeaksCheckBox = CheckBox(pw, checked=False, callback=self.substanceTable._addunMatchedPeaks, grid=(row, 1))
         row += 1
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
         self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))
@@ -500,7 +500,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     #####################################################################
 
     def _buildReferenceTable(self):
-        self.hitTable.dataFrame = self.referencesData
+        self.substanceTable.dataFrame = self.referencesData
 
     def _buildSampleTable(self):
         self.sampleTable.dataFrame = self.samplesData
@@ -675,7 +675,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _displayTableByMode(self):
         viewMode = self.tableModeRadioButtons.getSelectedText()
         if viewMode == _haWidgets.Samples:
-            self.hitTable.hide()
+            self.substanceTable.hide()
             self.sampleTable.show()
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)
             if len(lastSelectedSpPids)>0:
@@ -685,13 +685,13 @@ class HitsAnalysisGuiModule(CcpnModule):
             else:
                 self.matchingTable.clean()
         else:
-            self.hitTable.show()
+            self.substanceTable.show()
             self.sampleTable.hide()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids)>0:
                 self.hitScatterPlot.dataFrame = self.referencesData
                 self.hitScatterPlot.updatePlot()
-                _selectRowsOnTable(self.hitTable, values=lastSelectedReferencesPids, doCallback=True)
+                _selectRowsOnTable(self.substanceTable, values=lastSelectedReferencesPids, doCallback=True)
                 _selectRowsOnTable(self.matchingTable,
                                    values=self._lastTablesSelections.get(
                                        _haWidgets.LastSelectedReferenceSingleMatchIDs),doCallback=True)
@@ -798,7 +798,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()
         self.sampleTable._close()
-        self.hitTable._close()
+        self.substanceTable._close()
         self.matchingTable._close()
         self.hitAnalysis.settingsChanged.deregister()
         super()._closeModule()

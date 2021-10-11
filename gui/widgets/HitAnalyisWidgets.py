@@ -167,7 +167,7 @@ class _ExtraPlots(Widget):
         """  displays the molecules on compoundViewers """
         if self.moduleParent.project:
             if substances is None:
-                substances = self.moduleParent.hitTable._getSelectedReferences()
+                substances = self.moduleParent.substanceTable._getSelectedReferences()
             if len(substances)>0:
                 self._deleteMoleculeViewers()
                 for i, substance in enumerate(substances):
@@ -302,8 +302,13 @@ class _HitScatterPlot(ScatterPlot):
 
     def _onDataSelected(self, series):
         pids = self._getPidsFromSeries(series)
-        hitTable = self.moduleParent.hitTable
-        _selectRowsOnTable(hitTable, values=pids, doCallback=True, scrollToSelection=True)
+        mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
+        if mode == Samples:
+            matchingTable = self.moduleParent.matchingTable
+            _selectRowsOnTable(matchingTable, values=pids, doCallback=True, scrollToSelection=True)
+        else:
+            substanceTable = self.moduleParent.substanceTable
+            _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)
 
     def _changeROILineColour(self, value):
         """
@@ -403,7 +408,7 @@ class _HitScatterPlot(ScatterPlot):
 #     def _updateDataValues(self, threshold=None):
 #         if not threshold:
 #             threshold = self.xLine.pos().y()
-#         df = self.moduleParent.hitTable.dataFrame
+#         df = self.moduleParent.substanceTable.dataFrame
 #         dd = {}
 #         if not df.empty:
 #             if self.project:
@@ -698,6 +703,7 @@ class _SubstanceTable(GuiTable):
         self.moduleParent.hitScatterPlot.selectByPids([])
 
     def selection(self, *args):
+        print('SELECTING SUB')
         if self.current:
             self.current.peaks = []
         self.moduleParent.listWidgetPair.clear()
@@ -1131,15 +1137,18 @@ class _SingleMatchPeakTable(GuiTable):
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.tableModeRadioButtons.getSelectedText()
                 if mode == Samples:
-                    pid = row[mv.Target_PeakPid]
-                    if isinstance(pid, (float)):
+                    peakPid = row[mv.Target_PeakPid]
+                    if isinstance(peakPid, (float)):
                         pid = ''
-                    usePeak = self.moduleParent.project.getByPid(pid)
+                    usePeak = self.moduleParent.project.getByPid(peakPid)
+                    substancePid =  row[mv.Reference_SubstancePid]
+                    self.moduleParent.hitScatterPlot.selectByPids([substancePid])
+
                 else:
-                    pid = row[mv.Reference_PeakPid]
-                    if isinstance(pid, (float)):
-                        pid = ''
-                    usePeak = self.moduleParent.project.getByPid(pid)
+                    peakPid = row[mv.Reference_PeakPid]
+                    if isinstance(peakPid, (float)):
+                        peakPid = ''
+                    usePeak = self.moduleParent.project.getByPid(peakPid)
                 if usePeak:
                     self._navigateToPeakPositionInStrips(usePeak)
                     if self.moduleParent.addMarOnSelectionCheckBox.get():

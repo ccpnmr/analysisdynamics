@@ -707,7 +707,7 @@ class MixtureAnalysis(CcpnModule):
         self.settingButtons = ButtonList(self, texts=['', '', ],
                                          callbacks=[self._exportMixturesToXlsx, self._openOptimisationModule], icons=[self.exportIcon, self.settingIcon, ],
                                          tipTexts=['', ''], direction='H')
-        self.settingButtons.setStyleSheet("background-color: transparent")
+        # self.settingButtons.setStyleSheet("background-color: transparent")
         self.settingFrameLayout.addStretch(1)
         self.settingFrameLayout.addWidget(self.settingButtons)
 

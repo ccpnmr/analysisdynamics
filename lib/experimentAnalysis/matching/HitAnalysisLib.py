@@ -1418,12 +1418,16 @@ def updateSGroupsInMatchingDataset(dataset, sgDict):
                     df[v] = [sgDict.get(v)]
 
 
+
 def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
-    from ccpn.util.Common import _incrementObjectName
+    from ccpn.util.Common import _incrementObjectName, _isValidInput
     from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
 
     with undoBlockWithoutSideBar():
         dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
+        if not _isValidInput(dsName, allowNonAlpha=True, extraAllowedCharacters=['_', '-']):
+            getLogger().warn('Dataset name contains illegal characters. Replaced with a default name')
+            dsName = None # use API default
         dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
         ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
         ccpnData.setParameter(dataSet.uuid, dataFrame)

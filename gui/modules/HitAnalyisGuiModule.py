@@ -334,6 +334,10 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                  )
         self.displaysWidget.setMaximumHeight(100)
         self.displaysWidget.setPreSelect(self._fillDisplayWidget)
+        row += 1
+        self.showMultiSelectedSpectraLabel = Label(pw, 'Show all Spectra on multi-selection',
+                                                   tipText='Show all Spectra when selecting multiple Substances.', grid=(row, 0))
+        self._showMultiSelectedSpectraCheckBox = CheckBox(pw, checked=False, grid=(row, 1))
         row +=1
         self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra on selection', grid=(row, 0))
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
@@ -461,12 +465,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         objectNames = ['totalScore_'+x for x in texts]
         self.totalScoreOptions = EditableRadioButtons(pw, texts=texts,
                                                          # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
-                                                         selectedInd=-1,
+                                                         selectedInd=1,
                                                          callback=partial(self._haSettingsChanged, mv.TotalScoreEngine),
                                                          objectName='totalScoreMode',
                                                          objectNames=objectNames,
                                                          direction='v', grid=(row, 1))
         row += 1
+
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
         self.scaleTotScore = CheckBox(pw, checked=False,
                                       callback=partial(self._haSettingsChanged, mv.ScaleDeltaScore), grid=(row, 1))
@@ -544,6 +549,11 @@ class HitsAnalysisGuiModule(CcpnModule):
         sgDict = hLib.getSGroupsFromMatchingDataset(dataSet)
         self.hitAnalysis._setSpectrumGroups(sgDict)
         self.data = df
+        if self.viewMode == SampleViewMode:
+            self.sampleTable.selectFirstRow(doCallback=True)
+        if self.viewMode == SubstanceViewMode:
+            self.substanceTable.selectFirstRow(doCallback=True)
+
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
@@ -708,19 +718,22 @@ class HitsAnalysisGuiModule(CcpnModule):
                     _haWidgets.LastSelectedTargetSingleMatchIDs), doCallback=True)
             else:
                 self.matchingTable.clean()
+                self.sampleTable.selectFirstRow()
         else:
             self.substanceTable.show()
             self.sampleTable.hide()
+            self.hitScatterPlot.dataFrame = self.referencesData
+            self.hitScatterPlot.updatePlot()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids)>0:
-                self.hitScatterPlot.dataFrame = self.referencesData
-                self.hitScatterPlot.updatePlot()
                 _selectRowsOnTable(self.substanceTable, values=lastSelectedReferencesPids, doCallback=True)
                 _selectRowsOnTable(self.matchingTable,
                                    values=self._lastTablesSelections.get(
                                        _haWidgets.LastSelectedReferenceSingleMatchIDs),doCallback=True)
             else:
                 self.matchingTable.clean()
+                self.substanceTable.selectFirstRow()
+
 
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio

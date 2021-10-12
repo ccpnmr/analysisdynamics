@@ -731,9 +731,14 @@ class _SubstanceTable(GuiTable):
             selectedItems =  self.getSelectedObjects()
             displays = self.moduleParent._getDisplays()
             if displays:
-                if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
-                    isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
-                                                          'Do you want to continue displaying all selected spectra?')
+
+                if len(selectedItems) > 30:  # just avoid entering in a time-consuming operation
+                    showMultiSelectedSpectra = self.moduleParent._showMultiSelectedSpectraCheckBox.get()
+                    if not showMultiSelectedSpectra:
+                        isToDisplay = False
+                    else:
+                        isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
+                                                              'Do you want to continue displaying all selected spectra?')
                 else:
                     isToDisplay = True
                 if isToDisplay:
@@ -745,6 +750,8 @@ class _SubstanceTable(GuiTable):
                     spectra += list(set(displacers))
                     spectra += list(set(references))
                     self.moduleParent._displaySpectra(spectra)
+                else:
+                    self.moduleParent._displaySpectra([]) #alternatively could take just the first selection
 
 
     def _getSpectraFromSelection(self):
@@ -1163,9 +1170,6 @@ class _SingleMatchPeakTable(GuiTable):
                 else:
                     self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: [index]})
                 break
-
-    def selectFirstRow(self):
-        self.selectIndex(0, doCallback=True)
 
     def _getSelectedIDs(self):
         selectedSeries = self.getSelectedObjects()

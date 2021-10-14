@@ -61,6 +61,7 @@ from ccpn.ui.gui.widgets import MessageDialog
 import ccpn.ui.gui.guiSettings as gs
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
+from ccpn.ui.gui.widgets.MessageDialog import showWarning, _stoppableProgressBar, progressManager
 
 LASTDISPLAY = 'Last Opened'
 NEW = '<New Item...>'
@@ -159,26 +160,28 @@ class HitsAnalysisGuiModule(CcpnModule):
     # @profile('/Users/luca/Desktop/profiling/')
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
-        if self.data is not None:
-            if not self._updateSilent:
-                if updateDeltaShift:
-                    self.hitAnalysis.updateDeltaShifts()
-                if updateDeltaScores:
-                    self.hitAnalysis.updateSignalChangeScores()
-                if updateDisplacementScores:
-                    self.hitAnalysis.updateDisplacementScores()
-                if len(self._peaksChangedQueue)>0:
-                    _NotifierHandler._applyChangesToQueue(self)
-                # if referenceTable is selectd
-                viewMode = self.tableModeRadioButtons.getSelectedText()
-                self._buildReferenceTable()
-                self._buildSampleTable()
-                self._displayTableByMode(viewMode)
-                self.updateHitScatterPlot()
-                self._setIconUpdatesDone()
-                self.listWidgetPair.clear()
-                self._peaksChangedQueue = set()
-                self.hitAnalysis._clearSettingsChangedQueue()
+        getLogger().debug('UPDATING, HA module')
+        with progressManager(self, 'Updating Data. Please wait...'):
+            if self.data is not None:
+                if not self._updateSilent:
+                    if updateDeltaShift:
+                        self.hitAnalysis.updateDeltaShifts()
+                    if updateDeltaScores:
+                        self.hitAnalysis.updateSignalChangeScores()
+                    if updateDisplacementScores:
+                        self.hitAnalysis.updateDisplacementScores()
+                    if len(self._peaksChangedQueue)>0:
+                        _NotifierHandler._applyChangesToQueue(self)
+                    # if referenceTable is selectd
+                    viewMode = self.tableModeRadioButtons.getSelectedText()
+                    self._buildReferenceTable()
+                    self._buildSampleTable()
+                    self._displayTableByMode(viewMode)
+                    self.updateHitScatterPlot()
+                    self._setIconUpdatesDone()
+                    self.listWidgetPair.clear()
+                    self._peaksChangedQueue = set()
+                    self.hitAnalysis._clearSettingsChangedQueue()
 
     def _addNewMatches(self, peaks=None):
         if not peaks:
@@ -686,19 +689,23 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._lastUpdateIcon = icon
 
 
-    def _updateDataSetPulldown(self, datasets=None, selectObj=None):
+    def _updateDataSetPulldown(self, datasets=None, selectObj=None, doCallback=True):
+        pulldown = self._datasetsListPulldown
         if not datasets:
             datasets = hLib._getScreeningDataSets(self.project)
         if not selectObj:
-            selectObj = self._datasetsListPulldown.getSelected()
+            selectObj = pulldown.getSelected()
         texts = [NEW] + [x.name for x in datasets]
         objects = [None] + datasets
-        self._datasetsListPulldown.setData(texts= texts,
+        pulldown.setData(texts= texts,
                                       headerText=EmptySpace,
                                       headerEnabled=False,
                                       objects=objects )
-        self._datasetsListPulldown.select(selectObj)
-        # pulldownList.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        if not doCallback:
+            with pulldown.blockWidgetSignals(recursive=False, additionalWidgets=[pulldown,]):
+                pulldown.select(selectObj)
+        else:
+            pulldown.select(selectObj,)
 
     def updateHitScatterPlot(self):
         self.hitScatterPlot.updatePlot()
@@ -882,6 +889,11 @@ class _NotifierHandler():
                                      targetName=DataSet.className,
                                      callback=partial(_NotifierHandler._datasetCreated, gm),
                                      onceOnly=True),
+            'onRenameDataset': Notifier(gm.project,
+                                        [Notifier.RENAME],
+                                        targetName=DataSet.className,
+                                        callback=partial(_NotifierHandler._datasetRenamed, gm),
+                                        onceOnly=True),
 
             'onDeleteDataset': Notifier(gm.project,
                                         [Notifier.DELETE],
@@ -970,6 +982,13 @@ class _NotifierHandler():
     @staticmethod
     def _datasetCreated(guiModule, data):
         guiModule._updateDataSetPulldown()
+
+
+    @staticmethod
+    def _datasetRenamed(guiModule, data):
+        print('Updating', data)
+        newSelectedObj = data.get('object')
+        guiModule._updateDataSetPulldown(selectObj=newSelectedObj, doCallback=False)
 
     @staticmethod
     def _datasetDeleted(guiModule, data):

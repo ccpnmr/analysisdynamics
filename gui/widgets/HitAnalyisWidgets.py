@@ -855,6 +855,7 @@ class _SubstanceTable(GuiTable):
             sa = self.tableMenu.addAction('Open linked spectra on new display',
                                           partial(_openLinkedSpectraOnNewDisplay, self))
             self.tableMenu.insertAction(_topMenuItem, sa)
+            self.tableMenu.insertSeparator(_topMenuItem)
             ra = self.tableMenu.addAction('Export Raw Data', self._exportRawData)
             self.tableMenu.moveActionAboveName(ra, 'Export Visible Table')
 

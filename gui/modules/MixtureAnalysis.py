@@ -42,7 +42,7 @@ from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Table import ObjectTable, Column
-
+from ccpn.ui.gui.lib.GuiStrip1d import GuiStrip1d
 
 green = QtGui.QColor('Green')
 red = QtGui.QColor('Red')
@@ -664,17 +664,19 @@ class MixtureAnalysis(CcpnModule):
     def _displayMixture(self, sample):
         """ displays all the spectra present in a mixture """
         strip = self._clearDisplayView()
-        for sampleComponent in sample.sampleComponents:
-            if sampleComponent.substance is not None:
-                if len(sampleComponent.substance.referenceSpectra) > 0:
-                    strip.spectrumDisplay.displaySpectrum(sampleComponent.substance.referenceSpectra[0])
-                else:
-                    spectrum = self.project.getByPid('SP:' + str(sampleComponent.substance.name))
-                    if spectrum is not None:
-                        strip.spectrumDisplay.displaySpectrum(spectrum)
+        if isinstance(strip, GuiStrip1d):
+            for sampleComponent in sample.sampleComponents:
+                if sampleComponent.substance is not None:
+                    if len(sampleComponent.substance.referenceSpectra) > 0:
+                        strip.spectrumDisplay.displaySpectrum(sampleComponent.substance.referenceSpectra[0])
+                    else:
+                        spectrum = self.project.getByPid('SP:' + str(sampleComponent.substance.name))
+                        if spectrum is not None:
+                            strip.spectrumDisplay.displaySpectrum(spectrum)
 
     def _clearDisplayView(self):
         """ Deletes all the spectra from the display """
+        strip = None
         if self.current.strip is None:
             if len(self.project.strips) > 0:
                 strip = self.project.strips[0]
@@ -684,8 +686,9 @@ class MixtureAnalysis(CcpnModule):
                 strip = self._openNewDisplay()
         else:
             strip = self.current.strip
-        display = strip.spectrumDisplay
-        display.clearSpectra()
+        if isinstance(strip, GuiStrip1d):
+            display = strip.spectrumDisplay
+            display.clearSpectra()
         return strip
 
     def _openNewDisplay(self):

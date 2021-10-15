@@ -354,6 +354,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.autoZoomPeaksLabel = Label(pw, 'Auto-zoom on selected Peaks', grid=(row, 0))
         self.autoZoomPeaksCheckBox = CheckBox(pw, checked=True, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
+        self.xWidthLabel = Label(pw, 'Zoom X axis width', grid=(row, 0))
+        self.xWidthWidget = ScientificSpinBoxCompoundWidget(pw,
+                                                           labelText='ppm', value=0.5,
+                                                           range=[0, 10],
+                                                            grid=(row, 1))
+        row += 1
         self.addMarkLabel = Label(pw, 'Add mark on selection', tipText='Add mark at the reference peak position',
                                   grid=(row, 0))
         self.addMarOnSelectionCheckBox = CheckBox(pw, checked=True, callback=self._addMarkSelectionCallback, grid=(row, 1))
@@ -746,9 +752,15 @@ class HitsAnalysisGuiModule(CcpnModule):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
         if strip is not None:
             if peak is not None and peak.spectrum.dimensionCount==1:
+
                 if self.autoZoomPeaksCheckBox.get():
-                    xRange = [peak.position[0] - 0.2, peak.position[0] + 0.2]  # x range to be ~0.5ppm
-                    yRange =  [0, peak.height * 1.5] # slightly hiegher than the peak height to read the labels
+                    ppmValue = self.xWidthWidget.getValue()
+                    yMin = peak.spectrum.negativeNoiseLevel or 1*-peak.height
+                    yMax = peak.height * 1.5 # add extra space on top to read the peak labels
+                    xMin = peak.position[0] - ppmValue
+                    xMax = peak.position[0] + ppmValue
+                    xRange = [xMin, xMax]  # x range to be ~0.5ppm
+                    yRange =  [yMin, yMax]
                     strip.zoom( xRange, yRange)
 
                 else: # default behaviour for navigate to peakPosition

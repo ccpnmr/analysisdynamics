@@ -1147,19 +1147,12 @@ class _SingleMatchPeakTable(GuiTable):
                 self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.viewMode
                 if mode == Samples:
-                    peakPid = row[mv.Target_PeakPid]
-                    if isinstance(peakPid, (float)):
-                        pid = ''
-                    usePeak = self.moduleParent.project.getByPid(peakPid)
                     substancePid =  row[mv.Reference_SubstancePid]
                     self.moduleParent.hitScatterPlot.selectByPids([substancePid])
 
-                else:
-                    peakPid = row[mv.Reference_PeakPid]
-                    if isinstance(peakPid, (float)):
-                        peakPid = ''
-                    usePeak = self.moduleParent.project.getByPid(peakPid)
-                if usePeak:
+                # use the highest peak to set the strip zoom
+                if all(peaks):
+                    usePeak = sorted(peaks, key=lambda x: x.height if x and x.height else 0, reverse=True)[0]
                     self._navigateToPeakPositionInStrips(usePeak)
                     if self.moduleParent.addMarOnSelectionCheckBox.get():
                         self._addMarkAtPeakPosition(usePeak)

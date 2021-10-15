@@ -747,6 +747,14 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.matchingTable.clean()
                 self.substanceTable.selectFirstRow()
 
+    def _openNewSpectrumDisplay(self, spectrum):
+        """ open a new spectrum display """
+
+        spectrumDisplay = self.mainWindow.createSpectrumDisplay(spectrum)
+        if len(spectrumDisplay.strips) > 0:
+            self.current.strip = spectrumDisplay.strips[0]
+        self.area.moveModule(spectrumDisplay, position='top', neighbor=self)
+        return spectrumDisplay
 
     def _navigateToPeakPosition(self, strip, peak):
         from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
@@ -824,11 +832,11 @@ class HitsAnalysisGuiModule(CcpnModule):
         ll = ['> select-to-add <'] + [LASTDISPLAY] + [display.pid for display in self.mainWindow.spectrumDisplays]
         self.displaysWidget.pulldownList.setData(texts=ll)
 
-    def _displaySpectra(self, spectra):
+    def _displaySpectra(self, spectra, spectrumDisplays=None):
         """
         display reference and match on display
         """
-        displays = self._getDisplays()
+        displays = spectrumDisplays or self._getDisplays()
         with notificationEchoBlocking():
             for display in displays:
                 if display:

@@ -39,6 +39,7 @@ from ccpn.core.Peak import Peak
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
+from ccpn.util.Common import flattenLists
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
@@ -120,6 +121,16 @@ def _addFlagsToContextMenu(obj, flagMenu):
         for label, colour in mv.HitFlags.items():
             flagMenu.addItem(label, icon=Icon(color=colour), callback=obj._flagMenuCallback)
         flagMenu.addItem('< Remove Flag >', callback=partial(obj._flagMenuCallback, True))
+
+def _openLinkedSpectraOnNewDisplay(table):
+
+    references, controls, targets, displacers = allSpectra = table._getSpectraFromSelection()
+    spectra = flattenLists(allSpectra)
+    if len(spectra)>0:
+        spectrumDisplay = table.moduleParent._openNewSpectrumDisplay(spectra[0])
+        spectra = controls, targets, displacers, references # this is the requested order
+        table.moduleParent._displaySpectra(flattenLists(spectra), spectrumDisplays=[spectrumDisplay])
+
 
 class _ExtraPlots(Widget):
     """
@@ -841,6 +852,9 @@ class _SubstanceTable(GuiTable):
             _addFlagsToContextMenu(self, self.flagMenu)
             # move flags to the top of the list
             self.tableMenu.insertMenu(_topSeparator, self.flagMenu)
+            sa = self.tableMenu.addAction('Open linked spectra on new display',
+                                          partial(_openLinkedSpectraOnNewDisplay, self))
+            self.tableMenu.insertAction(_topMenuItem, sa)
             ra = self.tableMenu.addAction('Export Raw Data', self._exportRawData)
             self.tableMenu.moveActionAboveName(ra, 'Export Visible Table')
 
@@ -994,7 +1008,9 @@ class _SampleTable(GuiTable):
                     self.moduleParent._displaySpectra(spectra)
 
     def _getSpectraFromSelection(self):
-        pass
+
+        references, controls, targets, displacers = self._getSampleSpectraFromSelection()
+        return references, controls, targets, displacers
 
     def _getSelectedTargetPids(self):
         selectedSeries = self.getSelectedObjects()
@@ -1038,6 +1054,14 @@ class _SampleTable(GuiTable):
         """
         super()._setContextMenu(enableExport=enableExport, enableDelete=enableDelete)
         _actions = self.tableMenu.actions()
+        if _actions:
+            _topMenuItem = _actions[0]
+            _topSeparator = self.tableMenu.insertSeparator(_topMenuItem)
+            sa = self.tableMenu.addAction('Open linked spectra on new display',
+                                          partial(_openLinkedSpectraOnNewDisplay, self))
+            self.tableMenu.insertAction(_topMenuItem, sa)
+            _topSeparator = self.tableMenu.insertSeparator(_topMenuItem)
+
 
 
     def deleteObjFromTable(self):

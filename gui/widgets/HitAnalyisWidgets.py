@@ -99,6 +99,8 @@ GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
 Colours =  {v: k for k, v in spectrumColours.items()}
 
+WarnBeforeOpeningSelectedItemCount = 30 # pop-up warning if more than this is selected
+
 ########## TEXTS ############
 
 FlagMenuTitle = 'Flag Selected items'
@@ -136,6 +138,26 @@ def _openLinkedSpectraOnNewDisplay(table):
         spectrumDisplay = table.moduleParent._openNewSpectrumDisplay(spectra[0])
         table.moduleParent._displaySpectra(spectra, spectrumDisplays=[spectrumDisplay])
 
+
+def _showSelectedSpectra(table):
+    """
+    Common callback called from Substance/Sample table. Display spectra based on table.
+    """
+    showMultiSelectedSpectra = table.moduleParent._showMultiSelectedSpectraCheckBox.get()
+    selectedItems = table.getSelectedObjects()
+    if len(selectedItems) >= 1:
+        if not showMultiSelectedSpectra:
+            selectedItems = [table.getSelectedObjects()[0]]
+        spectraDict = table._getSpectraFromSelection(selectedObjects=selectedItems)
+        orderedSpectra = list(OrderedSet(flattenLists(spectraDict.values())))
+        if showMultiSelectedSpectra:
+            isToDisplay = True
+            if len(selectedItems) > WarnBeforeOpeningSelectedItemCount:  # just avoid entering in a time-consuming operation
+                isToDisplay = MessageDialog.showYesNo('Large multiple selection', WarningLargeMultipleSelection)
+            if isToDisplay:
+                table.moduleParent._displaySpectra(orderedSpectra)
+        else:
+            table.moduleParent._displaySpectra(orderedSpectra)
 
 class _ExtraPlots(Widget):
     """
@@ -740,47 +762,32 @@ class _SubstanceTable(GuiTable):
             self.moduleParent.otherPlotsWidget._displayMolecules()
         self.moduleParent._lastTablesSelections.update({LastSelectedReferences: pids})
 
-
     def _displaySpectraOnSelection(self):
-
         if self.project:
-            selectedItems =  self.getSelectedObjects()
-            showMultiSelectedSpectra = self.moduleParent._showMultiSelectedSpectraCheckBox.get()
+            _showSelectedSpectra(self)
 
-            if len(selectedItems) >= 1:
-                spectra = self._getSpectraFromSelection()
-                if showMultiSelectedSpectra: ## if multiselected: show all
-                    isToDisplay = True
-                    if len(selectedItems) > 30:  # just avoid entering in a time-consuming operation
-                        isToDisplay = MessageDialog.showYesNo('Large multiple selection', WarningLargeMultipleSelection)
-                    if isToDisplay:
-                        allSpectra = list(OrderedSet(flattenLists(spectra)))
-                        self.moduleParent._displaySpectra(allSpectra)
-                    return
-
-                ## Show only  first selection set of spectra. (#Requested)
-                firstSetSpectra = [subset[0] if subset else None for subset in spectra]
-                self.moduleParent._displaySpectra(firstSetSpectra)
-
-
-    def _getSpectraFromSelection(self):
+    def _getSpectraFromSelection(self, selectedObjects=None):
         """
         Get the spectra object for selected (rows) series on tables
         """
+        spectra = {
+            mv.Control  : [],
+            mv.Target   : [],
+            mv.Displacer: [],
+            mv.Reference: [],
+            }
         if self.project:
-            selectedSeries = self.getSelectedObjects() or []
+            selectedSeries = selectedObjects or self.getSelectedObjects() or []
             referenceSuPids = [sel[mv.Reference_Pid] for sel in selectedSeries]
             controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
             displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
             referenceSubstances =_getObjectsByPids(self.project, referenceSuPids)
-            references = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra)>0]
-            # references = list(filter(None, map(lambda x: x.referenceSpectra[-1], referenceSubstances)))
-            controls =_getObjectsByPids(self.project, controlPids)
-            targets =_getObjectsByPids(self.project, targetPids)
-            displacers =_getObjectsByPids(self.project, displacerPids)
-            return controls, targets, displacers, references #Requested order
-        return []*mv.CommonPrefixes
+            spectra[mv.Reference]   = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra)>0]
+            spectra[mv.Control]     = _getObjectsByPids(self.project, controlPids)
+            spectra[mv.Target]      = _getObjectsByPids(self.project, targetPids)
+            spectra[mv.Displacer]   = _getObjectsByPids(self.project, displacerPids)
+        return spectra
 
     def _getSelectedReferenceSubstancePids(self):
         selectedSeries = self.getSelectedObjects()
@@ -826,7 +833,6 @@ class _SubstanceTable(GuiTable):
         self.build(dataFrame)
         # self.moduleParent.barGraphWidget._updateBarGraph()
         self.moduleParent.hitScatterPlot.dataFrame = dataFrame
-
 
     def build(self, dataFrame):
         self.clear()
@@ -939,18 +945,24 @@ class _SampleTable(GuiTable):
             self.current.peaks = []
         self.selectionModel().clearSelection()
 
-    def _getSampleSpectraFromSelection(self):
-
-        selectedSeries = self.getSelectedObjects()  or []
+    def _getSampleSpectraFromSelection(self, selectedObjects=None):
+        spectra = {
+            mv.Control  : [],
+            mv.Target   : [],
+            mv.Displacer: [],
+            mv.Reference: [],
+            }
+        selectedSeries = selectedObjects or self.getSelectedObjects()  or []
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         displacersPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
-        controls =_getObjectsByPids(self.project, controlPids)
         targets =_getObjectsByPids(self.project, targetPids)
-        displacers =_getObjectsByPids(self.project, displacersPids)
         references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
-        references = makeIterableList(references)
-        return controls, targets, displacers, references
+        spectra[mv.Reference] = makeIterableList(references)
+        spectra[mv.Control] = _getObjectsByPids(self.project, controlPids)
+        spectra[mv.Target] = _getObjectsByPids(self.project, targetPids)
+        spectra[mv.Displacer] = _getObjectsByPids(self.project, displacersPids)
+        return spectra
     #
 
     def _getMatchingDataForSelection(self, *args):
@@ -990,30 +1002,11 @@ class _SampleTable(GuiTable):
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
-            selectedItems =  self.getSelectedObjects()
-            displays = self.moduleParent._getDisplays()
-            if displays:
-                if len(selectedItems) > 10:  # just avoid entering in a time-consuming operation
-                    isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
-                                                          'Do you want to continue displaying all selected spectra?')
-                else:
-                    isToDisplay = True
-                if isToDisplay:
-                    references, controls, targets, displacers = self._getSampleSpectraFromSelection()
-                    if len(referenceSpectra)>0:
-                        references =  referenceSpectra
-                    spectra = []
-                    if self.moduleParent._displayControlSpectraCheckBox.get():
-                        spectra += list(set(controls))
-                    spectra += list(set(targets))
-                    spectra += list(set(displacers))
-                    spectra += list(set(references))
-                    self.moduleParent._displaySpectra(spectra)
+            _showSelectedSpectra(self)
 
-    def _getSpectraFromSelection(self):
+    def _getSpectraFromSelection(self, selectedObjects=None):
 
-        controls, targets, displacers, references = self._getSampleSpectraFromSelection()
-        return controls, targets, displacers, references #Requested order
+        return self._getSampleSpectraFromSelection(selectedObjects)
 
     def _getSelectedTargetPids(self):
         selectedSeries = self.getSelectedObjects()

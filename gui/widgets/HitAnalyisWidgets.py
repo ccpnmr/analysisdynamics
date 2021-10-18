@@ -133,7 +133,7 @@ def _addFlagsToContextMenu(obj, flagMenu):
 def _openLinkedSpectraOnNewDisplay(table):
 
     allSpectra = table._getSpectraFromSelection()
-    spectra = flattenLists(allSpectra)
+    spectra = flattenLists(allSpectra.values())
     if len(spectra)>0:
         spectrumDisplay = table.moduleParent._openNewSpectrumDisplay(spectra[0])
         table.moduleParent._displaySpectra(spectra, spectrumDisplays=[spectrumDisplay])

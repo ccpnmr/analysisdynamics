@@ -29,6 +29,7 @@ import pandas as pd
 from functools import partial
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
+from ccpn.core.Spectrum import Spectrum
 from ccpn.core.DataSet import DataSet
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
@@ -750,6 +751,8 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _openNewSpectrumDisplay(self, spectrum):
         """ open a new spectrum display """
 
+        if not isinstance(spectrum, Spectrum):
+            return
         spectrumDisplay = self.mainWindow.createSpectrumDisplay(spectrum)
         if len(spectrumDisplay.strips) > 0:
             self.current.strip = spectrumDisplay.strips[0]

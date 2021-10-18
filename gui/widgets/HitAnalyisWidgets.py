@@ -40,6 +40,7 @@ from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
 from ccpn.util.Common import flattenLists
+from ccpn.util.OrderedSet import OrderedSet
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
@@ -116,6 +117,11 @@ PlaceHolderTipText = """Add empty placeholders to organise Substances and Sample
                          \nTo enable this feature is required to provide the Control and Target SpectrumGroup and the
                           project must contain Samples/Substances loaded from an Excel lookup file."""
 
+WarningLargeMultipleSelection = """Do you want to continue displaying all selected spectra?
+                                \n(You might want to disable "Show all Spectra on multi-selection" from 
+                                the Appearance tab in the Settings)"""
+
+
 def _addFlagsToContextMenu(obj, flagMenu):
     if flagMenu is not None:
         for label, colour in mv.HitFlags.items():
@@ -124,12 +130,11 @@ def _addFlagsToContextMenu(obj, flagMenu):
 
 def _openLinkedSpectraOnNewDisplay(table):
 
-    references, controls, targets, displacers = allSpectra = table._getSpectraFromSelection()
+    allSpectra = table._getSpectraFromSelection()
     spectra = flattenLists(allSpectra)
     if len(spectra)>0:
         spectrumDisplay = table.moduleParent._openNewSpectrumDisplay(spectra[0])
-        spectra = controls, targets, displacers, references # this is the requested order
-        table.moduleParent._displaySpectra(flattenLists(spectra), spectrumDisplays=[spectrumDisplay])
+        table.moduleParent._displaySpectra(spectra, spectrumDisplays=[spectrumDisplay])
 
 
 class _ExtraPlots(Widget):
@@ -740,34 +745,30 @@ class _SubstanceTable(GuiTable):
 
         if self.project:
             selectedItems =  self.getSelectedObjects()
-            displays = self.moduleParent._getDisplays()
-            if displays:
+            showMultiSelectedSpectra = self.moduleParent._showMultiSelectedSpectraCheckBox.get()
 
-                if len(selectedItems) > 30:  # just avoid entering in a time-consuming operation
-                    showMultiSelectedSpectra = self.moduleParent._showMultiSelectedSpectraCheckBox.get()
-                    if not showMultiSelectedSpectra:
-                        isToDisplay = False
-                    else:
-                        isToDisplay = MessageDialog.showYesNo('Warning large multiple selection',
-                                                              'Do you want to continue displaying all selected spectra?')
-                else:
+            if len(selectedItems) >= 1:
+                spectra = self._getSpectraFromSelection()
+                if showMultiSelectedSpectra: ## if multiselected: show all
                     isToDisplay = True
-                if isToDisplay:
-                    references, controls, targets, displacers = self._getSpectraFromSelection()
-                    spectra = []
-                    if self.moduleParent._displayControlSpectraCheckBox.get():
-                        spectra += list(set(controls))
-                    spectra += list(set(targets))
-                    spectra += list(set(displacers))
-                    spectra += list(set(references))
-                    self.moduleParent._displaySpectra(spectra)
-                else:
-                    self.moduleParent._displaySpectra([]) #alternatively could take just the first selection
+                    if len(selectedItems) > 30:  # just avoid entering in a time-consuming operation
+                        isToDisplay = MessageDialog.showYesNo('Large multiple selection', WarningLargeMultipleSelection)
+                    if isToDisplay:
+                        allSpectra = list(OrderedSet(flattenLists(spectra)))
+                        self.moduleParent._displaySpectra(allSpectra)
+                    return
+
+                ## Show only  first selection set of spectra. (#Requested)
+                firstSetSpectra = [subset[0] if subset else None for subset in spectra]
+                self.moduleParent._displaySpectra(firstSetSpectra)
 
 
     def _getSpectraFromSelection(self):
+        """
+        Get the spectra object for selected (rows) series on tables
+        """
         if self.project:
-            selectedSeries = self.getSelectedObjects()  or []
+            selectedSeries = self.getSelectedObjects() or []
             referenceSuPids = [sel[mv.Reference_Pid] for sel in selectedSeries]
             controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
@@ -778,7 +779,8 @@ class _SubstanceTable(GuiTable):
             controls =_getObjectsByPids(self.project, controlPids)
             targets =_getObjectsByPids(self.project, targetPids)
             displacers =_getObjectsByPids(self.project, displacerPids)
-            return references, controls, targets, displacers
+            return controls, targets, displacers, references #Requested order
+        return []*mv.CommonPrefixes
 
     def _getSelectedReferenceSubstancePids(self):
         selectedSeries = self.getSelectedObjects()
@@ -948,7 +950,7 @@ class _SampleTable(GuiTable):
         displacers =_getObjectsByPids(self.project, displacersPids)
         references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
         references = makeIterableList(references)
-        return references, controls, targets, displacers
+        return controls, targets, displacers, references
     #
 
     def _getMatchingDataForSelection(self, *args):
@@ -1010,8 +1012,8 @@ class _SampleTable(GuiTable):
 
     def _getSpectraFromSelection(self):
 
-        references, controls, targets, displacers = self._getSampleSpectraFromSelection()
-        return references, controls, targets, displacers
+        controls, targets, displacers, references = self._getSampleSpectraFromSelection()
+        return controls, targets, displacers, references #Requested order
 
     def _getSelectedTargetPids(self):
         selectedSeries = self.getSelectedObjects()

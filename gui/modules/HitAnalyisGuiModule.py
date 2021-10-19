@@ -134,7 +134,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateAll()
 
     @property
-    def referencesData(self):
+    def substancesData(self):
         return self.hitAnalysis.referencesData
 
     @property
@@ -535,7 +535,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     #####################################################################
 
     def _buildReferenceTable(self):
-        self.substanceTable.dataFrame = self.referencesData
+        self.substanceTable.dataFrame = self.substancesData
 
     def _buildSampleTable(self):
         self.sampleTable.dataFrame = self.samplesData
@@ -736,7 +736,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         else:
             self.substanceTable.show()
             self.sampleTable.hide()
-            self.hitScatterPlot.dataFrame = self.referencesData
+            self.hitScatterPlot.dataFrame = self.substancesData
             self.hitScatterPlot.updatePlot()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids)>0:
@@ -835,9 +835,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         ll = ['> select-to-add <'] + [LASTDISPLAY] + [display.pid for display in self.mainWindow.spectrumDisplays]
         self.displaysWidget.pulldownList.setData(texts=ll)
 
-    def _displaySpectra(self, spectra, spectrumDisplays=None):
+    def _displaySpectra(self, spectra, spectrumDisplays=[], toggledOffSpectra=[]):
         """
-        display reference and match on display
+        :param spectra: list of spectra
+        :param spectrumDisplays: optional, a list of display where to show the spectra
+        :param toggledOffSpectra: optional  a list of spectra to display but keep toggled off
+        :return: None
         """
         displays = spectrumDisplays or self._getDisplays()
         with notificationEchoBlocking():
@@ -848,6 +851,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                         for sp in spectra:
                             if sp is not None:
                                 display.displaySpectrum(sp)
+                                if sp in toggledOffSpectra:
+                                    display.setVisibleSpectrum(sp, False)
                     self._setStackModeCallback()
 
     def _setStackModeCallback(self):
@@ -1050,7 +1055,7 @@ if __name__ == '__main__':
     # print(ii[mv.Reference_Relative_SNRSubstancePid])
     v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
-    rdata = m.referencesData
+    rdata = m.substancesData
     a =  rdata[mv.Reference_Relative_SNR].values
     # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
     # print('W',pa.WLOGSYFactor.calculate(v1, v2))

@@ -145,7 +145,7 @@ def _showSelectedSpectra(table):
     """
     showMultiSelectedSpectra = table.moduleParent._showMultiSelectedSpectraCheckBox.get()
     selectedItems = table.getSelectedObjects()
-    if len(selectedItems) >= 1:
+    if selectedItems:
         if not showMultiSelectedSpectra:
             selectedItems = [table.getSelectedObjects()[0]]
         spectraDict = table._getSpectraFromSelection(selectedObjects=selectedItems)
@@ -342,8 +342,7 @@ class _HitScatterPlot(ScatterPlot):
         pids = self._getPidsFromSeries(series)
         mode = self.moduleParent.viewMode
         if mode == Samples:
-            matchingTable = self.moduleParent.matchingTable
-            _selectRowsOnTable(matchingTable, values=pids, doCallback=True, scrollToSelection=True)
+            self.selectByPids(pids)
         else:
             substanceTable = self.moduleParent.substanceTable
             _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)

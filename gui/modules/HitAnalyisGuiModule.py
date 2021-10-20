@@ -26,6 +26,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 ######## core imports ########
 
 import pandas as pd
+import numpy as np
 from functools import partial
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
@@ -38,6 +39,7 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisBase import HitsAnalysis
+from ccpn.util.Common import percentage
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtWidgets
@@ -355,11 +357,23 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.autoZoomPeaksLabel = Label(pw, 'Auto-zoom on selected Peaks', grid=(row, 0))
         self.autoZoomPeaksCheckBox = CheckBox(pw, checked=True, callback=self._setStackModeCallback, grid=(row, 1))
         row += 1
-        self.xWidthLabel = Label(pw, 'Zoom X axis width', grid=(row, 0))
-        self.xWidthWidget = ScientificSpinBoxCompoundWidget(pw,
-                                                           labelText='ppm', value=0.5,
-                                                           range=[0, 10],
-                                                            grid=(row, 1))
+        self.xWidthLabel = Label(pw, 'Auto-zoom window limits', grid=(row, 0))
+        self.xZoomWidthFrame = Frame(pw, setLayout=True, grid=(row, 1))
+        zoomGrid = 0
+        self.xZoomWidthWidget = ScientificSpinBoxCompoundWidget(self.xZoomWidthFrame,
+                                                                labelText='X width (ppm)', value=0.5,
+                                                                range=[0, 10],
+                                                                grid=(zoomGrid, 0))
+        zoomGrid += 1
+        self.yZoomWidthWidget = ScientificSpinBoxCompoundWidget(self.xZoomWidthFrame,
+                                                                labelText='Y height factor (%)', value=20,
+                                                                tipText='Show a window using the peak height plus a defined (%) factor',
+                                                                range=[0, 100],
+                                                                grid=(zoomGrid, 0))
+        zoomGrid += 1
+        self.setZoomWidgetsButton = Button(self.xZoomWidthFrame, 'Set from selected strip',
+                                           callback=self._setZoomPeakWidgetFromStrip, grid=(zoomGrid, 0))
+
         row += 1
         self.addMarkLabel = Label(pw, 'Add mark on selection', tipText='Add mark at the reference peak position',
                                   grid=(row, 0))
@@ -765,18 +779,64 @@ class HitsAnalysisGuiModule(CcpnModule):
             if peak is not None and peak.spectrum.dimensionCount==1:
 
                 if self.autoZoomPeaksCheckBox.get():
-                    ppmValue = self.xWidthWidget.getValue()
-                    yMin = peak.spectrum.negativeNoiseLevel or 1*-peak.height
-                    yMax = peak.height * 1.5 # add extra space on top to read the peak labels
+                    ppmValue = self.xZoomWidthWidget.getValue()
+                    heightFactor = self.yZoomWidthWidget.getValue()
+                    heightPercentValue = percentage(heightFactor, peak.height)
+                    yMax = peak.height + heightPercentValue
+                    yMin = 0 - heightPercentValue # assuming a 0 Baseline. Find a better solution
+
+                    # yMin = peak.spectrum.negativeNoiseLevel or 1*-peak.height
+                    # yMax = peak.height * 1.5 # add extra space on top to read the peak labels
                     xMin = peak.position[0] - ppmValue
                     xMax = peak.position[0] + ppmValue
                     xRange = [xMin, xMax]  # x range to be ~0.5ppm
                     yRange =  [yMin, yMax]
-                    strip.zoom( xRange, yRange)
+                    strip.zoom(xRange, yRange)
 
                 else: # default behaviour for navigate to peakPosition
                     widths = _getCurrentZoomRatio(strip.viewRange())
                     navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
+
+    def _setZoomPeakWidgetFromStrip(self):
+        """
+        Set the zoom widget from the current strip ratios
+        :return:
+        """
+        try:
+            if True:
+                factors = self._getZoomFactorsFromCurrentStrip()
+                if factors:
+                    ppmFactor, heightFactor = factors
+                    self.xZoomWidthWidget.setValue(ppmFactor)
+                    self.yZoomWidthWidget.setValue(heightFactor)
+        except Exception as err:
+            showWarning('Error', 'Cannot set window factors from selected strip. %s' %err)
+
+
+    def _getZoomFactorsFromCurrentStrip(self):
+        """
+        Get the zoom parameters to set on window limits
+        :return:
+        """
+        if not self.current.strip:
+            showWarning('Select a strip', 'Cannot get display coordinates. Select a strip first.')
+            return
+
+        maxPeak = None
+        if self.current.peaks:
+            maxPeak = sorted(self.current.peaks, key=lambda x: x.height if x and x.height else 0, reverse=True)[0]
+
+        axisL, axisR, axisB, axisT = self.current.strip.zoomState
+        xRange = np.absolute(np.array([axisL, axisR]))
+        yRange = np.absolute(np.array([axisB, axisT]))
+        maxYRange =  np.max(yRange) if np.max(yRange) > 0 else 1 # avoid 0 divisions
+        ppmFactor = abs(np.max(xRange) - np.min(xRange)) / 2
+        if maxPeak: # if there is a current peak, use its height
+            peakHeight = abs(maxPeak.height)
+            heightFactor = 1 - peakHeight/maxYRange
+        else:
+            heightFactor = abs(np.min(yRange) / maxYRange)
+        return round(ppmFactor, 3), round(heightFactor * 100, 2)
 
 
     def _tabClicked(self, _int):

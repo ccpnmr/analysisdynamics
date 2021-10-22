@@ -1199,6 +1199,7 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
     pdRow[mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
     pdRow[mv.Reference_PeakIsConfirmed] = False
+    pdRow[mv.Reference_Flag_Label] = mv.UNMATCHED
     peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 
 

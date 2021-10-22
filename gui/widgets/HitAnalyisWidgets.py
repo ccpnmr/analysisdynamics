@@ -1171,12 +1171,10 @@ class _SingleMatchPeakTable(GuiTable):
                     substancePid =  row[mv.Reference_SubstancePid]
                     self.moduleParent.hitScatterPlot.selectByPids([substancePid])
 
-                # use the highest peak to set the strip zoom
-                if all(peaks):
-                    usePeak = sorted(peaks, key=lambda x: x.height if x and x.height else 0, reverse=True)[0]
-                    self._navigateToPeakPositionInStrips(usePeak)
+                if len(peaks)>0 and all(peaks):
+                    self._navigateToPeakPositionInStrips(peaks)
                     if self.moduleParent.addMarOnSelectionCheckBox.get():
-                        self._addMarkAtPeakPosition(usePeak)
+                        self._addMarkAtPeakPosition(peaks[0]) #o should be the ref peak
                 # allow only one selection for the moment
                 # is it selecting from sample or reference tables:
                 if mode == Samples:
@@ -1205,11 +1203,14 @@ class _SingleMatchPeakTable(GuiTable):
                                                                units=(),
                                                                labels=(peak.peakList.spectrum.name,))
 
-    def _navigateToPeakPositionInStrips(self, peak):
+    def _navigateToPeakPositionInStrips(self, peaks):
         strips = self.moduleParent._getStrips()
         for strip in strips:
             if strip:
-                self.moduleParent._navigateToPeakPosition(strip, peak)
+                try:
+                    self.moduleParent._navigateToPeakPosition(strip, peaks)
+                except Exception as err:
+                    getLogger().warn('Impossible to navigate to peak positions. Error: %s '%err)
 
     def clean(self):
         self.dataFrame = pd.DataFrame()

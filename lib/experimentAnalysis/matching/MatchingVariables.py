@@ -242,7 +242,7 @@ COMPETITIVE = 'CompetitiveHit'
 NONCOMPETITIVE = 'NonCompetitiveHit'
 INCONCLUSIVE = 'Inconclusive'
 INCONCLUSIVECOMPETITIVE = 'InconclusiveCompetitiveHit'
-
+UNMATCHED = 'Unmatched'
 
 
 ####### used in Hit Analyis module settings
@@ -278,5 +278,6 @@ HitFlags = {
             NONCOMPETITIVE              : '#ADD8E6', ## lightblue
             INCONCLUSIVE                : '#FFA500', ## orange
             INCONCLUSIVECOMPETITIVE     : '#FF00FF', ## magenta
-            Other                       : '#D3D3D3', ## lightgray
+            UNMATCHED                   : '#D3D3D3', ## lightgray
+            Other                       : '#000000', ## black
            }

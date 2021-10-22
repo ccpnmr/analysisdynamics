@@ -341,10 +341,12 @@ class _HitScatterPlot(ScatterPlot):
     def _onDataSelected(self, series):
         pids = self._getPidsFromSeries(series)
         mode = self.moduleParent.viewMode
+        substanceTable = self.moduleParent.substanceTable
+        matchingTable = self.moduleParent.matchingTable
         if mode == Samples:
-            self.selectByPids(pids)
+            _selectRowsOnTable(matchingTable, values=pids[:1], doCallback=True, scrollToSelection=True)
+            self.selectByPids(pids) # select all rest items on scatterPlot , but do only the first callback. (#requested)
         else:
-            substanceTable = self.moduleParent.substanceTable
             _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)
 
     def _changeROILineColour(self, value):

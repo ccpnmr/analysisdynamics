@@ -103,7 +103,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self)
         self._updateSilent = True
-        self.updatesOnPeakChanged = True
+        self.updatesOnPeakChanged = False
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
         self._dataSet = None
         self._data = None
@@ -772,12 +772,27 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.current.strip = spectrumDisplay.strips[0]
         self.area.moveModule(spectrumDisplay, position='top', neighbor=self)
         return spectrumDisplay
-
-    def _navigateToPeakPosition(self, strip, peaks):
+    
+    
+    def _showPeaksOnStrip(self,  strip, peaks):
+        extraPpmLimit = self.xZoomWidthWidget.getValue()
+        heightFactor = self.yZoomWidthWidget.getValue()
+        autoZoom = self.autoZoomPeaksCheckBox.get()
+        self._show1DPeaksOnStrip(strip, peaks, extraPpmLimit=extraPpmLimit,
+                                 heightFactor=heightFactor, autoZoom=autoZoom)
+    
+    def _show1DPeaksOnStrip(self, strip, peaks, extraPpmLimit=0.5, heightFactor=20.0, autoZoom=True):
 
         """
-        show best fit for selected peaks
-        if autoZoomPeaks option in preferences:
+
+        Display on strip the given 1D peaks.
+        :param strip: the strip obj
+        :param peaks: list of Peaks obj
+        :param extraPpmLimit: the ppm value to add to the left and right to the center of the strip
+        :param heightFactor: the extra % value to add top-bottom of the strip
+        :param autoZoom: True to calculate the best zoom fit based on the given peaks height/position
+
+        if autoZoom:
             Known case for Y Limits:
                 1)  all positive peaks:
                      yMin = 0
@@ -788,68 +803,77 @@ class HitsAnalysisGuiModule(CcpnModule):
                 3)  some positive peaks and some negative peaks:
                      yMin = most negative peak height    - a factor
                      yMax = highest peak height          + a factor
+                4)  all peaks are 0 height:
+                    yMin = -1 std of spectrum SliceData
+                    yMax =  1 std of spectrum SliceData
 
             X Limits:
-                uses the current zoom routines from strip which are in ppm
-                cannot rely on a peak linewidth to set the limits (either is None, wrong or not a good enough fit)
-                User sets in the widgets.
+                uses the current strip.zoom routines which are in ppm
+                cannot rely on a peak linewidth to set the strip limits (either is None, wrong or not a good enough fit)
+                User sets its own left-right limits in ppm in the settings widgets.
                 xMin = min(all positions) - ppm factor
                 Xmax=  max(all positions) + ppm factor
 
-
-        if not autozoom, it uses the classic navigate to position instrip.
-        :param strip:
-        :param peaks:
-
-        display on strip the given peaks
+        if not autozoom, use the classic navigate to position in strip and calculate the width based on the
+        seen strip ratio.
 
         """
-        from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
         if not peaks: return
-        ppmValue = self.xZoomWidthWidget.getValue()
-        heightFactor = self.yZoomWidthWidget.getValue()
-        autoZoom = self.autoZoomPeaksCheckBox.get()
+        if not strip: return
+        peaks = [p for p in peaks
+                 if isinstance(p, Peak)
+                 and p.spectrum.dimensionCount==1
+                 and p.height is not None]
 
         heights = np.array([p.height for p in peaks])
         positions = np.array([p.ppmPositions[0] for p in peaks])
         arrPeaks = np.array(peaks)
 
-        if strip is not None:
-                if autoZoom:
-                    if np.all([i>0 for i in heights]): # all positive peaks
-                        indPeak = np.argmax(heights)
-                        peak = arrPeaks[indPeak]
-                        heightPercentValue = percentage(heightFactor, peak.height)
-                        yMin = 0 - heightPercentValue
-                        yMax = peak.height + heightPercentValue
-                    elif np.all([i<0 for i in heights]): # all negative peaks
-                        indPeak = np.argmin(heights)
-                        peak = arrPeaks[indPeak]
-                        heightPercentValue = percentage(heightFactor, abs(peak.height))
-                        yMin = 0 + heightPercentValue
-                        yMax = peak.height - heightPercentValue
+        if autoZoom:
+            if np.all([i>0 for i in heights]): ## all positive peaks
+                indPeak = np.argmax(heights)
+                peak = arrPeaks[indPeak]
+                heightPercentValue = percentage(heightFactor, peak.height)
+                yMin = 0 - heightPercentValue
+                yMax = peak.height + heightPercentValue
 
-                    elif np.any([i>0 for i in heights]) and \
-                            np.any([i<0 for i in heights]): # some peaks are neg and others are positive                       print('some peaks are neg and others are positive')
-                        indPosPeak = np.argmax(heights)
-                        indNegPeak = np.argmin(heights)
-                        posPeak = arrPeaks[indPosPeak]
-                        negPeak = arrPeaks[indNegPeak]
-                        posHeightFactor = percentage(heightFactor, posPeak.height)
-                        negHeightFactor = percentage(heightFactor, abs(negPeak.height))
-                        yMin = negPeak.height - posHeightFactor
-                        yMax = posPeak.height + negHeightFactor
+            elif np.all([i<0 for i in heights]): ## all negative peaks
+                indPeak = np.argmin(heights)
+                peak = arrPeaks[indPeak]
+                heightPercentValue = percentage(heightFactor, abs(peak.height))
+                yMin = 0 + heightPercentValue
+                yMax = peak.height - heightPercentValue
 
-                    # else:
-                    #     yMin, yMax = 0,0 # undefined case (maybe height is none or 0 ?!)
-                    xMin = np.min(positions) - ppmValue
-                    xMax = np.max(positions) + ppmValue
-                    xRange = [xMin, xMax]  # x range to be ~0.5ppm
-                    yRange =  [yMin, yMax]
-                    strip.zoom(xRange, yRange)
-                else: # default behaviour for navigate to peakPosition
-                    widths = _getCurrentZoomRatio(strip.viewRange())
-                    navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
+            elif np.any([i>0 for i in heights]) and np.any([i<0 for i in heights]): ## some neg and positive peaks
+                indPosPeak = np.argmax(heights)
+                indNegPeak = np.argmin(heights)
+                posPeak = arrPeaks[indPosPeak]
+                negPeak = arrPeaks[indNegPeak]
+                posHeightFactor = percentage(heightFactor, posPeak.height)
+                negHeightFactor = percentage(heightFactor, abs(negPeak.height))
+                yMin = negPeak.height - posHeightFactor
+                yMax = posPeak.height + negHeightFactor
+
+            elif np.sum(heights)==0: ## all peaks are 0 in height
+                da = peaks[0].spectrum.getSliceData()
+                vv = float(np.std(da))
+                yMin, yMax = -vv, vv
+
+            else: # undefined case (to be spotted yet)
+                yMin, yMax = np.min(heights), np.max(heights)
+
+            xMin = np.min(positions) - extraPpmLimit
+            xMax = np.max(positions) + extraPpmLimit
+            xRange = [xMin, xMax]
+            yRange =  [yMin, yMax]
+            strip.zoom(xRange, yRange)
+
+        else: # default behaviour for navigate to peakPosition
+            from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
+            widths = _getCurrentZoomRatio(strip.viewRange())
+            x = np.mean(positions)
+            y = np.mean(heights)
+            navigateToPositionInStrip(strip=strip, positions=[x,y], widths=widths)
 
     def _setZoomPeakWidgetFromStrip(self):
         """

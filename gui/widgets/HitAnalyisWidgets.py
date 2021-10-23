@@ -1172,7 +1172,7 @@ class _SingleMatchPeakTable(GuiTable):
                     self.moduleParent.hitScatterPlot.selectByPids([substancePid])
 
                 if len(peaks)>0 and all(peaks):
-                    self._navigateToPeakPositionInStrips(peaks)
+                    self._showPeaksOnStrips(peaks)
                     if self.moduleParent.addMarOnSelectionCheckBox.get():
                         self._addMarkAtPeakPosition(peaks[0]) #o should be the ref peak
                 # allow only one selection for the moment
@@ -1203,12 +1203,12 @@ class _SingleMatchPeakTable(GuiTable):
                                                                units=(),
                                                                labels=(peak.peakList.spectrum.name,))
 
-    def _navigateToPeakPositionInStrips(self, peaks):
+    def _showPeaksOnStrips(self, peaks):
         strips = self.moduleParent._getStrips()
         for strip in strips:
             if strip:
                 try:
-                    self.moduleParent._navigateToPeakPosition(strip, peaks)
+                    self.moduleParent._showPeaksOnStrip(strip, peaks)
                 except Exception as err:
                     getLogger().warn('Impossible to navigate to peak positions. Error: %s '%err)
 

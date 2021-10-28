@@ -48,7 +48,6 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFrom
 ###   Used in setting the dictionary keys on _kwargs either in GuiPipe and Pipe
 ########################################################################################################################
 
-#Todo: add empty dataframe, add dataframe only with target peaks but without matches. Ready for a full manual analysis.
 
 PipeName = 'Setup Screening dataset'
 ReferenceSpectrumGroup = 'Reference_SpectrumGroup'

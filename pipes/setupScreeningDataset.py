@@ -189,7 +189,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
             unmatchedControlPeaks = []
             for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
                 if targetPeak not in (list(set(matchedTargetPeaks))):
-                    if (controlPeak.figureOfMerit > 0 and targetPeak.figureOfMerit > 0):
+                    # if (controlPeak.figureOfMerit > 0 and targetPeak.figureOfMerit > 0):
                         unmatchedTargetPeaks.append(targetPeak)
                         unmatchedControlPeaks.append(controlPeak)
                         hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)

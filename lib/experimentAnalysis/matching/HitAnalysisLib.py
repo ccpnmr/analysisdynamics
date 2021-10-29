@@ -1202,16 +1202,58 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     pdRow[mv.Reference_Flag_Label] = mv.UNMATCHED
     peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 
+def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpectra, displacerSpectra):
+
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
+    from ccpn.core.Spectrum import Spectrum
+    from ccpn.util.Common import  _getObjectsByPids
+
+    if not len(controlSpectra) == len(targetSpectra) and len(controlSpectra)==len(displacerSpectra):
+        getLogger().warning('Adding unmatched Substances to dataset failed. Spectra count mismatch.')
+        return peakMatches1D
+    if not len(targetSpectra)> 0:
+        getLogger().warning('Adding unmatched Substances to dataset failed. Target Spectra not given.')
+        return peakMatches1D
+
+    project = targetSpectra[0].project
+    currentReferencesDF = peakMatches1D[mv.Reference_Pid]
+    currentReferencesDF = currentReferencesDF.dropna(inplace=False)
+    currentReferences = _getObjectsByPids(project, currentReferencesDF.values)
+
+    for controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(controlSpectra, targetSpectra, displacerSpectra),
+                                                                   total=len(targetSpectra)):
+        references = _getReferencesFromSample(targetSpectrum)
+        for reference in references:
+            if isinstance(reference, Spectrum):
+                if reference not in currentReferences:
+                    substance = _fetchSubstanceFromReferenceSpectrum(reference)
+                    _ID = _getUniqueID()
+                    peakMatches1D.loc[_ID, mv.Reference_Pid] = reference.pid
+                    if substance:
+                        peakMatches1D.loc[_ID, mv.Reference_SubstancePid] = substance.pid
+                        peakMatches1D.loc[_ID, mv.Reference_SubstanceName] = substance.name
+                    peakMatches1D.loc[_ID, mv.Control_Pid] = controlSpectrum.pid
+                    peakMatches1D.loc[_ID, mv.Target_Pid] = targetSpectrum.pid
+                    if displacerSpectrum is not None:
+                        peakMatches1D.loc[_ID, mv.Displacer_Pid] = displacerSpectrum.pid
+                    if targetSpectrum.sample is not None:
+                        peakMatches1D.loc[_ID, mv.Sample_Name] = targetSpectrum.sample.name
+                    peakMatches1D[_ID, mv.Reference_Flag_Label] = mv.UNMATCHED
+                    peakMatches1D.loc[_ID, mv._ID] = _ID
+        return peakMatches1D
 
 def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPeaks, targetPeaks, displacerPeaks,
-                                       matchingClassifier, matchingEngine=NearestMatch):
+                                       matchingClassifier, matchingEngine=NearestMatch,
+                                       excludeBelowFigureOfMerit=0.5):
     refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=matchingEngine)
     matchedReferencePeaks = []
     matchedTargetPeaks = []
     for refTargMatchedPair in refTargMatches:
         referencePeak, matchedTargetPeak = refTargMatchedPair
         for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
-            if (controlPeak.figureOfMerit >0 and targetPeak.figureOfMerit>0):
+
+            if (controlPeak.figureOfMerit >= excludeBelowFigureOfMerit and
+                    targetPeak.figureOfMerit>= excludeBelowFigureOfMerit):
                 if matchedTargetPeak == targetPeak:
                     _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
                                        matchingClassifier)

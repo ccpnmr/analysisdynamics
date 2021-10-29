@@ -212,6 +212,8 @@ _MS = '%s %s' % (Matching, Score)
 _PBS = '%s \n%s %s' % (Peak, Binding, Score)
 _PDS = '%s \n%s %s' % (Peak, Displacement, Score)
 _PMS = '%s \n%s %s' % (Peak, Matching, Score)
+_PML = '%s %s'      % (Peak, Label)
+
 
 _SaBS = '%s \n%s %s' % (Sample, Binding, Score)
 _SaDS = '%s \n%s %s' % (Sample, Displacement, Score)

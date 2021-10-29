@@ -1091,11 +1091,12 @@ class _SingleMatchPeakTable(GuiTable):
         self.columns = ColumnClass([
 
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
+            (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
 
             (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.2f'),
             (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.2f'),
             (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
-
+            (mv._PML, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.3f'),
             (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.3f'),
             (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.3f'),

@@ -42,6 +42,8 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms impo
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
+from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
+from ccpn.core.Spectrum import Spectrum
 
 ########################################################################################################################
 ###   Attributes:
@@ -105,7 +107,7 @@ DefaultIncludeUnmatchedSubstances = False
 
 def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
-                   addUnmatchedReferences=True, addUnmatchedToReference=True,
+                   addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,
                    **kwargs):
     """
 
@@ -118,13 +120,13 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     :param trainingClassifierType:
     :param addUnmatchedReferences: Add any reference even if it has not been matched to a Control-Target spectral peak
     :param addUnmatchedToReference: Add any Control-Target pair even if it has not been matched to a reference spectral peak
+    :param excludeBelowFigureOfMerit don't match peaks if their figure of merit is below this threshold
     :param kwargs:
     :return:
     """
     peakMatches1D = hLib.PeakMatches1D()
     matchingClassifier = hLib._getMatchingScoreClassifier(trainingClassifierType=trainingClassifierType)
     getLogger().info('Matching spectral peaks')
-
 
     if useSUreferenceSpectra: ## gets references spectra from the link sample-component-substance-referenceSpectra
         referencesSpectra = [None]*len(controlSpectrumGroup.spectra)
@@ -139,6 +141,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         displacerSpectra = [None]*len(controlSpectrumGroup.spectra)
     else:
         displacerSpectra = displacerSpectrumGroup.spectra
+
 
     for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(
                                                                                 referencesSpectra,
@@ -172,27 +175,37 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         ## do the actual match and fill dataframe
         groupPeaks = [referencePeaks, controlPeaks, targetPeaks, displacerPeaks]
         matchedReferencePeaks, matchedTargetPeaks = hLib._getMatchedReferenceAndTargetPeaks(peakMatches1D,
-                                                                                            *groupPeaks,
-                                                                                            matchingClassifier,
-                                                                                            matchingEngine=matchingEngine)
+                                                                *groupPeaks,
+                                                                matchingClassifier,
+                                                                matchingEngine=matchingEngine,
+                                                                excludeBelowFigureOfMerit=excludeBelowFigureOfMerit)
         ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
         if addUnmatchedReferences:
             unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
             for refPeak in unmatchedReferencePeaks:
                 pdRow = peakMatches1D.getRowTemplate()
-                if refPeak.figureOfMerit >0:
-                    hLib._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
-                    peakMatches1D.loc[hLib._getUniqueID()] = pdRow  # add row to df
+                # if refPeak.figureOfMerit >0:
+                hLib._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
+                peakMatches1D.loc[hLib._getUniqueID()] = pdRow  # add row to df
         ## add unmatched Target-Control peaks on dataset but only if Figure of Merit is > 0
         if addUnmatchedToReference:
             unmatchedTargetPeaks = []
             unmatchedControlPeaks = []
             for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
                 if targetPeak not in (list(set(matchedTargetPeaks))):
-                    if (controlPeak.figureOfMerit > 0 and targetPeak.figureOfMerit > 0):
-                        unmatchedTargetPeaks.append(targetPeak)
-                        unmatchedControlPeaks.append(controlPeak)
-                        hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+                    # if (controlPeak.figureOfMerit > 0 and targetPeak.figureOfMerit > 0):
+                    unmatchedTargetPeaks.append(targetPeak)
+                    unmatchedControlPeaks.append(controlPeak)
+                    hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+
+    # now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
+
+    if useSUreferenceSpectra:
+        getLogger().info('Searching for unmatched reference spectra/substances')
+        hLib._addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectrumGroup.spectra,
+                                                targetSpectrumGroup.spectra, displacerSpectra )
+
+
 
 
     peakMatches1D.__class__ = hLib.PeakMatches1D

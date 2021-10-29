@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-06-04 19:38:32 +0100 (Fri, June 04, 2021) $"
+__dateModified__ = "$dateModified: 2021-10-29 18:30:38 +0100 (Fri, October 29, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -29,6 +29,7 @@ from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
+from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
@@ -49,6 +50,10 @@ RefitPeak = 'Refit_Peaks'
 Tolerance = 'Max_snap_distance_(ppm)'
 ToleranceFoM = 'Skip_Below_FoM'
 OptimiseReferencing = 'Optimise_ReferencingPoints'
+UsePeakList = 'Destination_PeakList'
+Last = 'Last'
+New = 'New'
+PlistOptions = [Last, New]
 SGVarNames = [ReferenceSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
@@ -79,6 +84,12 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
         hw._addSGpulldowns(self, row, SGVarNames)
         row += len(SGVarNames)
 
+        self.copyToPeaksLabel = Label(self.pipeFrame, UsePeakList, grid=(row, 0))
+        setattr(self, UsePeakList, RadioButtons(self.pipeFrame,
+                                                    texts=PlistOptions, selectedInd=0,
+                                                    direction='v',
+                                                    callback=None, grid=(row, 1)))
+        row += 1
         self.snapPeaksLabel = Label(self.pipeFrame, SnapNewPeak, grid=(row, 0))
         setattr(self, SnapNewPeak, CheckBox(self.pipeFrame, checked=DefaultSnap, callback=None, grid=(row, 1)))
 
@@ -120,6 +131,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
     _kwargs = {
         ReferenceSpectrumGroup: 'ReferenceSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
         TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
+        UsePeakList: Last,
         SnapNewPeak: DefaultSnap,
         Tolerance : DefaultTolerance,
         ToleranceFoM : DefaultToleranceFoM,
@@ -134,6 +146,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
 
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
+        createNewPL = True if self._kwargs[UsePeakList] == New else False
 
 
         if self.project is not None:
@@ -144,7 +157,11 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                 shifts = []
                 for controlSpectrum, targetSpectrum in zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra):
                     controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
-                    targetPeakList = controlPeakList.copyTo(targetSpectrum)
+                    if createNewPL:
+                        targetPeakList=None # if None a new peakList will be created
+                    else:
+                        targetPeakList = targetSpectrum.peakLists[-1]
+                    targetPeakList = controlPeakList.copyTo(targetSpectrum, targetPeakList=targetPeakList)
                     if targetSpectrum.noiseLevel is None:
                         targetSpectrum.noiseLevel = controlSpectrum.noiseLevel
                     if targetSpectrum.negativeNoiseLevel is None:

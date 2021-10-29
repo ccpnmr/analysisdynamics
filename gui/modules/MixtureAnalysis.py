@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-07-30 20:44:25 +0100 (Fri, July 30, 2021) $"
+__dateModified__ = "$dateModified: 2021-10-29 18:30:37 +0100 (Fri, October 29, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -43,7 +43,7 @@ from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Table import ObjectTable, Column
-
+from ccpn.ui.gui.lib.GuiStrip1d import GuiStrip1d
 
 green = QtGui.QColor('Green')
 red = QtGui.QColor('Red')
@@ -373,6 +373,9 @@ class MixtureAnalysis(CcpnModule):
                 #   self.leftListWidget.addItem(item)
         self.rightListWidget.dropped.connect(self._itemsDropped)
         self.leftListWidget.dropped.connect(self._itemsDropped)
+
+        # self.connect(self.rightListWidget, QtCore.SIGNAL("dropped"), self._itemsDropped)
+        # self.connect(self.leftListWidget, QtCore.SIGNAL("dropped"), self._itemsDropped)
         self.leftListWidget.currentItemChanged.connect(self._itemClicked)
 
     def _populatePullDownSelection(self):
@@ -425,6 +428,8 @@ class MixtureAnalysis(CcpnModule):
                             item = QtWidgets.QListWidgetItem(str(spectrum.pid) + ' Single Score = ' + str(sampleComponent.score))
                             self.rightListWidget.addItem(item)
             self.rightListWidget.currentItemChanged.connect(self._getListWidgetItems)
+
+            # self.connect(self.rightListWidget, QtCore.SIGNAL("dropped"), self._itemsDropped)
             self.rightListWidget.dropped.connect(self._itemsDropped)
             self.rightListWidget.currentItemChanged.connect(self._itemClicked)
 
@@ -643,11 +648,16 @@ class MixtureAnalysis(CcpnModule):
         """ disables the buttons until a change occurs  """
         for button in self.calculateButtons.buttons:
             button.setEnabled(False)
+            # button.setStyleSheet("background-color:#868D9D; color: #000000")
 
     def _changeButtonStatus(self):
         """ enables the buttons when a change occurs """
         for button in self.calculateButtons.buttons:
             button.setEnabled(True)
+            # if self.colourScheme == 'dark':
+            #   button.setStyleSheet("background-color:#535a83; color: #bec4f3")
+            # else:
+            #  button.setStyleSheet("background-color:#bd8413; color: #fdfdfc")
         self.calculateButtons.buttons[2].setEnabled(False)
 
     """ ######## ==== Gui Spectrum View properties  ====  ########   """
@@ -655,17 +665,19 @@ class MixtureAnalysis(CcpnModule):
     def _displayMixture(self, sample):
         """ displays all the spectra present in a mixture """
         strip = self._clearDisplayView()
-        for sampleComponent in sample.sampleComponents:
-            if sampleComponent.substance is not None:
-                if len(sampleComponent.substance.referenceSpectra) > 0:
-                    strip.spectrumDisplay.displaySpectrum(sampleComponent.substance.referenceSpectra[0])
-                else:
-                    spectrum = self.project.getByPid('SP:' + str(sampleComponent.substance.name))
-                    if spectrum is not None:
-                        strip.spectrumDisplay.displaySpectrum(spectrum)
+        if isinstance(strip, GuiStrip1d):
+            for sampleComponent in sample.sampleComponents:
+                if sampleComponent.substance is not None:
+                    if len(sampleComponent.substance.referenceSpectra) > 0:
+                        strip.spectrumDisplay.displaySpectrum(sampleComponent.substance.referenceSpectra[0])
+                    else:
+                        spectrum = self.project.getByPid('SP:' + str(sampleComponent.substance.name))
+                        if spectrum is not None:
+                            strip.spectrumDisplay.displaySpectrum(spectrum)
 
     def _clearDisplayView(self):
         """ Deletes all the spectra from the display """
+        strip = None
         if self.current.strip is None:
             if len(self.project.strips) > 0:
                 strip = self.project.strips[0]
@@ -675,8 +687,9 @@ class MixtureAnalysis(CcpnModule):
                 strip = self._openNewDisplay()
         else:
             strip = self.current.strip
-        display = strip.spectrumDisplay
-        display.clearSpectra()
+        if isinstance(strip, GuiStrip1d):
+            display = strip.spectrumDisplay
+            display.clearSpectra()
         return strip
 
     def _openNewDisplay(self):
@@ -690,6 +703,7 @@ class MixtureAnalysis(CcpnModule):
             self.moduleArea.moveModule(spectrumDisplay, position='top', neighbor=self)
             return spectrumDisplay
 
+
     """ ######## ==== Settings  ====  ########   """
 
     def _createSettingGroup(self):
@@ -697,6 +711,7 @@ class MixtureAnalysis(CcpnModule):
         self.settingButtons = ButtonList(self, texts=['', '', ],
                                          callbacks=[self._exportMixturesToXlsx, self._openOptimisationModule], icons=[self.exportIcon, self.settingIcon, ],
                                          tipTexts=['', ''], direction='H')
+        # self.settingButtons.setStyleSheet("background-color: transparent")
         self.settingFrameLayout.addStretch(1)
         self.settingFrameLayout.addWidget(self.settingButtons)
 
@@ -721,9 +736,14 @@ class MixtureAnalysis(CcpnModule):
 
     def _exportMixturesToXlsx(self):
         """ Export a simple xlxs file from the results """
-        from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
-        exportTableDialog(self.createMixturesDataFrame())
+        dataFrame = self.createMixturesDataFrame()
 
+        fType = 'XLSX (*.xlsx)'
+        # FIXME
+        dialog = QtWidgets.QFileDialog
+        filePath = dialog.getSaveFileName(self, filter=fType)
+        if len(filePath) > 0:
+            dataFrame.to_excel(filePath[0], sheet_name='Mixtures', index=False)
 
     def _openOptimisationModule(self):
         mixtureOptimisation = MixtureOptimisation(mainWindow=self.mainWindow, virtualSamples=self._getVirtualSamples(),

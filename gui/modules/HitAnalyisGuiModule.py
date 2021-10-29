@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-06-04 19:38:32 +0100 (Fri, June 04, 2021) $"
+__dateModified__ = "$dateModified: 2021-10-29 18:30:37 +0100 (Fri, October 29, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -26,6 +26,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 ######## core imports ########
 
 import pandas as pd
+import numpy as np
 from functools import partial
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
@@ -38,6 +39,7 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisBase import HitsAnalysis
+from ccpn.util.Common import percentage
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtWidgets
@@ -62,12 +64,18 @@ from ccpn.ui.gui.widgets import MessageDialog
 import ccpn.ui.gui.guiSettings as gs
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
-from ccpn.ui.gui.widgets.SettingsWidgets import SpectrumDisplaySelectionWidget, UseLastOpened, UseCurrent
+from ccpn.ui.gui.widgets.MessageDialog import showWarning, _stoppableProgressBar, progressManager
+
 LASTDISPLAY = 'Last Opened'
 NEW = '<New Item...>'
 EmptySpace = '< >'
 DefaultSigmaThreshould = 3
 BackgroundColour = gs.getColours()[gs.CCPNGLWIDGET_HEXBACKGROUND]
+
+SampleViewMode = _haWidgets.Samples
+SubstanceViewMode = _haWidgets.Substances
+ViewModes = [SubstanceViewMode, SampleViewMode]
+
 
 #####################################################################
 #######################  The main GUI Module ########################
@@ -78,8 +86,9 @@ class HitsAnalysisGuiModule(CcpnModule):
     maxSettingsState = 2
     settingsPosition = 'left'
     className = 'HitAnalysis'
+    _viewMode = None
 
-    def __init__(self, mainWindow, name='Hit Analysis', **kwds):
+    def __init__(self, mainWindow, name='Hit Analysis (beta)', **kwds):
         super(HitsAnalysisGuiModule, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None
@@ -94,7 +103,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self)
         self._updateSilent = True
-        self.updatesOnPeakChanged = True
+        self.updatesOnPeakChanged = False
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
         self._dataSet = None
         self._data = None
@@ -127,7 +136,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateAll()
 
     @property
-    def referencesData(self):
+    def substancesData(self):
         return self.hitAnalysis.referencesData
 
     @property
@@ -138,32 +147,44 @@ class HitsAnalysisGuiModule(CcpnModule):
     def spectrumGroupsData(self):
         return self.hitAnalysis.spectrumGroupsData
 
+    @property
+    def viewMode(self):
+        return self._viewMode
+
+    @viewMode.setter
+    def viewMode(self, value):
+        if value not in ViewModes:
+            raise ValueError(f'View mode not allowed. Use one of {ViewModes}')
+        self._viewMode = value
+        # update graphics
+        self._displayTableByMode(value)
+
     # from ccpn.util.decorators import profile
     # @profile('/Users/luca/Desktop/profiling/')
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
-        if self.data is not None:
-            if not self._updateSilent:
-                if updateDeltaShift:
-                    self.hitAnalysis.updateDeltaShifts()
-                if updateDeltaScores:
-                    self.hitAnalysis.updateSignalChangeScores()
-                if updateDisplacementScores:
-                    self.hitAnalysis.updateDisplacementScores()
-                if len(self._peaksChangedQueue)>0:
-                    _NotifierHandler._applyChangesToQueue(self)
-                # if referenceTable is selectd
-                viewMode = self.tableModeRadioButtons.getSelectedText()
-                # if viewMode == _haWidgets.References: # don't build a table if not displayed.
-                self._buildReferenceTable()
-                # if viewMode == _haWidgets.Samples:
-                self._buildSampleTable()
-                self._displayTableByMode()
-                self.updateHitScatterPlot()
-                self._setIconUpdatesDone()
-                self.listWidgetPair.clear()
-                self._peaksChangedQueue = set()
-                self.hitAnalysis._clearSettingsChangedQueue()
+        getLogger().debug('UPDATING, HA module')
+        with progressManager(self, 'Updating Data. Please wait...'):
+            if self.data is not None:
+                if not self._updateSilent:
+                    if updateDeltaShift:
+                        self.hitAnalysis.updateDeltaShifts()
+                    if updateDeltaScores:
+                        self.hitAnalysis.updateSignalChangeScores()
+                    if updateDisplacementScores:
+                        self.hitAnalysis.updateDisplacementScores()
+                    if len(self._peaksChangedQueue)>0:
+                        _NotifierHandler._applyChangesToQueue(self)
+                    # if referenceTable is selectd
+                    viewMode = self.tableModeRadioButtons.getSelectedText()
+                    self._buildReferenceTable()
+                    self._buildSampleTable()
+                    self._displayTableByMode(viewMode)
+                    self.updateHitScatterPlot()
+                    self._setIconUpdatesDone()
+                    self.listWidgetPair.clear()
+                    self._peaksChangedQueue = set()
+                    self.hitAnalysis._clearSettingsChangedQueue()
 
     def _addNewMatches(self, peaks=None):
         if not peaks:
@@ -259,15 +280,15 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 1))
         self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
-        texts = [_haWidgets.Substances, _haWidgets.Samples]
-        objectNames = ['view_' + x for x in texts]
+        objectNames = ['view_' + x for x in ViewModes]
         self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
-                                                  texts=texts,
+                                                  texts=ViewModes,
                                                   selectedInd=1,
-                                                  callback=self._displayTableByMode,
+                                                  callback=self._viewModeChanged,
                                                   objectName='tableMode',
                                                   objectNames=objectNames,
                                                   grid=(0, 3))
+
         self.updateButton = Button(parent=self.topLeftSubFrame,
                                                   text='',
                                                   icon= Icon('icons/update'),
@@ -278,8 +299,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateButton.setFixedWidth(25)
         self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
         self.topLeftSubFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
-        self.hitTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                                   dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
+        self.substanceTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
+                                                         dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
         self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                         dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._setupPlotWidgets()
@@ -289,13 +310,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['Remove row', 'New from current'],
-                                         tipTexts=['Remove matches from selected row',
-                                                   'Add new matches from selected peaks'],
-                                         callbacks=[self.matchingTable.removeSelectedRows, self._addNewMatches, ],
+        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['New match from current'],
+                                         tipTexts=['Add new matches from selected peaks'],
+                                         callbacks=[self._addNewMatches, ],
                                          grid=(1,0))
         self.listWidgetPair = _haWidgets._ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0, 0))
-        self._displayTableByMode()
+
+        self.viewMode = self.tableModeRadioButtons.getSelectedText()
 
     def _setupPlotWidgets(self):
 
@@ -308,26 +329,51 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setSettingsGuiWidgets(self, pw):
         row = 0
         self.displayLabel = Label(pw, 'Show on display(s)', grid=(row, 0))
-        self.displaysWidget = SpectrumDisplaySelectionWidget(pw,
-                                                 mainWindow=self.mainWindow,
+        self.displaysWidget = ListCompoundWidget(pw,
                                                  grid=(row, 1), vAlign='top', hAlign='left',
                                                  vPolicy='minimum', orientation='top',
                                                  labelText='', # don't use this label, offsets the layout
                                                  tipText='SpectrumDisplay modules to respond to double-click',
-                                                 standardListItems=[UseLastOpened],
-                                                 defaults = [UseLastOpened]
+                                                 texts= [LASTDISPLAY], # + [display.pid for display in
+                                                                # self.application.ui.mainWindow.spectrumDisplays],
+                                                 defaults=[LASTDISPLAY]
                                                  )
         self.displaysWidget.setMaximumHeight(100)
-
+        self.displaysWidget.setPreSelect(self._fillDisplayWidget)
+        row += 1
+        self.showMultiSelectedSpectraLabel = Label(pw, 'Show all Spectra on multi-selection',
+                                                   tipText='Show all Spectra when selecting multiple Substances.', grid=(row, 0))
+        self._showMultiSelectedSpectraCheckBox = CheckBox(pw, checked=False, grid=(row, 1))
         row +=1
         self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra on selection', grid=(row, 0))
         self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
         row += 1
         self._addUnmatchedPeaks = Label(pw, 'Show unmatched reference peaks', grid=(row, 0))
-        self._addUnmatchedPeaksCheckBox = CheckBox(pw, checked=False, callback=self.hitTable._addunMatchedPeaks, grid=(row, 1))
+        self._addUnmatchedPeaksCheckBox = CheckBox(pw, checked=False, callback=self.substanceTable._addunMatchedPeaks, grid=(row, 1))
         row += 1
         self.stackSpectraLabel = Label(pw, 'Stack Spectra', grid=(row, 0))
         self.stackSpectraCheckBox = CheckBox(pw, checked=False, callback=self._setStackModeCallback, grid=(row, 1))
+        row += 1
+        self.autoZoomPeaksLabel = Label(pw, 'Auto-zoom on selected Peaks', grid=(row, 0))
+        self.autoZoomPeaksCheckBox = CheckBox(pw, checked=True, callback=self._setStackModeCallback, grid=(row, 1))
+        row += 1
+        self.xWidthLabel = Label(pw, 'Auto-zoom window limits', grid=(row, 0))
+        self.xZoomWidthFrame = Frame(pw, setLayout=True, grid=(row, 1))
+        zoomGrid = 0
+        self.xZoomWidthWidget = ScientificSpinBoxCompoundWidget(self.xZoomWidthFrame,
+                                                                labelText='X width (ppm)', value=0.5,
+                                                                range=[0, 10],
+                                                                grid=(zoomGrid, 0))
+        zoomGrid += 1
+        self.yZoomWidthWidget = ScientificSpinBoxCompoundWidget(self.xZoomWidthFrame,
+                                                                labelText='Y height factor (%)', value=20,
+                                                                tipText='Show a window using the peak height plus a defined (%) factor',
+                                                                range=[0, 100],
+                                                                grid=(zoomGrid, 0))
+        zoomGrid += 1
+        self.setZoomWidgetsButton = Button(self.xZoomWidthFrame, 'Set from selected strip',
+                                           callback=self._setZoomPeakWidgetFromStrip, grid=(zoomGrid, 0))
+
         row += 1
         self.addMarkLabel = Label(pw, 'Add mark on selection', tipText='Add mark at the reference peak position',
                                   grid=(row, 0))
@@ -360,6 +406,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.RoiLabel = Label(pw, 'Roi Limits', grid=(row, 0))
         self.roiLimits = _haWidgets._ROILimits(pw, moduleParent=self, grid=(row, 1))
         self.hitScatterPlot.roiItem.sigRegionChangeFinished.connect(self.roiLimits._roiMovedCallback)
+        row += 1
+        self.roiLinkLabel = Label(pw, 'Link Roi with selection box', grid=(row, 0))
+        self.roiLink = CheckBox(pw, checked=True, callback=self.hitScatterPlot._setLinkRoiCallback, grid=(row, 1))
+        self.hitScatterPlot._setLinkRoiCallback(self.roiLink.get())
         row += 1
         self.roiColourBoxLabel = Label(pw, text='ROI line colour', grid=(row, 0))
         self.roiColourBox = PulldownList(pw, callback=self.hitScatterPlot._changeROILineColour,  grid=(row, 1))
@@ -439,12 +489,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         objectNames = ['totalScore_'+x for x in texts]
         self.totalScoreOptions = EditableRadioButtons(pw, texts=texts,
                                                          # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
-                                                         selectedInd=-1,
+                                                         selectedInd=1,
                                                          callback=partial(self._haSettingsChanged, mv.TotalScoreEngine),
                                                          objectName='totalScoreMode',
                                                          objectNames=objectNames,
                                                          direction='v', grid=(row, 1))
         row += 1
+
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
         self.scaleTotScore = CheckBox(pw, checked=False,
                                       callback=partial(self._haSettingsChanged, mv.ScaleDeltaScore), grid=(row, 1))
@@ -498,7 +549,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     #####################################################################
 
     def _buildReferenceTable(self):
-        self.hitTable.dataFrame = self.referencesData
+        self.substanceTable.dataFrame = self.substancesData
 
     def _buildSampleTable(self):
         self.sampleTable.dataFrame = self.samplesData
@@ -522,6 +573,11 @@ class HitsAnalysisGuiModule(CcpnModule):
         sgDict = hLib.getSGroupsFromMatchingDataset(dataSet)
         self.hitAnalysis._setSpectrumGroups(sgDict)
         self.data = df
+        if self.viewMode == SampleViewMode:
+            self.sampleTable.selectFirstRow(doCallback=True)
+        if self.viewMode == SubstanceViewMode:
+            self.substanceTable.selectFirstRow(doCallback=True)
+
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._datasetsListPulldown.getObject()
@@ -654,26 +710,34 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._lastUpdateIcon = icon
 
 
-    def _updateDataSetPulldown(self, datasets=None, selectObj=None):
+    def _updateDataSetPulldown(self, datasets=None, selectObj=None, doCallback=True):
+        pulldown = self._datasetsListPulldown
         if not datasets:
             datasets = hLib._getScreeningDataSets(self.project)
         if not selectObj:
-            selectObj = self._datasetsListPulldown.getSelected()
+            selectObj = pulldown.getSelected()
         texts = [NEW] + [x.name for x in datasets]
         objects = [None] + datasets
-        self._datasetsListPulldown.setData(texts= texts,
+        pulldown.setData(texts= texts,
                                       headerText=EmptySpace,
                                       headerEnabled=False,
                                       objects=objects )
-        self._datasetsListPulldown.select(selectObj)
+        if not doCallback:
+            with pulldown.blockWidgetSignals(recursive=False, additionalWidgets=[pulldown,]):
+                pulldown.select(selectObj)
+        else:
+            pulldown.select(selectObj,)
 
     def updateHitScatterPlot(self):
         self.hitScatterPlot.updatePlot()
 
-    def _displayTableByMode(self):
+    def _viewModeChanged(self):
         viewMode = self.tableModeRadioButtons.getSelectedText()
-        if viewMode == _haWidgets.Samples:
-            self.hitTable.hide()
+        self.viewMode = viewMode
+
+    def _displayTableByMode(self, viewMode):
+        if viewMode == SampleViewMode:
+            self.substanceTable.hide()
             self.sampleTable.show()
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)
             if len(lastSelectedSpPids)>0:
@@ -682,26 +746,175 @@ class HitsAnalysisGuiModule(CcpnModule):
                     _haWidgets.LastSelectedTargetSingleMatchIDs), doCallback=True)
             else:
                 self.matchingTable.clean()
+                self.sampleTable.selectFirstRow()
         else:
-            self.hitTable.show()
+            self.substanceTable.show()
             self.sampleTable.hide()
+            self.hitScatterPlot.dataFrame = self.substancesData
+            self.hitScatterPlot.updatePlot()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids)>0:
-                self.hitScatterPlot.dataFrame = self.referencesData
-                self.hitScatterPlot.updatePlot()
-                _selectRowsOnTable(self.hitTable, values=lastSelectedReferencesPids, doCallback=True)
+                _selectRowsOnTable(self.substanceTable, values=lastSelectedReferencesPids, doCallback=True)
                 _selectRowsOnTable(self.matchingTable,
                                    values=self._lastTablesSelections.get(
                                        _haWidgets.LastSelectedReferenceSingleMatchIDs),doCallback=True)
             else:
                 self.matchingTable.clean()
+                self.substanceTable.selectFirstRow()
 
-    def _navigateToPeakPosition(self, strip, peak):
-        from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
-        if strip is not None:
-            if peak is not None:
-                widths = _getCurrentZoomRatio(strip.viewRange())
-                navigateToPositionInStrip(strip=strip, positions=peak.position, widths=widths)
+    def _openNewSpectrumDisplay(self, spectrum):
+        """ open a new spectrum display """
+
+        if not isinstance(spectrum, Spectrum):
+            return
+        spectrumDisplay = self.mainWindow.createSpectrumDisplay(spectrum)
+        if len(spectrumDisplay.strips) > 0:
+            self.current.strip = spectrumDisplay.strips[0]
+        self.area.moveModule(spectrumDisplay, position='top', neighbor=self)
+        return spectrumDisplay
+    
+    
+    def _showPeaksOnStrip(self,  strip, peaks):
+        extraPpmLimit = self.xZoomWidthWidget.getValue()
+        heightFactor = self.yZoomWidthWidget.getValue()
+        autoZoom = self.autoZoomPeaksCheckBox.get()
+        self._show1DPeaksOnStrip(strip, peaks, extraPpmLimit=extraPpmLimit,
+                                 heightFactor=heightFactor, autoZoom=autoZoom)
+    
+    def _show1DPeaksOnStrip(self, strip, peaks, extraPpmLimit=0.5, heightFactor=20.0, autoZoom=True):
+
+        """
+
+        Display on strip the given 1D peaks.
+        :param strip: the strip obj
+        :param peaks: list of Peaks obj
+        :param extraPpmLimit: the ppm value to add to the left and right to the center of the strip
+        :param heightFactor: the extra % value to add top-bottom of the strip
+        :param autoZoom: True to calculate the best zoom fit based on the given peaks height/position
+
+        if autoZoom:
+            Known case for Y Limits:
+                1)  all positive peaks:
+                     yMin = 0
+                     yMax = highest peak height + a factor
+                2)  all negative peaks:
+                     yMin = most negative peak height - a factor
+                     yMax = 0
+                3)  some positive peaks and some negative peaks:
+                     yMin = most negative peak height    - a factor
+                     yMax = highest peak height          + a factor
+                4)  all peaks are 0 height:
+                    yMin = -1 std of spectrum SliceData
+                    yMax =  1 std of spectrum SliceData
+
+            X Limits:
+                uses the current strip.zoom routines which are in ppm
+                cannot rely on a peak linewidth to set the strip limits (either is None, wrong or not a good enough fit)
+                User sets its own left-right limits in ppm in the settings widgets.
+                xMin = min(all positions) - ppm factor
+                Xmax=  max(all positions) + ppm factor
+
+        if not autozoom, use the classic navigate to position in strip and calculate the width based on the
+        seen strip ratio.
+
+        """
+        if not peaks: return
+        if not strip: return
+        peaks = [p for p in peaks
+                 if isinstance(p, Peak)
+                 and p.spectrum.dimensionCount==1
+                 and p.height is not None]
+
+        heights = np.array([p.height for p in peaks])
+        positions = np.array([p.ppmPositions[0] for p in peaks])
+        arrPeaks = np.array(peaks)
+
+        if autoZoom:
+            if np.all([i>0 for i in heights]): ## all positive peaks
+                indPeak = np.argmax(heights)
+                peak = arrPeaks[indPeak]
+                heightPercentValue = percentage(heightFactor, peak.height)
+                yMin = 0 - heightPercentValue
+                yMax = peak.height + heightPercentValue
+
+            elif np.all([i<0 for i in heights]): ## all negative peaks
+                indPeak = np.argmin(heights)
+                peak = arrPeaks[indPeak]
+                heightPercentValue = percentage(heightFactor, abs(peak.height))
+                yMin = 0 + heightPercentValue
+                yMax = peak.height - heightPercentValue
+
+            elif np.any([i>0 for i in heights]) and np.any([i<0 for i in heights]): ## some neg and positive peaks
+                indPosPeak = np.argmax(heights)
+                indNegPeak = np.argmin(heights)
+                posPeak = arrPeaks[indPosPeak]
+                negPeak = arrPeaks[indNegPeak]
+                posHeightFactor = percentage(heightFactor, posPeak.height)
+                negHeightFactor = percentage(heightFactor, abs(negPeak.height))
+                yMin = negPeak.height - posHeightFactor
+                yMax = posPeak.height + negHeightFactor
+
+            elif np.sum(heights)==0: ## all peaks are 0 in height
+                da = peaks[0].spectrum.getSliceData()
+                vv = float(np.std(da))
+                yMin, yMax = -vv, vv
+
+            else: # undefined case (to be spotted yet)
+                yMin, yMax = np.min(heights), np.max(heights)
+
+            xMin = np.min(positions) - extraPpmLimit
+            xMax = np.max(positions) + extraPpmLimit
+            xRange = [xMin, xMax]
+            yRange =  [yMin, yMax]
+            strip.zoom(xRange, yRange)
+
+        else: # default behaviour for navigate to peakPosition
+            from ccpn.ui.gui.lib.Strip import navigateToPositionInStrip, _getCurrentZoomRatio
+            widths = _getCurrentZoomRatio(strip.viewRange())
+            x = np.mean(positions)
+            y = np.mean(heights)
+            navigateToPositionInStrip(strip=strip, positions=[x,y], widths=widths)
+
+    def _setZoomPeakWidgetFromStrip(self):
+        """
+        Set the zoom widget from the current strip ratios
+        :return:
+        """
+        try:
+            factors = self._getZoomFactorsFromCurrentStrip()
+            if factors:
+                ppmFactor, heightFactor = factors
+                self.xZoomWidthWidget.setValue(ppmFactor)
+                self.yZoomWidthWidget.setValue(heightFactor)
+        except Exception as err:
+            showWarning('Error', 'Cannot set window factors from selected strip. %s' %err)
+
+
+    def _getZoomFactorsFromCurrentStrip(self):
+        """
+        Get the zoom parameters to set on window limits
+        :return:
+        """
+        if not self.current.strip:
+            showWarning('Select a strip', 'Cannot get display coordinates. Select a strip first.')
+            return
+
+        maxPeak = None
+        if self.current.peaks:
+            maxPeak = sorted(self.current.peaks, key=lambda x: abs(x.height) if x and x.height else 0, reverse=True)[0]
+
+        axisL, axisR, axisB, axisT = self.current.strip.zoomState
+        xRange = np.absolute(np.array([axisL, axisR]))
+        yRange = np.absolute(np.array([axisB, axisT]))
+        maxYRange =  np.max(yRange) if np.max(yRange) > 0 else 1 # avoid 0 divisions
+        ppmFactor = abs(np.max(xRange) - np.min(xRange)) / 2
+        if maxPeak: # if there is a current peak, use its height
+            peakHeight = abs(maxPeak.height)
+            heightFactor = 1 - peakHeight/maxYRange
+        else:
+            heightFactor = abs(np.min(yRange) / maxYRange)
+        return round(ppmFactor, 3), round(heightFactor * 100, 2)
+
 
     def _tabClicked(self, _int):
         if self.topRighTabtwidget.tabText(_int) == _haWidgets.OtherPlots:
@@ -723,8 +936,29 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     ###### Display callbacks ######
 
+    def _getDisplays(self):
+        """
+        Return the selected display in the setting listWidget
+        """
+        displays = []
+        # check for valid displays
+        gids = self.displaysWidget.getTexts()
+
+        if len(gids) == 0:
+            getLogger().warning('No Display(s). Open or select a Display')
+            return []
+        for gid in gids:
+            if gid == LASTDISPLAY:
+                availableDisplays =  self.mainWindow.spectrumDisplays
+                if len(availableDisplays)>0:
+                    displays.append(availableDisplays[-1])
+            else:
+                display = self.application.getByGid(gid)
+                displays.append(display)
+        return list(set(displays))
+
     def _getStrips(self):
-        displays = self.displaysWidget.getDisplays()
+        displays = self._getDisplays()
         strips = []
         for display in displays:
             if display is not None:
@@ -734,20 +968,28 @@ class HitsAnalysisGuiModule(CcpnModule):
                         strips.append(strip)
         return strips
 
+    def _fillDisplayWidget(self):
+        ll = ['> select-to-add <'] + [LASTDISPLAY] + [display.pid for display in self.mainWindow.spectrumDisplays]
+        self.displaysWidget.pulldownList.setData(texts=ll)
 
-    def _displaySpectra(self, spectra):
+    def _displaySpectra(self, spectra, spectrumDisplays=[], toggledOffSpectra=[]):
         """
-        display reference and match on display
+        :param spectra: list of spectra
+        :param spectrumDisplays: optional, a list of display where to show the spectra
+        :param toggledOffSpectra: optional  a list of spectra to display but keep toggled off
+        :return: None
         """
-        displays = self.displaysWidget.getDisplays()
+        displays = spectrumDisplays or self._getDisplays()
         with notificationEchoBlocking():
             for display in displays:
                 if display:
                     display.clearSpectra()
                     if len (display.strips)>0:
                         for sp in spectra:
-                            if isinstance(sp, Spectrum):
+                            if sp is not None:
                                 display.displaySpectrum(sp)
+                                if sp in toggledOffSpectra:
+                                    display.setVisibleSpectrum(sp, False)
                     self._setStackModeCallback()
 
     def _setStackModeCallback(self):
@@ -765,7 +1007,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()
         self.sampleTable._close()
-        self.hitTable._close()
+        self.substanceTable._close()
         self.matchingTable._close()
         self.hitAnalysis.settingsChanged.deregister()
         super()._closeModule()
@@ -812,6 +1054,11 @@ class _NotifierHandler():
                                      targetName=DataSet.className,
                                      callback=partial(_NotifierHandler._datasetCreated, gm),
                                      onceOnly=True),
+            'onRenameDataset': Notifier(gm.project,
+                                        [Notifier.RENAME],
+                                        targetName=DataSet.className,
+                                        callback=partial(_NotifierHandler._datasetRenamed, gm),
+                                        onceOnly=True),
 
             'onDeleteDataset': Notifier(gm.project,
                                         [Notifier.DELETE],
@@ -901,6 +1148,13 @@ class _NotifierHandler():
     def _datasetCreated(guiModule, data):
         guiModule._updateDataSetPulldown()
 
+
+    @staticmethod
+    def _datasetRenamed(guiModule, data):
+        print('Updating', data)
+        newSelectedObj = data.get('object')
+        guiModule._updateDataSetPulldown(selectObj=newSelectedObj, doCallback=False)
+
     @staticmethod
     def _datasetDeleted(guiModule, data):
         """
@@ -938,7 +1192,7 @@ if __name__ == '__main__':
     # print(ii[mv.Reference_Relative_SNRSubstancePid])
     v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
-    rdata = m.referencesData
+    rdata = m.substancesData
     a =  rdata[mv.Reference_Relative_SNR].values
     # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
     # print('W',pa.WLOGSYFactor.calculate(v1, v2))

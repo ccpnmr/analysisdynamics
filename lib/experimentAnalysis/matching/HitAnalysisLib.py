@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-10-29 18:30:37 +0100 (Fri, October 29, 2021) $"
+__dateModified__ = "$dateModified: 2021-11-02 18:40:25 +0000 (Tue, November 02, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -41,7 +41,7 @@ from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
 from ccpn.util.Common import zipCycle
-from ccpn.core.DataSet import DataSet
+from ccpn.core.StructureData import StructureData
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, MatchingVariables as mv
@@ -1468,11 +1468,11 @@ def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
     from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
 
     with undoBlockWithoutSideBar():
-        dsName = _incrementObjectName(project, DataSet._pluralLinkName, dsName)
+        dsName = _incrementObjectName(project, StructureData._pluralLinkName, dsName)
         if not _isValidInput(dsName, allowNonAlpha=True, extraAllowedCharacters=['_', '-']):
             getLogger().warn('Dataset name contains illegal characters. Replaced with a default name')
             dsName = None # use API default
-        dataSet = project.newDataSet(name=dsName, uuid=mv.DSkey)
+        dataSet = project.newStructureData(name=dsName, uuid=mv.DSkey)
         ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
         ccpnData.setParameter(dataSet.uuid, dataFrame)
         ccpnData.setParameter(mv.SGpids, sgDataFrame)

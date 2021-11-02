@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-10-29 18:30:37 +0100 (Fri, October 29, 2021) $"
+__dateModified__ = "$dateModified: 2021-11-02 18:40:25 +0000 (Tue, November 02, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -31,7 +31,7 @@ from functools import partial
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
 from ccpn.core.Spectrum import Spectrum
-from ccpn.core.DataSet import DataSet
+from ccpn.core.StructureData import StructureData
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
@@ -1050,19 +1050,19 @@ class _NotifierHandler():
                                      onceOnly=True),
 
             'onCreateDataset': Notifier(gm.project,
-                                     [Notifier.CREATE],
-                                     targetName=DataSet.className,
-                                     callback=partial(_NotifierHandler._datasetCreated, gm),
-                                     onceOnly=True),
+                                        [Notifier.CREATE],
+                                        targetName=StructureData.className,
+                                        callback=partial(_NotifierHandler._datasetCreated, gm),
+                                        onceOnly=True),
             'onRenameDataset': Notifier(gm.project,
                                         [Notifier.RENAME],
-                                        targetName=DataSet.className,
+                                        targetName=StructureData.className,
                                         callback=partial(_NotifierHandler._datasetRenamed, gm),
                                         onceOnly=True),
 
             'onDeleteDataset': Notifier(gm.project,
                                         [Notifier.DELETE],
-                                        targetName=DataSet.className,
+                                        targetName=StructureData.className,
                                         callback=partial(_NotifierHandler._datasetDeleted, gm),
                                         )
         })

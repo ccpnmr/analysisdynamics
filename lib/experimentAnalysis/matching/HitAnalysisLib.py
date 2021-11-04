@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-11-02 18:40:25 +0000 (Tue, November 02, 2021) $"
+__dateModified__ = "$dateModified: 2021-11-04 20:18:55 +0000 (Thu, November 04, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -69,7 +69,7 @@ class MatchesDataFrame(pd.DataFrame):
 
     Base class for matches dataFrame object.
     Pandas dataFrame (df) object containing reserved namespaces for a specific analysis.
-    This dataFrame can be be stored in a Data object as parameter. N.B. Data are DataSet's children.
+    This dataFrame can be be stored in a Data object as parameter. N.B. Data are StructureData's children.
 
     """
 
@@ -305,7 +305,7 @@ class PeakMatches1D(MatchesDataFrame):
     """
     Pandas dataFrame (df) object containing reserved namespaces for 1D peak matches used in
     AnalysisScreen.
-    This dataFrame is stored in a Data object as a parameter. N.B. Data are DataSets children.
+    This dataFrame is stored in a Data object as a parameter. N.B. Data are StructureData's children.
     This dataFrame is used for populating the HitAnalysis module.
     Use function 'getDataFrameFromMatchingDataset' for accessing this df from a dataset.
 
@@ -1490,7 +1490,7 @@ def _getScreeningDataSets(project):
     """
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
     """
-    return [ds for ds in project.dataSets if ds.uuid == mv.DSkey if not ds.isDeleted]
+    return [ds for ds in project.structureData if ds.uuid == mv.DSkey if not ds.isDeleted]
 
 
 #####################################################################################################################

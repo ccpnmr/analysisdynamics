@@ -145,8 +145,7 @@ class CompareScreeningDataset(CcpnModule):
         self.mainWindow = None
         self.application = None
         self.current = None
-        self.refSpectrumGroup = None
-        self.tarSpectrumGroup = None
+        self.mergeOnHeaderNames = []
 
         if mainWindow:
             self.mainWindow = mainWindow
@@ -183,14 +182,25 @@ class CompareScreeningDataset(CcpnModule):
         table = self._table
         dfs = self._dataFrames
         headerSuffixes = []
-        mergeOnHeaderNames = [mv.Reference_SubstanceName, mv.SpectrumHit_Name]
-        mergedFrame = hLib._mergeDataFrames(dfs, mergeOnHeaderNames=mergeOnHeaderNames, headerSuffixes=headerSuffixes, )
-        # func to apply: mean/min/max/sum/
-        # if columns count == 2: ratios and other as hitanalysis
-        columnNames = [cc for cc in mergedFrame.columns if cc not in mergeOnHeaderNames]
-        mergedFrame = hLib._applyFuncToDf(mergedFrame, self.testCalculate, 'Result_Score', headers=columnNames)
+        self.mergeOnHeaderNames = [mv.Reference_SubstanceName, mv.SpectrumHit_Name]
+        mergedFrame = hLib._mergeDataFrames(dfs, mergeOnHeaderNames=self.mergeOnHeaderNames, headerSuffixes=headerSuffixes, )
         table.dataFrame = mergedFrame
+        self.data = mergedFrame
 
+    def testRatio(self, v1, v2, inverse=True):
+        if inverse:
+            return v2/v1
+        return v1/v2
+
+
+    def _applyFunction(self):
+        #  func to apply: mean/min/max/sum/
+        #   # if columns count == 2: ratios and other as hitanalysis
+        df = self.data
+        columnNames = [cc for cc in df.columns if cc not in self.mergeOnHeaderNames]
+        columns = columnNames[:2]
+        newDF = hLib._applyFuncToDf(df, self.testCalculate, 'Result_Score', headers=columns)
+        self.data = newDF
 
     def _createMainWidgets(self):
         self.mainWidget.setContentsMargins(5, 5, 5, 5)
@@ -210,14 +220,14 @@ class CompareScreeningDataset(CcpnModule):
                                       enableSearch=True,
                                       grid=(row, 0))
 
-        self.updateButton = Button(parent=self.topLeftSubFrame,
-                                   text='',
-                                   icon=Icon('icons/update'),
-                                   callback=self.updateAll,
-                                   hAlign='r',
-                                   grid=(0, 4))
-        self.updateButton.setFixedHeight(25)
-        self.updateButton.setFixedWidth(25)
+        # self.updateButton = Button(parent=self.topLeftSubFrame,
+        #                            text='',
+        #                            icon=Icon('icons/update'),
+        #                            callback=self.updateAll,
+        #                            hAlign='r',
+        #                            grid=(0, 4))
+        # self.updateButton.setFixedHeight(25)
+        # self.updateButton.setFixedWidth(25)
 
 
     def _createSettingsWidgets(self):
@@ -315,14 +325,15 @@ if __name__ == '__main__':
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = CompareScreeningDataset(mainWindow=None)
     data = hLib._getMockPeakMatches1D(maxSubstances=20, maxPeaksPerSU=1)
+    data2 = hLib._getMockPeakMatches1D(maxSubstances=20, maxPeaksPerSU=1)
+    m._dataFrames = [data, data2]
+    # suData1 = hLib._getSubstancesMockData(20, 1)
+    # suData2 = hLib._getSubstancesMockData(23, 1)
+    # suData3 = hLib._getSubstancesMockData(23, 1)
+    # suData4 = hLib._getSubstancesMockData(23, 1)
 
-    suData1 = hLib._getSubstancesMockData(20, 1)
-    suData2 = hLib._getSubstancesMockData(23, 1)
-    suData3 = hLib._getSubstancesMockData(23, 1)
-    suData4 = hLib._getSubstancesMockData(23, 1)
-
-    m._dataFrames = [suData1, suData2,suData3,suData4,]
-    m._updateDataTable()
+    # m._dataFrames = [suData1, suData2,suData3,suData4,]
+    # m.updateAll()
 
     moduleArea.addModule(m)
     win.setCentralWidget(moduleArea)
@@ -331,6 +342,9 @@ if __name__ == '__main__':
     app.start()
 
     ## opening from console
-    # from ccpn.AnalysisScreen.gui.modules.CompareDatasets import CompareScreeningDataset
-    # m = CompareScreeningDataset(mainWindow)
-    # mainWindow.moduleArea.addModule(m)
+    from ccpn.AnalysisScreen.gui.modules.CompareDatasets import CompareScreeningDataset
+    m = CompareScreeningDataset(mainWindow)
+    mainWindow.moduleArea.addModule(m)
+    # cd = mainWindow.moduleArea.modules['Compare Screening Dataset (beta):1']
+
+

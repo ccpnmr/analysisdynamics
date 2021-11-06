@@ -565,7 +565,7 @@ def recalculateDeltaShiftScores(df):
     return df
 
 
-def buildReferencesDataFrame(df, referenceSubstancePids,
+def buildSubstancesDataFrame(df, referenceSubstancePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
                              referenceRelativeSNRCalcMode='mean',
@@ -1616,7 +1616,7 @@ def _getSubstancesMockData(maxSubstances=10, maxPeaksPerSU=10):
                                    mode=mv.Height,
                                    funcName=pa.RelativeChange.MethodName,
                                    calculation=mv.CalculationEngine)
-    suData = buildReferencesDataFrame(df=data,
+    suData = buildSubstancesDataFrame(df=data,
                                       referenceSubstancePids=pids, )
     return suData
 

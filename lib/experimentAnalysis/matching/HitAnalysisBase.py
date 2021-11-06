@@ -67,7 +67,7 @@ class HitsAnalysis(_DataModuleBase):
 
     @referencesData.getter
     def referencesData(self):
-        return hLib.buildReferencesDataFrame(df=self.data,
+        return hLib.buildSubstancesDataFrame(df=self.data,
                                              referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
                                              referenceDeltaScoreCalcMode=self.totalScoreEngine,
                                              referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,

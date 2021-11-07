@@ -176,6 +176,31 @@ class DisplacementFraction(_SignalChange):
     def calculate(v1, v2, v3, *args):
         return ((v3/v1)-(v2/v1)) / (1-(v2/v1))
 
+class QBind(_SignalChange):
+    """
+    References
+    ----------
+    .. [1]  Source: 19F NMR-Based Fragment Screening for 14 Different Biologically
+            Active RNAs and 10 DNA and Protein Counter-Screens. (2020) ChemBioChem, Oliver Binas et al.
+            doi.org/10.1002/cbic.202000476
+
+    """
+    Description = '(V4/V3)/(V2/V1)'
+    MethodName = 'QBind'
+    Info = 'V1 : -Target (time 0) . Ligand signal in the absence  of the target (Control) at time 0. \n' \
+           'V2 : -Target (time X) . Ligand signal in the absence  of the target (Control) at time X. \n' \
+           'V3 : +Target (time 0) . Ligand signal in the presence of the target at time 0. \n' \
+           'V4 : +Target (time X) . Ligand signal in the presence of the target at time x. \n' \
+           ' The Qbind of the intensity ratios classifies in: \n' \
+           ' - No binding hits: Qbind > 0.67; \n' \
+           ' - Weak binding hits: Qbind between 0.66–0.33 \n' \
+           ' - Strong binding hits: Qbind < 0.32:  '
+
+    @staticmethod
+    def calculate(v1, v2, v3, v4, *args):
+        return (v4/v3)/(v2/v1)
+
+print(QBind.Info)
 
 class Ttest(_SignalChange):
 

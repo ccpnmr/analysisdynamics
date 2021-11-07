@@ -200,7 +200,6 @@ class QBind(_SignalChange):
     def calculate(v1, v2, v3, v4, *args):
         return (v4/v3)/(v2/v1)
 
-print(QBind.Info)
 
 class Ttest(_SignalChange):
 

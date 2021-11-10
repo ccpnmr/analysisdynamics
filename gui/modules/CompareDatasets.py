@@ -209,24 +209,27 @@ class CompareScreeningDataset(CcpnModule):
         # Control and Target Heights (will have 4)
         # Binding score
         controlDataFrame = controlDataFrame[[mv.Reference_SubstanceName,
+
                                              mv.Reference_SubstancePid,
                                              mv.Control_PeakPosition,
                                              mv.Control_PeakHeight,
                                              mv.Target_PeakHeight,
                                              mv.SpectrumHit_PeakScore
                                              ]]
-        targetDataFrame = targetDataFrame[[mv.Reference_SubstanceName,
-                                             mv.Reference_SubstancePid,
-                                             mv.Target_PeakPosition,
-                                             mv.Control_PeakHeight,
-                                             mv.Target_PeakHeight,
-                                             mv.SpectrumHit_PeakScore
-                                             ]]
+        targetDataFrame = targetDataFrame[[ mv.Reference_SubstanceName,
+
+                                            mv.Reference_SubstancePid,
+                                            mv.Target_PeakPosition,
+                                            mv.Control_PeakHeight,
+                                            mv.Target_PeakHeight,
+                                            mv.SpectrumHit_PeakScore
+                                            ]]
         dfs = [controlDataFrame, targetDataFrame]
         mergedFrame = hLib._mergeDataFrames(dfs, mergeOnHeaderNames=self.mergeOnHeaderNames, headerSuffixes=headerSuffixes, )
         mergedFrame[mv.Comment] = ['']*len(mergedFrame)
         # drop duplicated rows.
         mergedFrame = mergedFrame.drop(columns = [mv.Reference_SubstancePid+'_'+mv.Control])
+        # mergedFrame = mergedFrame.drop(columns=[mv.Sample_Name + '_' + mv.Control])
         # Apply function
 
         if self.tableEngineRadioButtons.getSelectedText() == 'AbsRelativeDifference_Ratio':
@@ -259,7 +262,7 @@ class CompareScreeningDataset(CcpnModule):
             # ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
 
             (mv._SuName, lambda row:  _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-            (mv._SaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
+            (mv._SaName, lambda row: self._getSampleName(row, mv.Reference_SubstanceName), '', None, None),
             ('Position', lambda row: _getValueByHeader(row, mv.Target_PeakPosition+'_'+mv.Target), '', None, '%0.3f'),
 
             (QBindColumn, lambda row: _getValueByHeader(row, QBindColumn), '', None, '%0.3f'),
@@ -279,6 +282,20 @@ class CompareScreeningDataset(CcpnModule):
         table.dataFrame = mergedFrame
         self.data = mergedFrame
         # self._table.setData(mergedFrame)
+
+    def _getSampleName(self, row, subName):
+        """Quick way to ge
+        """
+        suName = row[subName]
+        saName = ''
+        su = self.project.getSubstance(f'{suName}.')
+        if su:
+            try:
+                sa = su.sampleComponents[0].sample
+                saName = sa.name
+            except:
+                print('Sample not found for substance: ',suName)
+        return saName
 
     def calculateQBindRatio(self, controlValueT0,controlValueTx, targetValueT0, targetValueTx,):
         """

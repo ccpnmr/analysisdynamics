@@ -820,7 +820,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         seen strip ratio.
 
         """
-        print('Going to: ', strip, peaks)
         if not peaks: return
         if not strip: return
         peaks = [p for p in peaks

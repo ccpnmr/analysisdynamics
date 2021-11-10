@@ -70,7 +70,7 @@ MergeModes = [SubstanceMergeMode, SampleMergeMode, ALL]
 
 RatioControlColumn = 'RatioControl'
 RatioTargetColumn = 'RatioTarget'
-QBindColumn = 'QScore'
+QBindColumn = 'QBind'
 
 
 class _ComparingTable(GuiTable):
@@ -196,6 +196,7 @@ class CompareScreeningDataset(CcpnModule):
         Update the table on the module
         :return:
         """
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, QBind, RelativeChange
 
         table = self._table
         controlDataFrame = self._controlDataFrame
@@ -234,22 +235,40 @@ class CompareScreeningDataset(CcpnModule):
         else:
             func = self.calculateQBindRatio
         mergedFrame = hLib._applyFuncToDf(mergedFrame, func, QBindColumn,
-                                          headers=[mv.Control_PeakHeight+'_'+mv.Control,
-                                                   mv.Target_PeakHeight + '_'+ mv.Control,
+                                          headers=[mv.Control_PeakHeight+'_' + mv.Control,
+                                                   mv.Target_PeakHeight + '_' + mv.Control,
                                                    mv.Control_PeakHeight + '_' + mv.Target,
                                                    mv.Target_PeakHeight + '_' + mv.Target])
+        func2 = self.calculateRelativeChange
+        mergedFrame = hLib._applyFuncToDf(mergedFrame, self.calculateRelativeChange, RatioControlColumn,
+                                          headers=[
+                                              mv.Control_PeakHeight + '_' + mv.Control,
+                                              mv.Target_PeakHeight + '_' + mv.Control
+
+                                              ])
+
+        mergedFrame = hLib._applyFuncToDf(mergedFrame, self.calculateRelativeChange, RatioTargetColumn,
+                                          headers=[
+                                              mv.Control_PeakHeight + '_' + mv.Target,
+                                              mv.Target_PeakHeight + '_' + mv.Target
+
+                                                   ])
         # create the table
         table = self._table
         table.columns = ColumnClass([
             # ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
 
             (mv._SuName, lambda row:  _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-
+            (mv._SaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             ('Position', lambda row: _getValueByHeader(row, mv.Target_PeakPosition+'_'+mv.Target), '', None, '%0.3f'),
-            ('QScore', lambda row: _getValueByHeader(row, QBindColumn), '', None, '%0.3f'),
-            (mv.Comment, lambda row: _getValueByHeader(row, mv.Comment), None, lambda row, value: _setValueByHeader(row, mv.Comment, value), None),
-            ('Ct0_height', lambda row: _getValueByHeader(row, mv.Control_PeakHeight+'_'+mv.Control), '', None, '%0.3f'),
-            ('CtX_height', lambda row: _getValueByHeader(row, mv.Target_PeakHeight + '_' + mv.Control), '', None, '%0.3f'),
+
+            (QBindColumn, lambda row: _getValueByHeader(row, QBindColumn), '', None, '%0.3f'),
+            # (mv.Comment, lambda row: _getValueByHeader(row, mv.Comment), None, lambda row, value: _setValueByHeader(row, mv.Comment, value), None),
+            (RatioControlColumn, lambda row: _getValueByHeader(row, RatioControlColumn), '', None, '%0.3f'),
+            (RatioTargetColumn, lambda row: _getValueByHeader(row, RatioTargetColumn), '', None, '%0.3f'),
+            ('Ct0_height', lambda row: _getValueByHeader(row, mv.Control_PeakHeight+'_'+ mv.Control), '', None, '%0.3f'),
+            ('Ctx_height', lambda row: _getValueByHeader(row, mv.Target_PeakHeight + '_' + mv.Control), '', None,
+             '%0.3f'),
             ('Tt0_height', lambda row: _getValueByHeader(row, mv.Control_PeakHeight + '_' + mv.Target), '', None, '%0.3f'),
             ('TtX_height', lambda row: _getValueByHeader(row, mv.Target_PeakHeight + '_' + mv.Target), '', None, '%0.3f'),
             ])
@@ -270,15 +289,14 @@ class CompareScreeningDataset(CcpnModule):
         qbind = QBind.calculate(controlValueT0, controlValueTx, targetValueT0, targetValueTx,)
         return qbind
 
-    def calculateQBindRelativeChange(self, controlValueT0,controlValueTx, targetValueT0, targetValueTx,):
+    def calculateRelativeChange(self, t0, tx):
         """
         Quick test for calculating the QBinds as relative change
         :return:
         """
         from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, QBind, RelativeChange
-        control = RelativeChange.calculate(controlValueTx,controlValueT0)
-        target = RelativeChange.calculate(targetValueTx,targetValueT0)
-        qbind = RelativeChange.calculate(target, control)
+
+        qbind = RelativeChange.calculate(tx, t0)
         return qbind
 
     def calculateQBindAbsoluteRelativeDifference(self, controlValueT0,controlValueTx, targetValueT0, targetValueTx,):

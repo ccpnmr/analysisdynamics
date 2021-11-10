@@ -1206,8 +1206,8 @@ class _SingleMatchPeakTable(GuiTable):
                 if mode == Samples:
                     substancePid =  row[mv.Reference_SubstancePid]
                     self.moduleParent.hitScatterPlot.selectByPids([substancePid])
-
-                if len(peaks)>0 and all(peaks):
+                peaks = [p for p in peaks if isinstance(p, Peak)]
+                if len(peaks)>0:
                     self._showPeaksOnStrips(peaks)
                     if self.moduleParent.addMarOnSelectionCheckBox.get():
                         self._addMarkAtPeakPosition(peaks[0]) #o should be the ref peak

@@ -724,24 +724,6 @@ class _SubstanceTable(GuiTable):
                                mv.Flag, mv.Target,
                                mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
 
-        self._columnsMap = od([
-            ('#', mv.Serial),
-            (mv._SuName, mv.Reference_SubstanceName),
-            (mv._SuBS, mv.Reference_Score), 
-            (mv._SuDS, mv.Reference_DisplacementScore), 
-            (mv._SuMS, mv.Reference_MatchScore),
-            (mv._SuLabel, mv.Reference_Flag_Label),
-            (mv.Flag, mv.Reference_Flag_Colour),
-            (mv._RelSNR, mv.Reference_Relative_SNR),
-            (mv._SaName, mv.Sample_Name),
-            (mv._TaName, mv.SpectrumHit_Name),
-            (mv.Reference_SubstancePid, mv.Reference_SubstancePid),
-            (mv.Reference_Pid, mv.Reference_Pid),
-            (mv.Control_Pid, mv.Control_Pid),
-            (mv.Target_Pid, mv.Target_Pid),
-            (mv.Displacer_Pid, mv.Displacer_Pid),
-            (mv.Comment, mv.Reference_Comment)
-            ])
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -858,7 +840,7 @@ class _SubstanceTable(GuiTable):
     def build(self, dataFrame):
         self.clear()
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns, columnsMap=self._columnsMap)
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
     @staticmethod
@@ -941,18 +923,7 @@ class _SampleTable(GuiTable):
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
             (mv.Comment, lambda row: _getValueByHeader(row, mv.Comment), None, lambda row, value: _setValueByHeader(row, mv.Comment, value), None)
             ])
-        self._columnsMap = od([
-            ('#', mv.Serial),
-            (mv._SaName, mv.Sample_Name),
-            (mv._TaName, mv.SpectrumHit_Name),
-            (mv._SaBS, mv.SpectrumHit_Score),
-            (mv._SaDS, mv.SpectrumHit_DisplacementScore),
-            (mv._SaMS, mv.SpectrumHit_MatchScore),
-            (mv.Control_Pid, mv.Control_Pid),
-            (mv.Target_Pid, mv.Target_Pid),
-            (mv.Displacer_Pid, mv.Displacer_Pid),
-            (mv.Comment, mv.Comment)
-            ])
+
         self.moduleParent = moduleParent
 
         self._hiddenColumns = [mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
@@ -1075,7 +1046,7 @@ class _SampleTable(GuiTable):
     def build(self, dataFrame):
         self.clear()
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns, columnsMap=self._columnsMap)
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):
@@ -1157,36 +1128,7 @@ class _SingleMatchPeakTable(GuiTable):
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv._ID, lambda row: _getValueByHeader(row, mv._ID), '', None, None),
             ])
-        self._columnsMap = od([
-            (mv._SuName, mv.Reference_SubstanceName),
-            (mv._SaName, mv.Sample_Name),
-            (mv._PBS, mv.SpectrumHit_PeakScore),
-            (mv._PDS, mv.SpectrumHit_PeakDisplacementScore),
-            (mv._PMS, mv.Reference_PeakMatchScore),
-            (mv._PML, mv.Reference_Flag_Label),
-            (mv._RefPeakPosition, mv.Reference_PeakPosition),           
-            (mv._ControlPeakPosition,  mv.Control_PeakPosition),
-            (mv._TargetPeakPosition,  mv.Target_PeakPosition),
-            (mv._DisplacerPeakPosition,  mv.Displacer_PeakPosition),
-            (mv._ControlPeakHeight,  mv.Control_PeakHeight),
-            (mv._TargetPeakHeight,  mv.Target_PeakHeight),
-            (mv._DisplacerPeakHeight,  mv.Displacer_PeakHeight),
-            (mv._ControlPeakLW,  mv.Control_PeakLw),
-            (mv._TargetPeakLW,  mv.Target_PeakLw),
-            (mv._DisplacerPeakLW,  mv.Displacer_PeakLw),
-            (mv._ControlPeakVolume,  mv.Control_PeakVolume),
-            (mv._TargetPeakVolume,  mv.Target_PeakVolume),
-            (mv._DisplacerPeakVolume,  mv.Displacer_PeakVolume),
-            (mv._RTDeltaShift,  mv.Reference_PeakDeltaShift),
-            (mv._AbsRTDeltaShift,  mv.Reference_PeakAbsDeltaShift),
-            (mv._CTDeltaShift,  mv.SpectrumHit_PeakDeltaShift),
-            (mv._AbsCTDeltaShift,  mv.SpectrumHit_PeakAbsDeltaShift), 
-            (mv.Reference_SubstancePid,  mv.Reference_SubstancePid),
-            (mv.Reference_Pid,  mv.Reference_Pid),
-            (mv.Control_Pid,  mv.Control_Pid),
-            (mv.Target_Pid,  mv.Target_Pid),
-            (mv._ID,  mv._ID)])
-           
+
         self._hiddenColumns = [
             mv.Control_PeakPosition,
             mv._ControlPeakHeight, mv._TargetPeakHeight, mv._DisplacerPeakHeight,
@@ -1335,7 +1277,7 @@ class _SingleMatchPeakTable(GuiTable):
 
     def build(self, dataFrame):
         self.clear()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns, columnsMap=self._columnsMap)
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
 

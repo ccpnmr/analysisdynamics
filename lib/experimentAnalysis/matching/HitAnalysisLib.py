@@ -1464,14 +1464,11 @@ def updateSGroupsInMatchingDataset(dataset, sgDict):
 
 
 def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
-    from ccpn.util.Common import _incrementObjectName, _isValidInput
     from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
+    from ccpn.core.StructureData import StructureData
 
     with undoBlockWithoutSideBar():
-        dsName = _incrementObjectName(project, StructureData._pluralLinkName, dsName)
-        if not _isValidInput(dsName, allowNonAlpha=True, extraAllowedCharacters=['_', '-']):
-            getLogger().warn('Dataset name contains illegal characters. Replaced with a default name')
-            dsName = None # use API default
+        dsName = StructureData._uniqueName(project, name=dsName)
         dataSet = project.newStructureData(name=dsName, uuid=mv.DSkey)
         ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
         ccpnData.setParameter(dataSet.uuid, dataFrame)

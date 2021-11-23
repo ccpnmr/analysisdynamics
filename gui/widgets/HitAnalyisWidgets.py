@@ -150,7 +150,7 @@ def _showSelectedSpectra(table):
         if not showMultiSelectedSpectra:
             selectedItems = [table.getSelectedObjects()[0]]
         spectraDict = table._getSpectraFromSelection(selectedObjects=selectedItems)
-        orderedSpectra = list(OrderedSet(flattenLists(spectraDict.values())))
+        orderedSpectra = list(OrderedSet(flattenLists(list(spectraDict.values()))))
         if showMultiSelectedSpectra:
             isToDisplay = True
             if len(selectedItems) > WarnBeforeOpeningSelectedItemCount:  # just avoid entering in a time-consuming operation
@@ -1006,31 +1006,33 @@ class _SampleTable(GuiTable):
             matchingData = hLib._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
             if matchingData is not None:
                 dfs.append(matchingData)
-        matchingDataFrame = pd.concat(dfs)
-        return matchingDataFrame
+        if len(dfs)>0:
+            matchingDataFrame = pd.concat(dfs)
+            return matchingDataFrame
 
     def selection(self, *args):
         if self.current:
             self.current.peaks = []
         self.moduleParent.listWidgetPair.clear()
         matchingDataFrame = self._getMatchingDataForSelection(self)
-        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
-        targetPids = matchingDataFrame[mv.Target_Pid]
-        matchingTable = self.moduleParent.matchingTable
+        if matchingDataFrame is not None:
+            matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
+            targetPids = matchingDataFrame[mv.Target_Pid]
+            matchingTable = self.moduleParent.matchingTable
 
-        matchingTable.dataFrame = matchingDataFrame
-        matchingTable.selectFirstRow()
-        referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
-        if self.project:
-            referencesSpectra = _getObjectsByPids(self.project, referencesPids)
-            self._displaySpectraOnSelection(referencesSpectra)
+            matchingTable.dataFrame = matchingDataFrame
+            matchingTable.selectFirstRow()
+            referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
+            if self.project:
+                referencesSpectra = _getObjectsByPids(self.project, referencesPids)
+                self._displaySpectraOnSelection(referencesSpectra)
 
-        referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
-        tempReferDataFrame = hLib.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
-        # self.moduleParent.hitScatterPlot.clear()
-        self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
-        self.moduleParent.hitScatterPlot.updatePlot()
-        self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
+            referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
+            tempReferDataFrame = hLib.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
+            # self.moduleParent.hitScatterPlot.clear()
+            self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
+            self.moduleParent.hitScatterPlot.updatePlot()
+            self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:

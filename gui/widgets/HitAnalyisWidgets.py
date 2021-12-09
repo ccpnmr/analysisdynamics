@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-10-29 18:30:37 +0100 (Fri, October 29, 2021) $"
+__dateModified__ = "$dateModified: 2021-12-09 11:29:02 +0000 (Thu, December 09, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -42,6 +42,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFrom
 from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
 from ccpn.util.Common import flattenLists
 from ccpn.util.OrderedSet import OrderedSet
+from ccpn.core.Substance import Substance
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
@@ -206,7 +207,7 @@ class _ExtraPlots(Widget):
         """  displays the molecules on compoundViewers """
         if self.moduleParent.project:
             if substances is None:
-                substances = self.moduleParent.substanceTable._getSelectedReferences()
+                substances = self.moduleParent.substanceTable._getSelectedSubstances()
             if len(substances)>0:
                 self._deleteMoleculeViewers()
                 for i, substance in enumerate(substances):
@@ -764,6 +765,9 @@ class _SubstanceTable(GuiTable):
         if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
             self.moduleParent.otherPlotsWidget._displayMolecules()
         self.moduleParent._lastTablesSelections.update({LastSelectedReferences: pids})
+        substances = self.moduleParent.substanceTable._getSelectedSubstances()
+        if self.current:
+            self.current.substances = substances
 
     def _displaySpectraOnSelection(self):
         if self.project:
@@ -798,10 +802,19 @@ class _SubstanceTable(GuiTable):
             return [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
         return []
 
-    def _getSelectedReferences(self):
+    def _getSelectedSubstances(self):
         pids = self._getSelectedReferenceSubstancePids()
         objs =_getObjectsByPids(self.project, pids)
         return objs
+
+    def _selectSubstances(self, substances, doCallback=True):
+        pids = []
+        for substance in substances:
+            if isinstance(substance, str): #should be instance PID
+                pids.append(substance)
+            if isinstance(substance, Substance):
+                pids.append(substance.pid)
+        _selectRowsOnTable(self, values=pids, doCallback=doCallback)
 
     def action(self, *args):
         MessageDialog.showNotImplementedMessage()
@@ -998,12 +1011,34 @@ class _SampleTable(GuiTable):
                 referencesSpectra = _getObjectsByPids(self.project, referencesPids)
                 self._displaySpectraOnSelection(referencesSpectra)
 
-            referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
-            tempReferDataFrame = hLib.buildReferencesDataFrame(matchingDataFrame, referencesSubstancesPids)
-            # self.moduleParent.hitScatterPlot.clear()
-            self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
-            self.moduleParent.hitScatterPlot.updatePlot()
-            self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
+        referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
+        tempReferDataFrame = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
+        # self.moduleParent.hitScatterPlot.clear()
+        self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
+        self.moduleParent.hitScatterPlot.updatePlot()
+        self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
+
+    def _selectSamplesForSubstances(self, substances, doCallback=True,):
+        """
+        find the sample where the substance belong based on the module.data,
+        select the sample in the table  and select the first substance on the matching table.
+        :param substances:  pids or objects
+        :return:
+        """
+        pids = []
+        for substance in substances:
+            if isinstance(substance, str):
+                pids.append(substance)
+            if isinstance(substance, Substance):
+                pids.append(substance.pid)
+        df = self.moduleParent.data
+        filtered = hLib._getDFforValues(df, pids, mv.Reference_SubstancePid)
+        sampleNames = filtered[mv.Sample_Name]
+        if len(sampleNames)>0:
+            toSelect = sampleNames.values
+            _selectRowsOnTable(self, values=toSelect, doCallback=doCallback, scrollToSelection=True)
+            matchesTable = self.moduleParent.matchingTable
+            _selectRowsOnTable(matchesTable, values=pids[:1], doCallback=doCallback, scrollToSelection=True)
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
@@ -1175,8 +1210,8 @@ class _SingleMatchPeakTable(GuiTable):
                 if mode == Samples:
                     substancePid =  row[mv.Reference_SubstancePid]
                     self.moduleParent.hitScatterPlot.selectByPids([substancePid])
-
-                if len(peaks)>0 and all(peaks):
+                peaks = [p for p in peaks if isinstance(p, Peak)]
+                if len(peaks)>0:
                     self._showPeaksOnStrips(peaks)
                     if self.moduleParent.addMarOnSelectionCheckBox.get():
                         self._addMarkAtPeakPosition(peaks[0]) #o should be the ref peak

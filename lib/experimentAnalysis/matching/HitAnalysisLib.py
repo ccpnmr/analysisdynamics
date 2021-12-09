@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-11-04 20:18:55 +0000 (Thu, November 04, 2021) $"
+__dateModified__ = "$dateModified: 2021-12-09 11:29:02 +0000 (Thu, December 09, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -566,7 +566,7 @@ def recalculateDeltaShiftScores(df):
     return df
 
 
-def buildReferencesDataFrame(df, referenceSubstancePids,
+def buildSubstancesDataFrame(df, referenceSubstancePids,
                              referenceDeltaScoreCalcMode='sum',
                              referenceMatchingScoreCalcMode='mean',
                              referenceRelativeSNRCalcMode='mean',
@@ -822,9 +822,16 @@ def _addNewPeaksToDF(df, peaks, spectrumGroups):
     for pp in zipCycle(*[sorted(s, key=lambda x: x.position[0], reverse=True) for s in dd.values()]):
         pdRow = peakMatches1D.getRowTemplate()
         _id = _getUniqueID()
+        targetSpectrum = None
         for thePeak, prefix in zip(pp, prefixes):
             if thePeak:
                 _fillCommonPeakProperies(pdRow, prefix=prefix, peak=thePeak)
+                if not targetSpectrum:
+                    if prefix == mv.Target_:
+                        targetSpectrum = thePeak.spectrum
+        # add rest of sample informations
+        if targetSpectrum.sample:
+            pdRow[mv.Sample_Name] = targetSpectrum.sample.name
         pdRow[mv._ID] = _id
         peakMatches1D.loc[_id] = pdRow
     return df
@@ -1049,6 +1056,7 @@ def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
                 if not all(a):
                     a[a==None] = np.inf # this avoids Numpy Type errors
                 arrays.append(np.array(list(a))) # this conversion to a new array avoids any Zero Div Errors not trapped by the context
+
             df[resultHeader] = func(*arrays)
     return df
 
@@ -1489,40 +1497,86 @@ def _getScreeningDataSets(project):
     """
     return [ds for ds in project.structureData if ds.uuid == mv.DSkey if not ds.isDeleted]
 
+def _mergeDataFrames(dfs, mergeOnHeaderNames, headerSuffixes=None, ):
+    """
+    implementation of merging multiple dataframes. Internal Pandas deals only with two DF at the time.
+    :param dfs: a list of dataframes to be merged
+    :param mergeOnHeaderNames: list of header names where to merge the dataframes
+    :param headerSuffixes: extra suffix to add to the columns to added to the new merged dataframe.
+                            if None, added "_incrementalCount"
+
+    :return:
+        DF1              DF2               DF3
+    a | b | c    +    a | b | c    +    a | b | c
+
+    merge on ['a', 'b'] and add suffixes ['_DF1', '_DF2', '_DF3',]
+
+    result:
+
+                  DF
+    a | b | c_DF1 | c_DF2 | c_DF3 |
+
+
+    """
+    from functools import reduce
+
+    if headerSuffixes is None:
+        headerSuffixes = []
+        for i, df in enumerate(dfs):
+            suffix = df.columns.name or f'_{i}'
+            headerSuffixes.append(suffix)
+
+    ## first rename all identical headers among dataframes so that can be distinguished,
+    ## except the one where we need to merge on.
+    for df, headerSuffix in zip(dfs, headerSuffixes):
+        columnsToRename = [cc for cc in df.columns if cc not in mergeOnHeaderNames]
+        newColumnNames = {oldName: oldName + headerSuffix for oldName in columnsToRename}
+        df.rename(columns=newColumnNames, inplace=True)
+    mergedFrame = reduce(lambda left, right: pd.merge(left, right, how='outer', on=mergeOnHeaderNames), dfs)
+    return mergedFrame
 
 #####################################################################################################################
 #########################################  Mock Data  ###############################################################
 #####################################################################################################################
 
-def _getMockPeakMatches1D(maxSubstances=10, maxPeaksPerSU=10):
+def _getMockPeakMatches1D(maxSubstances=10, maxPeaksPerSU=10, calculateScores=True):
     """
     :return: A mock PeakMatches1D dataframe for testing purposes
            # scores are calculated on the testing routines.
     """
+    ppmSignalRange_19F = - np.arange(50, 90, 0.09)
+
     data = PeakMatches1D()
+    seenPositions = []
     for i in range(maxSubstances):
         for j in np.linspace(0.1, 0.9, maxPeaksPerSU):
+            pos = random.choice(ppmSignalRange_19F)
+            while pos in seenPositions:
+                pos = random.choice(ppmSignalRange_19F)
+            seenPositions.append(pos)
+
+            lw = random.choice(np.arange(0.01, 0.05, 0.001))
             ij =  str('%s'%(i+j)).replace('.','')
             data.loc[(i+j), mv.Reference_PeakHeight] = 100*random.random()
             data.loc[(i+j), mv.Reference_PeakVolume] = 1000*random.random()
-            data.loc[(i+j), mv.Reference_PeakPosition] = 1.01*random.random()
-            data.loc[(i+j), mv.Reference_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Reference_PeakPosition] = pos
+            data.loc[(i+j), mv.Reference_PeakLw] = random.choice(np.arange(0.01, 0.05, 0.001))
             data.loc[(i+j), mv.Reference_PeakSNR] = 30*random.random()
             data.loc[(i+j), mv.Reference_PeakIsConfirmed] = False
-            data.loc[(i+j), mv.Target_PeakPosition] = 1.01*random.random()
+            data.loc[(i+j), mv.Target_PeakPosition] = pos
             data.loc[(i+j), mv.Target_PeakHeight] = 800*random.random()
             data.loc[(i+j), mv.Target_PeakVolume] = 750*random.random()
-            data.loc[(i+j), mv.Target_PeakLw] = 0.7*random.random()
+            data.loc[(i+j), mv.Target_PeakLw] =  lw
             data.loc[(i+j), mv.Target_PeakSNR] = 14*random.random()
-            data.loc[(i+j), mv.Control_PeakPosition] = 1.005*random.random()
+            data.loc[(i+j), mv.Control_PeakPosition] = pos
             data.loc[(i+j), mv.Control_PeakHeight] = 1000*random.random()
             data.loc[(i+j), mv.Control_PeakVolume] = 950*random.random()
-            data.loc[(i+j), mv.Control_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Control_PeakLw] =  lw
             data.loc[(i+j), mv.Control_PeakSNR] = 14*random.random()
-            data.loc[(i+j), mv.Displacer_PeakPosition] = 1.005*random.random()
+            data.loc[(i+j), mv.Displacer_PeakPosition] = pos
             data.loc[(i+j), mv.Displacer_PeakHeight] = 950*random.random()
             data.loc[(i+j), mv.Displacer_PeakVolume] = 9500*random.random()
-            data.loc[(i+j), mv.Displacer_PeakLw] = 0.5*random.random()
+            data.loc[(i+j), mv.Displacer_PeakLw] =  lw
             data.loc[(i+j), mv.Displacer_PeakSNR] = 14*random.random()
             data.loc[(i+j), mv.Reference_PeakPid] = 'Reference_PeakPid_%s'%(ij)
             data.loc[(i+j), mv.Control_PeakPid] = 'Control_PeakPid_%s'%(ij)
@@ -1545,8 +1599,24 @@ def _getMockPeakMatches1D(maxSubstances=10, maxPeaksPerSU=10):
             data.loc[(i+j), mv.Reference_Flag_Colour] = mv.HitFlags.get(mv.HIT)
             data.loc[(i+j), mv._ID] = ij
     data.set_index(data[mv._ID], inplace=True, drop=False)
+    if calculateScores:
+        data = reCalculateScoresByMode(data,
+                                  mode=mv.Height,
+                                  funcName=pa.RelativeChange.MethodName,
+                                  calculation=mv.CalculationEngine)
     return data
 
+def _getSubstancesMockData(maxSubstances=10, maxPeaksPerSU=10):
+    data = _getMockPeakMatches1D(maxSubstances=maxSubstances, maxPeaksPerSU=maxPeaksPerSU)
+    pids = data[mv.Reference_SubstancePid].dropna().unique()
+
+    data = reCalculateScoresByMode(data,
+                                   mode=mv.Height,
+                                   funcName=pa.RelativeChange.MethodName,
+                                   calculation=mv.CalculationEngine)
+    suData = buildSubstancesDataFrame(df=data,
+                                      referenceSubstancePids=pids, )
+    return suData
 
 # df = _getMockPeakMatches1D()
 # df.to_excel('/Users/luca/Desktop/test.xlsx')

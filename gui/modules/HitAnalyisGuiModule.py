@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-11-02 18:40:25 +0000 (Tue, November 02, 2021) $"
+__dateModified__ = "$dateModified: 2021-12-09 11:29:02 +0000 (Thu, December 09, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -30,6 +30,8 @@ import numpy as np
 from functools import partial
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
+from ccpn.core.Sample import Sample
+from ccpn.core.Substance import Substance
 from ccpn.core.Spectrum import Spectrum
 from ccpn.core.StructureData import StructureData
 from ccpn.core.lib.Notifiers import Notifier
@@ -164,7 +166,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
         getLogger().debug('UPDATING, HA module')
-        with progressManager(self, 'Updating Data. Please wait...'):
+        with progressManager(self, f'{self.className} is updating its data. Please wait...'):
             if self.data is not None:
                 if not self._updateSilent:
                     if updateDeltaShift:
@@ -1030,6 +1032,11 @@ class _NotifierHandler():
                                       targetName=Peak._currentAttributeName,
                                       callback=partial(_NotifierHandler._onCurrentPeak, gm),
                                       onceOnly=True),
+            'onCurrentSubstance': Notifier(gm.current,
+                                      [Notifier.CURRENT],
+                                      targetName=Substance._currentAttributeName,
+                                      callback=partial(_NotifierHandler._onCurrentSubstance, gm),
+                                      onceOnly=True),
 
             'onDeletePeak': Notifier(gm.project,
                                      [Notifier.DELETE],
@@ -1175,6 +1182,19 @@ class _NotifierHandler():
         therefore difficult to say what we need to replace in the gui/dataframe
         """
         getLogger().warn('_spectrumChanged notifier not implemented')
+
+    #### SUBSTANCES ####
+    @staticmethod
+    def _onCurrentSubstance(guiModule, data):
+        substances = guiModule.current.substances
+        if guiModule.viewMode == SubstanceViewMode:
+            suTable = guiModule.substanceTable
+            alreadySelectedSubstances = suTable._getSelectedSubstances()
+            if alreadySelectedSubstances != substances:
+                suTable._selectSubstances(substances)
+        if guiModule.viewMode == SampleViewMode:
+            saTable = guiModule.sampleTable
+            saTable._selectSamplesForSubstances(substances)
 
 
 if __name__ == '__main__':

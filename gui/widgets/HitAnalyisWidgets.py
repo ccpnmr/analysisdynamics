@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-12-09 11:29:02 +0000 (Thu, December 09, 2021) $"
+__dateModified__ = "$dateModified: 2021-12-09 11:37:19 +0000 (Thu, December 09, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -1011,12 +1011,12 @@ class _SampleTable(GuiTable):
                 referencesSpectra = _getObjectsByPids(self.project, referencesPids)
                 self._displaySpectraOnSelection(referencesSpectra)
 
-        referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
-        tempReferDataFrame = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
-        # self.moduleParent.hitScatterPlot.clear()
-        self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
-        self.moduleParent.hitScatterPlot.updatePlot()
-        self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
+            referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
+            tempReferDataFrame = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
+            # self.moduleParent.hitScatterPlot.clear()
+            self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
+            self.moduleParent.hitScatterPlot.updatePlot()
+            self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
     def _selectSamplesForSubstances(self, substances, doCallback=True,):
         """

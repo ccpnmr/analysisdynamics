@@ -16,7 +16,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-11-04 20:18:55 +0000 (Thu, November 04, 2021) $"
+__dateModified__ = "$dateModified: 2021-12-23 17:37:45 +0000 (Thu, December 23, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -38,5 +38,5 @@ for dataSet in project.structureData:
       for datum in dataSet.data:
         spectrum = datum.attachedObject
         if spectrum:
-          spectrum.positions = datum.parameters["positions"]
-          spectrum.intensities = datum.parameters["intensities"]
+          spectrum.positions = datum.dataParameters["positions"]
+          spectrum.intensities = datum.dataParameters["intensities"]

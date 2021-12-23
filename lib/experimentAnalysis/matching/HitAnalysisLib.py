@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-12-09 11:29:02 +0000 (Thu, December 09, 2021) $"
+__dateModified__ = "$dateModified: 2021-12-23 17:37:45 +0000 (Thu, December 23, 2021) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -1423,7 +1423,7 @@ def getDataFrameFromMatchingDataset(dataset):
     if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
         if data:
-            df = data.parameters.get(dataset.uuid)
+            df = data.dataParameters.get(dataset.uuid)
             if isinstance(df, pd.DataFrame):
                 return df
 
@@ -1437,7 +1437,7 @@ def getSGroupsFromMatchingDataset(dataset):
     if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
         if data:
-            df = data.parameters.get(mv.SGpids)
+            df = data.dataParameters.get(mv.SGpids)
             if not isinstance(df, pd.DataFrame):
                 getLogger().warning('SpectrumGroups Not Defined.')
                 return sgDict
@@ -1464,7 +1464,7 @@ def updateSGroupsInMatchingDataset(dataset, sgDict):
     if dataset is not None and not dataset.isDeleted:
         data = dataset.getData(dataset.uuid)
         if data:
-            df = data.parameters.get(mv.SGpids)
+            df = data.dataParameters.get(mv.SGpids)
             if isinstance(df, pd.DataFrame):
                 for v in mv.SGsPrefixes:
                     df[v] = [sgDict.get(v)]
@@ -1479,17 +1479,17 @@ def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
         dsName = StructureData._uniqueName(project, name=dsName)
         dataSet = project.newStructureData(name=dsName, uuid=mv.DSkey)
         ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
-        ccpnData.setParameter(dataSet.uuid, dataFrame)
-        ccpnData.setParameter(mv.SGpids, sgDataFrame)
+        ccpnData.setDataParameter(dataSet.uuid, dataFrame)
+        ccpnData.setDataParameter(mv.SGpids, sgDataFrame)
         return dataSet
 
 def _updateDataFrameinDataSet(dataset, dataframe, sgDataFrame=None):
     if dataset:
         data = dataset.getData(dataset.uuid)
         if data:
-            data.setParameter(dataset.uuid, dataframe)
+            data.setDataParameter(dataset.uuid, dataframe)
             if sgDataFrame is not None:
-                data.setParameter(mv.SGpids, sgDataFrame)
+                data.setDataParameter(mv.SGpids, sgDataFrame)
 
 def _getScreeningDataSets(project):
     """

@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2022"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-12-09 11:37:19 +0000 (Thu, December 09, 2021) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-01-11 18:39:29 +0000 (Tue, January 11, 2022) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -141,7 +141,7 @@ def _openLinkedSpectraOnNewDisplay(table):
         table.moduleParent._displaySpectra(spectra, spectrumDisplays=[spectrumDisplay])
 
 
-def _showSelectedSpectra(table):
+def _showSelectedSpectra(table, referencesSpectra=None):
     """
     Common callback called from Substance/Sample table. Display spectra based on table.
     """
@@ -152,6 +152,8 @@ def _showSelectedSpectra(table):
             selectedItems = [table.getSelectedObjects()[0]]
         spectraDict = table._getSpectraFromSelection(selectedObjects=selectedItems)
         orderedSpectra = list(OrderedSet(flattenLists(list(spectraDict.values()))))
+        if referencesSpectra is not None:
+            orderedSpectra = list(OrderedSet(referencesSpectra+orderedSpectra))
         if showMultiSelectedSpectra:
             isToDisplay = True
             if len(selectedItems) > WarnBeforeOpeningSelectedItemCount:  # just avoid entering in a time-consuming operation
@@ -1008,7 +1010,7 @@ class _SampleTable(GuiTable):
             matchingTable.selectFirstRow()
             referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
             if self.project:
-                referencesSpectra = _getObjectsByPids(self.project, referencesPids)
+                referencesSpectra = self.project.getObjectsByPids(referencesPids)
                 self._displaySpectraOnSelection(referencesSpectra)
 
             referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
@@ -1042,7 +1044,7 @@ class _SampleTable(GuiTable):
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
-            _showSelectedSpectra(self)
+            _showSelectedSpectra(self, referencesSpectra=referenceSpectra)
 
     def _getSpectraFromSelection(self, selectedObjects=None):
 

@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Geerten Vuister $"
-__dateModified__ = "$dateModified: 2022-01-07 17:19:20 +0000 (Fri, January 07, 2022) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-01-14 19:42:25 +0000 (Fri, January 14, 2022) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -28,6 +28,8 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 import pandas as pd
 import numpy as np
 from functools import partial
+
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames as mdf
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
 from ccpn.core.Sample import Sample
@@ -594,7 +596,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.selectDataset(selectedObject)
 
     def _createEmptyDataset(self):
-        sgDataFrame = hLib.SGDataFrame()
+        sgDataFrame = mdf.SGDataFrame()
         popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsData=sgDataFrame,
                                             dsNameEditable=True, isEditMode=False, title='Setup New Dataset')
         popup.show()
@@ -603,7 +605,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             _kwargs = popup._kwargs
             dsName = _kwargs.get(_haWidgets.DSName)
             ### create PeakMatchesDataframe
-            df = hLib.PeakMatches1D()
+            df = mdf.PeakMatches1D()
 
             ### create Main DataSet
             dataset = hLib._newDSfromDF(df, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
@@ -927,7 +929,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         return objs
 
     def _cleanData(self):
-        self.data = hLib.PeakMatches1D()
+        self.data = mdf.PeakMatches1D()
         self.hitScatterPlot.clear()
 
     def _addMarkSelectionCallback(self):

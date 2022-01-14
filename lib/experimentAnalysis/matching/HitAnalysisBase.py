@@ -1,5 +1,7 @@
 
 import pandas as pd
+
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames as mdf
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
@@ -26,16 +28,16 @@ class HitsAnalysis(_DataModuleBase):
     def __init__(self, project, **kwds):
         super(HitsAnalysis, self).__init__(project=project, **kwds)
         #### Main dataframes
-        self._data = hLib.PeakMatches1D()
-        self._referencesData = hLib.ReferenceMatches1D()
-        self._samplesData = hLib.SamplesMatches1D()
+        self._data = mdf.PeakMatches1D()
+        self._referencesData = mdf.ReferenceMatches1D()
+        self._samplesData = mdf.SamplesMatches1D()
         ##### SpectrumGroups pointers (optional)
         self._referencesSGroup = None
         self._controlSGroup = None
         self._targetSGroup = None
         self._displacerSGroup = None
         self._spectrumGroups = []
-        self._spectrumGroupsData = hLib.SGDataFrame()
+        self._spectrumGroupsData = mdf.SGDataFrame()
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.RelativeChange.MethodName # MethodName
@@ -57,7 +59,7 @@ class HitsAnalysis(_DataModuleBase):
         return self._data
 
     @data.setter
-    @hLib._setDataFrameType(hLib.PeakMatches1D)
+    @hLib._setDataFrameType(mdf.PeakMatches1D)
     def data(self, df):
         self._data = df
 
@@ -253,13 +255,14 @@ if __name__ == '__main__':
     ### Testing with Mock data ####
 
     # or @HitsAnalysis.settingsChanged.register
-    def testCallback(*args, **kwargs):
+    def _testCallback(*args, **kwargs):
         print('Value changed:', args)
 
     pd.set_option("display.max_rows", 10, "display.max_columns", 20)
     data = hLib._getMockPeakMatches1D()
+
     md = HitsAnalysis(project=None)
-    md.settingsChanged.register(testCallback)
+    md.settingsChanged.register(_testCallback)
     md.data = data
     md.updateDeltaShifts()
     md.calculationMode = mv.Height

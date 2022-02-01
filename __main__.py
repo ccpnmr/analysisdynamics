@@ -1,8 +1,9 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2020"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
+__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2022"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -10,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2020-09-16 12:30:00 +0100 (Wed, September 16, 2020) $"
-__version__ = "$Revision: 3.0.1 $"
+__modifiedBy__ = "$modifiedBy: Geerten Vuister $"
+__dateModified__ = "$dateModified: 2022-01-24 17:36:15 +0000 (Mon, January 24, 2022) $"
+__version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -25,17 +26,16 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 import os
 import sys
 from PyQt5 import QtGui, QtWidgets
-from ccpn.framework import Framework
+
+from ccpn.framework.Application import defineProgramArguments
 from ccpn.AnalysisScreen.AnalysisScreen import Screen as Application
-from ccpn.framework.Version import applicationVersion
 
 
 if __name__ == '__main__':
     # from ccpn.util.GitTools import getAllRepositoriesGitCommit
-    # applicationVersion = 'development: {AnalysisScreen:.8s}'.format(**getAllRepositoriesGitCommit())
 
     # argument parser
-    parser = Framework.defineProgramArguments()
+    parser = defineProgramArguments()
 
     # add any additional commandline argument here
     commandLineArguments = parser.parse_args()
@@ -44,10 +44,9 @@ if __name__ == '__main__':
     # viewportFormat.setSwapInterval(0)  #disable VSync - this works here!
     # QtGui.QSurfaceFormat().setDefaultFormat(viewportFormat)
 
-    application = Application(Framework.AnalysisScreen, applicationVersion, commandLineArguments)
-    Framework._getApplication = lambda: application
+    application = Application(commandLineArguments)
 
-    application.start()
+    application._startApplication()
     QtWidgets.QApplication.quit()
 
     if sys.platform.startswith('win'):

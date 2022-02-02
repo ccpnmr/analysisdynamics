@@ -15,7 +15,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Geerten Vuister $"
-__dateModified__ = "$dateModified: 2022-01-21 19:10:47 +0000 (Fri, January 21, 2022) $"
+__dateModified__ = "$dateModified: 2022-02-02 10:17:25 +0000 (Wed, February 02, 2022) $"
 __version__ = "$Revision: 3.0.4 $"
 #=========================================================================================
 # Created
@@ -27,7 +27,7 @@ __date__ = "$Date: 2018-12-20 15:44:34 +0000 (Thu, December 20, 2018) $"
 #=========================================================================================
 
 from ccpn.framework.Version import applicationVersion
-from ccpn.framework.Application import AnalysisScreen
+from ccpn.framework.Application import ANALYSIS_SCREEN
 
 from ccpn.pipes import loadedPipes
 from ccpn.AnalysisScreen.pipes import _loadScreenPipes
@@ -47,7 +47,7 @@ _loadScreenPipes()  # load screen specific pipes
 class Screen(Assign):
     """Root class for Screen application
     """
-    applicationName = AnalysisScreen
+    applicationName = ANALYSIS_SCREEN
     applicationVersion = applicationVersion
 
     def __init__(self, commandLineArguments):

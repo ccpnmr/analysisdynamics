@@ -1,15 +1,12 @@
-from numpy import array, amin, amax, average, empty, nan, nanmin, fabs, subtract, where, argmax, NAN
 import math
-from collections import defaultdict
-from itertools import chain, combinations
-from collections import OrderedDict
 from ccpn.AnalysisScreen.lib.SimulatedAnnealing import randomDictMixtures, iterateAnnealing, getOverlappedCount, scoreMixture, calculateOverlapCount
 from ccpn.util.Logging import getLogger
 from ccpn.core.Spectrum import Spectrum
 from ccpn.ui.gui.widgets.MessageDialog import _stoppableProgressBar
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
-
+from pprint import pformat
+import time
 
 def _initialiseMixtures(params):
     calculationMethod = _getCalculationMethod(params)
@@ -19,20 +16,13 @@ def _initialiseMixtures(params):
     minimalDistance = _getMinimalDistance(params)
     spectra = _getSpectra(params)
     replaceMixtures = True  #_getReplace(params)
-    peaksAreTopick = _getPeakPicking(params)
-    factor = _getFactor(params)
-    noiseLevel = _getNoiseLevel(params)
-    pickFilter = _getFilter(params)
-    pickFilterMode = _getFilterMode(params)
-    ignoredRegions = _getIgnoredRegions(params)
+
     if len(spectra) > 0:
         with notificationEchoBlocking():
-            print(simulatedAnnealingParm, mode, modeNumber, minimalDistance)
+
+            getLogger().info(f'''Generating Mixtures with Params:{pformat(dict(simulatedAnnealingParm))}, \nMode:{mode}, \nModeNumber:{modeNumber}, \nMinimalDistance:{minimalDistance}''')
             project = _getProjectFromSpectrum(spectra[0])
             currentVirtualSamples = _getCurrentVirtualSamples(project)
-            if peaksAreTopick:
-                _pickPeaks(spectra, pickFilter, factor, pickFilterMode, ignoredRegions, noiseLevel)
-
             if replaceMixtures:
                 _deleteMixtures(project, currentVirtualSamples)
                 _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber, minimalDistance, )
@@ -42,26 +32,20 @@ def _initialiseMixtures(params):
         getLogger().warning('No spectra found')
         return
 
-
 def _getCalculationMethod(params):
     return params['calculationMethod']
-
 
 def _getSimulatedAnnealingParm(params):
     return params['simulatedAnnealingParm']
 
-
 def _getNoiseThreshold(params):
     return params['threshold']
-
 
 def _getMode(params):
     return params['mode']
 
-
 def _getNumber(params):
     return params['number']
-
 
 def _getMinimalDistance(params):
     return params['minimalDistance']
@@ -70,21 +54,13 @@ def _getMinimalDistance(params):
 def _getSpectra(params):
     return params['spectra']
 
-
-# def _getReplace(params):
-#   value = params['replace']
-#   if value == 'Yes':
-#     return True
-
 def _getPeakPicking(params):
     value = params['peakPicking']
     if value == 'Automatic':
         return True
 
-
 def _getFactor(params):
     return params['factor']
-
 
 def _getNoiseLevel(params):
     value = params['noiseLevel']
@@ -94,28 +70,21 @@ def _getNoiseLevel(params):
         noiseLevel = _getNoiseThreshold(params)
         return noiseLevel
 
-
 def _getFilter(params):
     return params['filter']
-
 
 def _getFilterMode(params):
     return params['filterMode']
 
-
 def _getIgnoredRegions(params):
     return params['ignoredRegions']
-
 
 def _getProjectFromSpectrum(spectrum):
     return spectrum.project
 
-
 def _deleteMixtures(project, currentMixtures):
     if len(currentMixtures)>0:
         project.deleteObjects(*currentMixtures)
-
-
 
 def _getCompounds(spectra):
     compounds = []
@@ -137,9 +106,8 @@ def _getCompounds(spectra):
             compounds.append(compound)
     return compounds
 
-
 def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistance, minTotalScore=None):
-    import time
+
     s = time.time()
     compounds = _getCompounds(spectra)
     startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations = list(methodParam.values())
@@ -150,14 +118,13 @@ def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistanc
         mixtures = iterateAnnealing(randomMixtures, startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations, minDistance, minTotalScore)
         _createSamples(project, mixtures, minDistance)
     e = time.time()
-    print('Time: ', e-s)
+    getLogger().info(f'Mixture generation. Done in {(e-s)*1000}s')
 
 def _getMixturesNumber(lenght, mode, n):
     if mode == 'Select number of Mixtures':
         return n
     else:
         return math.floor(lenght / n)
-
 
 def _createSamples(project, mixtures, minDistance):
     msg = '(2/2) Creating Mixtures...'
@@ -168,11 +135,9 @@ def _createSamples(project, mixtures, minDistance):
             _setMixtureScores(mixtureCompounds, sample, minDistance)
             _setSampleComponentScores(sample, mixtureCompounds, minDistance)
 
-
 def _setMixtureScores(mixtureCompounds, sample, minDist=0.01):
     sample.score = round(scoreMixture(mixtureCompounds, minDist), 3)
     sample.overlaps = getOverlappedCount(mixtureCompounds, minDist)
-
 
 def _getMixtureFromSample(sample):
     mixtureName = str(sample.name)
@@ -182,15 +147,12 @@ def _getMixtureFromSample(sample):
         spectra.append(spectrum)
     return {mixtureName: _getCompounds(spectra)}
 
-
 def _getMixturesFromVirtualSamples(virtualSamples):
     mixtures = {}
     for sample in virtualSamples:
         mixture = _getMixtureFromSample(sample)
         mixtures.update(mixture)
-
     return mixtures
-
 
 def _getCurrentVirtualSamples(project):
     """ gets all virtual samples from project and converts them to dictionary mixtures"""
@@ -201,12 +163,10 @@ def _getCurrentVirtualSamples(project):
             currentVirtualSamples.append(virtualSample)
     return currentVirtualSamples
 
-
 def _pickPeaks(spectra, filter, factor, filterMode, ignoredRegions, noiseThreshold):
     for spectrum in _stoppableProgressBar(spectra, '(1/2) Picking Peaks...'):
         spectrum.peakLists[0].pickPeaks1dFiltered(size=filter, mode=filterMode, excludeRegions=ignoredRegions,
                                                   positiveNoiseThreshold=noiseThreshold, factor=factor)
-
 
 def _setSampleComponentScores(sample, mixtureCompounds,  minDist=0.01):
     totalScore = 0
@@ -215,10 +175,8 @@ def _setSampleComponentScores(sample, mixtureCompounds,  minDist=0.01):
         newSampleComponent = sample._fetchSampleComponent(str(compoundName))
         compoundsToCompare = [c[1] for c in mixtureCompounds if c[0] != compoundName]
         overlaped = calculateOverlapCount(compoundPeakList, compoundsToCompare, minDist)
-
         if overlaped is None:
             newSampleComponent.score = 0
-
         else:
             try:
                 score = len(overlaped) / len(compoundPeakList)

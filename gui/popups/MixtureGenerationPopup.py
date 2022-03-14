@@ -26,7 +26,6 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 from PyQt5 import QtGui, QtWidgets
 from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
 from ccpn.AnalysisScreen.gui.modules.MixtureOptimisation import SimulatedAnnealingWidgets
-from ccpn.ui.gui.popups.PickPeaks1DPopup import ExcludeRegions
 
 from ccpn.AnalysisScreen.lib.MixturesGeneration import _initialiseMixtures
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
@@ -62,7 +61,6 @@ class MixtureGenerationPopup(CcpnDialog):
             self.current = self.application.current
 
         self.settingIcon = Icon('icons/applications-system')
-        self.excludedRegionsWidgets = ExcludeRegions(self)
         self.simulatedAnnealingParams = [OrderedDict([('initialTemp', 100), ('finalTemp', 1), ('max steps', 10),
                                                       ('temp constant', 50), ('cooling method', 'Linear'), ('iteration', 1)])]
 
@@ -73,7 +71,6 @@ class MixtureGenerationPopup(CcpnDialog):
         self._addWidgetsToMainLayout()
 
         self._createWidgetsGeneralTab()
-        self._createWidgetsTabPickPeaksSetup()
         self._populatePullDownSelection()
         self._setPerformButtonStatus()
 
@@ -89,13 +86,7 @@ class MixtureGenerationPopup(CcpnDialog):
         self.tabGeneralSetup = Frame(self, setLayout=False)
         self.tabGeneralSetupLayout = QtWidgets.QGridLayout()
         self.tabGeneralSetup.setLayout(self.tabGeneralSetupLayout)
-
-        self.tabPickPeaksSetup = Frame(self, setLayout=False)
-        self.tabPickPeaksSetupLayout = QtWidgets.QGridLayout()
-        self.tabPickPeaksSetup.setLayout(self.tabPickPeaksSetupLayout)
-
         self.tabWidget.addTab(self.tabGeneralSetup, 'General Setup')
-        self.tabWidget.addTab(self.tabPickPeaksSetup, 'Pick Peaks Setup')
 
     def _setcalculateButtons(self):
         self.calculateButtons = ButtonList(self,
@@ -173,59 +164,6 @@ class MixtureGenerationPopup(CcpnDialog):
 
         self._addWidgetsToTabLayout(widgetsGeneralTab, self.tabGeneralSetupLayout)
 
-    def _createWidgetsTabPickPeaksSetup(self):
-
-        # 1
-        self.pickPeaksLabel = Label(self, text="Peak Picking")
-        self.pickPeaksRadioButtons = RadioButtons(self,
-                                                  texts=['Automatic', 'Already picked'],
-                                                  selectedInd=0,
-                                                  callback=self._pickPeakCallBack,
-                                                  tipTexts=None,
-                                                  direction='v',
-                                                  )
-
-        #2
-        self.noiseLabel = Label(self, text="Select noise level")
-        self.noiseLevelRadioButtons = RadioButtons(self,
-                                                   texts=['Estimated', 'Manual'],
-                                                   selectedInd=0,
-                                                   callback=self._noiseLevelCallBack,
-                                                   tipTexts=None,
-                                                   direction='v',
-                                                   )
-        # 3
-        self.noiseThresholdLabel = Label(self, text="Select noise level threshold")
-        self.noiseLevelSpinbox = DoubleSpinbox(self)
-        self.noiseLevelSpinbox.setMaximum(100000.00)
-
-        self.noiseLevelFactorLabel = Label(self, text='Noise Level Factor')
-        self.noiseLevelFactorSpinbox = DoubleSpinbox(self, value=10.0, min=0.01, step=0.1)
-
-        # 4
-        self.filterLabel = Label(self, text="Select filter size")
-        self.filterSpinbox = Spinbox(self)
-        self.filterSpinbox.setValue(8)
-        self.filterSpinboxWidth = self.filterSpinbox.frameGeometry().width()
-
-        # 5
-        modes = ['wrap', 'reflect', 'constant', 'nearest', 'mirror']
-        self.maximumFilterMode = Label(self, text="Select Maximum Filter Mode")
-        self.maximumFilterModePulldownList = PulldownList(self, texts=modes)
-        self.maximumFilterModePulldownList.setMinimumWidth(50)
-
-        widgetsGeneralTab = (self.pickPeaksLabel, self.pickPeaksRadioButtons,
-                             self.noiseLabel, self.noiseLevelRadioButtons,
-                             self.noiseThresholdLabel, self.noiseLevelSpinbox,
-                             self.noiseLevelFactorLabel, self.noiseLevelFactorSpinbox,
-                             self.filterLabel, self.filterSpinbox,
-                             self.maximumFilterMode, self.maximumFilterModePulldownList
-                             )
-
-        self._addWidgetsToTabLayout(widgetsGeneralTab, self.tabPickPeaksSetupLayout)
-        self.tabPickPeaksSetupLayout.addWidget(self.excludedRegionsWidgets, 10, 0, 11, 2)
-        self._hideWidgets([self.noiseThresholdLabel, self.noiseLevelSpinbox])
-
     def _addWidgetsToTabLayout(self, widgets, layout):
         count = int(len(widgets) / 2)
         self.positions = [[i + 1, j] for i in range(count) for j in range(2)]
@@ -250,29 +188,7 @@ class MixtureGenerationPopup(CcpnDialog):
             if selected == str(selection):
                 callback()
 
-    def _pickPeakCallBack(self, ):
-        """   """
-        selected = self.pickPeaksRadioButtons.get()
-        widgets = (self.noiseLabel, self.noiseLevelRadioButtons,
-                   self.noiseThresholdLabel, self.noiseLevelSpinbox,
-                   self.filterLabel, self.filterSpinbox,
-                   self.maximumFilterMode, self.maximumFilterModePulldownList,
-                   self.excludedRegionsWidgets, self.noiseLevelFactorLabel,
-                   self.noiseLevelFactorSpinbox)
 
-        if selected == 'Automatic':
-            self.noiseLevelRadioButtons.radioButtons[1].setChecked(True)
-            self._showWidgets(widgets)
-        else:
-            self._hideWidgets(widgets)
-
-    def _noiseLevelCallBack(self):
-        """   """
-        selected = self.noiseLevelRadioButtons.get()
-        if selected == 'Estimated':
-            self._hideWidgets([self.noiseLevelSpinbox, self.noiseThresholdLabel])
-        else:
-            self._showWidgets([self.noiseLevelSpinbox, self.noiseThresholdLabel])
 
     def _changeLabelNumberMixtures(self):
         """   """
@@ -335,14 +251,6 @@ class MixtureGenerationPopup(CcpnDialog):
         number = self.numberSlider.getValue()
         minimalDistance = self.ppmDistance.value()
         spectra = self._getPullDownSelectionSpectra()
-        # replace = str(self.replaceRadioButtons.get())
-        peakPicking = str(self.pickPeaksRadioButtons.get())
-        noiseLevel = str(self.noiseLevelRadioButtons.get())
-        threshold = self.noiseLevelSpinbox.value()
-        _filter = self.filterSpinbox.value()
-        filterMode = self.maximumFilterModePulldownList.getText()
-        ignoredRegions = self.excludedRegionsWidgets._getExcludedRegions()
-        factor = self.noiseLevelFactorSpinbox.value()
 
         params = OrderedDict((
             ('calculationMethod', calculationMethod),
@@ -351,14 +259,6 @@ class MixtureGenerationPopup(CcpnDialog):
             ('number', number),
             ('minimalDistance', minimalDistance),
             ('spectra', spectra),
-            # ('replace', replace),
-            ('peakPicking', peakPicking),
-            ('noiseLevel', noiseLevel),
-            ('threshold', threshold),
-            ('factor', factor),
-            ('filter', _filter),
-            ('filterMode', filterMode),
-            ('ignoredRegions', ignoredRegions)
             ))
         return params
 

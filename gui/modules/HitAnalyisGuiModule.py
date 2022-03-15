@@ -35,7 +35,7 @@ from ccpn.core.Peak import Peak
 from ccpn.core.Sample import Sample
 from ccpn.core.Substance import Substance
 from ccpn.core.Spectrum import Spectrum
-from ccpn.core.StructureData import StructureData
+from ccpn.core.DataTable import DataTable
 from ccpn.core.lib.Notifiers import Notifier
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import ClassifiersNames
@@ -109,7 +109,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._updateSilent = True
         self.updatesOnPeakChanged = False
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
-        self._dataSet = None
+        self._dataTable = None
         self._data = None
         self._samplesData = None
         self._referencesData = None
@@ -136,15 +136,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         """
 
         self.hitAnalysis.data = dataFrame
-        hLib._updateDataFrameinDataSet(self._dataSet, dataFrame) # update dataset object
+        hLib._updateDataTableFrame(self._dataTable, dataFrame) # update dataTable object
         self.updateAll()
 
-    @property
-    def substancesData(self):
-        return self.hitAnalysis.referencesData
+    def getSubstancesData(self):
+        return self.hitAnalysis.substancesData
 
-    @property
-    def samplesData(self):
+    def getSamplesData(self):
         return self.hitAnalysis.samplesData
 
     @property
@@ -181,8 +179,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                         _NotifierHandler._applyChangesToQueue(self)
                     # if referenceTable is selectd
                     viewMode = self.tableModeRadioButtons.getSelectedText()
-                    self._buildReferenceTable()
                     self._buildSampleTable()
+                    self._buildReferenceTable()
                     self._displayTableByMode(viewMode)
                     self.updateHitScatterPlot()
                     self._setIconUpdatesDone()
@@ -279,8 +277,8 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _addMainWidgets(self):
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
-        self.runLabel = Label(self.topLeftSubFrame, text='Dataset:', vAlign='l', grid=(0, 0))
-        self._datasetsListPulldown = PulldownList(parent=self.topLeftSubFrame,
+        self.runLabel = Label(self.topLeftSubFrame, text='DataTable:', vAlign='l', grid=(0, 0))
+        self._dataTablePulldown = PulldownList(parent=self.topLeftSubFrame,
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 1))
         self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
@@ -544,7 +542,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
-        self.selectSpectrumGroupsLabel = Label(pw, 'SpectrumGroups for DataSet', grid=(row, 0))
+        self.selectSpectrumGroupsLabel = Label(pw, 'SpectrumGroups for DataTable', grid=(row, 0))
         self.selectSpectrumGroupsButton = Button(pw, 'Edit...', callback=self._showEditSpGroups, grid=(row, 1))
         row += 1
 
@@ -553,10 +551,10 @@ class HitsAnalysisGuiModule(CcpnModule):
     #####################################################################
 
     def _buildReferenceTable(self):
-        self.substanceTable.dataFrame = self.substancesData
+        self.substanceTable.dataFrame = self.getSubstancesData()
 
     def _buildSampleTable(self):
-        self.sampleTable.dataFrame = self.samplesData
+        self.sampleTable.dataFrame = self.getSamplesData()
 
     def _initHitAnalysisSettings(self):
         """ Ensure the HitAnalyisBase clase is in sync with this gui at startup."""
@@ -571,10 +569,10 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.hitAnalysis.totalMatchingScoreEngine = self.totalMatchingScoreOptions.get()
         self.updateAll()
 
-    def selectDataset(self, dataSet):
-        self._dataSet = dataSet
-        df = hLib.getDataFrameFromMatchingDataset(dataSet)
-        sgDict = hLib.getSGroupsFromMatchingDataset(dataSet)
+    def selectDataTable(self, dataTable):
+        self._dataTable = dataTable
+        df = hLib.getDataFrameFromScreeningDataTable(dataTable)
+        sgDict = dataTable.getMetadata(mv.SGpids)
         self.hitAnalysis._setSpectrumGroups(sgDict)
         self.data = df
         if self.viewMode == SampleViewMode:
@@ -584,21 +582,21 @@ class HitsAnalysisGuiModule(CcpnModule):
 
 
     def _setDataFromPulldown(self, *args):
-        selectedObject = self._datasetsListPulldown.getObject()
-        selectedText = self._datasetsListPulldown.getText()
+        selectedObject = self._dataTablePulldown.getObject()
+        selectedText = self._dataTablePulldown.getText()
         if selectedText == NEW:
-            self._createEmptyDataset()
+            self._createEmptyDataTable()
             return
         if selectedText == EmptySpace:
             return
         else:
             if selectedObject is not None:
-                self.selectDataset(selectedObject)
+                self.selectDataTable(selectedObject)
 
-    def _createEmptyDataset(self):
-        sgDataFrame = mdf.SGDataFrame()
+    def _createEmptyDataTable(self):
+        sgDataFrame = None
         popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsData=sgDataFrame,
-                                            dsNameEditable=True, isEditMode=False, title='Setup New Dataset')
+                                            dsNameEditable=True, isEditMode=False, title='Setup New DataTable')
         popup.show()
         popup.raise_()
         if popup.exec_():
@@ -607,8 +605,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             ### create PeakMatchesDataframe
             df = mdf.PeakMatches1D()
 
-            ### create Main DataSet
-            dataset = hLib._newDSfromDF(df, project=self.project, dsName=dsName, sgDataFrame=sgDataFrame)
+            ### create Main DataTable
+            dataTable = hLib._newDTfromDF(df, project=self.project, dsName=dsName,)
 
             ### Update SGroups in their Dataframe
             for v in mv.SGsPrefixes:
@@ -620,32 +618,32 @@ class HitsAnalysisGuiModule(CcpnModule):
                 sgPids = list(sgDataFrame.loc[0,mv.SGsPrefixes].values)
                 sgs = [self.project.getByPid(sg) for sg in sgPids]
                 df = hLib._addPlaceHolders(df, *sgs)
-            hLib._updateDataFrameinDataSet(dataset, df, sgDataFrame=sgDataFrame)
+            hLib._updateDataTableFrame(dataTable, df, sgDict=None)
 
-            ### Finally select the new dataset from pulldown. This will take care of setting on the HA base and updates
-            self._datasetsListPulldown.select(dataset)
+            ### Finally select the new dataTable from pulldown. This will take care of setting on the HA base and updates
+            self._dataTablePulldown.select(dataTable)
 
         else:  # creation was cancelled, reselect the previous
-            if self._dataSet:
-                self._datasetsListPulldown.select(self._dataSet)
+            if self._dataTable:
+                self._dataTablePulldown.select(self._dataTable)
             else:
-                self._datasetsListPulldown.select(EmptySpace)
+                self._dataTablePulldown.select(EmptySpace)
 
 
     def _showEditSpGroups(self):
 
-        if self._dataSet:
-            popup = _haWidgets._SetupNewHAPopup(moduleParent=self, dsName=self._dataSet.name,
+        if self._dataTable:
+            popup = _haWidgets._SetupNewHAPopup(moduleParent=self, dsName=self._dataTable.name,
                                                 spectrumGroupsData = self.spectrumGroupsData,
                                                 dsNameEditable=False, isEditMode=True, title='Edit SpectrumGroups')
             popup.show()
             popup.raise_()
             if popup.exec_():
                 sgDict = popup._kwargs
-                hLib.updateSGroupsInMatchingDataset(self._dataSet, sgDict)
+                hLib.updateSGroupsInMatchingDataTable(self._dataTable, sgDict)
                 self.hitAnalysis._setSpectrumGroups(sgDict)
         else:
-            MessageDialog.showWarning('', 'Select a dataset first')
+            MessageDialog.showWarning('', 'Select a dataTable first')
 
 
     def _haSettingsChanged(self, theProperty, value):
@@ -715,9 +713,9 @@ class HitsAnalysisGuiModule(CcpnModule):
 
 
     def _updateDataSetPulldown(self, datasets=None, selectObj=None, doCallback=True):
-        pulldown = self._datasetsListPulldown
-        if not datasets:
-            datasets = hLib._getScreeningDataSets(self.project)
+        pulldown = self._dataTablePulldown
+        if datasets is None:
+            datasets = hLib._getScreeningDatatables(self.project)
         if not selectObj:
             selectObj = pulldown.getSelected()
         texts = [NEW] + [x.name for x in datasets]
@@ -730,7 +728,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             with pulldown.blockWidgetSignals(recursive=False, additionalWidgets=[pulldown,]):
                 pulldown.select(selectObj)
         else:
-            pulldown.select(selectObj,)
+            pulldown.select(selectObj)
 
     def updateHitScatterPlot(self):
         self.hitScatterPlot.updatePlot()
@@ -754,7 +752,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         else:
             self.substanceTable.show()
             self.sampleTable.hide()
-            self.hitScatterPlot.dataFrame = self.substancesData
+            self.hitScatterPlot.dataFrame = self.getSubstancesData()
             self.hitScatterPlot.updatePlot()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids)>0:
@@ -1058,21 +1056,21 @@ class _NotifierHandler():
                                      callback=partial(_NotifierHandler._peakChanged, gm),
                                      onceOnly=True),
 
-            'onCreateDataset': Notifier(gm.project,
+            'onCreateDataTable': Notifier(gm.project,
                                         [Notifier.CREATE],
-                                        targetName=StructureData.className,
-                                        callback=partial(_NotifierHandler._datasetCreated, gm),
+                                        targetName=DataTable.className,
+                                        callback=partial(_NotifierHandler._dataTableCreated, gm),
                                         onceOnly=True),
-            'onRenameDataset': Notifier(gm.project,
+            'onRenameDataTable': Notifier(gm.project,
                                         [Notifier.RENAME],
-                                        targetName=StructureData.className,
-                                        callback=partial(_NotifierHandler._datasetRenamed, gm),
+                                        targetName=DataTable.className,
+                                        callback=partial(_NotifierHandler._dataTableRenamed, gm),
                                         onceOnly=True),
 
-            'onDeleteDataset': Notifier(gm.project,
+            'onDeleteDataTable': Notifier(gm.project,
                                         [Notifier.DELETE],
-                                        targetName=StructureData.className,
-                                        callback=partial(_NotifierHandler._datasetDeleted, gm),
+                                        targetName=DataTable.className,
+                                        callback=partial(_NotifierHandler._dataTableDeleted, gm),
                                         )
         })
 
@@ -1122,7 +1120,7 @@ class _NotifierHandler():
                     df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=False)
         if df is not None:
             guiModule.hitAnalysis.data = df
-            hLib._updateDataFrameinDataSet(guiModule._dataSet, df)  # update dataset objec
+            hLib._updateDataTableFrame(guiModule._dataTable, df)  # update dataTable objec
             guiModule.hitAnalysis.updateDeltaShifts()
             guiModule.hitAnalysis.updateSignalChangeScores()
             guiModule.hitAnalysis.updateDisplacementScores()
@@ -1130,7 +1128,7 @@ class _NotifierHandler():
     @staticmethod
     def _peakDeleted(guiModule, data):
         """
-        TODO remove peak in any places from the main dataset
+        TODO remove peak in any places from the main dataTable
         check if the peak belongs to any of the peaklists in the dataframe
         """
         peak = data[Notifier.OBJECT]
@@ -1147,33 +1145,33 @@ class _NotifierHandler():
     @staticmethod
     def _peakCreated(guiModule, data):
         """
-        To be defined. Maybe automatically add a row in the main dataset?
+        To be defined. Maybe automatically add a row in the main dataTable?
         """
         pass
         # getLogger().warn('_peakCreated notifier not implemeted')
 
-    #### DATASETS ####
+    #### DataTableS ####
     @staticmethod
-    def _datasetCreated(guiModule, data):
+    def _dataTableCreated(guiModule, data):
         guiModule._updateDataSetPulldown()
 
 
     @staticmethod
-    def _datasetRenamed(guiModule, data):
-        print('Updating', data)
+    def _dataTableRenamed(guiModule, data):
         newSelectedObj = data.get('object')
         guiModule._updateDataSetPulldown(selectObj=newSelectedObj, doCallback=False)
 
     @staticmethod
-    def _datasetDeleted(guiModule, data):
+    def _dataTableDeleted(guiModule, data):
         """
-
+        Called on deletion of a DataTable obj
         """
         deletedDataSet = data['object']
-        selectedDataSet = guiModule._datasetsListPulldown.get()
+        selectedDataSet = guiModule._dataTablePulldown.get()
         if deletedDataSet == selectedDataSet:
             guiModule._cleanData()
-        datasets = [x for x in hLib._getScreeningDataSets(guiModule.project) if x != deletedDataSet]
+        datasets = [x for x in hLib._getScreeningDatatables(guiModule.project) if x != deletedDataSet]
+
         guiModule._updateDataSetPulldown(datasets, selectedDataSet)
 
     #### SPECTRUM ####

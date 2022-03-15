@@ -425,7 +425,7 @@ class CompareScreeningDataset(CcpnModule):
 
 
         if not datasets:
-            datasets = hLib._getScreeningDataSets(self.project)
+            datasets = hLib._getScreeningDatatables(self.project)
         if not selectObj:
             selectObj = pulldown.getSelected()
 
@@ -447,14 +447,14 @@ class CompareScreeningDataset(CcpnModule):
             dataset = self.controlDataSetPulldown.getObject()
 
             if dataset:
-                dataFrame = hLib.getDataFrameFromMatchingDataset(dataset)
+                dataFrame = hLib.getDataFrameFromScreeningDataTable(dataset)
                 dataFrame = hLib._removePlaceHolders(dataFrame)
                 self._controlDataFrame = dataFrame
 
         if groupType == mv.Target:
             dataset = self.targetDataSetPulldown.getObject()
             if dataset:
-                dataFrame = hLib.getDataFrameFromMatchingDataset(dataset)
+                dataFrame = hLib.getDataFrameFromScreeningDataTable(dataset)
                 dataFrame = hLib._removePlaceHolders(dataFrame)
                 self._targetDataFrame = dataFrame
 

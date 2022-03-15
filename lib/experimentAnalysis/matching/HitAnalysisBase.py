@@ -29,7 +29,7 @@ class HitsAnalysis(_DataModuleBase):
         super(HitsAnalysis, self).__init__(project=project, **kwds)
         #### Main dataframes
         self._data = mdf.PeakMatches1D()
-        self._referencesData = mdf.ReferenceMatches1D()
+        self._substancesData = mdf.ReferenceMatches1D()
         self._samplesData = mdf.SamplesMatches1D()
         ##### SpectrumGroups pointers (optional)
         self._referencesSGroup = None
@@ -37,7 +37,7 @@ class HitsAnalysis(_DataModuleBase):
         self._targetSGroup = None
         self._displacerSGroup = None
         self._spectrumGroups = []
-        self._spectrumGroupsData = mdf.SGDataFrame()
+        self._spectrumGroupsData = {}
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.RelativeChange.MethodName # MethodName
@@ -64,12 +64,12 @@ class HitsAnalysis(_DataModuleBase):
         self._data = df
 
     @property
-    def referencesData(self):
+    def substancesData(self):
         """:return: A ReferenceMatches1D dataframe. Automatically calculated from the self.data"""
-        return self._referencesData
+        return self._substancesData
 
-    @referencesData.getter
-    def referencesData(self):
+    @substancesData.getter
+    def substancesData(self):
         return hLib.buildSubstancesDataFrame(df=self.data,
                                              referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
                                              referenceDeltaScoreCalcMode=self.totalScoreEngine,
@@ -80,7 +80,7 @@ class HitsAnalysis(_DataModuleBase):
     @property
     def samplesData(self):
         """:return: A SamplesMatches1D dataframe. Automatically calculated from the self.data"""
-        return self.samplesData
+        return self._samplesData
 
     @samplesData.getter
     def samplesData(self):
@@ -93,8 +93,8 @@ class HitsAnalysis(_DataModuleBase):
 
     @property
     def spectrumGroupsData(self):
-        """:return: a dataframe (SGDataFrame) containing the spectrumGroups Pids """
-        self._spectrumGroupsData = hLib._getSGDataFrame(self._referencesSGroup, self._controlSGroup,
+        """:return: a dict containing the spectrumGroups Pids for each group (reference, control...)"""
+        self._spectrumGroupsData = hLib._getSGDict(self._referencesSGroup, self._controlSGroup,
                                                         self._targetSGroup, self._displacerSGroup)
         return self._spectrumGroupsData
 
@@ -267,6 +267,6 @@ if __name__ == '__main__':
     md.updateDeltaShifts()
     md.calculationMode = mv.Height
     md.updateSignalChangeScores()
-    rd = md.referencesData
+    rd = md.substancesData
     sd = md.samplesData
     print(rd)

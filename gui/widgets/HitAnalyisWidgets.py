@@ -1417,7 +1417,7 @@ class SGselectionPulldownWidget(Widget):
 class _SetupNewHAPopup(CcpnDialogMainWidget):
 
     def __init__(self, parent=None, moduleParent=None,
-                 title='Setup New Dataset', dsName=None, spectrumGroupsData=None,
+                 title='Setup New Dataset', dsName=None, spectrumGroupsDict=None,
                  dsNameEditable=True, isEditMode=True, **kwargs):
         CcpnDialogMainWidget.__init__(self, parent, setLayout=True, windowTitle=title, **kwargs)
         self._parent = parent
@@ -1425,7 +1425,7 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.isEditMode = isEditMode
         if moduleParent:
             self.mainWindow = moduleParent.mainWindow
-        self.spectrumGroupsData = spectrumGroupsData
+        self.spectrumGroupsData = spectrumGroupsDict
         self._kwargs = {}
         FixedSizes = (200,170)
         i = 0

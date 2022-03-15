@@ -320,8 +320,8 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                                                trainingClassifierType=trainingClassifierType,
                                                addUnmatchedReferences=includeUnmatchedSubstances,
                                                addUnmatchedToReference=includeUnmatchedSubstances)
-                sgDataFrame = hLib._getSGDataFrame(*groups)
-                dataset =  hLib._newDSfromDF(peakMatches1D, self.project, runName, sgDataFrame=sgDataFrame)
+                sgDict = hLib._getSGDict(*groups)
+                dataset =  hLib._newDTfromDF(peakMatches1D, self.project, runName, sgDict=sgDict)
                 return spectra
             else:
                 getLogger().warning('Impossible to run Screening Matching without the Control or Target SpectrumGroup')

@@ -35,7 +35,7 @@ from tqdm import tqdm
 from os import path
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import match1Dpeaks, NearestMatch
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames import ReferenceMatches1D, SamplesMatches1D, \
-    PeakMatches1D, SGDataFrame
+    PeakMatches1D
 from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
@@ -565,7 +565,7 @@ def newDSFromSubstancesPids(df, pids, project, name=None, sgDataFrame=None):
         date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
         name = 'New_' + date
     if project is not None:
-        ds = _newDSfromDF(ii, project, dsName=name, sgDataFrame=sgDataFrame)
+        ds = _newDTfromDF(ii, project, dsName=name, sgDataFrame=sgDataFrame)
         return ds
 
 def _getDFforSpectrumPid(df, pid, columHeader):
@@ -913,20 +913,17 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPea
                     matchedTargetPeaks.append(matchedTargetPeak)
     return matchedReferencePeaks, matchedTargetPeaks
 
-def _getSGDataFrame(referencesSpectrumGroup=None, controlSpectrumGroup=None,
-                     targetSpectrumGroup=None, displacerSpectrumGroup=None) -> SGDataFrame:
-
-    sgDataFrame = SGDataFrame()
-    if referencesSpectrumGroup:
-        sgDataFrame[mv.Reference_SgPid] = [referencesSpectrumGroup.pid]
-    if controlSpectrumGroup:
-        sgDataFrame[mv.Control_SgPid] = [controlSpectrumGroup.pid]
-    if targetSpectrumGroup:
-        sgDataFrame[mv.Target_SgPid] = [targetSpectrumGroup.pid]
-    if displacerSpectrumGroup:
-        sgDataFrame[mv.Displacer_SgPid] = [displacerSpectrumGroup.pid]
-
-    return sgDataFrame
+def _getSGDict(referencesSpectrumGroup=None, controlSpectrumGroup=None,
+                targetSpectrumGroup=None, displacerSpectrumGroup=None) -> dict:
+    """ Get a dict of SpectrumGroups to add as metaData to the dataTable."""
+    sgDict = {}
+    sgs = [referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup]
+    if len(sgs) != len(mv.SGsPrefixes):
+        getLogger().warning('Length mismatch between given spectrumGroups and Common Prefixes  ')
+    for key, sg in zip(mv.SGsPrefixes, sgs):
+        if sg is not None:
+            sgDict[key] = sg.pid
+    return sgDict
 
 
 def _addPlaceHolders(df, referenceSG=None, controlSG=None, targetSG=None, displacerSG=None,
@@ -1046,48 +1043,20 @@ def _removeRows4DuplicatedColumns(df, columns):
     return df
 
 ########################################################################
-################## Links to Datasets and data objects ##################
+################## Links to DataTables and data objects ################
 ########################################################################
 
-# TODO: convert this in a subclass of Dataset (e.g. Structure Ensemble)?
 
-def newMatchingDataSet(project, name):
-    dataFrame = PeakMatches1D()
-    sgDataFrame = SGDataFrame()
-    return _newDSfromDF(dataFrame, sgDataFrame=sgDataFrame, project=project, dsName=name)
-
-def getDataFrameFromMatchingDataset(dataset):
+def getDataFrameFromScreeningDataTable(dataTable):
     """
-    Get a screening matching Dataframe from a ccpn Dataset.
+    Get a screening matching Dataframe from a ccpn DataTable.
     The dataFrame containing the Matching Pandas DataFrame is stored in the Data object of a dataset.
-    Data is named with the uuid defined in the MatchingVariable file.
-    The actual dataframe is stored in the Data dict and retrieved with the dataset uuid.
     """
-    if dataset is not None and not dataset.isDeleted:
-        data = dataset.getData(dataset.uuid)
-        if data:
-            df = data.dataParameters.get(dataset.uuid)
-            if isinstance(df, pd.DataFrame):
-                return df
+    if dataTable is not None and not dataTable.isDeleted:
+        df = dataTable.data
+        if isinstance(df, pd.DataFrame):
+            return df
 
-def getSGroupsFromMatchingDataset(dataset):
-    """
-    Get a the stored spectrumGroups used in the matching calculations as input data.
-    :return dict {mv.S:thePid ... }
-    """
-    vv = mv.SGsPrefixes
-    sgDict = {v:None for v in vv}
-    if dataset is not None and not dataset.isDeleted:
-        data = dataset.getData(dataset.uuid)
-        if data:
-            df = data.dataParameters.get(mv.SGpids)
-            if not isinstance(df, pd.DataFrame):
-                getLogger().warning('SpectrumGroups Not Defined.')
-                return sgDict
-            df = df.where(pd.notnull(df), None)
-            if isinstance(df, pd.DataFrame):
-                sgDict.update({v:df[v].values[-1] for v in vv})
-    return sgDict
 
 def _getSpectrumGroupFromDict(project, sgDict,  keyName):
     """
@@ -1099,53 +1068,41 @@ def _getSpectrumGroupFromDict(project, sgDict,  keyName):
     except Exception as e:
         getLogger().debug2('No spectrumGroup found for %s. Error: %s' %(keyName,e))
 
-def updateSGroupsInMatchingDataset(dataset, sgDict):
+
+def updateSGroupsInMatchingDataTable(dataTable, sgDict):
     """
-    Get a the stored spectrumGroups used in the matching calculations as input data.
-    :return dict {mv.S:thePid ... }
+    Update the spectrumGroups in DataTable metadata
     """
-    if dataset is not None and not dataset.isDeleted:
-        data = dataset.getData(dataset.uuid)
-        if data:
-            df = data.dataParameters.get(mv.SGpids)
-            if isinstance(df, pd.DataFrame):
-                for v in mv.SGsPrefixes:
-                    df[v] = [sgDict.get(v)]
+    if dataTable is not None and not dataTable.isDeleted:
+        if isinstance(sgDict, dict):
+            dataTable.setMetadata(mv.SGpids, sgDict)
 
-
-
-def _newDSfromDF(dataFrame, project, dsName, sgDataFrame=None):
+def _newDTfromDF(dataFrame, project, dsName, sgDict=None):
     from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
-    from ccpn.core.StructureData import StructureData
     from ccpn.core.DataTable import DataTable
-
-    with undoBlockWithoutSideBar():
-        dsName = StructureData._uniqueName(project, name=dsName)
-        dataSet = project.newStructureData(name=dsName, uuid=mv.DSkey)
-        ccpnData = dataSet.newData(name=dataSet.uuid, attachedObjectPid=dataSet.pid)
-        ccpnData.setDataParameter(dataSet.uuid, dataFrame)
-        ccpnData.setDataParameter(mv.SGpids, sgDataFrame)
-    #
-
     with undoBlockWithoutSideBar():
         dsName = DataTable._uniqueName(project, name=dsName)
         dataTable = project.newDataTable(name=dsName, data=dataFrame, comment=mv.DSkey)
+        dataTable.setMetadata(mv.SGpids, sgDict)
+        dataTable.setMetadata(mv.DataTableType, mv.DSkey)
+    return dataTable
 
-    return dataSet
+def _updateDataTableFrame(dataTable, dataframe, sgDict=None):
+    if dataTable is not None:
+        dataTable.data = dataframe
+        updateSGroupsInMatchingDataTable(dataTable, sgDict)
 
-def _updateDataFrameinDataSet(dataset, dataframe, sgDataFrame=None):
-    if dataset:
-        data = dataset.getData(dataset.uuid)
-        if data:
-            data.setDataParameter(dataset.uuid, dataframe)
-            if sgDataFrame is not None:
-                data.setDataParameter(mv.SGpids, sgDataFrame)
-
-def _getScreeningDataSets(project):
+def _getScreeningDatatables(project):
     """
     :return: a list of Datasets containing the specific uuid. These are used for storing screening dataFrames.
     """
-    return [ds for ds in project.structureData if ds.uuid == mv.DSkey if not ds.isDeleted]
+    screeningDataTables = []
+    for dt in project.dataTables:
+        if dt.isDeleted:
+            continue
+        if dt.getMetadata(mv.DataTableType)==mv.DSkey:
+            screeningDataTables.append(dt)
+    return screeningDataTables
 
 def _mergeDataFrames(dfs, mergeOnHeaderNames, headerSuffixes=None, ):
     """

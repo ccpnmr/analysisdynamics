@@ -93,6 +93,12 @@ class MatchesDataFrameBC(pd.DataFrame):
         else:
             # TODO add with undo features?
             super().__setitem__(key, value)
+
+    def _finaliseParent(self, action: str):
+        """finalise an action on the parent - should be a subclass of DataTable.
+        """
+        pass
+
     #
     def __getitem__(self, key):
         """
@@ -367,28 +373,3 @@ class SamplesMatches1D(MatchesDataFrameBC):
             newRowDF[mv.Target_Pid] = sp.pid
             self.loc[idx] = newRowDF
         self.set_index(mv.Target_Pid, inplace=True, drop=False)
-
-
-#####################################################################################################################
-######################################      SGDataFrame     #########################################################
-#####################################################################################################################
-
-
-class SGDataFrame(MatchesDataFrameBC):
-    """
-    Pandas dataFrame (df) object containing reserved namespaces for SpectrumGroups pids used in the
-    screening matching calculations.
-    This dataFrame is used in the HitAnalysis module
-    """
-    parameterDataKey = mv.SGpids
-    _reservedColumns = od((
-                           # pids
-                           (mv.Reference_SgPid, None),
-                           (mv.Control_SgPid, None),
-                           (mv.Target_SgPid, None),
-                           (mv.Displacer_SgPid, None),
-                          ))
-
-    def __init__(self, *args, **kwargs):
-        columns = self._reservedColumns
-        super().__init__(columns, *args, **kwargs)

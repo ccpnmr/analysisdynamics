@@ -594,11 +594,12 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.selectDataTable(selectedObject)
 
     def _createEmptyDataTable(self):
-        sgDataFrame = None
-        popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsData=sgDataFrame,
+        sgDict = {k:None for k in mv.SGsPrefixes}
+        popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsDict=sgDict,
                                             dsNameEditable=True, isEditMode=False, title='Setup New DataTable')
         popup.show()
         popup.raise_()
+
         if popup.exec_():
             _kwargs = popup._kwargs
             dsName = _kwargs.get(_haWidgets.DSName)
@@ -610,15 +611,15 @@ class HitsAnalysisGuiModule(CcpnModule):
 
             ### Update SGroups in their Dataframe
             for v in mv.SGsPrefixes:
-                sgDataFrame.loc[0,v] = _kwargs.get(v)
+                sgDict[v] = _kwargs.get(v)
 
             ### Add empty placeholders on PeakMatchesDataframe
             addPlaceholders = _kwargs.get(mv.AddPlaceholders, False)
             if addPlaceholders:
-                sgPids = list(sgDataFrame.loc[0,mv.SGsPrefixes].values)
+                sgPids = list(sgDict.values())
                 sgs = [self.project.getByPid(sg) for sg in sgPids]
                 df = hLib._addPlaceHolders(df, *sgs)
-            hLib._updateDataTableFrame(dataTable, df, sgDict=None)
+            hLib._updateDataTableFrame(dataTable, df, sgDict=sgDict)
 
             ### Finally select the new dataTable from pulldown. This will take care of setting on the HA base and updates
             self._dataTablePulldown.select(dataTable)

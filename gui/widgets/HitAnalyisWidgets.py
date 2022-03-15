@@ -1364,7 +1364,7 @@ class SGselectionPulldownWidget(Widget):
         self._parent = parent
         self._mainWindow = mainWindow
         self.spectrumGroupsData = spectrumGroupsData # dataset containing the spectrum group pids
-        self.spectrumGroupsLabels = self.spectrumGroupsData.columns
+        self.spectrumGroupsLabels = self.spectrumGroupsData.keys()
         self._spectrumGroupsWidgets = {px: None for px in self.spectrumGroupsLabels}
         i = 0
         for l in self._spectrumGroupsWidgets.keys():
@@ -1396,9 +1396,9 @@ class SGselectionPulldownWidget(Widget):
 
     def _setFromSpectrumGroupsData(self):
         for k, wid in self._spectrumGroupsWidgets.items( ):
-            s = self.spectrumGroupsData.get(k, np.array([]))
-            if len(s)>0:
-                wid.pulldownList.select(s.values[-1])
+            s = self.spectrumGroupsData.get(k)
+            if s is not None:
+                wid.pulldownList.select(s)
 
 
 

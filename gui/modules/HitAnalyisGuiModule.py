@@ -621,7 +621,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 sgDict[v] = _kwargs.get(v)
 
             ### Add empty placeholders on PeakMatchesDataframe
-            addPlaceholders = _kwargs.get(mv.AddPlaceholders, False)
+            addPlaceholders = True
             if addPlaceholders:
                 sgPids = list(sgDict.values())
                 sgs = [self.project.getByPid(sg) for sg in sgPids]

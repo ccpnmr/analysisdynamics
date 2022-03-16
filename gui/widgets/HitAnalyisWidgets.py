@@ -419,13 +419,15 @@ class _HitScatterPlot(ScatterPlot):
 
     def _extractToNewDS(self):
         """
-        :return: Extract selected pid to a new dataset
+        :return: Extract selected pid to a new dataTable
         """
         pids = [sel[mv.Reference_SubstancePid] for sel in self.selectedData]
         df = self.moduleParent.data
         sgDf = self.moduleParent.spectrumGroupsData
-        if self.application is not None:
-            ds = hLib.newDSFromSubstancesPids(df, pids, self.application.project, name=None, sgDataFrame=sgDf)
+        _dataTable = self.moduleParent._dataTable
+        if _dataTable:
+            name = f'{_dataTable.name}-filtered'
+            newDataTable = hLib.newDSFromSubstancesPids(parentDataTable=_dataTable, df=df, pids=pids, name=name, sgDict=sgDf)
 
     def _addSubMenus(self, mainMenu):
         """
@@ -1442,10 +1444,11 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
                                                      maxWidths=FixedSizes, grid=(i,0))
         i += 1
         self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Pre-populate Tables',
-                                             checked=False,
+                                             checked=True,
                                              compoundKwds={'tipText':PlaceHolderTipText},
                                              tipText=PlaceHolderTipText, grid=(i, 0))
         self.addPlaceholders.setFixedWidths(FixedSizes)
+        self.addPlaceholders.setEnabled(False)
         i += 1
         self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)

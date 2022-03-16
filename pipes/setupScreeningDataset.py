@@ -321,7 +321,9 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                                                addUnmatchedReferences=includeUnmatchedSubstances,
                                                addUnmatchedToReference=includeUnmatchedSubstances)
                 sgDict = hLib._getSGDict(*groups)
-                dataset =  hLib._newDTfromDF(peakMatches1D, self.project, runName, sgDict=sgDict)
+                dataTable =  hLib._newDTfromDF(peakMatches1D, self.project, runName, sgDict=sgDict)
+                dataTable.setMetadata(mv.RunningPipelineSettings, self._kwargs)
+
                 return spectra
             else:
                 getLogger().warning('Impossible to run Screening Matching without the Control or Target SpectrumGroup')

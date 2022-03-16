@@ -559,14 +559,13 @@ def getDFforSampleNames(df, names):
     return _getDFforValues(df, names, mv.Sample_Name)
 
 
-def newDSFromSubstancesPids(df, pids, project, name=None, sgDataFrame=None):
+def newDSFromSubstancesPids(parentDataTable, df, pids, name=None, sgDict=None):
+    """Called from HitAnalysis module when creating a subset """
     ii = getDFforSubstancePids(df, pids)
-    if not name:
-        date = datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
-        name = 'New_' + date
-    if project is not None:
-        ds = _newDTfromDF(ii, project, dsName=name, sgDataFrame=sgDataFrame)
-        return ds
+    project = parentDataTable.project
+    dataTable = _newDTfromDF(ii, project, dsName=name, sgDict=sgDict)
+    dataTable.setMetadata(mv._ParentTable, parentDataTable.pid)
+    return dataTable
 
 def _getDFforSpectrumPid(df, pid, columHeader):
     """
@@ -1083,8 +1082,11 @@ def _newDTfromDF(dataFrame, project, dsName, sgDict=None):
     with undoBlockWithoutSideBar():
         dsName = DataTable._uniqueName(project, name=dsName)
         dataTable = project.newDataTable(name=dsName, data=dataFrame, comment=mv.DSkey)
+        dataTable.setMetadata(mv._ParentTable, None)
+        dataTable.setMetadata(mv.RunningPipelineSettings, None)
         dataTable.setMetadata(mv.SGpids, sgDict)
         dataTable.setMetadata(mv.DataTableType, mv.DSkey)
+
     return dataTable
 
 def _updateDataTableFrame(dataTable, dataframe, sgDict=None):

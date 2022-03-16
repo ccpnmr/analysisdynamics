@@ -1088,7 +1088,13 @@ def _newDTfromDF(dataFrame, project, dsName, sgDict=None):
     return dataTable
 
 def _updateDataTableFrame(dataTable, dataframe, sgDict=None):
+    getLogger().info('Saving data in DataTable.')
     if dataTable is not None:
+        if not isinstance(dataframe, PeakMatches1D):
+            if dataframe.empty:
+                getLogger().critical('Saving an empty dataFrame in DataTable. Skipped.')
+                return
+            dataframe.__class__ = PeakMatches1D
         dataTable.data = dataframe
         updateSGroupsInMatchingDataTable(dataTable, sgDict)
 

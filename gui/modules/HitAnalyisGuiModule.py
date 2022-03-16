@@ -125,8 +125,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._updateSilent = False
 
     @property
+    @hLib._setDataFrameType(mdf.PeakMatches1D)
     def data(self):
         return self.hitAnalysis.data
+
 
     @data.setter
     def data(self, dataFrame):
@@ -166,8 +168,14 @@ class HitsAnalysisGuiModule(CcpnModule):
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
         getLogger().debug('UPDATING, HA module')
+
+
         with progressManager(self, f'{self.className} is updating its data. Please wait...'):
             if self.data is not None:
+                if self.data.empty:
+                    return
+                hLib._updateDataTableFrame(self._dataTable, self.data)
+
                 if not self._updateSilent:
                     if updateDeltaShift:
                         self.hitAnalysis.updateDeltaShifts()
@@ -177,16 +185,16 @@ class HitsAnalysisGuiModule(CcpnModule):
                         self.hitAnalysis.updateDisplacementScores()
                     if len(self._peaksChangedQueue)>0:
                         _NotifierHandler._applyChangesToQueue(self)
-                    # if referenceTable is selectd
                     viewMode = self.tableModeRadioButtons.getSelectedText()
+                    self._buildSubstancesTable()
                     self._buildSampleTable()
-                    self._buildReferenceTable()
                     self._displayTableByMode(viewMode)
                     self.updateHitScatterPlot()
                     self._setIconUpdatesDone()
                     self.listWidgetPair.clear()
                     self._peaksChangedQueue = set()
                     self.hitAnalysis._clearSettingsChangedQueue()
+
 
     def _addNewMatches(self, peaks=None):
         if not peaks:
@@ -550,7 +558,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     #####################  Widgets callbacks  ###########################
     #####################################################################
 
-    def _buildReferenceTable(self):
+    def _buildSubstancesTable(self):
         self.substanceTable.dataFrame = self.getSubstancesData()
 
     def _buildSampleTable(self):
@@ -608,7 +616,6 @@ class HitsAnalysisGuiModule(CcpnModule):
 
             ### create Main DataTable
             dataTable = hLib._newDTfromDF(df, project=self.project, dsName=dsName,)
-
             ### Update SGroups in their Dataframe
             for v in mv.SGsPrefixes:
                 sgDict[v] = _kwargs.get(v)
@@ -1009,6 +1016,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()
+        hLib._updateDataTableFrame(self._dataTable, self.data)
         self.sampleTable._close()
         self.substanceTable._close()
         self.matchingTable._close()

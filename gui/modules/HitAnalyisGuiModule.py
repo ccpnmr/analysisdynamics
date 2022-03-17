@@ -642,7 +642,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
         if self._dataTable:
             popup = _haWidgets._SetupNewHAPopup(moduleParent=self, dsName=self._dataTable.name,
-                                                spectrumGroupsData = self.spectrumGroupsData,
+                                                spectrumGroupsDict = self.spectrumGroupsData,
                                                 dsNameEditable=False, isEditMode=True, title='Edit SpectrumGroups')
             popup.show()
             popup.raise_()

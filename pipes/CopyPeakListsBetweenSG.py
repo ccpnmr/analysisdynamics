@@ -34,7 +34,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum
+from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum, recalculatePeaksHeightAtPosition
 from ccpn.util.Logging import getLogger
 
 ########################################################################################################################
@@ -51,6 +51,9 @@ Tolerance = 'Max_snap_distance_(ppm)'
 ToleranceFoM = 'Skip_Below_FoM'
 OptimiseReferencing = 'Optimise_ReferencingPoints'
 UsePeakList = 'Destination_PeakList'
+PeakHeight = 'Peak_Position-Height'
+Original, AtPosition, Snapped = 'All_Original', 'Recalculate_Height_At_Original_Position', 'Snap_To_Best_Fit'
+HeightOptions = [Original, AtPosition, Snapped]
 Last = 'Last'
 New = 'New'
 PlistOptions = [Last, New]
@@ -90,8 +93,11 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
                                                     direction='v',
                                                     callback=None, grid=(row, 1)))
         row += 1
-        self.snapPeaksLabel = Label(self.pipeFrame, SnapNewPeak, grid=(row, 0))
-        setattr(self, SnapNewPeak, CheckBox(self.pipeFrame, checked=DefaultSnap, callback=None, grid=(row, 1)))
+        self.peakHeightLabel = Label(self.pipeFrame, PeakHeight, grid=(row, 0))
+        setattr(self, PeakHeight, RadioButtons(self.pipeFrame,
+                                                    texts=HeightOptions, selectedInd=2,
+                                                    direction='v',
+                                                    callback=None, grid=(row, 1)))
 
         row += 1
         self.tolleranceLabel = Label(self.pipeFrame, text=Tolerance, grid=(row, 0))
@@ -132,11 +138,10 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         ReferenceSpectrumGroup: 'ReferenceSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
         TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
         UsePeakList: Last,
-        SnapNewPeak: DefaultSnap,
         Tolerance : DefaultTolerance,
         ToleranceFoM : DefaultToleranceFoM,
-        OptimiseReferencing : DefaultOptimiseReferencing
-
+        OptimiseReferencing : DefaultOptimiseReferencing,
+        PeakHeight : Snapped
     }
     def runPipe(self, spectra):
         '''
@@ -147,7 +152,10 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
         createNewPL = True if self._kwargs[UsePeakList] == New else False
-
+        snap = self._kwargs[PeakHeight] == Snapped
+        original = self._kwargs[PeakHeight] == Original
+        keepPos = self._kwargs[PeakHeight] == AtPosition
+        print(f'snap:{snap},original:{original},keepPos:{keepPos}' )
 
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
@@ -166,25 +174,36 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         targetSpectrum.noiseLevel = controlSpectrum.noiseLevel
                     if targetSpectrum.negativeNoiseLevel is None:
                         targetSpectrum.negativeNoiseLevel = controlSpectrum.negativeNoiseLevel
-                    if self._kwargs[SnapNewPeak]:
-                        tolerance = self._kwargs[Tolerance]
-                        toleranceFoM = self._kwargs[ToleranceFoM]
-                        if targetSpectrum.dimensionCount == 1:
-                            optimise = self._kwargs[OptimiseReferencing]
-                            if optimise:
-                                shift = snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
-                                shifts.append(shift)
-                            else:
-                                snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
 
-                        else:
-                            peaks = targetPeakList.peaks, self.application
-                            for peak in peaks:
+                    tolerance = self._kwargs[Tolerance]
+                    toleranceFoM = self._kwargs[ToleranceFoM]
+                    if targetSpectrum.dimensionCount == 1:
+                        optimise = self._kwargs[OptimiseReferencing]
+                        if snap:
+                            if optimise:
+                                shift = snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance,
+                                                                          figOfMeritLimit=toleranceFoM)
+                                shifts.append(shift)
+                            recalculatePeaksHeightAtPosition(targetPeakList.peaks)
+                            snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
+                        if original:
+                            continue #do nothing
+                        if keepPos:
+                            recalculatePeaksHeightAtPosition(targetPeakList.peaks)
+
+                    else:
+                        peaks = targetPeakList.peaks, self.application
+                        for peak in peaks:
+                            if snap:
                                 peak.snapToExtremum(halfBoxSearchWidth=4, halfBoxFitWidth=4,
-                                                    minDropFactor=self.application.preferences.general.peakDropFactor,
-                                                    searchBoxMode=self.application.preferences.general.searchBoxMode,
-                                                    searchBoxDoFit=self.application.preferences.general.searchBoxDoFit,
-                                                    fitMethod=self.application.preferences.general.peakFittingMethod)
+                                                minDropFactor=self.application.preferences.general.peakDropFactor,
+                                                searchBoxMode=self.application.preferences.general.searchBoxMode,
+                                                searchBoxDoFit=self.application.preferences.general.searchBoxDoFit,
+                                                fitMethod=self.application.preferences.general.peakFittingMethod)
+                            if original:
+                                continue #do nothing
+                            if keepPos:
+                                recalculatePeaksHeightAtPosition(targetPeakList.peaks)
                 return spectra
 
             else:

@@ -155,7 +155,6 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         snap = self._kwargs[PeakHeight] == Snapped
         original = self._kwargs[PeakHeight] == Original
         keepPos = self._kwargs[PeakHeight] == AtPosition
-        print(f'snap:{snap},original:{original},keepPos:{keepPos}' )
 
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:

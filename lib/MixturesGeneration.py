@@ -143,8 +143,11 @@ def _getMixtureFromSample(sample):
     mixtureName = str(sample.name)
     spectra = []
     for sampleComponent in sample.sampleComponents:
-        spectrum = sampleComponent.substance.referenceSpectra[0]
-        spectra.append(spectrum)
+        if sampleComponent.substance.referenceSpectra:
+            spectrum = sampleComponent.substance.referenceSpectra[0]
+            spectra.append(spectrum)
+        else:
+            getLogger().warning('Could not find referenceSpectra for SampleComponent/Substance %s' %sampleComponent.pid)
     return {mixtureName: _getCompounds(spectra)}
 
 def _getMixturesFromVirtualSamples(virtualSamples):

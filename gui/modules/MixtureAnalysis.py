@@ -736,14 +736,9 @@ class MixtureAnalysis(CcpnModule):
 
     def _exportMixturesToXlsx(self):
         """ Export a simple xlxs file from the results """
+        from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
         dataFrame = self.createMixturesDataFrame()
-
-        fType = 'XLSX (*.xlsx)'
-        # FIXME
-        dialog = QtWidgets.QFileDialog
-        filePath = dialog.getSaveFileName(self, fileFilter=fType)
-        if len(filePath) > 0:
-            dataFrame.to_excel(filePath[0], sheet_name='Mixtures', index=False)
+        exportTableDialog(dataFrame, path='~/' + 'Mixtures' + '.xlsx')
 
     def _openOptimisationModule(self):
         mixtureOptimisation = MixtureOptimisation(mainWindow=self.mainWindow, virtualSamples=self._getVirtualSamples(),
@@ -751,13 +746,45 @@ class MixtureAnalysis(CcpnModule):
 
         mixtureOptimisationModule = self.moduleArea.addModule(mixtureOptimisation, position='bottom')
 
-    def createMixturesDataFrame(self):
-        from pandas import DataFrame
+    def _getMixtureNumberFromName(self, name):
 
+        num = name.split('-')[-1]
+        try:
+           return int(num)
+        except:
+            return None
+
+    def createMixturesDataFrame(self):
+        # TODO make a more user friendly table.
+        from pandas import DataFrame
         sampleColumn = [str(sample.pid) for sample in self.project.samples if sample.isVirtual]
         sampleComponents = [str(sample.spectra) for sample in self.project.samples]
-        df = DataFrame({'Mixture': [c.id for c in self.project.sampleComponents if c.sample.isVirtual]})
+        samples = self._getVirtualSamples()
+        saNumbers = []
+        saNames = []
+        mixComponents = []
+        mixScores = []
+        mixOverlaps = []
+        for en, sa in enumerate(samples):
+            for sc in sa.sampleComponents:
+                num = self._getMixtureNumberFromName(sa.name)
+                if num:
+                    saNumbers.append(str(num))
+                else:
+                    saNumbers.append(str(en + 1))
+                saNames.append(sa.name)
+                if sc.substance:
+                    mixComponents.append(sc.substance.name)
+                else:
+                    mixComponents.append(sc.id)
+                mixScores.append(sa.score)
+                mixOverlaps.append(sa.overlaps)
 
+        columns = ['#','Sample','Substance','Mixture_score','Total_overlaps']
+        data = [saNumbers, saNames, mixComponents, mixScores, mixOverlaps]
+        dataDict = dict(zip(columns,data))
+        df = DataFrame(data=dataDict)
+        df.sort_values(by='#')
         return df
 
 

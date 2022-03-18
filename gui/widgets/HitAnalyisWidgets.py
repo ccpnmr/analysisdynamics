@@ -95,7 +95,7 @@ LastSelectedReferences = 'LastSelectedReferences'
 LastSelectedTargets = 'LastSelectedTargets'
 LastSelectedReferenceSingleMatchIDs = 'LastSelectedReferenceSingleMatchIDs'
 LastSelectedTargetSingleMatchIDs = 'LastSelectedReferenceTargetMatchIDs'
-CopySelected = 'New from Selected'
+NewFromSelected = 'New from Selected'
 c = rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
@@ -351,7 +351,11 @@ class _HitScatterPlot(ScatterPlot):
             _selectRowsOnTable(matchingTable, values=pids[:1], doCallback=True, scrollToSelection=True)
             self.selectByPids(pids) # select all rest items on scatterPlot , but do only the first callback. (#requested)
         else:
-            _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)
+            if len(pids)>1:
+                with substanceTable._tableBlockSignals('_selectionTableCallback', blanking=False, _disableScroll=True):
+                    _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)
+            else:
+                _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)
 
     def _changeROILineColour(self, value):
         """

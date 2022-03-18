@@ -128,8 +128,12 @@ class MixtureAnalysis(CcpnModule):
         self.tabMixturesManagement = Frame(None, setLayout=False)
         self.tabMixturesManagementLayout = QtWidgets.QGridLayout()
         self.tabMixturesManagement.setLayout(self.tabMixturesManagementLayout)
-        self.tabWidget.addTab(self.tabMixturesManagement, 'Mixtures Management')
+        self.tabWidget.addTab(self.tabMixturesManagement, 'Mixtures Editing')
         self._mixtureManagementWidgets()
+
+        # make selections
+        self.tabWidget.setCurrentIndex(2)
+        self.scoringTable.selectRow(0)
 
     def setMinimalDistanceForNewMixtures(self, value):
         self.minimalDistance = value

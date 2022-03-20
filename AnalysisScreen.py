@@ -60,23 +60,18 @@ class Screen(Assign):
 
         menuSpec = ('Screen',
                     [
-                        ("Generate Mixtures ", self.showMixtureGenerationPopup, [('shortcut', 'gm')]),
-                        ("Mixtures Analysis ", self.showMixtureAnalysis, [('shortcut', 'mi')]),
+                        ("Generate Mixtures...", self.showMixtureGenerationPopup, [('shortcut', 'gm')]),
+                        ("Mixtures Analysis", self.showMixtureAnalysis, [('shortcut', 'mi')]),
                         ("Screening Pipeline", self.showScreeningPipeline, [('shortcut', 'pi')]),
                         ("Hit Analysis", self.showHitAnalysisModule, [('shortcut', 'ha')]),
+                        ("Compare Screenings", self.showCompareScreeningsModule, [('shortcut', 'dc')]),
+                        (),
                         ("Decomposition (PCA)", self.showDecompositionModule, [('shortcut', 'de')]),
                         ]
                     )
 
         self._addApplicationMenuSpec(menuSpec)
 
-    def showPickPeakPopup(self):
-        if not self.project.peakLists:
-            MessageDialog.showWarning('No PeakList Found', '')
-            return
-        else:
-            popup = PickPeak1DPopup(mainWindow=self.ui.mainWindow)
-            popup.exec_()
 
     def showMixtureGenerationPopup(self):
         """Show the Sample creation popup
@@ -107,6 +102,16 @@ class Screen(Assign):
         self.showScreeningHits = HitsAnalysisGuiModule(mainWindow=self.ui.mainWindow)
         self.ui.mainWindow.moduleArea.addModule(self.showScreeningHits, position, None)
         return self.showScreeningHits
+
+    @logCommand('application.')
+    def showCompareScreeningsModule(self, position='top', relativeTo=None):
+        """Display the CompareScreeningDataset Module
+        """
+        from ccpn.AnalysisScreen.gui.modules.CompareDatasets import CompareScreeningDataset
+        self.showCompareScreeningDataset = CompareScreeningDataset(mainWindow=self.ui.mainWindow)
+        self.ui.mainWindow.moduleArea.addModule(self.showCompareScreeningDataset, position, None)
+        return self.showCompareScreeningDataset
+
 
     @logCommand('application.')
     def showDecompositionModule(self):

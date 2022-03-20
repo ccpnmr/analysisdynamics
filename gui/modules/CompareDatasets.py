@@ -39,7 +39,7 @@ from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.FileDialog import ExcelFileDialog
 from ccpn.ui.gui.widgets.Icon import Icon
-from ccpn.ui.gui.widgets.SettingsWidgets import SpectrumDisplaySelectionWidget, DatasetSelectionWidget
+from ccpn.ui.gui.widgets.SettingsWidgets import SpectrumDisplaySelectionWidget, DataTableSelectionWidget
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue, _setValueByHeader
 from ccpn.ui.gui.widgets.Column import ColumnClass
 
@@ -81,17 +81,17 @@ class _ComparingTable(GuiTable):
     className = '_ComparingTable'
     OBJECT = 'object'
     TABLE = 'table'
+    _internalColumns = []
 
     def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
         self.mainWindow = mainWindow
         self.dataFrameObject = None
-
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
                             setLayout=True, autoResize=True, multiSelect=False,
                             enableMouseMoveEvent=False,
                             selectionCallback=self.selection,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
-        self.columns = ColumnClass([
+        self._columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
 
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
@@ -154,8 +154,9 @@ class CompareScreeningDataset(CcpnModule):
     maxSettingsState = 2
     settingsPosition = 'left'
     className = 'CompareScreeningDataset'
+    _internalColumns=[] #Why this
 
-    def __init__(self, mainWindow, name='Compare Screening Dataset (Demo)', **kwds):
+    def __init__(self, mainWindow, name='Compare Screening Datasets (Alpha)', **kwds):
         super(CompareScreeningDataset, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None
@@ -258,7 +259,7 @@ class CompareScreeningDataset(CcpnModule):
                                                    ])
         # create the table
         table = self._table
-        table.columns = ColumnClass([
+        table._columns = ColumnClass([
             # ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
 
             (mv._SuName, lambda row:  _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
@@ -276,9 +277,8 @@ class CompareScreeningDataset(CcpnModule):
             ('TtX_height', lambda row: _getValueByHeader(row, mv.Target_PeakHeight + '_' + mv.Target), '', None, '%0.3f'),
             ])
 
-        table.dfo = table.getDataFromFrame(table=self, df=mergedFrame, colDefs=table.columns,
-                                         hiddenColumns=table._hiddenColumns)
-        table.setTableFromDataFrameObject(dataFrameObject=table.dfo, columnDefs=table.columns)
+        table.dfo = table.getDataFromFrame(table=self, df=mergedFrame, colDefs=table._columns, )
+        table.setTableFromDataFrameObject(dataFrameObject=table.dfo, columnDefs=table._columns)
         table.dataFrame = mergedFrame
         self.data = mergedFrame
         # self._table.setData(mergedFrame)
@@ -374,13 +374,6 @@ class CompareScreeningDataset(CcpnModule):
         self.targetDataSetPulldown = PulldownList(parent=self.settingsWidget,
                                            callback=partial(self._setDataFromPulldown, mv.Target),
                                            grid=(row, 1))
-        # self.dsLabel = Label(self.settingsWidget, 'Select Screening DataSet:', grid=(row, 0))
-        # self.datasetsWidgets = DatasetSelectionWidget(self.settingsWidget,
-        #                               mainWindow=self.mainWindow,
-        #                               callback=self._setDataFrames,
-        #                               grid=(row, 1))
-        # self.datasetsWidgets.label.hide()
-        # add features to compare (check Boxes)
 
         row += 1
         self.compareLabel = Label(self.settingsWidget, 'Compare Scores:', grid=(row, 0))

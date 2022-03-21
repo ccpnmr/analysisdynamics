@@ -149,15 +149,15 @@ class _ComparingTable(GuiTable):
     def actionCheckBox(self):
         pass
 
-class CompareScreeningDataset(CcpnModule):
+class CompareScreens(CcpnModule):
     includeSettingsWidget = True
     maxSettingsState = 2
     settingsPosition = 'left'
-    className = 'CompareScreeningDataset'
+    className = 'CompareScreens'
     _internalColumns=[] #Why this
 
-    def __init__(self, mainWindow, name='Compare Screening Datasets (Alpha)', **kwds):
-        super(CompareScreeningDataset, self)
+    def __init__(self, mainWindow, name='Compare Screes (Alpha)', **kwds):
+        super(CompareScreens, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None
         self.mainWindow = None
@@ -467,7 +467,7 @@ if __name__ == '__main__':
     app = TestApplication()
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
-    m = CompareScreeningDataset(mainWindow=None)
+    m = CompareScreens(mainWindow=None)
     data = hLib._getMockPeakMatches1D(maxSubstances=20, maxPeaksPerSU=1)
     data2 = hLib._getMockPeakMatches1D(maxSubstances=20, maxPeaksPerSU=1)
     m._dataFrames = [data, data2]

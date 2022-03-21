@@ -64,7 +64,7 @@ class Screen(Assign):
                         ("Mixtures Analysis", self.showMixtureAnalysis, [('shortcut', 'mi')]),
                         ("Screening Pipeline", self.showScreeningPipeline, [('shortcut', 'pi')]),
                         ("Hit Analysis", self.showHitAnalysisModule, [('shortcut', 'ha')]),
-                        ("Compare Screenings", self.showCompareScreeningsModule, [('shortcut', 'dc')]),
+                        ("Compare Screens", self.showCompareScreensModule, [('shortcut', 'dc')]),
                         (),
                         ("Decomposition (PCA)", self.showDecompositionModule, [('shortcut', 'de')]),
                         ]
@@ -104,13 +104,13 @@ class Screen(Assign):
         return self.showScreeningHits
 
     @logCommand('application.')
-    def showCompareScreeningsModule(self, position='top', relativeTo=None):
+    def showCompareScreensModule(self, position='top', relativeTo=None):
         """Display the CompareScreeningDataset Module
         """
-        from ccpn.AnalysisScreen.gui.modules.CompareDatasets import CompareScreeningDataset
-        self.showCompareScreeningDataset = CompareScreeningDataset(mainWindow=self.ui.mainWindow)
-        self.ui.mainWindow.moduleArea.addModule(self.showCompareScreeningDataset, position, None)
-        return self.showCompareScreeningDataset
+        from ccpn.AnalysisScreen.gui.modules.CompareScreens import CompareScreens
+        self.showCompareScreens = CompareScreens(mainWindow=self.ui.mainWindow)
+        self.ui.mainWindow.moduleArea.addModule(self.showCompareScreens, position, None)
+        return self.showCompareScreens
 
 
     @logCommand('application.')

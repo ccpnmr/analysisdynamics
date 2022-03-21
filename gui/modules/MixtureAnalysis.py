@@ -44,6 +44,7 @@ from ccpn.ui.gui.widgets.Menu import Menu
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Table import ObjectTable, Column
 from ccpn.ui.gui.lib.GuiStrip1d import GuiStrip1d
+from ccpn.util.Logging import getLogger
 
 green = QtGui.QColor('Green')
 red = QtGui.QColor('Red')
@@ -704,7 +705,10 @@ class MixtureAnalysis(CcpnModule):
             if len(spectrumDisplay.strips) > 0:
                 self.current.strip = spectrumDisplay.strips[0]
                 self.current.strip.autoRange()
-            self.moduleArea.moveModule(spectrumDisplay, position='top', neighbor=self)
+            try:
+                self.moduleArea.moveModule(spectrumDisplay, position='top', neighbor=self)
+            except:
+                getLogger().warning('Cannot move module.')
             return spectrumDisplay
 
 

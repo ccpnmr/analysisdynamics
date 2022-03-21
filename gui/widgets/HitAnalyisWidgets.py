@@ -401,7 +401,7 @@ class _HitScatterPlot(ScatterPlot):
         items += self._getDefaultMenuItems()
         items += self._getFlagMenuItems()
         items += self._getExportMenuItems()
-        items += [cm._SCMitem(name=CopySelected,
+        items += [cm._SCMitem(name=NewFromSelected,
                         typeItem=cm.ItemTypes.get(cm.ITEM), icon=None,
                         toolTip='Create a new Screening dataset from selected objects',
                         callback=self._extractToNewDS)]
@@ -432,6 +432,8 @@ class _HitScatterPlot(ScatterPlot):
         if _dataTable:
             name = f'{_dataTable.name}-filtered'
             newDataTable = hLib.newDSFromSubstancesPids(parentDataTable=_dataTable, df=df, pids=pids, name=name, sgDict=sgDf)
+
+
 
     def _addSubMenus(self, mainMenu):
         """

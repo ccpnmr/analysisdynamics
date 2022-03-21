@@ -763,7 +763,7 @@ def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, r
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as sm
     testData = sm.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
     testData = testData[testData.columns[0:-1]] # TODO error-check for columns, although convention is [0:-1]
-    predictions = matchingClassifier.predict(testData)
+    predictions = matchingClassifier.predict(testData.values)
     score = matchingClassifier.score()
     if len(predictions)==1:
         return (predictions[0], score)

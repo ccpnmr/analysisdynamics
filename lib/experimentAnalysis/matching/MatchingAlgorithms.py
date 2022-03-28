@@ -25,7 +25,7 @@ __date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
 
 import numpy as np
 import abc
-from typing import  Tuple, List
+from typing import Tuple, List
 
 
 class _MatchingAbc(abc.ABC):

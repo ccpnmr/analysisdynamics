@@ -212,6 +212,7 @@ class PeakMatches1D(MatchesDataFrameBC):
                                 (mv.Reference_Flag_Colour, None),
                                 (mv.Reference_Flag_Label, None),
                                 (mv.SpectrumHit_Score, None),
+                                (mv.Spectral_Similarity, None),
                                 (mv.SpectrumHit_DisplacementScore, None),
                                 ## Names
                                 (mv.Sample_Name, None),
@@ -273,7 +274,7 @@ class PeakMatches1D(MatchesDataFrameBC):
 ######################################  ReferenceMatches1D  #########################################################
 #####################################################################################################################
 
-class ReferenceMatches1D(MatchesDataFrameBC):
+class SubstanceMatches1D(MatchesDataFrameBC):
     """
 
     Pandas dataFrame (df) object containing reserved namespaces for 1D peak matches used in
@@ -346,6 +347,7 @@ class SamplesMatches1D(MatchesDataFrameBC):
                             # Basics info
                             (mv.Serial, ''),
                             (mv.SpectrumHit_Name, ''), # SpectrumHit -> as the target spectrum
+                            (mv.Spectral_Similarity, None),
                             (mv.SpectrumHit_Score, None),
                             (mv.SpectrumHit_DisplacementScore, None),
                             (mv.Sample_Name, ''),

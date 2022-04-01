@@ -75,6 +75,8 @@ Binding = 'Binding'
 Matching = 'Matching'
 Relative_ = 'Relative'
 Comment = 'Comment'
+Similarity = 'Similarity'
+
 Flag = 'Flag'
 Label = 'Label'
 FlagLabel = Flag+_+Label
@@ -164,6 +166,7 @@ SpectrumHit_MatchedStatus = SpectrumHit_+'MatchedStatus'  # -> Float | percentag
 SpectrumHit_MatchScore = SpectrumHit_+MatchScore        # -> Float | total Match Score derived from single peaks
 SpectrumHit_PeakDisplacementScore = SpectrumHit_+Displacement+Peak+Score   # -> Float | control/target/displacement peak score
 SpectrumHit_DisplacementScore = SpectrumHit_ +Displacement+Score                   # -> Float | total control/target  delta change
+Spectral_Similarity = f'Spectral_{Similarity}'          # -> Float | 0-1 | lineshape similarity  between control/target spectra. Score 1: identical spectra, Score 0: no similarity
 
 
 ## others
@@ -218,7 +221,7 @@ _PDS = '%s \n%s %s' % (Peak, Displacement, Score)
 _PMS = '%s \n%s %s' % (Peak, Matching, Score)
 _PML = '%s %s'      % (Peak, Label)
 
-
+_SaSS = '%s \n%s %s' % (Sample, Similarity, Score)
 _SaBS = '%s \n%s %s' % (Sample, Binding, Score)
 _SaDS = '%s \n%s %s' % (Sample, Displacement, Score)
 _SaMS = '%s \n%s %s' % (Sample, Matching, Score)

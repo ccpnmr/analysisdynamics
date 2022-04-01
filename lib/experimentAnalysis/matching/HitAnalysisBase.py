@@ -29,7 +29,7 @@ class HitsAnalysis(_DataModuleBase):
         super(HitsAnalysis, self).__init__(project=project, **kwds)
         #### Main dataframes
         self._data = mdf.PeakMatches1D()
-        self._substancesData = mdf.ReferenceMatches1D()
+        self._substancesData = mdf.SubstanceMatches1D()
         self._samplesData = mdf.SamplesMatches1D()
         ##### SpectrumGroups pointers (optional)
         self._referencesSGroup = None

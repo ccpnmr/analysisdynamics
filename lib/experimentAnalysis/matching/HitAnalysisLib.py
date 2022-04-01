@@ -34,11 +34,12 @@ import numpy as np
 from tqdm import tqdm
 from os import path
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import match1Dpeaks, NearestMatch
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames import ReferenceMatches1D, SamplesMatches1D, \
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames import SubstanceMatches1D, SamplesMatches1D, \
     PeakMatches1D
 from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
+from ccpn.framework.Application import getApplication, getProject
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _normaliseArray, _weightedScore
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, MatchingVariables as mv
@@ -223,7 +224,7 @@ def buildSubstancesDataFrame(df, referenceSubstancePids,
     :return:
     """
     df.__class__ = PeakMatches1D
-    referenceMatches1D = ReferenceMatches1D()
+    referenceMatches1D = SubstanceMatches1D()
     referenceMatches1D[mv.Reference_SubstancePid] = referenceSubstancePids
     referenceMatches1D[mv.Reference_Pid] = referenceSubstancePids
     referenceMatches1D.set_index(mv.Reference_SubstancePid, inplace=True, drop=False)
@@ -406,15 +407,19 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrumName
     controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
     displacerPids = spectrumDf[mv.Displacer_Pid].dropna().unique()
-
+    controlSpectrumPid = None
     if len(controlPids)>0:
-        sampleMatches1DRow[mv.Control_Pid] = controlPids[0]
+        sampleMatches1DRow[mv.Control_Pid] = controlSpectrumPid = controlPids[0]
     if len(displacerPids)>0:
         sampleMatches1DRow[mv.Displacer_Pid] = displacerPids[0]
     if project is not None:
         targetSpectrum = project.getByPid(targetSpectrumPid)
         if targetSpectrum.sample:
             sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
+        if controlSpectrumPid:
+            targetSpectrum = project.getByPid(targetSpectrumPid)
+            controlSpectrum = project.getByPid(controlSpectrumPid)
+            sampleMatches1DRow[mv.Spectral_Similarity] = calculate1DspectralSimilarity(targetSpectrum, controlSpectrum)
 
 def _addPeakToPeakMatches1D(df, newPeakPid, project, columnPrefix):
     if isinstance(df, PeakMatches1D):
@@ -646,6 +651,17 @@ def _tempRefBuild(referenceSubstancePid, df, referenceMatches1D, referenceDeltaS
                                  referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
                                  referenceRelativeSNRCalcMode=referenceRelativeSNRCalcMode)
+
+def calculate1DspectralSimilarity(spectrumA, spectrumB):
+    """
+    :param spectrumA:
+    :param spectrumB:
+    :return:  Float | 0-1 | lineshape similarity  between  spectrumA, spectrumB.
+              Score 1: identical spectra, Score 0: no similarity
+    """
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.r2CalcutationMethods import correlateProfiles
+    similarity, *rest = correlateProfiles(spectrumA.intensities, spectrumB.intensities)
+    return similarity
 
 def _calculatePercPeakMatchSpectrumHit(df, project):
     """
@@ -974,6 +990,7 @@ def _addPlaceHolders(df, referenceSG=None, controlSG=None, targetSG=None, displa
         referenceSpectra = [None]*len(controlSpectra) # make the same length of other Groups
     else:
         referenceSpectra = referenceSG.spectra
+        getReferencesFromSample = False # we have the reference Spectra. dont fetch from sample link
 
     allSpectraGroups = [controlSpectra, targetSpectra, displacerSpectra]
     spectraLenghts = [len(ll) for ll in allSpectraGroups]
@@ -1008,6 +1025,7 @@ def _addPlaceHolders(df, referenceSG=None, controlSG=None, targetSG=None, displa
                 referenceSP = referenceSpectra.pop(i)
                 if referenceSP:
                     df.loc[_ID, mv.Reference_Pid] = referenceSP.pid
+            #         need to check if I can fetch the substance from
             except:
                 getLogger().warning('Cannot fully setup dataSet. Reference Spectrum not found')
             df.loc[_ID, mv.Control_Pid] = controlSP.pid

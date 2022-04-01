@@ -938,6 +938,7 @@ class _SampleTable(GuiTable):
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
+            (mv._SaSS, lambda row: _getValueByHeader(row, mv.Spectral_Similarity), '', None, '%0.5f'),
             (mv._SaBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
             (mv._SaDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
             (mv._SaMS, lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),

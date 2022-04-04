@@ -1,19 +1,19 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
                  "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-10-29 18:30:38 +0100 (Fri, October 29, 2021) $"
-__version__ = "$Revision: 3.0.4 $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-04-04 15:19:14 +0100 (Mon, April 04, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -46,6 +46,7 @@ PipeName = 'Copy PeakLists'
 ReferenceSpectrumGroup = 'Origin_SpectrumGroup'
 TargetSpectrumGroup = 'Destination_SpectrumGroup'
 SnapNewPeak = 'Snap_Peaks'
+SnapNegPeak = 'Snap_To_Neg_Peaks'
 RefitPeak = 'Refit_Peaks'
 Tolerance = 'Max_snap_distance_(ppm)'
 ToleranceFoM = 'Skip_Below_FoM'
@@ -64,6 +65,7 @@ DefaultRefit = True
 DefaultTolerance = 0.1 #ppm
 DefaultToleranceFoM = 0.5 #ppm
 DefaultOptimiseReferencing = True
+DefaultSnapToNegative = False
 
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
@@ -113,6 +115,10 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
         setattr(self, ToleranceFoM, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultToleranceFoM, min=0,
                                                             step=0.1, decimals=3, grid=(row, 1)))
 
+        row += 1
+        self.snapToNeg = Label(self.pipeFrame, SnapNegPeak, grid=(row, 0))
+        setattr(self, SnapNegPeak, CheckBox(self.pipeFrame, checked=DefaultSnapToNegative,
+                                                    callback=None, grid=(row, 1)))
         self._updateWidgets()
 
     def _updateWidgets(self):
@@ -141,7 +147,8 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         Tolerance : DefaultTolerance,
         ToleranceFoM : DefaultToleranceFoM,
         OptimiseReferencing : DefaultOptimiseReferencing,
-        PeakHeight : Snapped
+        PeakHeight : Snapped,
+        SnapNegPeak: DefaultSnapToNegative
     }
     def runPipe(self, spectra):
         '''
@@ -155,6 +162,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         snap = self._kwargs[PeakHeight] == Snapped
         original = self._kwargs[PeakHeight] == Original
         keepPos = self._kwargs[PeakHeight] == AtPosition
+        snapToNeg = self._kwargs[SnapNegPeak]
 
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
@@ -181,10 +189,11 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         if snap:
                             if optimise:
                                 shift = snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance,
-                                                                          figOfMeritLimit=toleranceFoM)
+                                                                          figOfMeritLimit=toleranceFoM, doNeg=snapToNeg)
                                 shifts.append(shift)
                             recalculatePeaksHeightAtPosition(targetPeakList.peaks)
-                            snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM)
+                            snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM,
+                                                 doNeg=snapToNeg)
                         if original:
                             continue #do nothing
                         if keepPos:

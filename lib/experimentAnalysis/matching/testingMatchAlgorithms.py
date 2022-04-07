@@ -60,6 +60,13 @@ def data1H():
                     7.19124222])
     return ref, tar
 
+def getStringData():
+    abc = [i for i in 'abcdefgkifdsfss']
+    cba = sorted(abc, reverse=True)
+    ref = np.array(abc)
+    tar = np.array(cba)
+    return ref, tar
+
 
 def _plotMatches(ref, tar, matchesPairs, title=''):
     for i, pair in enumerate(matchesPairs):
@@ -78,6 +85,12 @@ def _testNearestMatch(ref, tar, expType=''):
     matchedPairs = mm.getMatchingPair(ref, tar)
     _plotMatches(ref, tar, matchedPairs, title='Nearest Match  for Exp Type: %s' % expType)
 
+def _testStringMatch(ref, tar, expType=''):
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import StringMatch
+
+    mm = StringMatch()
+    matchedPairs = mm.getMatchingPair(ref, tar)
+    _plotMatches(ref, tar, matchedPairs, title='String Match  for Exp Type: %s' % expType)
 
 def _testMatAlign(ref, tar, expType=''):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import MatAlignMatch
@@ -148,6 +161,7 @@ if __name__ == '__main__':
     # r, t = data19F()
     # _testKMeans(r, t, n_clusters=len(t), expType = '19F')
     _testNearestMatch(*data1H(), '1H')
+    _testStringMatch(*getStringData(), 'test')
     # _testNearestMatch(*data19F(), '19F')
     # _testDTW(*data1H(), '1H')
     # _testDTW(*data19F(), '19F')

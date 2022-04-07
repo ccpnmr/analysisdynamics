@@ -1,9 +1,10 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
                  "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
@@ -11,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-01-16 12:55:59 +0000 (Sat, January 16, 2021) $"
-__version__ = "$Revision: 3.0.3 $"
+__dateModified__ = "$dateModified: 2022-04-07 16:15:32 +0200 (Thu, April 07, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -26,6 +27,7 @@ __date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
 import numpy as np
 import abc
 from typing import Tuple, List
+from ccpn.util.Logging import getLogger
 
 
 class _MatchingAbc(abc.ABC):
@@ -60,18 +62,32 @@ class _MatchingAbc(abc.ABC):
         '''
         return list((references[pair[0]], targets[pair[1]]) for pair in self.getMatchingPairIndices(references, targets, **kwargs))
 
-    def getMatchingPeaksPair(self, references, targets, **kwargs):
+    def getMatchingPeaksPair(self, references, targets, matchOnPeakProperty='ppmPosition', **kwargs):
         '''
         :param references: reference peaks (1D) in a list or array
         :param targets: target peaks (1D) in a list or array
         :param kwargs: any required for the algorithm,
         :return: Matches as list of tuple, where the first item in the tuple is the reference, the second is the matched target.
         '''
-        rp = np.array([p.position[0] for p in references])
-        tp = np.array([p.position[0] for p in targets])
-
+        rp = self._getValues4PeakProperty(references, matchOnPeakProperty)
+        tp = self._getValues4PeakProperty(references, matchOnPeakProperty)
         return list((references[pair[0]], targets[pair[1]]) for pair in self.getMatchingPairIndices(rp, tp, **kwargs))
 
+    def _getValues4PeakProperty(self, peaks, matchOnPeakProperty):
+        values = []
+        allowedAttrs = ['ppmPosition', 'pointPosition', 'position', 'annotation', 'serial']
+        if matchOnPeakProperty not in allowedAttrs:
+            raise RuntimeError(f'Matching on peak property not allowed. Please use one of {"".join(allowedAttrs)}')
+        for _rp in peaks:
+            vv = getattr(_rp, matchOnPeakProperty)
+            if isinstance(vv, (list,tuple)) and len(vv)>0:
+                values.append(vv[0]) #take only first dim
+            if isinstance(vv, str):
+                values.append(vv)
+            if vv is None or '':
+                getLogger().warning(f'Value None or empty string for peak {_rp.pid}. Property:{matchOnPeakProperty}.'
+                                    f' Used Peak serial instead')
+        return np.array(values)
 
 
 class NearestMatch(_MatchingAbc):
@@ -85,6 +101,42 @@ class NearestMatch(_MatchingAbc):
 
     def getMatchingPairIndices(self, references, targets, **kwargs):
         return NearestMatch._nearestMatchIndices(references, targets)
+
+
+
+class StringMatch(_MatchingAbc):
+
+    name = 'Annotation Match'
+    info = 'Match two arrays by an exact string match.'
+
+    @staticmethod
+    def matchByString(references, targets):
+        """
+        :param references: an array of str
+        :param targets:  an array of str
+        :return: indexes of the matches as list of list of two [[indx1, indx2],...]
+        """
+        matches = []
+        for iref, reference in enumerate(references):
+            for itar, target in enumerate(targets):
+                if reference == target:
+                    matches.append([iref, itar])
+        return np.array(matches)
+
+    def getMatchingPeaksPair(self, references, targets, **kwargs):
+        '''
+        :param references: reference peaks (1D) in a list or array
+        :param targets: target peaks (1D) in a list or array
+        :param kwargs: any required for the algorithm,
+        :return: Matches as list of tuple, where the first item in the tuple is the reference, the second is the matched target.
+        '''
+        rp = np.array([p.annotation for p in references]).astype(str)
+        tp = np.array([p.annotation for p in targets]).astype(str)
+        return list((references[pair[0]], targets[pair[1]]) for pair in self.getMatchingPairIndices(rp, tp, **kwargs))
+
+    def getMatchingPairIndices(self, references, targets, **kwargs):
+        return StringMatch.matchByString(references, targets)
+
 
 class PeakSerialMatch(_MatchingAbc):
 
@@ -248,7 +300,7 @@ class MatAlignMatch(_MatchingAbc):
         return matchedPairsIndices(references, targets, **kwargs)
 
 
-MatchingAlgorithms = [NearestMatch, KmeansMatch, DTWMatch, MatAlignMatch, PeakSerialMatch]
+MatchingAlgorithms = [NearestMatch, KmeansMatch, DTWMatch, MatAlignMatch, PeakSerialMatch, StringMatch]
 MatchingAlgorithmsNames = [x.name for x in MatchingAlgorithms]
 MatchingAlgorithmsDict = {x.name:x for x in MatchingAlgorithms}
 

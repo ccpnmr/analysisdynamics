@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-04 15:19:14 +0100 (Mon, April 04, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-12 15:28:11 +0100 (Tue, April 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -34,7 +34,8 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum, recalculatePeaksHeightAtPosition
+from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum, \
+    recalculatePeaksHeightAtPosition, updatePeaksFigureOfMerits
 from ccpn.util.Logging import getLogger
 
 ########################################################################################################################
@@ -49,7 +50,8 @@ SnapNewPeak = 'Snap_Peaks'
 SnapNegPeak = 'Snap_To_Neg_Peaks'
 RefitPeak = 'Refit_Peaks'
 Tolerance = 'Max_snap_distance_(ppm)'
-ToleranceFoM = 'Skip_Below_FoM'
+ToleranceFoM = 'Skip_Below_Merit'
+UpdateFoM = 'Update_Merit'
 OptimiseReferencing = 'Optimise_ReferencingPoints'
 UsePeakList = 'Destination_PeakList'
 PeakHeight = 'Peak_Position-Height'
@@ -66,6 +68,7 @@ DefaultTolerance = 0.1 #ppm
 DefaultToleranceFoM = 0.5 #ppm
 DefaultOptimiseReferencing = True
 DefaultSnapToNegative = False
+DefaultUpdateFigureOfMerit = False
 
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
@@ -114,7 +117,11 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
         self.tolleranceFoMLabel = Label(self.pipeFrame, text=ToleranceFoM, grid=(row, 0))
         setattr(self, ToleranceFoM, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultToleranceFoM, min=0,
                                                             step=0.1, decimals=3, grid=(row, 1)))
-
+        row += 1
+        self.updateFoMLabel = Label(self.pipeFrame, UpdateFoM, grid=(row, 0))
+        tt = 'Update Figure of Merit to 0 for peaks below Noise Threshold'
+        setattr(self, UpdateFoM, CheckBox(self.pipeFrame, checked=DefaultUpdateFigureOfMerit, tipText=tt,
+                                                    callback=None, grid=(row, 1)))
         row += 1
         self.snapToNeg = Label(self.pipeFrame, SnapNegPeak, grid=(row, 0))
         setattr(self, SnapNegPeak, CheckBox(self.pipeFrame, checked=DefaultSnapToNegative,
@@ -148,7 +155,8 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         ToleranceFoM : DefaultToleranceFoM,
         OptimiseReferencing : DefaultOptimiseReferencing,
         PeakHeight : Snapped,
-        SnapNegPeak: DefaultSnapToNegative
+        SnapNegPeak: DefaultSnapToNegative,
+        UpdateFoM: DefaultUpdateFigureOfMerit
     }
     def runPipe(self, spectra):
         '''
@@ -163,6 +171,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         original = self._kwargs[PeakHeight] == Original
         keepPos = self._kwargs[PeakHeight] == AtPosition
         snapToNeg = self._kwargs[SnapNegPeak]
+        updateFoM = self._kwargs[UpdateFoM]
 
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
@@ -199,6 +208,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         if keepPos:
                             recalculatePeaksHeightAtPosition(targetPeakList.peaks)
 
+
                     else:
                         peaks = targetPeakList.peaks, self.application
                         for peak in peaks:
@@ -212,6 +222,9 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                                 continue #do nothing
                             if keepPos:
                                 recalculatePeaksHeightAtPosition(targetPeakList.peaks)
+
+                    if updateFoM:
+                        updatePeaksFigureOfMerits(targetPeakList.peaks)
                 return spectra
 
             else:

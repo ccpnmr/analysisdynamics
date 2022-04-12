@@ -1,10 +1,10 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
                  "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-01-14 19:42:25 +0000 (Fri, January 14, 2022) $"
-__version__ = "$Revision: 3.0.4 $"
+__dateModified__ = "$dateModified: 2022-04-12 14:34:09 +0100 (Tue, April 12, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -189,16 +189,16 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                 # if refPeak.figureOfMerit >0:
                 hLib._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
                 peakMatches1D.loc[hLib._getUniqueID()] = pdRow  # add row to df
-        ## add unmatched Target-Control peaks on dataset but only if Figure of Merit is > 0
+        ## add unmatched Target-Control peaks on dataset but only if Figure of Merit is > excludeBelowFigureOfMerit
         if addUnmatchedToReference:
             unmatchedTargetPeaks = []
             unmatchedControlPeaks = []
             for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
                 if targetPeak not in (list(set(matchedTargetPeaks))):
-                    # if (controlPeak.figureOfMerit > 0 and targetPeak.figureOfMerit > 0):
-                    unmatchedTargetPeaks.append(targetPeak)
-                    unmatchedControlPeaks.append(controlPeak)
-                    hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+                    if (controlPeak.figureOfMerit > excludeBelowFigureOfMerit and targetPeak.figureOfMerit > excludeBelowFigureOfMerit):
+                        unmatchedTargetPeaks.append(targetPeak)
+                        unmatchedControlPeaks.append(controlPeak)
+                        hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
 
     # now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
 

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-02-07 19:53:46 +0000 (Mon, February 07, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-12 14:34:09 +0100 (Tue, April 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -918,9 +918,8 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPea
     for refTargMatchedPair in refTargMatches:
         referencePeak, matchedTargetPeak = refTargMatchedPair
         for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
-
-            if (controlPeak.figureOfMerit >= excludeBelowFigureOfMerit and
-                    targetPeak.figureOfMerit>= excludeBelowFigureOfMerit):
+            merits = np.array([getattr(p,'figureOfMerit',1) for p in (controlPeak, targetPeak, displacerPeak)])
+            if all(merits)>excludeBelowFigureOfMerit:
                 if matchedTargetPeak == targetPeak:
                     _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
                                        matchingClassifier)

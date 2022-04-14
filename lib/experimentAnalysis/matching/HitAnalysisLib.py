@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-12 14:34:09 +0100 (Tue, April 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-14 15:08:59 +0100 (Thu, April 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -635,6 +635,8 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
     referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
+    referenceMatches1DRow[mv.Control_Relative_SNR] = _calculateRelativeSNR(referenceDf, columnsHeaders=[mv.Control_PeakSNR], calculationMode=referenceRelativeSNRCalcMode)
+
     # add other properties
     headers = [mv.Reference_Comment, mv.Reference_Flag_Colour, mv.Reference_Flag_Label, mv.Control_Pid, mv.Target_Pid,
                 mv.Displacer_Pid, mv.SpectrumHit_Name, mv.Sample_Name]

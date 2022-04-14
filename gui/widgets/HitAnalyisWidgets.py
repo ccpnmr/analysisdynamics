@@ -1,10 +1,10 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
                  "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-01-11 18:39:29 +0000 (Tue, January 11, 2022) $"
-__version__ = "$Revision: 3.0.4 $"
+__dateModified__ = "$dateModified: 2022-04-14 15:08:59 +0100 (Thu, April 14, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -315,7 +315,7 @@ class _HitScatterPlot(ScatterPlot):
                                 )),
                                 (mv._RelSNR.replace('\n', ''), _ItemBC(
                                     selectorName=mv._RelSNR,
-                                    headerValueName=mv.Reference_Relative_SNR,
+                                    headerValueName=mv.Control_Relative_SNR,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
                                 ])
@@ -719,7 +719,7 @@ class _SubstanceTable(GuiTable):
             (mv._SuMS, lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
             (mv._SuLabel, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
             (mv.Flag, lambda row: _getValueByHeader(row, mv.Reference_Flag_Colour), '', None, None),
-            (mv._RelSNR, lambda row: _getValueByHeader(row, mv.Reference_Relative_SNR), '', None, '%0.3f'),
+            (mv._RelSNR, lambda row: _getValueByHeader(row, mv.Control_Relative_SNR), 'Relative Control S/N', None, '%0.3f'),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
             (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),

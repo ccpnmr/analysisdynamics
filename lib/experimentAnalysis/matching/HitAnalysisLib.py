@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-14 15:08:59 +0100 (Thu, April 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-19 12:59:44 +0100 (Tue, April 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -681,6 +681,51 @@ def _calculatePercPeakMatchSpectrumHit(df, project):
             if foundMatches == 0: return 0.0
             return (foundMatches/availPeaks)*100
     return 0.0
+
+def _filterDataTable(dataFrame, conditions:dict, sortBy:str=None, maxRow=10):
+    """
+    filter a dataframe based on multiple "&" conditions.
+    :param dataFrame: Pandas DataFrame
+    :param conditions: dict; Dictionary with following syntax: {str:((str, value),...)}
+                E.g.:
+                    {
+                    headerName1: ((">",0.1),),
+                    headerName2: ((">",0.5), ("<=",1)), ## this creates the between range.
+                    }
+    :param sortBy:  str; Order the dataframe by the column Name.
+    :param maxRow:  int; The maximum number to display, starting from the top.
+    :return: the filtered dataFrame
+    """
+    headers = conditions.keys()
+    if not all([i in dataFrame.columns for i in headers]):
+        getLogger().warning('Impossible to apply filters. Check all header names exist in the dataFrame')
+        return dataFrame
+
+    # DefaultHitFilters = {
+    #             mv.Reference_Score      : ((">",0.5), ("<=",1)),
+    #             mv.Control_Relative_SNR : ((">", 1.5),),
+    #             mv.Reference_MatchScore : ((">", 3),),
+    #             # add delta shift condition
+    #             }
+    # DefaultHitFilters.update(conditions)
+    theEval = ''
+    lastCond = False
+    allowedConditions = [">", ">=", "<", "<=", "=="]
+    for header, conds in conditions.items():
+        for condition in conds:
+            if not isinstance(condition, (list, tuple)):
+                getLogger().warning(f'DataFrame filtering Error. Condition: {condition} not set correctly. See docs for usage.')
+            if len(condition) == 2 and condition[0] in allowedConditions:
+                if header == list(conditions.keys())[-1]:
+                    lastCond = True
+                theEval += f"{header} {condition[0]} {condition[1]}"
+                if not lastCond:
+                    theEval += " & " # add an "and" if not last condition
+    mask = dataFrame.eval(theEval)
+    dataFrame = dataFrame[mask]
+    if sortBy in dataFrame.columns:
+        dataFrame.sort_values(by=sortBy, ascending=False, inplace=True)
+    return dataFrame.head(maxRow)
 
 def _calculatePercPeakMatch(df, project):
     """

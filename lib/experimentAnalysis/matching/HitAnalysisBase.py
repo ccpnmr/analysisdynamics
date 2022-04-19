@@ -128,6 +128,27 @@ class HitsAnalysis(_DataModuleBase):
         """ update the MatchingScores on self.data when a peak has changed/deleted"""
         self.data = hLib.recalculateMatchingScores(self.data, self.project, self.matchingClassifier, refOvT, tarOvT)
 
+    def filterBy(self, dataFrame, conditions: dict, sortBy: str = None, maxRow=10):
+        """
+        filter a dataframe based on multiple "&" conditions.
+        :param dataFrame: Pandas DataFrame, E.g.: SubstanceData, SampleData
+        :param conditions: dict; Dictionary with following syntax: {str:((str, value),...)}
+                    keys: column name (must be present in the dataFrame columns)
+                    values: tuple of tuple. Each inner tuple contains two items:
+                        first: the condition operator as a str (one of ">", ">=", "<", "<=", "==")
+                        second: the value for the condition; float, int or str.
+                    E.g.:
+                        {
+                        headerName1: ((">",0.1),),
+                        headerName2: (("==", "aString"),),
+                        headerName3: ((">",0.5), ("<=",1)), ## this creates the between range.
+                        }
+        :param sortBy:  str; Order the dataframe by the column Name.
+        :param maxRow:  int; The maximum number to display, starting from the top.
+        :return: the filtered dataFrame where all the given conditions are met.
+        """
+        return hLib._filterDataTable(dataFrame, conditions, sortBy, maxRow)
+
     @sc.register
     def update(self, *args, **kwargs):
         """

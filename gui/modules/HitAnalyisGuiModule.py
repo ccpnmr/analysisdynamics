@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 10:29:26 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-20 17:38:39 +0100 (Wed, April 20, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -50,6 +50,7 @@ from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
+from ccpn.ui.gui.widgets.Spinbox import Spinbox
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget, ScientificSpinBoxCompoundWidget
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
@@ -98,6 +99,18 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.mainWindow = None
         self.application = None
         self.current = None
+        ## link to the Non-gui part
+        self.hitAnalysis = HitsAnalysis(project=self.project)
+        self.hitAnalysis.settingsChanged.register(self.updateAll)
+        self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
+        ## Filters
+        self._filterMaxRows = 30
+        self._applyFilters = True
+        self._activeFilters = [mv.Matches]
+        self._substanceFilter = None
+        self._sampleFilter = None
+        self._matchesFilter = None
+
         if mainWindow:
             self.mainWindow = mainWindow
             self.project = self.mainWindow.project
@@ -109,27 +122,15 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updatesOnPeakChanged = False
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
         self._dataTable = None
-        self._data = None
-        self._samplesData = None
-        self._referencesData = None
         self._createMainWidgets()
         self._createSettingsWidgets()
-        self.hitAnalysis = HitsAnalysis(project=self.project)
-        self.hitAnalysis.settingsChanged.register(self.updateAll)
-        self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
+
         self._lastUpdateIcon = None
         # self._initHitAnalysisSettings()
         if self.project:
             self._updateDataSetPulldown()
         self._updateSilent = False
-        self._applySubstanceFilter = True
-        self._filterSubstanceConditions = {
-            mv.Reference_Score: ((">", 0.1), ("<", 1)),
-            mv.Reference_MatchScore : ((">", 1),),
-            mv.Control_Relative_SNR: ((">", 1.5),),
-            }
-        self._filterSubstanceSortingValues = {mv.Reference_Score: False}
-        self._filterSubstanceMaxRows = 20
+
 
     @property
     @hLib._setDataFrameType(mdf.PeakMatches1D)
@@ -150,16 +151,24 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def getSubstancesData(self, applyFilter=False):
         substancesData = self.hitAnalysis.substancesData
-        if applyFilter:
-            hitFilters = self._filterSubstanceConditions
-            sortingBy = self._filterSubstanceSortingValues
-            maxRows = self._filterSubstanceMaxRows
-            substancesData = self.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
+        if applyFilter and mv.Substance in self._activeFilters:
+            if self._substanceFilter is not None:
+                hitFilters = self._substanceFilter.getConditions()
+                sortingBy = self._substanceFilter.getSorting()
+                maxRows = self._filterMaxRows
+                substancesData = self.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
 
         return substancesData
 
-    def getSamplesData(self):
-        return self.hitAnalysis.samplesData
+    def getSamplesData(self, applyFilter=False):
+        sampleData = self.hitAnalysis.samplesData
+        if applyFilter and mv.Sample in self._activeFilters:
+            if self._sampleFilter is not None:
+                hitFilters = self._sampleFilter.getConditions()
+                sortingBy = self._sampleFilter.getSorting()
+                maxRows = self._filterMaxRows
+                sampleData = self.hitAnalysis.filterBy(sampleData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
+        return sampleData
 
     @property
     def spectrumGroupsData(self):
@@ -318,7 +327,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   grid=(0, 3))
         self.filterCheckBox = CheckBox(parent=self.topLeftSubFrame,
                                                   text='Apply Filters',
-                                                  checked=True,
+                                                  checked=self._applyFilters,
                                                   callback=self._filterModeChanged,
                                                   objectName='filterMode',
                                                   grid=(0, 4))
@@ -581,17 +590,36 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _setFilterGuiWidgets(self, pw):
 
         row = 0
-        self.filterMatchesLabel = Label(pw, 'General Matches', grid=(row, 0))
-        self.filterMatchesCheckBox = CheckBox(pw, checked=False,
-                                                   callback=None, grid=(row, 1))
-        self.filterMatchesCheckBox.setEnabled(False)
+        self.filterMaxRowsLabel = Label(pw, 'Show top', grid=(row, 0))
+        self.filterMaxRowsValue = Spinbox(pw, value=self._filterMaxRows, min=1, max=2147483646,
+                                              callback=None, grid=(row, 1))
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
-        self.filterSubstancesLabel = Label(pw, 'Substances', grid=(row, 0))
-        self.filterSubstancesCheckBox = CheckBox(pw, checked=True, callback=None, grid=(row, 1))
-
-
+        self.filterMatchesLabel = Label(pw, 'General Matches', grid=(row, 0))
+        self.filterMatchesCheckBox = CheckBox(pw, checked=mv.Matches in self._activeFilters,
+                                                   callback=partial(self._setFilterType, mv.Matches), grid=(row, 1))
+        self.filterMatchesCheckBox.setEnabled(False)
+        self._matchesFilter = _haWidgets.MatchesFilteringGroupWidget(self, layout=pw, guiRow=row)
+        row += self._matchesFilter._guiRow
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.filterSubstanceLabel = Label(pw, 'Substances', grid=(row, 0))
+        self.filterSubstancesCheckBox = CheckBox(pw, checked=mv.Substance in self._activeFilters,
+                                              callback=partial(self._setFilterType, mv.Substance), grid=(row, 1))
+        row += 1
+        self._substanceFilter = _haWidgets.SubstancesFilteringGroupWidget(self, layout=pw, guiRow=row)
+        row += self._substanceFilter._guiRow
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.filterSamplesLabel = Label(pw, 'Samples', grid=(row, 0))
+        self.filterSamplesCheckBox = CheckBox(pw, checked=mv.Sample in self._activeFilters,
+                                                 callback=partial(self._setFilterType, mv.Sample), grid=(row, 1))
+        row += 1
+        self._sampleFilter = _haWidgets.SamplesFilteringGroupWidget(self, layout=pw, guiRow=row)
+        row += self._sampleFilter._guiRow
+        # HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
 
     #####################################################################
     #####################  Widgets callbacks  ###########################
@@ -639,6 +667,16 @@ class HitsAnalysisGuiModule(CcpnModule):
         else:
             if selectedObject is not None:
                 self.selectDataTable(selectedObject)
+
+    def _setFilterType(self, mode, value):
+        if value == True:
+            if mode in self._activeFilters:
+                return
+            else:
+                self._activeFilters += [mode]
+        else:
+            if mode in self._activeFilters:
+                self._activeFilters.pop(self._activeFilters.index(mode))
 
     def _createEmptyDataTable(self):
         sgDict = {k:None for k in mv.SGsPrefixes}
@@ -786,13 +824,16 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _filterModeChanged(self):
         filterMode = self.filterCheckBox.get()
-        self._applySubstanceFilter = filterMode
+        self._applyFilters = filterMode
         self._viewModeChanged()
 
     def _displayTableByMode(self, viewMode):
         if viewMode == SampleViewMode:
             self.substanceTable.hide()
             self.sampleTable.show()
+            applyFilter = (mv.Sample in self._activeFilters and self._applyFilters)
+            dataFrame = self.getSamplesData(applyFilter=applyFilter)
+            self.sampleTable.dataFrame = dataFrame
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)
             if len(lastSelectedSpPids)>0:
                 _selectRowsOnTable(self.sampleTable, values=lastSelectedSpPids, doCallback=True)
@@ -804,7 +845,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         else:
             self.substanceTable.show()
             self.sampleTable.hide()
-            dataFrame = self.getSubstancesData(applyFilter=self._applySubstanceFilter)
+            applyFilter = (mv.Substance in self._activeFilters and self._applyFilters)
+            dataFrame = self.getSubstancesData(applyFilter=applyFilter)
             self.hitScatterPlot.dataFrame = dataFrame
             self.substanceTable.dataFrame = dataFrame
             self.hitScatterPlot.updatePlot()

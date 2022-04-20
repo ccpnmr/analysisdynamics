@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 10:29:26 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-20 17:38:40 +0100 (Wed, April 20, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -702,6 +702,7 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
         getLogger().warning('Impossible to apply filters. Check all header names exist in the dataFrame')
         return dataFrame
     theEval = ''
+    theEnd = " & "
     lastCond = False
     allowedConditions = [">", ">=", "<", "<=", "=="]
     for header, conds in conditions.items():
@@ -711,9 +712,11 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
             if len(condition) == 2 and condition[0] in allowedConditions:
                 if header == list(conditions.keys())[-1]:
                     lastCond = True
-                theEval += f"{header} {condition[0]} {condition[1]}"
+                if not ' ' in condition:
+                    theEval += f"{header} {condition[0]} {condition[1]}"
                 if not lastCond:
                     theEval += " & " # add an "and" if not last condition
+    theEval = theEval.rstrip(theEnd) #just in case there is any left
     mask = dataFrame.eval(theEval)
     dataFrame = dataFrame[mask]
     sortByKeys, sortByAscs = [], []

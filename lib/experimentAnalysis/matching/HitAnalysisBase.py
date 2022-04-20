@@ -38,8 +38,6 @@ class HitsAnalysis(_DataModuleBase):
         self._displacerSGroup = None
         self._spectrumGroups = []
         self._spectrumGroupsData = {}
-        ##### Filters
-        self.substanceFilters = None
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.RelativeChange.MethodName # MethodName

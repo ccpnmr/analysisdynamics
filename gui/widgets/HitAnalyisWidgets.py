@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 10:29:26 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-20 17:38:40 +0100 (Wed, April 20, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -50,7 +50,7 @@ from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
-from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
+from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue, _setValueByHeader
 from ccpn.ui.gui.widgets.Column import ColumnClass
@@ -298,22 +298,22 @@ class _HitScatterPlot(ScatterPlot):
                                     headerPidName=mv.Reference_SubstancePid,
                                     headerHexColour = mv.Reference_Flag_Colour,
                                 )),
-                                (mv._SuBS.replace('\n', ''), _ItemBC(
+                                (mv._SuBS_, _ItemBC(
                                     selectorName=mv._SuBS,
                                     headerValueName=mv.Reference_Score,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
-                                (mv._SuDS.replace('\n', ''), _ItemBC(
+                                (mv._SuDS_, _ItemBC(
                                     selectorName=mv._SuDS,
                                     headerValueName=mv.Reference_DisplacementScore,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
-                                (mv._SuMS.replace('\n', ''), _ItemBC(
+                                (mv._SuMS_, _ItemBC(
                                     selectorName=mv._SuMS,
                                     headerValueName=mv.Reference_MatchScore,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
-                                (mv._RelSNR.replace('\n', ''), _ItemBC(
+                                (mv._RelSNR_, _ItemBC(
                                     selectorName=mv._RelSNR,
                                     headerValueName=mv.Control_Relative_SNR,
                                     headerHexColour=mv.Reference_Flag_Colour,
@@ -1470,6 +1470,213 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.accept()
         return self._kwargs
 
+class FilteringWidget(Widget):
+    """
+    Create filtering widgets from Dict
+    """
+
+    def __init__(self, parent, name, conditionDict,
+                 mainWindow=None, setLayout=True, **kwds):
+        super().__init__(parent=parent, setLayout=setLayout, **kwds)
+        self._parent = parent
+        self._mainWindow = mainWindow
+
+        col = 0
+        self.setObjectName(name)
+        self.conditionSymbol1 = PulldownList(self, texts=mv.ConditionSymbols,
+                                             headerText='Select', headerEnabled=True, grid=(0, col))
+        col +=1
+        self.conditionValue1 = LineEdit(self, backgroundText='Insert value', grid=(0, col))
+        col += 1
+        self.conditionSymbol2 = PulldownList(self, texts=mv.ConditionSymbols,
+                                             headerText=' ', headerEnabled=True, grid=(0, col))
+        col += 1
+        self.conditionValue2 = LineEdit(self, grid=(0, col))
+        col += 1
+        self.conditionWidgets = ((self.conditionSymbol1, self.conditionValue1),
+                                (self.conditionSymbol2, self.conditionValue2),)
+        self.setConditions(conditionDict)
+
+    def setConditions(self, conditionDict):
+        """ Populate the widgets from a dict {name:((symbol,value1),(symbol,value2))}"""
+        for name, conds in conditionDict.items():
+            self.setObjectName(name)
+            if len(conds) == 1: #add an empty one to zip as a pair
+                conds += (('',''),)
+            for _conditionWidgets , condition in zip(self.conditionWidgets, conds):
+                symbol, value = condition
+                symbolWiget, valueWidget = _conditionWidgets
+                if symbol in mv.ConditionSymbols:
+                    symbolWiget.select(symbol)
+                    symbolWiget.setObjectName(f'{name}_conditionSymbol1')
+                    valueWidget.setText(str(value))
+                    valueWidget.setObjectName(f'{name}_conditionValue1')
+
+    def getConditions(self):
+        """Get the values as a dict. Same format as the input"""
+        vals = ()
+        for _conditionWidgets in self.conditionWidgets:
+            symbolWiget, valueWidget = _conditionWidgets
+            symbol = symbolWiget.get()
+            value = valueWidget.get()
+            if symbol in mv.ConditionSymbols:
+                vals += ((symbol, value),)
+        return {self.objectName():vals}
+
+
+class FilteringGroupWidgetABC(object):
+    """
+    A base class for creating the filtering widgets
+    """
+    Name = 'general'
+    MappingNames = {}
+    DefaultConditions = {}
+    DefaultSorting = {}
+
+    def __init__(self, parent, layout, guiRow=0, conditions=None, sorting=None, **kwds):
+        self._parent = parent
+        self._layout = layout
+        self._guiRow = guiRow
+        self.conditions = conditions or self.DefaultConditions
+        self.sorting = sorting or self.DefaultSorting
+        self.conditionsWidgets = {}
+        self.setConditions()
+
+
+    @property
+    def ReverseMappingNames(self):
+        return {j:i for i,j in self.MappingNames.items()}
+
+    def setConditions(self):
+        pw = self._layout
+        row = self._guiRow
+        row += 1
+        for condName, values in self.conditions.items():
+            filterLabel = Label(pw, self.MappingNames.get(condName), grid=(row, 0))
+            filterWidget = FilteringWidget(pw, condName, {condName: values}, grid=(row, 1))
+            self.conditionsWidgets[condName] = filterWidget
+            row += 1
+        self.filterSortByLabel = Label(pw, 'Sort By', grid=(row, 0))
+
+        defaultSorting = list(self.sorting.keys())[0]
+        defaultSortingAsc = self.sorting.get(defaultSorting)
+        texts = list(self.ReverseMappingNames.keys())
+        index = texts.index(defaultSorting) if defaultSorting in texts else 0
+        self.filterSortByPulldown = PulldownList(pw, texts=texts,
+                                                 index=index,
+                                                 callback=None, grid=(row, 1))
+        row += 1
+        self.filterSortAscendingLabel = Label(pw, 'Ascending Sort', grid=(row, 0))
+        self.filterSortAscendingCheckBox = CheckBox(pw, checked=defaultSortingAsc,
+                                                    callback=None, grid=(row, 1))
+        self._guiRow = row
+
+    def getConditions(self):
+        """Get the values as a dict. Same format as the input"""
+        conditions = defaultdict(list)
+        for name, filteringWidget in self.conditionsWidgets.items():
+            conditionDict = filteringWidget.getConditions()
+            conditions.update(conditionDict)
+        return conditions
+
+    def getSorting(self):
+        """Get the sorting values as dict. {Name:ascending}. If needed can be extended to have multiple sortings"""
+        vv = self.filterSortByPulldown.get()
+        name = self.ReverseMappingNames.get(vv)
+        ascending = self.filterSortAscendingCheckBox.get()
+        return {name:ascending}
+
+    def setSortingValue(self, value, ascending):
+        """
+        Set the sorting pulldown value.
+        :param value: str, a condition key
+        :return: None
+        """
+        vv = self.MappingNames.get(value)
+        self.filterSortByPulldown.select(vv)
+        self.filterSortAscendingCheckBox.set(ascending)
+
+    def getAllValues(self):
+        dd = {}
+        dd.update(self.getConditions())
+        dd['sorting'] = self.getSorting()
+        return dd
+
+    def __repr__(self):
+        return self.getAllValues()
+
+
+
+class MatchesFilteringGroupWidget(FilteringGroupWidgetABC):
+    """
+    Substance class for creating the filtering widgets
+    """
+    Name = 'Single Matches'
+    MappingNames = {
+                    mv.SpectrumHit_PeakScore: mv._BS,
+                    mv.Reference_PeakMatchScore: mv._MS,
+                    mv.Control_PeakSNR: mv._RelSNR_,
+                    mv.SpectrumHit_PeakDisplacementScore: mv._DS,
+                    }
+
+    DefaultConditions = {
+                        mv.SpectrumHit_PeakScore: ((">", 0.1), ("<", 1)),
+                        mv.SpectrumHit_PeakDisplacementScore: ((" ", " "),),
+                        mv.Reference_PeakMatchScore: ((">", 1),),
+                        mv.Control_PeakSNR: ((">", 1.5),),
+                        }
+
+    DefaultSorting = {
+                     mv.SpectrumHit_PeakScore: False # Ascending:True/False
+                     }
+
+class SubstancesFilteringGroupWidget(FilteringGroupWidgetABC):
+    """
+    Substance class for creating the filtering widgets
+    """
+    Name = 'Substances'
+    MappingNames = {
+                    mv.Reference_Score:mv._SuBS_,
+                    mv.Reference_MatchScore: mv._SuMS_,
+                    mv.Control_Relative_SNR: mv._RelSNR_,
+                    mv.Reference_DisplacementScore: mv._SuDS_,
+                    }
+
+    DefaultConditions = {
+                        mv.Reference_Score: ((">", 0.1), ("<", 1)),
+                        mv.Reference_DisplacementScore: (("",""),),
+                        mv.Reference_MatchScore: ((">", 1),),
+                        mv.Control_Relative_SNR: ((">", 1.5),),
+                        }
+
+    DefaultSorting = {
+                     mv.Reference_Score: False # Ascending:True/False
+                     }
+
+
+class SamplesFilteringGroupWidget(FilteringGroupWidgetABC):
+    """
+    Substance class for creating the filtering widgets
+    """
+    Name = 'Samples'
+    MappingNames = {
+                    mv.SpectrumHit_Score:mv._SaBS_,
+                    mv.Spectral_Similarity: mv._SaSS_,
+                    mv.SpectrumHit_MatchScore: mv._SaMS_,
+                    mv.Control_Relative_SNR: mv._RelSNR_,
+                    mv.SpectrumHit_DisplacementScore: mv._SaDS_,
+                    }
+
+    DefaultConditions = {
+                        mv.SpectrumHit_Score: ((">", 0.1), ("<", 1)),
+                        mv.SpectrumHit_DisplacementScore: (("",""),),
+                        mv.SpectrumHit_MatchScore: ((">", 1),),
+                        mv.Spectral_Similarity: (("<", .9),),
+                        }
+
+    DefaultSorting = {
+                     mv.Spectral_Similarity: True # Ascending:True/False
+                     }
 
 
 

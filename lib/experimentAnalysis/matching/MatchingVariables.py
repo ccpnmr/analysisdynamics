@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-14 15:08:59 +0100 (Thu, April 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-20 17:38:40 +0100 (Wed, April 20, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -73,6 +73,7 @@ DisplacementScore = Displacement+_+Score
 Hash = '#'
 Binding = 'Binding'
 Matching = 'Matching'
+Matches = 'Matches'
 Relative_ = 'Relative'
 Comment = 'Comment'
 Similarity = 'Similarity'
@@ -244,6 +245,23 @@ _TaName = '%s \n%s'%(Target, Name)
 _SuLabel = '%s \n%s'%(Substance, Label)
 _RelSNR = '%s \n%s %s'%(Relative_, SN, Ratio)
 
+######### used in graph and filters ####
+
+_PBS_ = '%s %s %s' % (Peak, Binding, Score)
+_PDS_ = '%s %s %s' % (Peak, Displacement, Score)
+_PMS_ = '%s %s %s' % (Peak, Matching, Score)
+
+_SaSS_ = '%s %s %s' % (Sample, Similarity, Score)
+_SaBS_ = '%s %s %s' % (Sample, Binding, Score)
+_SaDS_ = '%s %s %s' % (Sample, Displacement, Score)
+_SaMS_ = '%s %s %s' % (Sample, Matching, Score)
+
+_SuBS_ = '%s %s %s' % (Substance, Binding, Score)
+_SuDS_ = '%s %s %s' % (Substance, Displacement, Score)
+_SuMS_ = '%s %s %s' % (Substance, Matching, Score)
+
+_RelSNR_ = '%s %s %s'%(Relative_, SN, Ratio)
+
 ######## Hit Labelling ########
 
 NONHIT = 'NonHit'
@@ -291,3 +309,5 @@ HitFlags = {
             UNMATCHED                   : '#D3D3D3', ## lightgray
             Other                       : '#000000', ## black
            }
+
+ConditionSymbols = [">", ">=", "<", "<=", "=="]

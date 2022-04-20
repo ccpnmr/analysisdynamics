@@ -1,10 +1,10 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
                  "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-01-14 19:42:25 +0000 (Fri, January 14, 2022) $"
-__version__ = "$Revision: 3.0.4 $"
+__dateModified__ = "$dateModified: 2022-04-20 10:29:26 +0100 (Wed, April 20, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -80,7 +80,6 @@ SampleViewMode = _haWidgets.Samples
 SubstanceViewMode = _haWidgets.Substances
 ViewModes = [SubstanceViewMode, SampleViewMode]
 
-
 #####################################################################
 #######################  The main GUI Module ########################
 #####################################################################
@@ -123,6 +122,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         if self.project:
             self._updateDataSetPulldown()
         self._updateSilent = False
+        self._applySubstanceFilter = True
+        self._filterSubstanceConditions = {
+            mv.Reference_Score: ((">", 0.1), ("<", 1)),
+            mv.Reference_MatchScore : ((">", 1),),
+            mv.Control_Relative_SNR: ((">", 1.5),),
+            }
+        self._filterSubstanceSortingValues = {mv.Reference_Score: False}
+        self._filterSubstanceMaxRows = 20
 
     @property
     @hLib._setDataFrameType(mdf.PeakMatches1D)
@@ -141,8 +148,15 @@ class HitsAnalysisGuiModule(CcpnModule):
         hLib._updateDataTableFrame(self._dataTable, dataFrame) # update dataTable object
         self.updateAll()
 
-    def getSubstancesData(self):
-        return self.hitAnalysis.substancesData
+    def getSubstancesData(self, applyFilter=False):
+        substancesData = self.hitAnalysis.substancesData
+        if applyFilter:
+            hitFilters = self._filterSubstanceConditions
+            sortingBy = self._filterSubstanceSortingValues
+            maxRows = self._filterSubstanceMaxRows
+            substancesData = self.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
+
+        return substancesData
 
     def getSamplesData(self):
         return self.hitAnalysis.samplesData
@@ -168,8 +182,6 @@ class HitsAnalysisGuiModule(CcpnModule):
     def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
         getLogger().debug('UPDATING, HA module')
-
-
         with progressManager(self, f'{self.className} is updating its data. Please wait...'):
             if self.data is not None:
                 if self.data.empty:
@@ -282,6 +294,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.settingsGuiFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self._setSettingsGuiWidgets(self.settingsGuiFrame)
 
+        ## 4 Tab
+        self.filterGuiFrame = Frame(self.settingsWidget, setLayout=True)
+        self.settingsTabWidget.addTab(self.filterGuiFrame, 'Filters')
+        self.filterGuiFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        self._setFilterGuiWidgets(self.filterGuiFrame)
+
     def _addMainWidgets(self):
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
@@ -298,13 +316,19 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   objectName='tableMode',
                                                   objectNames=objectNames,
                                                   grid=(0, 3))
+        self.filterCheckBox = CheckBox(parent=self.topLeftSubFrame,
+                                                  text='Apply Filters',
+                                                  checked=True,
+                                                  callback=self._filterModeChanged,
+                                                  objectName='filterMode',
+                                                  grid=(0, 4))
 
         self.updateButton = Button(parent=self.topLeftSubFrame,
                                                   text='',
                                                   icon= Icon('icons/update'),
                                                   callback=self.updateAll,
                                                   hAlign='r',
-                                                  grid=(0, 4))
+                                                  grid=(0, 5))
         self.updateButton.setFixedHeight(25)
         self.updateButton.setFixedWidth(25)
         self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
@@ -554,6 +578,21 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.selectSpectrumGroupsButton = Button(pw, 'Edit...', callback=self._showEditSpGroups, grid=(row, 1))
         row += 1
 
+    def _setFilterGuiWidgets(self, pw):
+
+        row = 0
+        self.filterMatchesLabel = Label(pw, 'General Matches', grid=(row, 0))
+        self.filterMatchesCheckBox = CheckBox(pw, checked=False,
+                                                   callback=None, grid=(row, 1))
+        self.filterMatchesCheckBox.setEnabled(False)
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.filterSubstancesLabel = Label(pw, 'Substances', grid=(row, 0))
+        self.filterSubstancesCheckBox = CheckBox(pw, checked=True, callback=None, grid=(row, 1))
+
+
+
     #####################################################################
     #####################  Widgets callbacks  ###########################
     #####################################################################
@@ -745,6 +784,11 @@ class HitsAnalysisGuiModule(CcpnModule):
         viewMode = self.tableModeRadioButtons.getSelectedText()
         self.viewMode = viewMode
 
+    def _filterModeChanged(self):
+        filterMode = self.filterCheckBox.get()
+        self._applySubstanceFilter = filterMode
+        self._viewModeChanged()
+
     def _displayTableByMode(self, viewMode):
         if viewMode == SampleViewMode:
             self.substanceTable.hide()
@@ -760,7 +804,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         else:
             self.substanceTable.show()
             self.sampleTable.hide()
-            self.hitScatterPlot.dataFrame = self.getSubstancesData()
+            dataFrame = self.getSubstancesData(applyFilter=self._applySubstanceFilter)
+            self.hitScatterPlot.dataFrame = dataFrame
+            self.substanceTable.dataFrame = dataFrame
             self.hitScatterPlot.updatePlot()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids)>0:

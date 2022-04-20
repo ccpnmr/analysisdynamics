@@ -38,6 +38,8 @@ class HitsAnalysis(_DataModuleBase):
         self._displacerSGroup = None
         self._spectrumGroups = []
         self._spectrumGroupsData = {}
+        ##### Filters
+        self.substanceFilters = None
         ##### Settings: private properties.
         self._calculationMode = mv.Height
         self._calculationEngine = pa.RelativeChange.MethodName # MethodName
@@ -128,7 +130,7 @@ class HitsAnalysis(_DataModuleBase):
         """ update the MatchingScores on self.data when a peak has changed/deleted"""
         self.data = hLib.recalculateMatchingScores(self.data, self.project, self.matchingClassifier, refOvT, tarOvT)
 
-    def filterBy(self, dataFrame, conditions: dict, sortBy: str = None, maxRow=10):
+    def filterBy(self, dataFrame, conditions: dict, sortBy: dict, maxRow:int=None):
         """
         filter a dataframe based on multiple "&" conditions.
         :param dataFrame: Pandas DataFrame, E.g.: SubstanceData, SampleData
@@ -143,8 +145,9 @@ class HitsAnalysis(_DataModuleBase):
                         headerName2: (("==", "aString"),),
                         headerName3: ((">",0.5), ("<=",1)), ## this creates the between range.
                         }
-        :param sortBy:  str; Order the dataframe by the column Name.
-        :param maxRow:  int; The maximum number to display, starting from the top.
+        :param sortBy:  dict; keys: column name (must be present in the dataFrame columns)
+                    value: bool,  True or False for Ascending sorting or not
+        :param maxRow:  int; The maximum number to display, starting from the top. None to show all
         :return: the filtered dataFrame where all the given conditions are met.
         """
         return hLib._filterDataTable(dataFrame, conditions, sortBy, maxRow)

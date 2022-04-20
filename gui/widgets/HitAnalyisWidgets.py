@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-14 15:08:59 +0100 (Thu, April 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-20 10:29:26 +0100 (Wed, April 20, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -855,10 +855,9 @@ class _SubstanceTable(GuiTable):
 
     @dataFrame.setter
     def dataFrame(self, dataFrame):
+        print(len(dataFrame), "=>>====>>ha=")
         self._dataFrame = dataFrame
         self.build(dataFrame)
-        # self.moduleParent.barGraphWidget._updateBarGraph()
-        self.moduleParent.hitScatterPlot.dataFrame = dataFrame
 
     def build(self, dataFrame):
         self.clear()

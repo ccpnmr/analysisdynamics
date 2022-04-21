@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 17:38:40 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-21 11:58:55 +0100 (Thu, April 21, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -855,7 +855,6 @@ class _SubstanceTable(GuiTable):
 
     @dataFrame.setter
     def dataFrame(self, dataFrame):
-        print(len(dataFrame), "=>>====>>ha=")
         self._dataFrame = dataFrame
         self.build(dataFrame)
 
@@ -1005,28 +1004,44 @@ class _SampleTable(GuiTable):
             return matchingDataFrame
 
     def selection(self, *args):
+        moduleParent = self.moduleParent
         if self.current:
             self.current.peaks = []
-        self.moduleParent.listWidgetPair.clear()
+        moduleParent.listWidgetPair.clear()
         matchingDataFrame = self._getMatchingDataForSelection(self)
+
+        _mainData = self.moduleParent.data
+
+
         if matchingDataFrame is not None:
             matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
             targetPids = matchingDataFrame[mv.Target_Pid]
-            matchingTable = self.moduleParent.matchingTable
+            matchingTable = moduleParent.matchingTable
 
-            matchingTable.dataFrame = matchingDataFrame
-            matchingTable.selectFirstRow()
             referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
             if self.project:
                 referencesSpectra = self.project.getObjectsByPids(referencesPids)
                 self._displaySpectraOnSelection(referencesSpectra)
 
             referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
-            tempReferDataFrame = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
-            # self.moduleParent.hitScatterPlot.clear()
-            self.moduleParent.hitScatterPlot.dataFrame = tempReferDataFrame
-            self.moduleParent.hitScatterPlot.updatePlot()
-            self.moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
+            substancesData = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
+            # now apply the filters and update tables if needed
+            applyFilter = (mv.Substance in moduleParent._activeFilters and
+                           # mv.Sample in moduleParent._activeFilters and
+                           moduleParent._applyFilters)
+            if applyFilter:
+                if moduleParent._substanceFilter is not None:
+                    hitFilters = moduleParent._substanceFilter.getConditions()
+                    sortingBy = moduleParent._substanceFilter.getSorting()
+                    maxRows = None # take all...  self._filterMaxRows
+                    substancesData = moduleParent.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy,
+                                                               maxRow=maxRows)
+            matchingDataFrame = hLib.getDFforSubstancePids(_mainData, substancesData[mv.Reference_SubstancePid].values)
+            matchingTable.dataFrame = matchingDataFrame
+            moduleParent.hitScatterPlot.dataFrame = substancesData
+            moduleParent.hitScatterPlot.updatePlot()
+            matchingTable.selectFirstRow()
+            moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
     def _selectSamplesForSubstances(self, substances, doCallback=True,):
         """
@@ -1055,7 +1070,6 @@ class _SampleTable(GuiTable):
             _showSelectedSpectra(self, referencesSpectra=referenceSpectra)
 
     def _getSpectraFromSelection(self, selectedObjects=None):
-
         return self._getSampleSpectraFromSelection(selectedObjects)
 
     def _getSelectedTargetPids(self):
@@ -1484,9 +1498,9 @@ class FilteringWidget(Widget):
         col = 0
         self.setObjectName(name)
         self.conditionSymbol1 = PulldownList(self, texts=mv.ConditionSymbols,
-                                             headerText='Select', headerEnabled=True, grid=(0, col))
+                                             headerText=' ', headerEnabled=True, grid=(0, col))
         col +=1
-        self.conditionValue1 = LineEdit(self, backgroundText='Insert value', grid=(0, col))
+        self.conditionValue1 = LineEdit(self, grid=(0, col))
         col += 1
         self.conditionSymbol2 = PulldownList(self, texts=mv.ConditionSymbols,
                                              headerText=' ', headerEnabled=True, grid=(0, col))
@@ -1560,8 +1574,9 @@ class FilteringGroupWidgetABC(object):
 
         defaultSorting = list(self.sorting.keys())[0]
         defaultSortingAsc = self.sorting.get(defaultSorting)
+        useValue = self.MappingNames.get(defaultSorting)
         texts = list(self.ReverseMappingNames.keys())
-        index = texts.index(defaultSorting) if defaultSorting in texts else 0
+        index = texts.index(useValue) if useValue in texts else 0
         self.filterSortByPulldown = PulldownList(pw, texts=texts,
                                                  index=index,
                                                  callback=None, grid=(row, 1))
@@ -1643,10 +1658,10 @@ class SubstancesFilteringGroupWidget(FilteringGroupWidgetABC):
                     }
 
     DefaultConditions = {
-                        mv.Reference_Score: ((">", 0.1), ("<", 1)),
-                        mv.Reference_DisplacementScore: (("",""),),
-                        mv.Reference_MatchScore: ((">", 1),),
-                        mv.Control_Relative_SNR: ((">", 1.5),),
+                        mv.Reference_Score: (('>', 0.01), ('<', 1)),
+                        mv.Reference_DisplacementScore: (('',''),),
+                        mv.Reference_MatchScore: (('>', 1),),
+                        mv.Control_Relative_SNR: (('>', 1.5),),
                         }
 
     DefaultSorting = {
@@ -1668,10 +1683,10 @@ class SamplesFilteringGroupWidget(FilteringGroupWidgetABC):
                     }
 
     DefaultConditions = {
-                        mv.SpectrumHit_Score: ((">", 0.1), ("<", 1)),
-                        mv.SpectrumHit_DisplacementScore: (("",""),),
-                        mv.SpectrumHit_MatchScore: ((">", 1),),
-                        mv.Spectral_Similarity: (("<", .9),),
+                        mv.SpectrumHit_Score: (('>', 0.01), ('<', 1)),
+                        mv.SpectrumHit_DisplacementScore: (('', ''),),
+                        mv.SpectrumHit_MatchScore: (('', ''),),
+                        mv.Spectral_Similarity: (('', ''),),
                         }
 
     DefaultSorting = {

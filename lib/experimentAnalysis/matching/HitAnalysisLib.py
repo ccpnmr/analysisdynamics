@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 17:38:40 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-21 11:58:55 +0100 (Thu, April 21, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -413,6 +413,7 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
     if len(displacerPids)>0:
         sampleMatches1DRow[mv.Displacer_Pid] = displacerPids[0]
     if project is not None:
+
         targetSpectrum = project.getByPid(targetSpectrumPid)
         if targetSpectrum.sample:
             sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name

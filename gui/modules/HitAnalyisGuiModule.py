@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 17:38:39 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-21 11:58:55 +0100 (Thu, April 21, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -99,18 +99,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.mainWindow = None
         self.application = None
         self.current = None
-        ## link to the Non-gui part
-        self.hitAnalysis = HitsAnalysis(project=self.project)
-        self.hitAnalysis.settingsChanged.register(self.updateAll)
-        self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
-        ## Filters
-        self._filterMaxRows = 30
-        self._applyFilters = True
-        self._activeFilters = [mv.Matches]
-        self._substanceFilter = None
-        self._sampleFilter = None
-        self._matchesFilter = None
-
         if mainWindow:
             self.mainWindow = mainWindow
             self.project = self.mainWindow.project
@@ -118,6 +106,18 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.preferences = self.application.preferences
             self.current = self.application.current
             self._notifierHandler = _NotifierHandler(guiModule=self)
+        ## link to the Non-gui part
+        self.hitAnalysis = HitsAnalysis(project=self.project)
+        self.hitAnalysis.settingsChanged.register(self.updateAll)
+        self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
+        ## Filters
+        self._filterMaxRows = 30
+        self._applyFilters = True
+        self._activeFilters = [mv.Substance]
+        self._substanceFilter = None
+        self._sampleFilter = None
+        self._matchesFilter = None
+
         self._updateSilent = True
         self.updatesOnPeakChanged = False
         self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
@@ -594,15 +594,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.filterMaxRowsValue = Spinbox(pw, value=self._filterMaxRows, min=1, max=2147483646,
                                               callback=None, grid=(row, 1))
         row += 1
-        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
-        row += 1
-        self.filterMatchesLabel = Label(pw, 'General Matches', grid=(row, 0))
-        self.filterMatchesCheckBox = CheckBox(pw, checked=mv.Matches in self._activeFilters,
-                                                   callback=partial(self._setFilterType, mv.Matches), grid=(row, 1))
-        self.filterMatchesCheckBox.setEnabled(False)
-        self._matchesFilter = _haWidgets.MatchesFilteringGroupWidget(self, layout=pw, guiRow=row)
-        row += self._matchesFilter._guiRow
-        row += 1
+
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.filterSubstanceLabel = Label(pw, 'Substances', grid=(row, 0))

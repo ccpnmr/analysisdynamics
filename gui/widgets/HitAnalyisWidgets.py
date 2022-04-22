@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-21 11:58:55 +0100 (Thu, April 21, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-22 13:01:44 +0100 (Fri, April 22, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1490,26 +1490,34 @@ class FilteringWidget(Widget):
     """
 
     def __init__(self, parent, name, conditionDict,
-                 mainWindow=None, setLayout=True, **kwds):
+                 mainWindow=None, setLayout=True, callback=None,  **kwds):
         super().__init__(parent=parent, setLayout=setLayout, **kwds)
         self._parent = parent
         self._mainWindow = mainWindow
+        self._callback = callback or callable(None)  # All  widgets respond to the same callback/event finished
 
         col = 0
         self.setObjectName(name)
         self.conditionSymbol1 = PulldownList(self, texts=mv.ConditionSymbols,
-                                             headerText=' ', headerEnabled=True, grid=(0, col))
+                                             headerText=' ', headerEnabled=True,
+                                             callback=self._callback, grid=(0, col))
         col +=1
         self.conditionValue1 = LineEdit(self, grid=(0, col))
+        self.conditionValue1.editingFinished.connect(self._callback)
         col += 1
         self.conditionSymbol2 = PulldownList(self, texts=mv.ConditionSymbols,
-                                             headerText=' ', headerEnabled=True, grid=(0, col))
+                                             headerText=' ', headerEnabled=True,
+                                             callback=self._callback, grid=(0, col))
         col += 1
         self.conditionValue2 = LineEdit(self, grid=(0, col))
+        self.conditionValue2.editingFinished.connect(self._callback)
+
         col += 1
         self.conditionWidgets = ((self.conditionSymbol1, self.conditionValue1),
                                 (self.conditionSymbol2, self.conditionValue2),)
         self.setConditions(conditionDict)
+
+
 
     def setConditions(self, conditionDict):
         """ Populate the widgets from a dict {name:((symbol,value1),(symbol,value2))}"""
@@ -1547,13 +1555,14 @@ class FilteringGroupWidgetABC(object):
     DefaultConditions = {}
     DefaultSorting = {}
 
-    def __init__(self, parent, layout, guiRow=0, conditions=None, sorting=None, **kwds):
+    def __init__(self, parent, layout, guiRow=0, conditions=None, sorting=None, callback=None, **kwds):
         self._parent = parent
         self._layout = layout
         self._guiRow = guiRow
         self.conditions = conditions or self.DefaultConditions
         self.sorting = sorting or self.DefaultSorting
         self.conditionsWidgets = {}
+        self._callback = callback
         self.setConditions()
 
 
@@ -1567,7 +1576,7 @@ class FilteringGroupWidgetABC(object):
         row += 1
         for condName, values in self.conditions.items():
             filterLabel = Label(pw, self.MappingNames.get(condName), grid=(row, 0))
-            filterWidget = FilteringWidget(pw, condName, {condName: values}, grid=(row, 1))
+            filterWidget = FilteringWidget(pw, condName, {condName: values}, grid=(row, 1), callback=self._callback)
             self.conditionsWidgets[condName] = filterWidget
             row += 1
         self.filterSortByLabel = Label(pw, 'Sort By', grid=(row, 0))
@@ -1579,11 +1588,11 @@ class FilteringGroupWidgetABC(object):
         index = texts.index(useValue) if useValue in texts else 0
         self.filterSortByPulldown = PulldownList(pw, texts=texts,
                                                  index=index,
-                                                 callback=None, grid=(row, 1))
+                                                 callback=self._callback, grid=(row, 1))
         row += 1
         self.filterSortAscendingLabel = Label(pw, 'Ascending Sort', grid=(row, 0))
         self.filterSortAscendingCheckBox = CheckBox(pw, checked=defaultSortingAsc,
-                                                    callback=None, grid=(row, 1))
+                                                    callback=self._callback, grid=(row, 1))
         self._guiRow = row
 
     def getConditions(self):

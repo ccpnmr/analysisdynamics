@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-21 11:58:55 +0100 (Thu, April 21, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-22 13:01:44 +0100 (Fri, April 22, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -112,7 +112,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hitAnalysis.settingsChanged.setSilentCallback(self._silentCallback)
         ## Filters
         self._filterMaxRows = 30
-        self._applyFilters = True
+        self._applyFilters = False
         self._activeFilters = [mv.Substance]
         self._substanceFilter = None
         self._sampleFilter = None
@@ -592,7 +592,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         row = 0
         self.filterMaxRowsLabel = Label(pw, 'Show top', grid=(row, 0))
         self.filterMaxRowsValue = Spinbox(pw, value=self._filterMaxRows, min=1, max=2147483646,
-                                              callback=None, grid=(row, 1))
+                                              callback=self._setFilterMaxRow, grid=(row, 1))
         row += 1
 
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
@@ -601,7 +601,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.filterSubstancesCheckBox = CheckBox(pw, checked=mv.Substance in self._activeFilters,
                                               callback=partial(self._setFilterType, mv.Substance), grid=(row, 1))
         row += 1
-        self._substanceFilter = _haWidgets.SubstancesFilteringGroupWidget(self, layout=pw, guiRow=row)
+        self._substanceFilter = _haWidgets.SubstancesFilteringGroupWidget(self, layout=pw, guiRow=row, callback=self._filterChanged)
         row += self._substanceFilter._guiRow
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
@@ -609,7 +609,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.filterSamplesCheckBox = CheckBox(pw, checked=mv.Sample in self._activeFilters,
                                                  callback=partial(self._setFilterType, mv.Sample), grid=(row, 1))
         row += 1
-        self._sampleFilter = _haWidgets.SamplesFilteringGroupWidget(self, layout=pw, guiRow=row)
+        self._sampleFilter = _haWidgets.SamplesFilteringGroupWidget(self, layout=pw, guiRow=row, callback=self._filterChanged)
         row += self._sampleFilter._guiRow
         # HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
 
@@ -660,6 +660,10 @@ class HitsAnalysisGuiModule(CcpnModule):
             if selectedObject is not None:
                 self.selectDataTable(selectedObject)
 
+    def _setFilterMaxRow(self, value):
+        self._filterMaxRows = value
+        self._filterChanged()
+
     def _setFilterType(self, mode, value):
         if value == True:
             if mode in self._activeFilters:
@@ -669,6 +673,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         else:
             if mode in self._activeFilters:
                 self._activeFilters.pop(self._activeFilters.index(mode))
+        self._filterChanged()
+
+    def _filterChanged(self, *args):
+        self._setIconUpdatesDetected()
 
     def _createEmptyDataTable(self):
         sgDict = {k:None for k in mv.SGsPrefixes}

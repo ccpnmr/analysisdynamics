@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-22 13:01:44 +0100 (Fri, April 22, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-25 09:28:26 +0100 (Mon, April 25, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -130,6 +130,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         if self.project:
             self._updateDataSetPulldown()
         self._updateSilent = False
+        self._setIconUpdatesDone()
 
 
     @property
@@ -150,6 +151,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateAll()
 
     def getSubstancesData(self, applyFilter=False):
+        print('Getting Sub data....', applyFilter)
         substancesData = self.hitAnalysis.substancesData
         if applyFilter and mv.Substance in self._activeFilters:
             if self._substanceFilter is not None:
@@ -1100,6 +1102,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._updateSilent = True
         super().restoreWidgetsState(**widgetsState)
         self._updateSilent = False
+        self._applyFilters = self.filterCheckBox.get() #restore and apply filters correctly
         self.updateAll()
 
     def _closeModule(self):

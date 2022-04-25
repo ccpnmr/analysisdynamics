@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 17:38:40 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -66,6 +66,7 @@ Position = 'Position'
 Delta = '\u0394'
 Shift = 'Shift'
 Score = 'Score'
+Count = 'Count'
 Colour = 'Colour'
 Displacement = 'Displacement'
 MatchScore = 'MatchScore'
@@ -169,7 +170,7 @@ SpectrumHit_MatchScore = SpectrumHit_+MatchScore        # -> Float | total Match
 SpectrumHit_PeakDisplacementScore = SpectrumHit_+Displacement+Peak+Score   # -> Float | control/target/displacement peak score
 SpectrumHit_DisplacementScore = SpectrumHit_ +Displacement+Score                   # -> Float | total control/target  delta change
 Spectral_Similarity = f'Spectral_{Similarity}'          # -> Float | 0-1 | lineshape similarity  between control/target spectra. Score 1: identical spectra, Score 0: no similarity
-
+Substance_Count = Substance_+Count                          # -> int. total number of substances present in the sample
 
 ## others
 Sample_Name = Sample_+Name                                # -> Str   |
@@ -227,6 +228,7 @@ _SaSS = '%s \n%s %s' % (Sample, Similarity, Score)
 _SaBS = '%s \n%s %s' % (Sample, Binding, Score)
 _SaDS = '%s \n%s %s' % (Sample, Displacement, Score)
 _SaMS = '%s \n%s %s' % (Sample, Matching, Score)
+_SaSC = '%s %s'      % (Substance, Count)
 
 _SuBS = '%s \n%s %s' % (Substance, Binding, Score)
 _SuDS = '%s \n%s %s' % (Substance, Displacement, Score)

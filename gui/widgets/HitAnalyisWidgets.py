@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-22 13:01:44 +0100 (Fri, April 22, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -932,14 +932,19 @@ class _SampleTable(GuiTable):
                             enableMouseMoveEvent=False,
                             selectionCallback=self.selection,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+
+        tt_SaSS = 'Line-shape similarity between Control-Target spectra. 0-1; Higher value -> higher similarity'
+        tt_SaSC = 'Total count of Substances per sample. Filtered by active filters.'
+
         self._columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            (mv._SaSS, lambda row: _getValueByHeader(row, mv.Spectral_Similarity), '', None, '%0.5f'),
+            (mv._SaSS, lambda row: _getValueByHeader(row, mv.Spectral_Similarity), tt_SaSS, None, '%0.5f'),
             (mv._SaBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
             (mv._SaDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
             (mv._SaMS, lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
+            (mv._SaSC, lambda row: _getValueByHeader(row, mv.Substance_Count), tt_SaSC, None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
             (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
             (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
@@ -1009,15 +1014,11 @@ class _SampleTable(GuiTable):
             self.current.peaks = []
         moduleParent.listWidgetPair.clear()
         matchingDataFrame = self._getMatchingDataForSelection(self)
-
         _mainData = self.moduleParent.data
-
-
         if matchingDataFrame is not None:
             matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
             targetPids = matchingDataFrame[mv.Target_Pid]
             matchingTable = moduleParent.matchingTable
-
             referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
             if self.project:
                 referencesSpectra = self.project.getObjectsByPids(referencesPids)

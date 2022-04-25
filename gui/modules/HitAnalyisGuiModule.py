@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-25 09:28:26 +0100 (Mon, April 25, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -150,15 +150,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         hLib._updateDataTableFrame(self._dataTable, dataFrame) # update dataTable object
         self.updateAll()
 
-    def getSubstancesData(self, applyFilter=False):
-        print('Getting Sub data....', applyFilter)
+    def getSubstancesData(self, applyFilter=False, maxRow=None):
+        print('Getting Sub data....')
         substancesData = self.hitAnalysis.substancesData
         if applyFilter and mv.Substance in self._activeFilters:
             if self._substanceFilter is not None:
                 hitFilters = self._substanceFilter.getConditions()
                 sortingBy = self._substanceFilter.getSorting()
-                maxRows = self._filterMaxRows
-                substancesData = self.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
+                substancesData = self.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy, maxRow=maxRow)
 
         return substancesData
 
@@ -170,6 +169,13 @@ class HitsAnalysisGuiModule(CcpnModule):
                 sortingBy = self._sampleFilter.getSorting()
                 maxRows = self._filterMaxRows
                 sampleData = self.hitAnalysis.filterBy(sampleData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
+        if self._applyFilters and mv.Substance in self._activeFilters:
+            # update the substance count
+            substancesData = self.getSubstancesData(applyFilter=True, maxRow=None)
+            sd = substancesData.groupby(by=mv.Target_Pid)[mv.Reference_SubstanceName].count()
+            counts = sd.reindex(sampleData.index).values
+            sampleData[mv.Substance_Count] = counts
+
         return sampleData
 
     @property
@@ -848,7 +854,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.substanceTable.show()
             self.sampleTable.hide()
             applyFilter = (mv.Substance in self._activeFilters and self._applyFilters)
-            dataFrame = self.getSubstancesData(applyFilter=applyFilter)
+            dataFrame = self.getSubstancesData(applyFilter=applyFilter, maxRow=self._filterMaxRows)
             self.hitScatterPlot.dataFrame = dataFrame
             self.substanceTable.dataFrame = dataFrame
             self.hitScatterPlot.updatePlot()

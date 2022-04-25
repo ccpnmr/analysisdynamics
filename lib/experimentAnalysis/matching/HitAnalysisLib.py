@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-21 11:58:55 +0100 (Thu, April 21, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -256,6 +256,7 @@ def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatching
                                 referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
                                 project=project)
 
+
     if scaleDeltaScores:
         sampleMatches1D[mv.SpectrumHit_Score] = _normaliseArray(sampleMatches1D[mv.SpectrumHit_Score].values)
         # sampleMatches1D[mv.SpectrumHit_DisplacementScore] = _normaliseArray(sampleMatches1D[mv.SpectrumHit_DisplacementScore].values)
@@ -403,6 +404,7 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
     sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_DisplacementScore] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakDisplacementScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore],referenceMatchingScoreCalcMode)
+    sampleMatches1DRow[mv.Substance_Count] = _getSubstanceCountPerSample(spectrumDf, targetSpectrumPid)
     targetSpectrumName = targetSpectrumPid.split('SP:')[-1]
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrumName
     controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
@@ -665,6 +667,16 @@ def calculate1DspectralSimilarity(spectrumA, spectrumB):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.r2CalcutationMethods import correlateProfiles
     similarity, *rest = correlateProfiles(spectrumA.intensities, spectrumB.intensities)
     return similarity
+
+def _getSubstanceCountPerSample(df, pid):
+    """
+    :param df: matches df
+    :param pid the + targetSpectrum pid
+    :return int: the total count of substances found in that sample/mixture
+    """
+    fdf = df[df[mv.Target_Pid] == pid]
+    fdf = fdf.drop_duplicates(subset=[mv.Reference_SubstancePid], keep='last')
+    return len(fdf)
 
 def _calculatePercPeakMatchSpectrumHit(df, project):
     """

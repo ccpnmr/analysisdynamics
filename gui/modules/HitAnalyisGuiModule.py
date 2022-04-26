@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-26 15:26:57 +0100 (Tue, April 26, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -151,7 +151,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateAll()
 
     def getSubstancesData(self, applyFilter=False, maxRow=None):
-        print('Getting Sub data....')
         substancesData = self.hitAnalysis.substancesData
         if applyFilter and mv.Substance in self._activeFilters:
             if self._substanceFilter is not None:

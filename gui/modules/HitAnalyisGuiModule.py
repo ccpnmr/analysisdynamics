@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-26 15:26:57 +0100 (Tue, April 26, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-26 16:01:46 +0100 (Tue, April 26, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -630,18 +630,21 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _buildSampleTable(self):
         self.sampleTable.dataFrame = self.getSamplesData()
 
-    def _initHitAnalysisSettings(self):
+    def _initHitAnalysisSettings(self, updateAll=True):
         """ Ensure the HitAnalyisBase clase is in sync with this gui at startup."""
         matchingEngine = self.matchingEngineOptions.get() #todo
         trainingSetFilePath = '' #todo
         with self.hitAnalysis.settingsChanged.blockChanges():
-            # self._setCalculationEngine()
             self.hitAnalysis.calculationMode = self.calculationModeOptions.get()
-            self.hitAnalysis.invertControlTarget = self.invertValues.get()
+            self.hitAnalysis.calculationEngine = self.calculationEngineOptions.get()
+            self.hitAnalysis.displacementEngine = self.displacementEngineOptions.get()
             self.hitAnalysis.totalScoreEngine = self.totalScoreOptions.get()
             self.hitAnalysis.scaleDeltaScore = self.scaleTotScore.get()
+            self.hitAnalysis.relativeSNRatioEngine = self.relativeSNROptions.get()
             self.hitAnalysis.totalMatchingScoreEngine = self.totalMatchingScoreOptions.get()
-        self.updateAll()
+
+        if updateAll:
+            self.updateAll()
 
     def selectDataTable(self, dataTable):
         self._dataTable = dataTable
@@ -1107,7 +1110,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._updateSilent = True
         super().restoreWidgetsState(**widgetsState)
         self._updateSilent = False
-        self._applyFilters = self.filterCheckBox.get() #restore and apply filters correctly
+        ## restore and apply filters correctly
+        self._applyFilters = self.filterCheckBox.get()
+        ## apply the HA base class property as from the layout state
+        self._initHitAnalysisSettings(False)
         self.updateAll()
 
     def _closeModule(self):

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-26 15:04:42 +0100 (Tue, April 26, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -46,6 +46,7 @@ from ccpn.core.Substance import Substance
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
+from ccpn.ui.gui.widgets.Base import Base
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
@@ -1547,7 +1548,8 @@ class FilteringWidget(Widget):
         return {self.objectName():vals}
 
 
-class FilteringGroupWidgetABC(object):
+
+class FilteringGroupWidgetABC(Widget):
     """
     A base class for creating the filtering widgets
     """
@@ -1555,8 +1557,10 @@ class FilteringGroupWidgetABC(object):
     MappingNames = {}
     DefaultConditions = {}
     DefaultSorting = {}
+    _SORTING = 'sorting'
 
     def __init__(self, parent, layout, guiRow=0, conditions=None, sorting=None, callback=None, **kwds):
+        super().__init__(parent=None, setLayout=False, **kwds)
         self._parent = parent
         self._layout = layout
         self._guiRow = guiRow
@@ -1624,12 +1628,34 @@ class FilteringGroupWidgetABC(object):
     def getAllValues(self):
         dd = {}
         dd.update(self.getConditions())
-        dd['sorting'] = self.getSorting()
+        dd[self._SORTING] = self.getSorting()
         return dd
 
-    def __repr__(self):
-        return self.getAllValues()
+    def setAllValues(self, conditions):
+        sorting = conditions.pop(self._SORTING, {})
+        self.sorting = sorting
+        self.conditions = conditions
+        ## setup  the general conditions
+        for k,v in self.conditionsWidgets.items():
+            if k in conditions:
+                values = conditions.get(k)
+                v.setConditions({k: values})
+        ## setup  the sorting conditions
+        for sk, sv in sorting.items():
+            self.setSortingValue(sk, ascending=sv)
+            break #only 1 sorting enabled for reducing user setting options
 
+    def _getSaveState(self):
+        """
+        Internal. Called for saving/restoring the widget state.
+        """
+        return od(self.getAllValues())
+
+    def _setSavedState(self, value):
+        """
+        Internal. Called for saving/restoring the widget state.
+        """
+        return self.setAllValues(value)
 
 
 class MatchesFilteringGroupWidget(FilteringGroupWidgetABC):

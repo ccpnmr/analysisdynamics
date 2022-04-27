@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-26 16:01:46 +0100 (Tue, April 26, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-27 13:49:21 +0100 (Wed, April 27, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -487,6 +487,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.calculationModeLabel = Label(pw, 'Mode', grid=(row, 0))
         texts = [mv.Height, mv.LW, mv.Volume]
         objectNames = ['calculationMode_'+x for x in texts]
+        # TODO set initial values from self.hitAnalysis
         self.calculationModeOptions = EditableRadioButtons(pw, selectedInd=0, texts=texts,
                                                    direction='v',
                                                    callback=partial(self._haSettingsChanged, mv.CalculationMode),

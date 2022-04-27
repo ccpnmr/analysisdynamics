@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-26 15:04:42 +0100 (Tue, April 26, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-27 13:49:21 +0100 (Wed, April 27, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -715,8 +715,8 @@ class _SubstanceTable(GuiTable):
         self._columns = ColumnClass([
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-            (mv._SuBS, lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, '%0.4f'),
-            (mv._SuDS, lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, '%0.4f'),
+            (mv._SuBS, lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, mv._SCORE_FORM),
+            (mv._SuDS, lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, mv._SCORE_FORM),
             (mv._SuMS, lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
             (mv._SuLabel, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
             (mv.Flag, lambda row: _getValueByHeader(row, mv.Reference_Flag_Colour), '', None, None),
@@ -941,9 +941,9 @@ class _SampleTable(GuiTable):
             ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
             (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            (mv._SaSS, lambda row: _getValueByHeader(row, mv.Spectral_Similarity), tt_SaSS, None, '%0.5f'),
-            (mv._SaBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
-            (mv._SaDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
+            (mv._SaSS, lambda row: _getValueByHeader(row, mv.Spectral_Similarity), tt_SaSS, None, mv._SCORE_FORM),
+            (mv._SaBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, mv._SCORE_FORM),
+            (mv._SaDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, mv._SCORE_FORM),
             (mv._SaMS, lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
             (mv._SaSC, lambda row: _getValueByHeader(row, mv.Substance_Count), tt_SaSC, None, None),
             (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
@@ -1157,8 +1157,8 @@ class _SingleMatchPeakTable(GuiTable):
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
 
-            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None, '%0.2f'),
-            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None, '%0.2f'),
+            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None,mv._SCORE_FORM),
+            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None,mv._SCORE_FORM),
             (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
             (mv._PML, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
             (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.3f'),

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-27 13:49:21 +0100 (Wed, April 27, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -247,6 +247,7 @@ _TaName = '%s \n%s'%(Target, Name)
 _SuLabel = '%s \n%s'%(Substance, Label)
 _RelSNR = '%s \n%s %s'%(Relative_, SN, Ratio)
 
+_SCORE_FORM = '%0.4f'
 ######### used in graph and filters ####
 
 _PBS_ = '%s %s %s' % (Peak, Binding, Score)

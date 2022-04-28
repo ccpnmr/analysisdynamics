@@ -40,7 +40,7 @@ class HitsAnalysis(_DataModuleBase):
         self._spectrumGroupsData = {}
         ##### Settings: private properties.
         self._calculationMode = mv.Height
-        self._calculationEngine = pa.RelativeChange.MethodName # MethodName
+        self._calculationEngine = pa.AbsoluteRelativeChange.MethodName # MethodName
         self._displacementEngine = pa.DisplacementFraction.MethodName  # MethodName
         self._invertControlTarget = False
         self._totalScoreEngine = mv.Sum

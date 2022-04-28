@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-27 13:49:21 +0100 (Wed, April 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-28 11:19:59 +0100 (Thu, April 28, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -494,7 +494,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                    objectName='calculationMode',
                                                    objectNames=objectNames,
                                                    grid=(row, 1))
-
+        self.calculationModeOptions.set(self.hitAnalysis.calculationMode, silent=True)
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
         row += 1
@@ -514,7 +514,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                      callback=partial(self._haSettingsChanged, mv.CalculationEngine),
                                                      grid=(row, 1))
         row += 1
-
+        self.calculationEngineOptions.set(self.hitAnalysis.calculationEngine, silent=True)
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.displacementEngine = Label(pw, 'Displacement Engine', grid=(row, 0))
@@ -533,6 +533,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                      grid=(row, 1))
 
         row += 1
+        self.displacementEngineOptions.set(self.hitAnalysis.displacementEngine, silent=True)
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.totalScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
@@ -546,11 +547,12 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                          objectNames=objectNames,
                                                          direction='v', grid=(row, 1))
         row += 1
-
+        self.totalScoreOptions.set(self.hitAnalysis.totalScoreEngine, silent=True)
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
         self.scaleTotScore = CheckBox(pw, checked=False,
                                       callback=partial(self._haSettingsChanged, mv.ScaleDeltaScore), grid=(row, 1))
         row += 1
+        self.scaleTotScore.set(self.hitAnalysis.scaleDeltaScore)
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.relativeSNRLabel = Label(pw, 'Relative SNR', grid=(row, 0))
@@ -563,6 +565,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                        objectName='relativeSNRmode',
                                                        objectNames=objectNames,
                                                        direction='v', grid=(row, 1))
+        self.relativeSNROptions.set(self.hitAnalysis.relativeSNRatioEngine, silent=True)
 
     def _setMatchingScoreWidgets(self, pw):
 

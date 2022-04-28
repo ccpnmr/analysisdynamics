@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-26 12:30:28 +0100 (Tue, April 26, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-28 22:16:16 +0100 (Thu, April 28, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -75,7 +75,7 @@ class _MatchingAbc(abc.ABC):
 
     def _getValues4PeakProperty(self, peaks, matchOnPeakProperty):
         values = []
-        allowedAttrs = ['ppmPosition', 'pointPosition', 'position', 'annotation', 'serial']
+        allowedAttrs = ['ppmPositions', 'pointPositions', 'position', 'annotation', 'serial']
         if matchOnPeakProperty not in allowedAttrs:
             raise RuntimeError(f'Matching on peak property not allowed. Please use one of {"".join(allowedAttrs)}')
         for _rp in peaks:

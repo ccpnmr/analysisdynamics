@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-28 22:16:16 +0100 (Thu, April 28, 2022) $"
+__dateModified__ = "$dateModified: 2022-04-28 22:25:17 +0100 (Thu, April 28, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -62,7 +62,7 @@ class _MatchingAbc(abc.ABC):
         '''
         return list((references[pair[0]], targets[pair[1]]) for pair in self.getMatchingPairIndices(references, targets, **kwargs))
 
-    def getMatchingPeaksPair(self, references, targets, matchOnPeakProperty='ppmPosition', **kwargs):
+    def getMatchingPeaksPair(self, references, targets, matchOnPeakProperty='ppmPositions', **kwargs):
         '''
         :param references: reference peaks (1D) in a list or array
         :param targets: target peaks (1D) in a list or array

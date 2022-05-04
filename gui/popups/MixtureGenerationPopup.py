@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2022-02-15 16:20:00 +0000 (Tue, February 15, 2022) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-05-04 17:38:06 +0100 (Wed, May 04, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -27,7 +27,7 @@ from PyQt5 import QtGui, QtWidgets
 from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
 from ccpn.AnalysisScreen.gui.modules.MixtureOptimisation import SimulatedAnnealingWidgets
 
-from ccpn.AnalysisScreen.lib.MixturesGeneration import _initialiseMixtures
+from ccpn.AnalysisScreen.lib.MixturesGeneration import _initialiseMixtures, CommonWellSizes
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets.Label import Label
@@ -35,12 +35,13 @@ from ccpn.ui.gui.widgets.Frame import Frame
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.Slider import SliderSpinBox
-from ccpn.ui.gui.widgets.Spinbox import Spinbox
+from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.Button import Button
 from collections import OrderedDict
 from ccpn.ui.gui.popups.Dialog import CcpnDialog
 
+WellPulldownHeaderText = 'Not defined'
 
 class MixtureGenerationPopup(CcpnDialog):
 
@@ -143,14 +144,16 @@ class MixtureGenerationPopup(CcpnDialog):
         self.selectSpectraLabel = Label(None, text="Select SpectrumGroup")
         self.selectSpectraPullDown = PulldownList(None)
 
-        #
-        # self.replaceLabel = Label(self, text="Replace current mixtures")
-        # self.replaceRadioButtons = RadioButtons(self,
-        #                                           texts=['Yes', 'No'],
-        #                                           selectedInd=0,
-        #                                           callback=None,
-        #                                           direction='v',
-        #                                           tipTexts=None)
+        #Sample identifier
+        self._label1 = Label(None, text="-- Well identifier --")
+        self._label2 = Label(None, text=" ")
+
+        self.wellLabel = Label(None, text="Well size")
+        self.wellPullDown = PulldownList(None, texts=list(CommonWellSizes.keys()), index=4)
+        self.wellDigitFormatLabel = Label(None, text="Well identifier digit format")
+        self.wellDigitFormatPullDown = PulldownList(None, texts=[i for i in range(1,10)], index=3)
+        self.wellPrefixLabel = Label(None, text="Well identifier prefix")
+        self.wellPrefixLineEdit = LineEdit(None, text='', backgroundText='Mix_')
 
         widgetsGeneralTab = (
             self.calculationMethodLabel, self.calculationMethod,
@@ -159,9 +162,11 @@ class MixtureGenerationPopup(CcpnDialog):
             self.numberLabel, self.numberSlider,
             self.distanceLabel, self.ppmDistance,
             self.selectSpectraLabel, self.selectSpectraPullDown,
-            # self.replaceLabel, self.replaceRadioButtons
+            self._label1,self._label2,
+            self.wellLabel, self.wellPullDown,
+            self.wellDigitFormatLabel, self.wellDigitFormatPullDown,
+            self.wellPrefixLabel, self.wellPrefixLineEdit
             )
-
         self._addWidgetsToTabLayout(widgetsGeneralTab, self.tabGeneralSetupLayout)
 
     def _addWidgetsToTabLayout(self, widgets, layout):
@@ -187,8 +192,6 @@ class MixtureGenerationPopup(CcpnDialog):
         for selection, callback in zip(self.modeRadioButtons.texts, callbacks):
             if selected == str(selection):
                 callback()
-
-
 
     def _changeLabelNumberMixtures(self):
         """   """
@@ -251,6 +254,9 @@ class MixtureGenerationPopup(CcpnDialog):
         number = self.numberSlider.getValue()
         minimalDistance = self.ppmDistance.value()
         spectra = self._getPullDownSelectionSpectra()
+        wellSize = self.wellPullDown.get()
+        wellFormat = self.wellDigitFormatPullDown.get()
+        wellPrefix = self.wellPrefixLineEdit.get()
 
         params = OrderedDict((
             ('calculationMethod', calculationMethod),
@@ -259,6 +265,9 @@ class MixtureGenerationPopup(CcpnDialog):
             ('number', number),
             ('minimalDistance', minimalDistance),
             ('spectra', spectra),
+            ('wellSize', wellSize),
+            ('wellFormat', wellFormat),
+            ('wellPrefix', wellPrefix),
             ))
         return params
 

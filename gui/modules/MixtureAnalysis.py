@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2022-02-15 16:20:00 +0000 (Tue, February 15, 2022) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-05-04 17:38:06 +0100 (Wed, May 04, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -147,13 +147,6 @@ class MixtureAnalysis(CcpnModule):
                 for sample in self.project.samples:
                     if sample.isVirtual:
                         self.virtualSamples.append(sample)
-                        if not hasattr(sample, 'overlaps'):
-                            sample.overlaps = None
-                        elif not hasattr(sample, 'score'):
-                            sample.score = None
-                    for sampleComponent in sample.sampleComponents:
-                        if not hasattr(sampleComponent, 'score'):
-                            sampleComponent.score = None
         return self.virtualSamples
 
     """######## ======== Scoring and Selection Table ====== ########"""
@@ -163,8 +156,8 @@ class MixtureAnalysis(CcpnModule):
 
         columns = [Column('Mixture Name', lambda sample: str(sample.pid)),
                    Column('N Components', lambda sample: str(len(sample.sampleComponents))),
-                   Column('N Overlaps', lambda sample: str(sample.overlaps)),
-                   Column('Score', lambda sample: str(sample.score)),
+                   Column('N Overlaps', lambda sample: str(sample.spectralOverlapCount)),
+                   Column('Score', lambda sample: str(sample.spectralOverlapScore)),
                    ]
 
         self.scoringTable = ObjectTable(self, columns, objects=[], selectionCallback=self._tableSelection)
@@ -372,7 +365,7 @@ class MixtureAnalysis(CcpnModule):
                     if len(sampleComponent.substance.referenceSpectra) > 0:
                         spectrum = sampleComponent.substance.referenceSpectra[0]
                         if spectrum is not None:
-                            item = QtWidgets.QListWidgetItem(str(spectrum.pid) + ' Single Score = ' + str(sampleComponent.score))
+                            item = QtWidgets.QListWidgetItem(str(spectrum.pid) + ' Single Score = ' + str(sampleComponent.spectralOverlapScore))
                             self.leftListWidget.addItem(item)
 
                 #   self.leftListWidget.addItem(item)
@@ -430,7 +423,7 @@ class MixtureAnalysis(CcpnModule):
                     if len(sampleComponent.substance.referenceSpectra) > 0:
                         spectrum = sampleComponent.substance.referenceSpectra[0]
                         if spectrum is not None:
-                            item = QtWidgets.QListWidgetItem(str(spectrum.pid) + ' Single Score = ' + str(sampleComponent.score))
+                            item = QtWidgets.QListWidgetItem(str(spectrum.pid) + ' Single Score = ' + str(sampleComponent.spectralOverlapScore))
                             self.rightListWidget.addItem(item)
             self.rightListWidget.currentItemChanged.connect(self._getListWidgetItems)
 
@@ -785,8 +778,8 @@ class MixtureAnalysis(CcpnModule):
                     mixComponents.append(sc.substance.name)
                 else:
                     mixComponents.append(sc.id)
-                mixScores.append(sa.score)
-                mixOverlaps.append(sa.overlaps)
+                mixScores.append(sa.spectralOverlapScore)
+                mixOverlaps.append(sa.spectralOverlapCount)
 
         columns = ['#','Sample','Substance','Mixture_score','Total_overlaps']
         data = [saNumbers, saNames, mixComponents, mixScores, mixOverlaps]

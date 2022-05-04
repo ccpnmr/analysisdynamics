@@ -7,80 +7,38 @@ from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
 from pprint import pformat
 import time
+from string import ascii_uppercase
+from itertools import product, zip_longest, cycle
 
 def _initialiseMixtures(params):
-    calculationMethod = _getCalculationMethod(params)
-    simulatedAnnealingParm = _getSimulatedAnnealingParm(params)
-    mode = _getMode(params)
-    modeNumber = _getNumber(params)
-    minimalDistance = _getMinimalDistance(params)
-    spectra = _getSpectra(params)
+    calculationMethod = params.get('calculationMethod')
+    simulatedAnnealingParm = params.get('simulatedAnnealingParm')
+    mode = params.get('mode')
+    modeNumber = params.get('number')
+    minimalDistance = params.get('minimalDistance')
+    spectra = params.get('spectra')
     replaceMixtures = True  #_getReplace(params)
+    wellSize =  params.get('wellSize', None)
+    wellFormat = params.get('wellFormat', 4)
+    wellPrefix = params.get('wellPrefix', '')
 
     if len(spectra) > 0:
         with notificationEchoBlocking():
-
             getLogger().info(f'''Generating Mixtures with Params:{pformat(dict(simulatedAnnealingParm))}, \nMode:{mode}, \nModeNumber:{modeNumber}, \nMinimalDistance:{minimalDistance}''')
-            project = _getProjectFromSpectrum(spectra[0])
+            project =  spectra[0].project
             currentVirtualSamples = _getCurrentVirtualSamples(project)
             if replaceMixtures:
                 _deleteMixtures(project, currentVirtualSamples)
-                _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber, minimalDistance, )
+                samples = _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber,
+                                  minimalDistance, wellSize=wellSize)
             else:
-                _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber, minimalDistance)
+                samples = _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber,
+                                  minimalDistance,)
+            _assignRowColumn(samples, wellSize=wellSize, plateZeroFill=wellFormat, platePrefix=wellPrefix)
     else:
         getLogger().warning('No spectra found')
         return
 
-def _getCalculationMethod(params):
-    return params['calculationMethod']
-
-def _getSimulatedAnnealingParm(params):
-    return params['simulatedAnnealingParm']
-
-def _getNoiseThreshold(params):
-    return params['threshold']
-
-def _getMode(params):
-    return params['mode']
-
-def _getNumber(params):
-    return params['number']
-
-def _getMinimalDistance(params):
-    return params['minimalDistance']
-
-
-def _getSpectra(params):
-    return params['spectra']
-
-def _getPeakPicking(params):
-    value = params['peakPicking']
-    if value == 'Automatic':
-        return True
-
-def _getFactor(params):
-    return params['factor']
-
-def _getNoiseLevel(params):
-    value = params['noiseLevel']
-    if value == 'Estimated':
-        return 0
-    else:
-        noiseLevel = _getNoiseThreshold(params)
-        return noiseLevel
-
-def _getFilter(params):
-    return params['filter']
-
-def _getFilterMode(params):
-    return params['filterMode']
-
-def _getIgnoredRegions(params):
-    return params['ignoredRegions']
-
-def _getProjectFromSpectrum(spectrum):
-    return spectrum.project
 
 def _deleteMixtures(project, currentMixtures):
     if len(currentMixtures)>0:
@@ -106,19 +64,20 @@ def _getCompounds(spectra):
             compounds.append(compound)
     return compounds
 
-def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistance, minTotalScore=None):
+def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistance, minTotalScore=None, wellSize=92):
 
     s = time.time()
     compounds = _getCompounds(spectra)
     startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations = list(methodParam.values())
-
+    samples = []
     mixturesNumber = _getMixturesNumber(len(spectra), mode, n)
     randomMixtures = randomDictMixtures('Mixture', compounds, mixturesNumber)
     if method == 'Simulated Annealing':
         mixtures = iterateAnnealing(randomMixtures, startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations, minDistance, minTotalScore)
-        _createSamples(project, mixtures, minDistance)
+        samples = _createSamples(project, mixtures, minDistance)
     e = time.time()
     getLogger().info(f'Mixture generation. Done in {(e-s)*1000}s')
+    return samples
 
 def _getMixturesNumber(lenght, mode, n):
     if mode == 'Select number of Mixtures':
@@ -128,16 +87,19 @@ def _getMixturesNumber(lenght, mode, n):
 
 def _createSamples(project, mixtures, minDistance):
     msg = '(2/2) Creating Mixtures...'
+    samples = []
     with undoBlockWithoutSideBar():
         for mixtureName, mixtureCompounds in _stoppableProgressBar(mixtures.items(), msg):
             sample = project.newSample(name=str(mixtureName))
             sample.isVirtual = True
             _setMixtureScores(mixtureCompounds, sample, minDistance)
             _setSampleComponentScores(sample, mixtureCompounds, minDistance)
+            samples.append(sample)
+    return samples
 
 def _setMixtureScores(mixtureCompounds, sample, minDist=0.01):
-    sample.score = round(scoreMixture(mixtureCompounds, minDist), 3)
-    sample.overlaps = getOverlappedCount(mixtureCompounds, minDist)
+    sample.spectralOverlapScore = round(scoreMixture(mixtureCompounds, minDist), 3)
+    sample.spectralOverlapCount = getOverlappedCount(mixtureCompounds, minDist)
 
 def _getMixtureFromSample(sample):
     mixtureName = str(sample.name)
@@ -179,19 +141,137 @@ def _setSampleComponentScores(sample, mixtureCompounds,  minDist=0.01):
         compoundsToCompare = [c[1] for c in mixtureCompounds if c[0] != compoundName]
         overlaped = calculateOverlapCount(compoundPeakList, compoundsToCompare, minDist)
         if overlaped is None:
-            newSampleComponent.score = 0
+            newSampleComponent.spectralOverlapScore = 0
         else:
             try:
                 score = len(overlaped) / len(compoundPeakList)
             except ZeroDivisionError:
                 score = 0
 
-            newSampleComponent.score = round(score, 2)
+            newSampleComponent.spectralOverlapScore = round(score, 2)
             totalScore += score
-            newSampleComponent.overlaps = list(set(overlaped))
+            newSampleComponent.spectralOverlapCount = list(set(overlaped))
 
 def _rescoreMixture(sample, minDist=0.01):
     spectra = [s.substance.referenceSpectra[0] for s in sample.sampleComponents]
     compounds = _getCompounds(spectra)
     _setMixtureScores(compounds, sample)
     _setSampleComponentScores(sample, compounds)
+
+
+
+CommonWellSizes = {
+                    6   :   (2,3), #count:(row, column)
+                    12  :   (3,4),
+                    24  :   (4, 6),
+                    48  :   (6, 8),
+                    96  :   (8, 12),
+                    384 :   (16, 24),
+                    1536:   (32, 48),
+                    3456:   (48, 72),
+                    }
+
+def getAlphanumWellPosition(wellSize=96, columnSubgroup=False, subgroupSize=4):
+    """
+    :param wellSize: int: one of the common Well: [6, 12, 24, 48, 96, 384, 1536, 3456]
+    :param columnSubgroup: bool: False default. Only used for well >= 1536.
+    :return: list of tuple (row value, column number)
+     The alphanumeric well position on a plate:
+        96-well plate coordinates range from A1 to H12
+        384-well plates coordinates range from A1 to P24
+        1536-well plates coordinates range in groups:
+            - A-H with 4 subgroup of rows  and 1-48 columns
+                AA01 to AA48, AB01 to AB48 ...
+                BA01 to BD48...
+            -With columnSubgroup set to True:
+                A-H with 4 subgroup of rows  and 1-12 columns each of 4 subgroups:
+                first row:
+                    AA11-AA14;  AA21-AA24; AA31-AB34 ... AA121-AA124
+                ...
+                last row:
+                    HA11-HA14; HA21-HA24; HA31-HA34 ... HA121-HA124
+    """
+    if wellSize not in CommonWellSizes:
+        raise ValueError(f"Well size not available. Use one of: {list(CommonWellSizes.keys())}")
+    rowCount, columnCount = CommonWellSizes.get(wellSize)
+    if rowCount < len(ascii_uppercase):
+        rowsAscii = ascii_uppercase[:rowCount]
+        wells = [i for i in product(rowsAscii, range(1, columnCount+1))]
+    else:
+        ## this is the case for robotic well plates. like the 1536, 3456 ...
+        maxFirstLetter = int(rowCount/subgroupSize)
+        if not columnSubgroup:
+            wells = []
+            for col in range(1,columnCount+1):
+                if maxFirstLetter < len(ascii_uppercase):
+                    for i in ascii_uppercase[:maxFirstLetter]:
+                        for j in (ascii_uppercase[:subgroupSize]):
+                            wells.append((f'{i}{j}', col))
+        else:
+            wells = []
+            for colGroup in range(1,int(columnCount/subgroupSize)+1):
+                for colSubGroup in range(1,subgroupSize+1):
+                    col=int(str(colGroup)+str(colSubGroup))
+                    if maxFirstLetter < len(ascii_uppercase):
+                        for i in ascii_uppercase[:maxFirstLetter]:
+                            for j in (ascii_uppercase[:subgroupSize]):
+                                wells.append((f'{i}{j}', col))
+    return wells
+
+def _getSampleWellIdentifiers(samples,  wellSize=96, maxRowNumber=None, maxColumnNumber=None,
+                              columnSubgroup=False, subgroupSize=4):
+    """
+    distribute cyclically samples in increasing plates with a well value
+    If a total number of samples is greater than the well count, than a new plate is started.
+     wellSize: int: one of the common Well: [6, 12, 24, 48, 96, 384, 1536, 3456]
+    :param samples: list of objects
+    :return list of dicts {plateNumber:(row, column)}
+    """
+
+    if wellSize not in CommonWellSizes or wellSize is None:
+        if maxColumnNumber is None:
+            raise ValueError(f"Well size not available. For custom well use maxRowNumber and maxColumnNumber")
+        if maxRowNumber is None:
+            raise ValueError(f"Well size not available. For custom well use maxRowNumber and maxColumnNumber")
+        if maxRowNumber < len(ascii_uppercase):
+            rowsAscii = ascii_uppercase[:maxRowNumber]
+            wells = [i for i in product(rowsAscii, range(1, maxColumnNumber+1))]
+        else: # it's a custom large well size with more tha 26 rows.
+            maxSubRows = int(maxRowNumber/len(ascii_uppercase))+1
+            wells = []
+            for col in range(1, maxColumnNumber+1):
+                for i in ascii_uppercase:
+                    for j in range(1, maxSubRows+1):
+                        wells.append((f'{i}{j}', col))
+    else: # we have a predefined well
+        wells = getAlphanumWellPosition(wellSize=wellSize, columnSubgroup=columnSubgroup, subgroupSize=subgroupSize)
+    plateCount = 0
+    wellCycle = cycle(wells)
+    data = []
+    for sample, (row, columnNum) in zip_longest(samples, wellCycle):
+        if not sample:
+            break
+        if (row,columnNum) == wells[0]:
+            plateCount+=1 # start a new plate
+        data.append({plateCount:(row,columnNum)})
+    return data
+
+def _assignRowColumn(samples,  wellSize=96, maxRowNumber=4, maxColumnNumber=6, plateZeroFill=1, platePrefix=''):
+    """
+    distribute cyclically samples in increasing plates with a well value
+
+    :param: plateZeroFill : number of 0 to put before the plate number. Default 1
+    :param samples: list of objects
+    """
+    wellValues = _getSampleWellIdentifiers(samples,  wellSize=wellSize, maxRowNumber=maxRowNumber, maxColumnNumber=maxColumnNumber)
+    with undoBlockWithoutSideBar():
+        for n, (sample, wellValue) in enumerate(zip(samples, wellValues)):
+            plateCount, rowColValues = list(wellValue.keys())[0], list(wellValue.values())[0]
+            row, columnNum = rowColValues
+            plateValue = str(plateCount).zfill(plateZeroFill)
+            plateValue = f'{platePrefix}{plateValue}'
+            sample.sampleNumber = n
+            sample.plateIdentifier = f'{plateValue}.{row}{columnNum}'
+            sample.rowNumber = int(ascii_uppercase.index(row)+1)
+            sample.columnNumber = int(columnNum)
+

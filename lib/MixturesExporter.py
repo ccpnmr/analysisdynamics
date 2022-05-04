@@ -14,7 +14,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-04 17:38:06 +0100 (Wed, May 04, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-04 18:44:47 +0100 (Wed, May 04, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -26,15 +26,10 @@ __date__ = "$Date: 2022-05-03 11:09:35 +0100 (Tue, May 03, 2022) $"
 #=========================================================================================
 
 
-import time
 from collections import defaultdict
 import pandas as pd
-from ccpn.AnalysisScreen.lib.SimulatedAnnealing import randomDictMixtures, iterateAnnealing, getOverlappedCount, scoreMixture, calculateOverlapCount
+from ccpn.util.Path import aPath
 from ccpn.util.Logging import getLogger
-from ccpn.ui.gui.widgets.MessageDialog import _stoppableProgressBar
-from ccpn.core.lib.ContextManagers import notificationEchoBlocking
-from ccpn.core.lib.ContextManagers import undoBlockWithoutSideBar
-
 import ccpn.util.ExcelReader as excelReader
 
 ##### Variables
@@ -45,7 +40,7 @@ SamplePlateIdentifier = excelReader.plateIdentifier
 SampleName = excelReader.SAMPLE_NAME
 SampleComponentNames = excelReader.SAMPLE_COMPONENTS
 SubstanceNames = 'SubstanceNames'
-
+SampleNumber = excelReader.SAMPLE_NUMBER
 
 SEPARATOR = ';' # string separator for multi-value column cell
 
@@ -57,11 +52,19 @@ class MixtureExporterABC(object):
     name = 'MixtureExporterABC'
     info = ''
 
-    def __init__(self, project, samples, filePath, **kwargs):
+    def __init__(self, project, samples, filePath=None, **kwargs):
         self.project = project
-        self.filePath = filePath
+        self._filePath = filePath
         self.samples = samples
         self.columnNames = []
+
+    @property
+    def filePath(self):
+        return aPath(self._filePath)
+
+    @filePath.setter
+    def filePath(self, filePath):
+        self._filePath = aPath(filePath)
 
     def createDataFrame(self, *args, **kwargs) -> pd.DataFrame:
         """
@@ -84,17 +87,29 @@ class SimpleMixtureExporter(MixtureExporterABC):
     name = 'SimpleMixtureExporter'
     info = 'Export mixture with names and general scores'
 
-    def createMixturesDataFrame(self):
+    columnDefinitions = {
+        SampleName              : 'The sample name.',
+        SampleNumber            : 'The sample number.',
+        SamplePlateIdentifier   : '''the sample plate unique value. In the Format Prefix_PlateNumber.RowColumn. E.g.: Px_0001.A1, Px_0002.B4, Px_0010.AA48.''',
+        SampleComponentNames    : 'All the sampleComponent/Substance names for a mixture, semicolon separated.',
+        SampleSpectralScore     : 'The total spectral overlap score.',
+        SampleSpectralOverlaps  : 'The total spectral count overlap.',
+        }
+
+    def createDataFrame(self, sortBy=SampleNumber):
         """Create the exporting table"""
         dataDict = defaultdict(list)
         for sample in self.samples:
             # columns to appear in the table
+            dataDict[SampleNumber].append(sample.sampleNumber)
             dataDict[SampleName].append(sample.name)
             dataDict[SamplePlateIdentifier].append(sample.plateIdentifier)
             dataDict[SampleComponentNames].append(self._getSubstancesPropertyAsStr(sample, 'name'))
             dataDict[SampleSpectralScore].append(sample.spectralOverlapScore)
             dataDict[SampleSpectralOverlaps].append(sample.spectralOverlapCount)
         df = pd.DataFrame(data=dataDict)
+        if sortBy in df.columns:
+            df = df.sort_values(by=sortBy)
         self.columnNames = df.columns
         return df
 

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-04 17:38:06 +0100 (Wed, May 04, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-04 18:44:47 +0100 (Wed, May 04, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -150,7 +150,7 @@ class MixtureGenerationPopup(CcpnDialog):
 
         self.wellLabel = Label(None, text="Well size")
         self.wellPullDown = PulldownList(None, texts=list(CommonWellSizes.keys()), index=4)
-        self.wellDigitFormatLabel = Label(None, text="Well identifier digit format")
+        self.wellDigitFormatLabel = Label(None, text="Plate number zero fill")
         self.wellDigitFormatPullDown = PulldownList(None, texts=[i for i in range(1,10)], index=3)
         self.wellPrefixLabel = Label(None, text="Well identifier prefix")
         self.wellPrefixLineEdit = LineEdit(None, text='', backgroundText='Mix_')

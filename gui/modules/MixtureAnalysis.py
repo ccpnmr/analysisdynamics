@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-04 17:38:06 +0100 (Wed, May 04, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-04 18:44:47 +0100 (Wed, May 04, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -191,28 +191,6 @@ class MixtureAnalysis(CcpnModule):
         self.peakTable = ObjectTable(self, columns, objects=[], selectionCallback=None, multiSelect=True)
         self.tabPeaksMoleculeLayout.addWidget(self.peakTable, 1, 0)
 
-    # def _findSelectedPeaks(self, peaks:None):
-    #   """ this callback, registered with a notifier, allows to select a peak either on the table, compoundView or
-    #   guiSpectrum display and highLight the respective peak/s or atom/s on compoundView, table, display """
-    #   # self.peakTable.clearSelection()
-    #   selectedPeaks = []
-    #   if self.project.strips:
-    #     currentDisplayed = self.project.strips[0]
-    #     if self.current.peaks:
-    #       self.currentPeaks = self.current.peaks
-    #       if self.peakTable.objects:
-    #         for peak in self.currentPeaks:
-    #           if peak in self.peakTable.objects:
-    #             self.peakTable.setCurrentObject(peak)
-    #             selectedPeaks.append(peak)
-    #
-    #   if selectedPeaks:
-    #     print(selectedPeaks, 'selected peaks')
-    #     self.peakTable.setCurrentObjects(selectedPeaks)
-    #
-    #     for atom, atomObject in self.compoundView.atomViews.items():
-    #       if atom.name == 'H1':
-    #         atomObject.select()
 
     def _createButtons(self, sample):
         """ This creates buttons according with how many spectra are inside the mixture. """
@@ -710,35 +688,21 @@ class MixtureAnalysis(CcpnModule):
     def _createSettingGroup(self):
         """GroupBox creates the settingGroup"""
         self.settingButtons = ButtonList(self, texts=['', '', ],
-                                         callbacks=[self._exportMixturesToXlsx, self._openOptimisationModule], icons=[self.exportIcon, self.settingIcon, ],
+                                         callbacks=[self._exportMixtures, self._openOptimisationModule], icons=[self.exportIcon, self.settingIcon, ],
                                          tipTexts=['', ''], direction='H')
         # self.settingButtons.setStyleSheet("background-color: transparent")
         self.settingFrameLayout.addStretch(1)
         self.settingFrameLayout.addWidget(self.settingButtons)
 
-    # def exportToXls(self):
-    # """ Export a simple xlxs file from the results """
-    # self.nameAndPath = ''
-    # fType = 'XLS (*.xlsx)'
-    # dialog = QtWidgets.QFileDialog
-    # filePath = dialog.getSaveFileName(self,fileFilter=fType)
-    # self.nameAndPath = filePath
-    #
-    # sampleColumn = [str(sample.pid) for sample in self.project.samples]
-    # sampleComponents = [str(sample.spectra) for sample in self.project.samples]
-    # df = DataFrame({'Mixture name': sampleColumn, 'Sample Components': sampleComponents})
-    # df.to_excel(self.nameAndPath, sheet_name='sheet1', index=False)
-    # def closeModule(self):
-    #
-    #   for module in self.moduleArea.findAll()[1].values():
-    #     if module.label.isHidden():
-    #       module.close()
-    #   self.close()
 
-    def _exportMixturesToXlsx(self):
-        """ Export a simple xlxs file from the results """
+
+    def _exportMixtures(self):
+        """ Export to file in various formatting styles. See MixturesExporter for more docs."""
         from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
-        dataFrame = self.createMixturesDataFrame()
+        from ccpn.AnalysisScreen.lib.MixturesExporter import SimpleMixtureExporter
+
+        exporter = SimpleMixtureExporter(self.project, samples=self._getVirtualSamples())
+        dataFrame = exporter.createDataFrame()
         exportTableDialog(dataFrame, path='~/' + 'Mixtures' + '.xlsx')
 
     def _openOptimisationModule(self):
@@ -754,39 +718,6 @@ class MixtureAnalysis(CcpnModule):
            return int(num)
         except:
             return None
-
-    def createMixturesDataFrame(self):
-        # TODO make a more user friendly table.
-        from pandas import DataFrame
-        sampleColumn = [str(sample.pid) for sample in self.project.samples if sample.isVirtual]
-        sampleComponents = [str(sample.spectra) for sample in self.project.samples]
-        samples = self._getVirtualSamples()
-        saNumbers = []
-        saNames = []
-        mixComponents = []
-        mixScores = []
-        mixOverlaps = []
-        for en, sa in enumerate(samples):
-            for sc in sa.sampleComponents:
-                num = self._getMixtureNumberFromName(sa.name)
-                if num:
-                    saNumbers.append(str(num))
-                else:
-                    saNumbers.append(str(en + 1))
-                saNames.append(sa.name)
-                if sc.substance:
-                    mixComponents.append(sc.substance.name)
-                else:
-                    mixComponents.append(sc.id)
-                mixScores.append(sa.spectralOverlapScore)
-                mixOverlaps.append(sa.spectralOverlapCount)
-
-        columns = ['#','Sample','Substance','Mixture_score','Total_overlaps']
-        data = [saNumbers, saNames, mixComponents, mixScores, mixOverlaps]
-        dataDict = dict(zip(columns,data))
-        df = DataFrame(data=dataDict)
-        df.sort_values(by='#')
-        return df
 
 
 if __name__ == '__main__':

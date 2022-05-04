@@ -39,7 +39,6 @@ def _initialiseMixtures(params):
         getLogger().warning('No spectra found')
         return
 
-
 def _deleteMixtures(project, currentMixtures):
     if len(currentMixtures)>0:
         project.deleteObjects(*currentMixtures)
@@ -256,7 +255,10 @@ def _getSampleWellIdentifiers(samples,  wellSize=96, maxRowNumber=None, maxColum
         data.append({plateCount:(row,columnNum)})
     return data
 
-def _assignRowColumn(samples,  wellSize=96, maxRowNumber=4, maxColumnNumber=6, plateZeroFill=1, platePrefix=''):
+def _assignRowColumn(samples,
+                     wellSize=96, maxRowNumber=4,
+                     maxColumnNumber=6, plateZeroFill=1, platePrefix='',
+                     renameFromPlateIdentifier=True,):
     """
     distribute cyclically samples in increasing plates with a well value
 
@@ -265,7 +267,7 @@ def _assignRowColumn(samples,  wellSize=96, maxRowNumber=4, maxColumnNumber=6, p
     """
     wellValues = _getSampleWellIdentifiers(samples,  wellSize=wellSize, maxRowNumber=maxRowNumber, maxColumnNumber=maxColumnNumber)
     with undoBlockWithoutSideBar():
-        for n, (sample, wellValue) in enumerate(zip(samples, wellValues)):
+        for n, (sample, wellValue) in enumerate(zip(samples, wellValues), start=1):
             plateCount, rowColValues = list(wellValue.keys())[0], list(wellValue.values())[0]
             row, columnNum = rowColValues
             plateValue = str(plateCount).zfill(plateZeroFill)
@@ -274,4 +276,7 @@ def _assignRowColumn(samples,  wellSize=96, maxRowNumber=4, maxColumnNumber=6, p
             sample.plateIdentifier = f'{plateValue}.{row}{columnNum}'
             sample.rowNumber = int(ascii_uppercase.index(row)+1)
             sample.columnNumber = int(columnNum)
+            if renameFromPlateIdentifier:
+                newSampleName =  f'{plateValue}_{row}{columnNum}' # . is not allowed in the obj name
+                sample.rename( newSampleName)
 

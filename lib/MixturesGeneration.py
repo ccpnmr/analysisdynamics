@@ -10,6 +10,8 @@ import time
 from string import ascii_uppercase
 from itertools import product, zip_longest, cycle
 
+MIXTURE_PREFIX = 'Mixture_'
+
 def _initialiseMixtures(params):
     calculationMethod = params.get('calculationMethod')
     simulatedAnnealingParm = params.get('simulatedAnnealingParm')
@@ -277,6 +279,6 @@ def _assignRowColumn(samples,
             sample.rowNumber = int(ascii_uppercase.index(row)+1)
             sample.columnNumber = int(columnNum)
             if renameFromPlateIdentifier:
-                newSampleName =  f'{plateValue}_{row}{columnNum}' # . is not allowed in the obj name
+                newSampleName = f'{MIXTURE_PREFIX}{n}' # . is not allowed in the obj name
                 sample.rename( newSampleName)
 

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-04 18:44:47 +0100 (Wed, May 04, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-05 15:54:39 +0100 (Thu, May 05, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -32,7 +32,7 @@ from ccpn.AnalysisScreen.lib.SimulatedAnnealing import calculateOverlapCount, sc
 from ccpn.AnalysisScreen.gui.modules.MixtureOptimisation import MixtureOptimisation
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Button import Button
-
+from ccpn.ui.gui.popups.Dialog import CcpnDialog
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets.Icon import Icon
@@ -676,10 +676,7 @@ class MixtureAnalysis(CcpnModule):
             if len(spectrumDisplay.strips) > 0:
                 self.current.strip = spectrumDisplay.strips[0]
                 self.current.strip.autoRange()
-            try:
-                self.moduleArea.moveModule(spectrumDisplay, position='top', neighbor=self)
-            except:
-                getLogger().warning('Cannot move module.')
+
             return spectrumDisplay
 
 
@@ -699,9 +696,9 @@ class MixtureAnalysis(CcpnModule):
     def _exportMixtures(self):
         """ Export to file in various formatting styles. See MixturesExporter for more docs."""
         from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
-        from ccpn.AnalysisScreen.lib.MixturesExporter import SimpleMixtureExporter
+        from ccpn.AnalysisScreen.lib.MixturesExporter import SimpleMixtureExporter,BrukerMixtureExporter
 
-        exporter = SimpleMixtureExporter(self.project, samples=self._getVirtualSamples())
+        exporter = BrukerMixtureExporter(self.project, samples=self._getVirtualSamples())
         dataFrame = exporter.createDataFrame()
         exportTableDialog(dataFrame, path='~/' + 'Mixtures' + '.xlsx')
 
@@ -720,22 +717,84 @@ class MixtureAnalysis(CcpnModule):
             return None
 
 
+import  ccpn.AnalysisScreen.lib.MixturesExporter as MixtureExporter
+from ccpn.ui.gui.widgets.ButtonList import ButtonList
+from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
+from ccpn.ui.gui.widgets.Label import Label
+from ccpn.ui.gui.widgets.Frame import Frame
+from ccpn.ui.gui.widgets.PulldownList import PulldownList
+from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
+from ccpn.ui.gui.widgets.Slider import SliderSpinBox
+from ccpn.ui.gui.widgets.LineEdit import LineEdit
+from ccpn.ui.gui.widgets.Icon import Icon
+
+from ccpn.core.lib.SpectrumLib import PROJECTION_METHODS
+from ccpn.ui.gui.widgets.CheckBox import CheckBox
+from ccpn.ui.gui.widgets.Label import Label
+from ccpn.ui.gui.widgets.PulldownList import PulldownList
+from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
+from ccpn.ui.gui.widgets.MessageDialog import progressManager
+from ccpn.ui.gui.popups.ExportDialog import ExportDialogABC
+from ccpn.util.Path import aPath
+
+
+class MixtureExporterPopup(ExportDialogABC):
+
+    FIXEDHEIGHT = True
+
+    def __init__(self, parent=None, mainWindow=None, samples=None, title='Mixture Exporter Popup', **kwds):
+
+        super().__init__(parent=parent, mainWindow=mainWindow, title=title,
+                         fileMode='anyFile',
+                         acceptMode='export',
+                         selectFile=None,
+                         **kwds)
+        if self.mainWindow:
+            self.mainWindow = mainWindow
+            self.project = self.mainWindow.project
+            self.application = self.mainWindow.application
+            self.samples = samples
+        else:
+            self.mainWindow = None
+            self.project = None
+            self.application = None
+            self.samples = None
+
+    def actionButtons(self):
+        self.setOkButton(callback=self._exportToFile, text='Export', tipText='Export the mixtures to file and close dialog')
+        self.setCloseButton(callback=self._rejectDialog, text='Close', tipText='Close')
+        self.setDefaultButton(ExportDialogABC.CLOSEBUTTON)
+
+    def initialise(self, userFrame):
+        """Create the widgets for the userFrame
+        """
+        # spectrum selection
+        self.exportersDict = MixtureExporter.MixtureExportersDict
+        fileType = Label(userFrame, 'File type', grid=(0, 0))
+        fileTypeOptionNames = list(self.exportersDict.keys())
+        exporters = list(self.exportersDict.values())
+        tipTexts = [f'{exporter.info}' for exporter in exporters]
+        self.fileTypeOptionsRB = RadioButtons(userFrame, texts=fileTypeOptionNames, tipTexts=tipTexts,
+                                              direction='v', grid=(0, 1), callback=None, gridSpan=(1, 2))
+        userFrame.addSpacer(5, 5, grid=(7, 1), expandX=True, expandY=True)
+
+
+    def _exportToFile(self):
+        self._acceptDialog()
+        if self.accepted:
+            exporterName = self.fileTypeOptionsRB.get()
+            exporterObj = self.exportersDict.get(exporterName, None)
+            filePath = self.exitFilename
+            if exporterObj is not None:
+                exporter = exporterObj(self.project, samples=self.samples, filePath=filePath)
+                exporter.toFile()
+
+
+
 if __name__ == '__main__':
-    from ccpn.ui.gui.widgets.Application import TestApplication
-    from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
+    from ccpn.ui.gui.widgets.Application import newTestApplication
 
 
-    app = TestApplication()
-
-    win = QtWidgets.QMainWindow()
-
-    moduleArea = CcpnModuleArea(mainWindow=None, )
-    module = MixtureAnalysis(mainWindow=None)
-    moduleArea.addModule(module)
-
-    win.setCentralWidget(moduleArea)
-    win.resize(1000, 500)
-    win.setWindowTitle('Testing %s' % module.moduleName)
-    win.show()
-
-    app.start()
+    app = newTestApplication()
+    dialog = MixtureExporterPopup()
+    dialog.exec_()

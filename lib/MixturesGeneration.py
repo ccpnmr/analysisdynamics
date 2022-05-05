@@ -23,7 +23,7 @@ def _initialiseMixtures(params):
     wellSize =  params.get('wellSize', None)
     wellFormat = params.get('wellFormat', 4)
     wellPrefix = params.get('wellPrefix', '')
-
+    samples = []
     if len(spectra) > 0:
         with notificationEchoBlocking():
             getLogger().info(f'''Generating Mixtures with Params:{pformat(dict(simulatedAnnealingParm))}, \nMode:{mode}, \nModeNumber:{modeNumber}, \nMinimalDistance:{minimalDistance}''')
@@ -39,7 +39,8 @@ def _initialiseMixtures(params):
             _assignRowColumn(samples, wellSize=wellSize, plateZeroFill=wellFormat, platePrefix=wellPrefix)
     else:
         getLogger().warning('No spectra found')
-        return
+
+    return samples
 
 def _deleteMixtures(project, currentMixtures):
     if len(currentMixtures)>0:

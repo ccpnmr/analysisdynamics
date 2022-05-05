@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-04 18:44:47 +0100 (Wed, May 04, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-05 16:10:36 +0100 (Thu, May 05, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -274,8 +274,8 @@ class MixtureGenerationPopup(CcpnDialog):
     def _genereteMixture(self):
         """This function gets all the setting given by the user and runs the mixture generation algorithms"""
         parameters = self._getAllParameters()
-        _initialiseMixtures(parameters)
-        self._openMixtureAnalysisModule()
+        samples = _initialiseMixtures(parameters)
+        self._openMixtureAnalysisModule( samples=samples)
         self.accept()
 
     def _setPerformButtonStatus(self):
@@ -286,25 +286,12 @@ class MixtureGenerationPopup(CcpnDialog):
         else:
             self.calculateButtons.buttons[1].setEnabled(True)
 
-    def _openMixtureAnalysisModule(self):
+    def _openMixtureAnalysisModule(self, samples):
         """   """
-        mixtureAnalysis = MixtureAnalysis(minimalDistance=self.ppmDistance.value(), mainWindow=self.mainWindow)
+        mixtureAnalysis = MixtureAnalysis(samples=samples, minimalDistance=self.ppmDistance.value(), mainWindow=self.mainWindow)
         mixtureAnalysisModule = self.moduleArea.addModule(mixtureAnalysis, position='bottom')
 
-        # spectrumDisplay = self.mainWindow.newSpectrumDisplay(self.project.spectra[0])
-        # self.mainWindow.moduleArea.addModule(spectrumDisplay, position='top',
-        #                                      relativeTo=self.mainWindow.moduleArea)
-        # spectrumDisplay.setWhatsThis('MixtureDisplay')
-        #
-        # self.moduleArea.moveModule(spectrumDisplay, position='top', neighbor=mixtureAnalysisModule)
-        # # self.moduleArea.guiWindow.deleteBlankDisplay()
-        # # self.project.strips[0].viewBox.autoRange()
-        # if self.current is not None:
-        #     currentDisplayed = self.current.strip
-        #     if currentDisplayed is not None:
-        #         for spectrumView in currentDisplayed.spectrumViews:
-        #             if spectrumView is not None:
-        #                 spectrumView.delete()
+
 
 
 class SAsettingPopup(QtWidgets.QDialog):

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-05 15:54:39 +0100 (Thu, May 05, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-05 16:10:35 +0100 (Thu, May 05, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -59,7 +59,7 @@ class MixtureAnalysis(CcpnModule):
     maxSettingsState = 2
     className = 'MixtureAnalysis'
 
-    def __init__(self, mainWindow, name='Mixture Analysis', minimalDistance=None):
+    def __init__(self, mainWindow, name='Mixture Analysis', samples=None, minimalDistance=None):
         super(MixtureAnalysis, self)
 
         #This allows opening the popup for graphical tests
@@ -73,7 +73,7 @@ class MixtureAnalysis(CcpnModule):
             self.preferences = self.application.preferences
             self.current = self.application.current
 
-        self.listOfSample = []
+        self.samples = samples or []
 
         if minimalDistance is None:
             minimalDistance = DefaultMinimalDistance
@@ -140,14 +140,16 @@ class MixtureAnalysis(CcpnModule):
         self.minimalDistance = value
 
     def _getVirtualSamples(self):
-        """ Returns spectra mixtures (virtual samples) across all project sample """
-        self.virtualSamples = []
-        if self.project is not None:
-            if len(self.project.samples) > 0:
-                for sample in self.project.samples:
-                    if sample.isVirtual:
-                        self.virtualSamples.append(sample)
-        return self.virtualSamples
+        """ Returns spectra mixtures (virtual samples) across all project sample if not already defined on init """
+        samples = []
+        if self.samples:
+            samples = self.samples
+        else:
+            if self.project is not None:
+                if len(self.project.samples) > 0:
+                    samples = self.project.samples
+        samples = [sa for sa in samples if sa.isVirtual]
+        return samples
 
     """######## ======== Scoring and Selection Table ====== ########"""
 
@@ -473,14 +475,15 @@ class MixtureAnalysis(CcpnModule):
             rightMixtureName = 'Mixture-' + str(len(self._getVirtualSamples()) + 1)
             mixtures = {leftMixtureName: self.leftCompounds, rightMixtureName: self.rightCompounds}
             oldLeftMixture.delete()
-            _createSamples(self.project, mixtures, self.minimalDistance)
+            samples = _createSamples(self.project, mixtures, self.minimalDistance)
 
         else:
             mixtures = {leftMixtureName: self.leftCompounds, rightMixtureName: self.rightCompounds}
             oldRightMixture.delete()
             oldLeftMixture.delete()
-            _createSamples(self.project, mixtures, self.minimalDistance)
+            samples = _createSamples(self.project, mixtures, self.minimalDistance)
 
+        self.samples = samples
         self._confirmNewMixtures()
 
     def _itemsDropped(self):
@@ -695,12 +698,10 @@ class MixtureAnalysis(CcpnModule):
 
     def _exportMixtures(self):
         """ Export to file in various formatting styles. See MixturesExporter for more docs."""
-        from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
-        from ccpn.AnalysisScreen.lib.MixturesExporter import SimpleMixtureExporter,BrukerMixtureExporter
 
-        exporter = BrukerMixtureExporter(self.project, samples=self._getVirtualSamples())
-        dataFrame = exporter.createDataFrame()
-        exportTableDialog(dataFrame, path='~/' + 'Mixtures' + '.xlsx')
+        dialog = MixtureExporterPopup(mainWindow=self.mainWindow, samples=self._getVirtualSamples())
+        dialog.exec_()
+
 
     def _openOptimisationModule(self):
         mixtureOptimisation = MixtureOptimisation(mainWindow=self.mainWindow, virtualSamples=self._getVirtualSamples(),

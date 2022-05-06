@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-05 16:10:36 +0100 (Thu, May 05, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-06 16:57:41 +0100 (Fri, May 06, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -135,7 +135,7 @@ class MixtureGenerationPopup(CcpnDialog):
         #
         self.distanceLabel = Label(None, text="Minimal distance between peaks")
         self.ppmDistance = DoubleSpinbox(None)
-        self.ppmDistance.setRange(0.00, 0.20)
+        self.ppmDistance.setRange(0.00, 10)
         self.ppmDistance.setValue(0.01)
         self.ppmDistance.setSingleStep(0.01)
         self.ppmDistance.setSuffix(" ppm")

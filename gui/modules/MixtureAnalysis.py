@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-05 16:10:35 +0100 (Thu, May 05, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-09 15:51:09 +0100 (Mon, May 09, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -788,7 +788,7 @@ class MixtureExporterPopup(ExportDialogABC):
             filePath = self.exitFilename
             if exporterObj is not None:
                 exporter = exporterObj(self.project, samples=self.samples, filePath=filePath)
-                exporter.toFile()
+                exporter.toFile(extension='xlsx')
 
 
 

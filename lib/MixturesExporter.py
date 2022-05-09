@@ -14,7 +14,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-05 15:54:39 +0100 (Thu, May 05, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-09 15:51:10 +0100 (Mon, May 09, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -77,36 +77,96 @@ class MixtureExporterABC(object):
         """
         return pd.DataFrame()
 
-    def toFile(self, *args, **kwargs):
-        filePath = self.filePath
+    def toXLSX(self, **kwargs):
+        """ Export dataframe to an excel XLSX format.
+        Sheet name: taken from the class title
+        Header formatting: bold and black margin grid,
+        Frozen Header (everything scroll except the first row).
+        """
         df = self.createDataFrame()
+        filePath = self.filePath
         if filePath is not None:
-            filePath.assureSuffix('xlsx')
+            filePath = filePath.assureSuffix('.xlsx')
             with pd.ExcelWriter(filePath) as writer:
-                df.to_excel(writer, sheet_name=self.title, index=False)
+                index = kwargs.pop('index', False)
+                df.to_excel(writer, sheet_name=self.title, index=index, **kwargs)
                 workbook = writer.book
                 worksheet = writer.sheets[self.title]
                 ## setup the first row.
                 worksheet.freeze_panes(1, 0)  # Freeze the first row.
-                header_format = workbook.add_format({
-                                                    'bold': True,
-                                                    'border': True})
+                header_format = workbook.add_format({'bold': True, 'border': True})
                 ## adjust column the size to fit the contents
                 for column in df:
                     column_length = max(df[column].astype(str).map(len).max(), len(column))
                     col_idx = df.columns.get_loc(column)
                     worksheet.set_column(col_idx, col_idx, column_length)
+        return df
+
+    ##### the various exports to file. #####
+
+    def toCSV(self, **kwargs):
+        df = self.createDataFrame()
+        filePath = self.filePath
+        if filePath is not None:
+            filePath = filePath.assureSuffix('.csv')
+            df.to_csv(filePath, **kwargs)
+
+    def toTSV(self, **kwargs):
+        df = self.createDataFrame()
+        filePath = self.filePath
+        if filePath is not None:
+            filePath = filePath.assureSuffix('.tsv')
+            df.to_csv(filePath, sep='\t', **kwargs)
+
+    def toJSON(self, **kwargs):
+        df = self.createDataFrame()
+        filePath = self.filePath
+        if filePath is not None:
+            filePath = filePath.assureSuffix('.json')
+            orient = kwargs.pop('orient', 'split')
+            df.to_json(filePath, orient=orient, **kwargs)
+
+    def toFile(self, extension, index=False, **kwargs):
+        """
+        Generic exporter to file from Pandas.
+        :param extension: one of ['csv','tsv','json', 'xlxs']
+        :param kwargs: any supported for the Pandas DataFrame exporter.
+        :return: dataFrame
+        """
+        extensions = {
+                    'csv':  'toCSV',
+                    'tsv':  'toTSV',
+                    'json': 'toJSON',
+                    'xlsx': 'toXLSX',
+                    }
+        if extension not in extensions.keys():
+            raise ValueError(f'Mixture file export not supported. Please use one of {extensions}')
+        filePath = self.filePath
+        index = kwargs.pop('index', index) #avoid duplicated kwargs
+        if filePath is not None:
+            filePath.assureSuffix(extension)
+            methodName = extensions.get(extension, None)
+            if methodName:
+                func = getattr(self, methodName)
+                try:
+                    func(index=index, **kwargs)
+                except Exception as err:
+                    getLogger().warning(f'Error exporting Mixtures: {err}')
 
     @staticmethod
     def _getSubstancesPropertyAsStr(sample, theProperty, separator=SEPARATOR):
+        """Convenient function to get a list of properties for the substances attached to a sample.
+         E.g.: name  -> return a string containing all substance Names for a sample.
+         """
         substances = sample.getSubstances()
         substanceProperties = [getattr(su, theProperty, None) for su in substances]
-        substanceProperties = [str(i) for i in substanceProperties if i is not None]
+        substanceProperties = [str(i) for i in substanceProperties if i is not None] # need to add a check if is not a tuple.
         return separator.join(substanceProperties)
 
     @staticmethod
     def _getObjAtt(obj, attr):
         return getattr(obj, attr, '')
+
 
 class SimpleMixtureExporter(MixtureExporterABC):
     name  = 'Simple_MixtureExporter'

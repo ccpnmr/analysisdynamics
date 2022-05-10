@@ -10,7 +10,7 @@ import time
 from string import ascii_uppercase
 from itertools import product, zip_longest, cycle
 
-MIXTURE_PREFIX = 'Mixture_'
+MIXTURE_PREFIX = 'Mixture'
 
 def _initialiseMixtures(params):
     calculationMethod = params.get('calculationMethod')
@@ -19,24 +19,29 @@ def _initialiseMixtures(params):
     modeNumber = params.get('number')
     minimalDistance = params.get('minimalDistance')
     spectra = params.get('spectra')
-    replaceMixtures = True  #_getReplace(params)
+    sampleName_prefix = params.get('sampleName_prefix')
     wellSize =  params.get('wellSize', None)
-    wellFormat = params.get('wellFormat', 4)
+    wellPlateNumberDigits = params.get('wellPlateNumberDigits', 4)
     wellPrefix = params.get('wellPrefix', '')
+    wellSeparator = params.get('wellSeparator', '.')
+    wellPlateStartingNum = params.get('wellPlateStartingNum', 1)
+
     samples = []
     if len(spectra) > 0:
         with notificationEchoBlocking():
             getLogger().info(f'''Generating Mixtures with Params:{pformat(dict(simulatedAnnealingParm))}, \nMode:{mode}, \nModeNumber:{modeNumber}, \nMinimalDistance:{minimalDistance}''')
             project =  spectra[0].project
             currentVirtualSamples = _getCurrentVirtualSamples(project)
-            if replaceMixtures:
-                _deleteMixtures(project, currentVirtualSamples)
-                samples = _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber,
-                                  minimalDistance, wellSize=wellSize)
-            else:
-                samples = _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber,
-                                  minimalDistance,)
-            _assignRowColumn(samples, wellSize=wellSize, plateZeroFill=wellFormat, platePrefix=wellPrefix)
+            _deleteMixtures(project, currentVirtualSamples)
+            samples = _generateMixtures(project, spectra, calculationMethod, simulatedAnnealingParm, mode, modeNumber,
+                              minimalDistance, sampleName_prefix=sampleName_prefix )
+            _assignRowColumn(samples, wellSize=wellSize,
+                             plateZeroFill=wellPlateNumberDigits,
+                             platePrefix=wellPrefix,
+                             sampleName_prefix=sampleName_prefix,
+                             wellSeparator=wellSeparator,
+                             wellPlateStartingNum=wellPlateStartingNum
+                             )
     else:
         getLogger().warning('No spectra found')
 
@@ -66,14 +71,14 @@ def _getCompounds(spectra):
             compounds.append(compound)
     return compounds
 
-def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistance, minTotalScore=None, wellSize=92):
+def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistance, minTotalScore=None, sampleName_prefix='Mixture'):
 
     s = time.time()
     compounds = _getCompounds(spectra)
     startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations = list(methodParam.values())
     samples = []
     mixturesNumber = _getMixturesNumber(len(spectra), mode, n)
-    randomMixtures = randomDictMixtures('Mixture', compounds, mixturesNumber)
+    randomMixtures = randomDictMixtures(sampleName_prefix, compounds, mixturesNumber)
     if method == 'Simulated Annealing':
         mixtures = iterateAnnealing(randomMixtures, startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations, minDistance, minTotalScore)
         samples = _createSamples(project, mixtures, minDistance)
@@ -261,7 +266,11 @@ def _getSampleWellIdentifiers(samples,  wellSize=96, maxRowNumber=None, maxColum
 def _assignRowColumn(samples,
                      wellSize=96, maxRowNumber=4,
                      maxColumnNumber=6, plateZeroFill=1, platePrefix='',
-                     renameFromPlateIdentifier=True,):
+                     renameFromPlateIdentifier=True,
+                     sampleName_prefix=MIXTURE_PREFIX,
+                     wellSeparator='.',
+                     wellPlateStartingNum=1
+                     ):
     """
     distribute cyclically samples in increasing plates with a well value
 
@@ -270,16 +279,16 @@ def _assignRowColumn(samples,
     """
     wellValues = _getSampleWellIdentifiers(samples,  wellSize=wellSize, maxRowNumber=maxRowNumber, maxColumnNumber=maxColumnNumber)
     with undoBlockWithoutSideBar():
-        for n, (sample, wellValue) in enumerate(zip(samples, wellValues), start=1):
+        for n, (sample, wellValue) in enumerate(zip(samples, wellValues), start=wellPlateStartingNum):
             plateCount, rowColValues = list(wellValue.keys())[0], list(wellValue.values())[0]
             row, columnNum = rowColValues
             plateValue = str(plateCount).zfill(plateZeroFill)
             plateValue = f'{platePrefix}{plateValue}'
             sample.sampleNumber = n
-            sample.plateIdentifier = f'{plateValue}.{row}{columnNum}'
+            sample.plateIdentifier = f'{plateValue}{wellSeparator}{row}{columnNum}'
             sample.rowNumber = int(ascii_uppercase.index(row)+1)
             sample.columnNumber = int(columnNum)
             if renameFromPlateIdentifier:
-                newSampleName = f'{MIXTURE_PREFIX}{n}' # . is not allowed in the obj name
-                sample.rename( newSampleName)
+                newSampleName = f'{sampleName_prefix}{n}' # . is not allowed in the obj name
+                sample.rename(newSampleName)
 

@@ -14,7 +14,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-09 15:51:10 +0100 (Mon, May 09, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-10 15:38:33 +0100 (Tue, May 10, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -30,17 +30,17 @@ from collections import defaultdict
 import pandas as pd
 from ccpn.util.Path import aPath
 from ccpn.util.Logging import getLogger
-import ccpn.util.ExcelReader as excelReader
+import ccpn.util.ExcelReader as ER
 
 ##### Variables
 
 SampleSpectralScore = 'SampleSpectralScore'
 SampleSpectralOverlaps = 'SampleSpectralOverlaps'
-SamplePlateIdentifier = excelReader.plateIdentifier
-SampleName = excelReader.SAMPLE_NAME
-SampleComponentNames = excelReader.SAMPLE_COMPONENTS
+SamplePlateIdentifier = ER.plateIdentifier
+SampleName = ER.SAMPLE_NAME
+SampleComponentNames = ER.SAMPLE_COMPONENTS
 SubstanceNames = 'SubstanceNames'
-SampleNumber = excelReader.SAMPLE_NUMBER
+SampleNumber = ER.SAMPLE_NUMBER
 
 
 
@@ -204,22 +204,22 @@ class SamplesLookupExporter(MixtureExporterABC):
     title = 'SampleMixtures'
 
     columnDefinitions = {
-        excelReader.SAMPLE_NAME     :'',
-        excelReader.SPECTRUM_GROUP_NAME:'',
-        excelReader.SPECTRUM_PATH   :'',
-        excelReader.SPECTRUM_NAME   :'',
-        excelReader.SAMPLE_COMPONENTS: 'All the sampleComponent/Substance names for a mixture, semicolon (;) separated.',
-        excelReader.comment         :'',
-        excelReader.pH              :'',
-        excelReader.ionicStrength   :'',
-        excelReader.amount          :'',
-        excelReader.amountUnit      :'',
-        excelReader.isHazardous     :'',
-        excelReader.creationDate    :'',
-        excelReader.batchIdentifier :'',
-        excelReader.plateIdentifier :'''the sample plate unique value. In the Format Prefix_PlateNumber.RowColumn. E.g.: Px_0001.A1, Px_0002.B4, Px_0010.AA48.''',
-        excelReader.rowNumber       :'',
-        excelReader.columnNumber    :'',
+        ER.SAMPLE_NAME     : '',
+        ER.SPECTRUM_GROUP_NAME: '',
+        ER.SPECTRUM_PATH   : '',
+        ER.SPECTRUM_NAME   : '',
+        ER.SAMPLE_COMPONENTS: 'All the sampleComponent/Substance names for a mixture, semicolon (;) separated.',
+        ER.comment         : '',
+        ER.pH              : '',
+        ER.ionicStrength   : '',
+        ER.amount          : '',
+        ER.amountUnit      : '',
+        ER.isHazardous     : '',
+        ER.creationDate    : '',
+        ER.batchIdentifier : '',
+        ER.plateIdentifier : '''the sample plate unique value. In the Format Prefix_PlateNumber.RowColumn. E.g.: Px_0001.A1, Px_0002.B4, Px_0010.AA48.''',
+        ER.rowNumber       : '',
+        ER.columnNumber    : '',
         }
 
     def createDataFrame(self, sortBy=SampleNumber):
@@ -227,15 +227,15 @@ class SamplesLookupExporter(MixtureExporterABC):
         dataDict = defaultdict(list)
         for sample in self.samples:
             # columns to appear in the table
-            dataDict[excelReader.SAMPLE_NUMBER].append(sample.sampleNumber)
-            dataDict[excelReader.SAMPLE_NAME].append(sample.name)
-            dataDict[excelReader.SAMPLE_COMPONENTS].append(self._getSubstancesPropertyAsStr(sample, 'name'))
-            dataDict[excelReader.SPECTRUM_GROUP_NAME].append('Mixtures')
-            dataDict[excelReader.SPECTRUM_PATH].append('/Replace/With/Spectrum/Full/Path')
-            dataDict[excelReader.SPECTRUM_NAME].append('ReplaceWithSpectrumName')
-            alreadyIncluded = [excelReader.SAMPLE_NUMBER, excelReader.SAMPLE_NAME,
-                               excelReader.SAMPLE_COMPONENTS, excelReader.SPECTRUM_GROUP_NAME,
-                               excelReader.SPECTRUM_PATH, excelReader.SPECTRUM_NAME,]
+            dataDict[ER.SAMPLE_NUMBER].append(sample.sampleNumber)
+            dataDict[ER.SAMPLE_NAME].append(sample.name)
+            dataDict[ER.SAMPLE_COMPONENTS].append(self._getSubstancesPropertyAsStr(sample, 'name'))
+            dataDict[ER.SPECTRUM_GROUP_NAME].append('Mixtures')
+            dataDict[ER.SPECTRUM_PATH].append('/Replace/With/Spectrum/Full/Path')
+            dataDict[ER.SPECTRUM_NAME].append('ReplaceWithSpectrumName')
+            alreadyIncluded = [ER.SAMPLE_NUMBER, ER.SAMPLE_NAME,
+                               ER.SAMPLE_COMPONENTS, ER.SPECTRUM_GROUP_NAME,
+                               ER.SPECTRUM_PATH, ER.SPECTRUM_NAME, ]
             for att in self.columnDefinitions:
                 if att not in alreadyIncluded:
                     dataDict[att].append(self._getObjAtt(sample, att))
@@ -252,25 +252,25 @@ class SubstancesLookupExporter(MixtureExporterABC):
     title = 'Substance'
 
     columnDefinitions = {
-        excelReader.SUBSTANCE_NAME: '',
-        excelReader.SPECTRUM_GROUP_NAME: '',
-        excelReader.SPECTRUM_PATH: '',
-        excelReader.SPECTRUM_NAME: '',
-        excelReader.smiles: '',
+        ER.SUBSTANCE_NAME: '',
+        ER.SPECTRUM_GROUP_NAME: '',
+        ER.SPECTRUM_PATH: '',
+        ER.SPECTRUM_NAME: '',
+        ER.smiles: '',
         # excelReader.synonyms: '', # this causes problems
-        excelReader.molecularMass: '',
-        excelReader.empiricalFormula: '',
-        excelReader.atomCount: '',
-        excelReader.hBondAcceptorCount: '',
-        excelReader.hBondDonorCount: '',
-        excelReader.bondCount: '',
-        excelReader.ringCount: '',
-        excelReader.polarSurfaceArea: '',
-        excelReader.logPartitionCoefficient: '',
-        excelReader.userCode: '',
-        excelReader.sequenceString: '',
-        excelReader.casNumber: '',
-        excelReader.comment: '',
+        ER.molecularMass: '',
+        ER.empiricalFormula: '',
+        ER.atomCount: '',
+        ER.hBondAcceptorCount: '',
+        ER.hBondDonorCount: '',
+        ER.bondCount: '',
+        ER.ringCount: '',
+        ER.polarSurfaceArea: '',
+        ER.logPartitionCoefficient: '',
+        ER.userCode: '',
+        ER.sequenceString: '',
+        ER.casNumber: '',
+        ER.comment: '',
          }
 
     def _getSubstanceSpectrumAttr(self, substance, attr):
@@ -289,12 +289,12 @@ class SubstancesLookupExporter(MixtureExporterABC):
                 if sampleComponent is not None and sampleComponent.substance is not None:
                     substances.add(sampleComponent.substance)
         for substance in substances:
-            dataDict[excelReader.SUBSTANCE_NAME].append(substance.name)
-            dataDict[excelReader.SPECTRUM_GROUP_NAME].append('References')
-            dataDict[excelReader.SPECTRUM_PATH].append(self._getSubstanceSpectrumAttr(substance, 'filePath'))
-            dataDict[excelReader.SPECTRUM_NAME].append(self._getSubstanceSpectrumAttr(substance, 'name'))
-            alreadyIncluded = [excelReader.SUBSTANCE_NAME, excelReader.SPECTRUM_GROUP_NAME,
-                               excelReader.SPECTRUM_PATH, excelReader.SPECTRUM_NAME]
+            dataDict[ER.SUBSTANCE_NAME].append(substance.name)
+            dataDict[ER.SPECTRUM_GROUP_NAME].append('References')
+            dataDict[ER.SPECTRUM_PATH].append(self._getSubstanceSpectrumAttr(substance, 'filePath'))
+            dataDict[ER.SPECTRUM_NAME].append(self._getSubstanceSpectrumAttr(substance, 'name'))
+            alreadyIncluded = [ER.SUBSTANCE_NAME, ER.SPECTRUM_GROUP_NAME,
+                               ER.SPECTRUM_PATH, ER.SPECTRUM_NAME]
             for att in self.columnDefinitions:
                 if att not in alreadyIncluded:
                     dataDict[att].append(self._getObjAtt(substance, att))
@@ -341,7 +341,7 @@ class BrukerMixtureExporter(MixtureExporterABC):
     columnDefinitions = {
                     BRUKER_WorkStep_No      : 'The sample number.',
                     BRUKER_Sample_ID        : 'The sample name.',
-                    BRUKER_SrcPosList       : 'List of singleton Substances name that form the mixture, ; separated.',
+                    BRUKER_SrcPosList       : 'List of singleton Substances UserCode that form the mixture, ";" separated.',
                     BRUKER_Destination_Container_ID : '''the sample plate unique value. In the Format Prefix_PlateNumber.RowColumn. E.g.: Px_0001.A1, Px_0002.B4, Px_0010.AA48.''',
                     BRUKER_DMSO_Container_ID: 'Check Bruker docs for more info.',
                     BRUKER_Method           : 'Check Bruker docs for more info.',
@@ -372,7 +372,7 @@ class BrukerMixtureExporter(MixtureExporterABC):
             ### columns to appear in the table
             dataDict[BRUKER_WorkStep_No].append(sample.sampleNumber)
             dataDict[BRUKER_Sample_ID].append(sample.name)
-            dataDict[BRUKER_SrcPosList].append(self._getSubstancesPropertyAsStr(sample, 'name'))
+            dataDict[BRUKER_SrcPosList].append(self._getSubstancesPropertyAsStr(sample, ER.userCode))
             dataDict[BRUKER_Destination_Container_ID].append(sample.plateIdentifier)
             ### add the rest. (definitions not available (yet) from CCPN)
             alreadyIncluded = [BRUKER_WorkStep_No, BRUKER_Sample_ID, BRUKER_SrcPosList, BRUKER_Destination_Container_ID]

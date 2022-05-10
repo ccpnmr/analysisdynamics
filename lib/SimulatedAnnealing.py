@@ -19,7 +19,7 @@ def randomDictMixtures(name, compounds, nMixtures):
   compounds = random.sample(compounds, len(compounds))
   for k in range(nMixtures):
       a, b = b, b + (n+k)//nMixtures
-      key = str(name)+'-'+str(k+1)
+      key = str(name)+str(k+1)
       value = compounds[a:b]
       mixturesDict.update({key:value})
   return mixturesDict

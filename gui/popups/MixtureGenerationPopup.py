@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-06 16:57:41 +0100 (Fri, May 06, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-10 15:38:33 +0100 (Tue, May 10, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -23,30 +23,46 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 # Start of code
 #=========================================================================================
 
-from PyQt5 import QtGui, QtWidgets
+from collections import OrderedDict
+from ccpn.AnalysisScreen.lib.MixturesGeneration import _initialiseMixtures, CommonWellSizes, getAlphanumWellPosition
+from PyQt5 import QtGui, QtWidgets, QtCore
 from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
 from ccpn.AnalysisScreen.gui.modules.MixtureOptimisation import SimulatedAnnealingWidgets
-
-from ccpn.AnalysisScreen.lib.MixturesGeneration import _initialiseMixtures, CommonWellSizes
+from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.Frame import Frame
+from ccpn.ui.gui.widgets.Spinbox import Spinbox
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.Slider import SliderSpinBox
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.Button import Button
-from collections import OrderedDict
-from ccpn.ui.gui.popups.Dialog import CcpnDialog
+from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
+
 
 WellPulldownHeaderText = 'Not defined'
+SimulatedAnnealing = 'Simulated Annealing'
 
-class MixtureGenerationPopup(CcpnDialog):
+_WellSize = 'wellSize'
+_WellPlateNumberDigits = 'wellPlateNumberDigits'
+_WellPrefix = 'wellPrefix'
+_WellSeparator = 'wellSeparator'
+_WellPlateStartingNum = 'wellPlateStartingNum'
 
-    def __init__(self, parent=None, mainWindow=None, title='Mixture Generation Setup', **kwds):
-        CcpnDialog.__init__(self, parent, setLayout=False, windowTitle=title, **kwds)
+
+class MixtureGenerationPopup(CcpnDialogMainWidget):
+    """
+
+    """
+    FIXEDWIDTH = False
+    FIXEDHEIGHT = False
+
+    title = 'Mixture Generation Setup'
+    def __init__(self, parent=None, mainWindow=None, title=title,  **kwds):
+        super().__init__(parent, setLayout=True, windowTitle=title,
+                         size=(300, 300), minimumSize=None, **kwds)
 
         if mainWindow is None:  #This allows opening the popup for graphical tests
             self.project = None
@@ -64,126 +80,132 @@ class MixtureGenerationPopup(CcpnDialog):
         self.settingIcon = Icon('icons/applications-system')
         self.simulatedAnnealingParams = [OrderedDict([('initialTemp', 100), ('finalTemp', 1), ('max steps', 10),
                                                       ('temp constant', 50), ('cooling method', 'Linear'), ('iteration', 1)])]
+        self._createWidgets()
 
-        self._setMainLayout()
-        self._setTabs()
+        # enable the buttons
+        tipText = 'Generate mixtures and store the information in Samples/SampleComponents objects.'
+        self.setOkButton(callback=self._genereteMixture, tipText=tipText, text='Perform', enabled=True)
+        self.setCloseButton(callback=self.reject, tipText='Close')
+        self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
+        self.__postInit__()
+        self._okButton = self.dialogButtons.button(self.OKBUTTON)
 
-        self._setcalculateButtons()
-        self._addWidgetsToMainLayout()
+        self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
 
-        self._createWidgetsGeneralTab()
-        self._populatePullDownSelection()
-        self._setPerformButtonStatus()
 
-        self.setFixedSize(self.sizeHint())
 
-    def _setMainLayout(self):
-        self.mainLayout = QtWidgets.QGridLayout()
-        self.setLayout(self.mainLayout)
-        # self.resize(600, 500)
+    def _createWidgets(self):
 
-    def _setTabs(self):
-        self.tabWidget = QtWidgets.QTabWidget()
-        self.tabGeneralSetup = Frame(self, setLayout=False)
-        self.tabGeneralSetupLayout = QtWidgets.QGridLayout()
-        self.tabGeneralSetup.setLayout(self.tabGeneralSetupLayout)
-        self.tabWidget.addTab(self.tabGeneralSetup, 'General Setup')
-
-    def _setcalculateButtons(self):
-        self.calculateButtons = ButtonList(self,
-                                           texts=['Cancel', 'Perform'],
-                                           callbacks=[self.reject, self._genereteMixture],
-                                           tipTexts=[None, None],
-                                           direction='h', hAlign='c')
-
-    def _addWidgetsToMainLayout(self):
-        self.mainLayout.addWidget(self.tabWidget, 0, 0, 1, 2)
-        self.mainLayout.addWidget(self.calculateButtons, 7, 1)
-
-    def _createWidgetsGeneralTab(self):
-
-        methods = ['Simulated Annealing']
         mode = ['Select number of Mixtures', 'Select number of components']
 
-        #
-        self.calculationMethodLabel = Label(None, 'Calculation method')
-        self.calculationMethod = RadioButtons(None, texts=methods,
-                                              selectedInd=0,
-                                              callback=self._showSAoptionWidgets,
-                                              direction='h',
-                                              hAlign='c',
-                                              tipTexts=None)
-        # #
-        self.saSettingsLabel = Label(None, 'SA settings')
-        self.saSettingsButton = Button(None, text='', callback=self._showSAsettings, icon=self.settingIcon)
-
+        ##
+        row = 0
+        self.saSettingsLabel = Label(self.mainWidget, 'Simulated Annealing Settings', grid=(row, 0))
+        self.saSettingsButton = Button(self.mainWidget, text='', callback=self._showSAsettings, icon=self.settingIcon, grid=(row, 1))
         self.saSettingsButton.setFixedSize(30, 30)
-
-        #
-        self.modeLabel = Label(self, text='Select mode')
-        self.modeRadioButtons = RadioButtons(None, texts=mode,
+        row += 1
+        ##
+        self.modeLabel = Label(self.mainWidget, text='Select mode',grid=(row, 0))
+        self.modeRadioButtons = RadioButtons(self.mainWidget, texts=mode,
                                              selectedInd=1,
                                              callback=self._modeSelection,
                                              direction='v',
-                                             hAlign='c',
-                                             tipTexts=None)
-        #
-        self.numberLabel = Label(self, text='Select number')
-        self.numberSlider = SliderSpinBox(None, value=2, startVal=2, endVal=10000, step=1, bigStep=5,
-                                          hAlign='c')
-
-        #
-        self.distanceLabel = Label(None, text="Minimal distance between peaks")
-        self.ppmDistance = DoubleSpinbox(None)
+                                             hAlign='l',
+                                             tipTexts=None, grid=(row, 1))
+        row += 1
+        ##
+        self.numberLabel = Label(self.mainWidget, text='Select number',grid=(row, 0))
+        self.numberSlider = SliderSpinBox(self.mainWidget, value=2, startVal=2, endVal=10000, step=1, bigStep=5, hAlign='l', grid=(row, 1))
+        row += 1
+        ##
+        self.distanceLabel = Label(self.mainWidget, text="Minimal distance between peaks",grid=(row, 0))
+        self.ppmDistance = DoubleSpinbox(self.mainWidget, grid=(row, 1))
         self.ppmDistance.setRange(0.00, 10)
         self.ppmDistance.setValue(0.01)
         self.ppmDistance.setSingleStep(0.01)
         self.ppmDistance.setSuffix(" ppm")
-        #
-        # #
-        self.selectSpectraLabel = Label(None, text="Select SpectrumGroup")
-        self.selectSpectraPullDown = PulldownList(None)
+        row += 1
+        ##
+        self.selectSpectraLabel = Label(self.mainWidget, text="Select SpectrumGroup",grid=(row, 0))
+        self.selectSpectraPullDown = PulldownList(self.mainWidget, grid=(row, 1))
+        self._populatePullDownSelection()
 
-        #Sample identifier
-        self._label1 = Label(None, text="-- Well identifier --")
-        self._label2 = Label(None, text=" ")
+        ### Sample identifier
+        row += 1
+        _frame = MoreLessFrame(self.mainWidget, name='Well Plate Identifiers',  showMore=False, grid=(row, 0), gridSpan=(1, 2))
+        advContentsFrame = _frame.contentsFrame
+        advRow = 0
+        ##
+        self.samplePrefixLabel = Label(advContentsFrame, text="Sample name prefix",grid=(advRow, 0))
+        self.samplePrefixLineEdit = LineEdit(advContentsFrame, text='Mixture_', backgroundText='Mixture_',
+                                           tipText='Mixture_(number)', grid=(advRow, 1))
+        advRow += 1
+        ##
+        self.wellLabel = Label(advContentsFrame, text="Plate size",grid=(advRow, 0))
+        self.wellPullDown = PulldownList(advContentsFrame, texts=list(CommonWellSizes.keys()),
+                                         callback=self._updateWellPlateIdPreviewLabel,
+                                         index=4, grid=(advRow, 1))
 
-        self.wellLabel = Label(None, text="Well size")
-        self.wellPullDown = PulldownList(None, texts=list(CommonWellSizes.keys()), index=4)
-        self.wellDigitFormatLabel = Label(None, text="Plate number zero fill")
-        self.wellDigitFormatPullDown = PulldownList(None, texts=[i for i in range(1,10)], index=3)
-        self.wellPrefixLabel = Label(None, text="Well identifier prefix")
-        self.wellPrefixLineEdit = LineEdit(None, text='', backgroundText='Mix_')
+        advRow += 1
+        ##
+        self.wellPrefixLabel = Label(advContentsFrame, text="Plate identifier prefix",grid=(advRow, 0))
+        self.wellPrefixLineEdit = LineEdit(advContentsFrame, text='Mix_', backgroundText='Mix_', grid=(advRow, 1))
+        self.wellPrefixLineEdit.textChanged.connect(self._updateWellPlateIdPreviewLabel)
 
-        widgetsGeneralTab = (
-            self.calculationMethodLabel, self.calculationMethod,
-            self.saSettingsLabel, self.saSettingsButton,
-            self.modeLabel, self.modeRadioButtons,
-            self.numberLabel, self.numberSlider,
-            self.distanceLabel, self.ppmDistance,
-            self.selectSpectraLabel, self.selectSpectraPullDown,
-            self._label1,self._label2,
-            self.wellLabel, self.wellPullDown,
-            self.wellDigitFormatLabel, self.wellDigitFormatPullDown,
-            self.wellPrefixLabel, self.wellPrefixLineEdit
-            )
-        self._addWidgetsToTabLayout(widgetsGeneralTab, self.tabGeneralSetupLayout)
+        advRow += 1
+        ##
+        self.plateStrNumLabel = Label(advContentsFrame, text="Plate starting number", grid=(advRow, 0))
+        self.plateStrNum = Spinbox(advContentsFrame, value=1, min=0, max=2147483647,
+                                         callback=self._updateWellPlateIdPreviewLabel,
+                                         grid=(advRow, 1))
+        advRow += 1
+        ##
+        self.wellDigitFormatLabel = Label(advContentsFrame, text="Plate number digit padding",grid=(advRow, 0))
+        self.wellDigitFormatPullDown = PulldownList(advContentsFrame,
+                                                    texts=[i for i in range(1,10)],
+                                                    tipText='Pad the plate number with zeros on the left',
+                                                    callback=self._updateWellPlateIdPreviewLabel,
+                                                    index=3, grid=(advRow, 1))
+        advRow += 1
+        ##
+        self.wellIDSeparatorFormatLabel = Label(advContentsFrame, text="Plate-number Well-ID separator", grid=(advRow, 0))
+        self.wellIDSeparatorFormatPullDown = PulldownList(advContentsFrame, texts=['.','_','-','|','^'],
+                                                          callback=self._updateWellPlateIdPreviewLabel,
+                                                          grid=(advRow, 1))
+        advRow += 1
+        ##
+        self.wellPreviewLabel = Label(advContentsFrame, text="Well Plate identifier preview",textColour='green',grid=(advRow, 0))
+        self.wellPreview = Label(advContentsFrame, textColour='green', text="", grid=(advRow, 1))
+        self._updateWellPlateIdPreviewLabel()
+    #     add preview of sample name
 
-    def _addWidgetsToTabLayout(self, widgets, layout):
-        count = int(len(widgets) / 2)
-        self.positions = [[i + 1, j] for i in range(count) for j in range(2)]
-        for position, widget in zip(self.positions, widgets):
-            i, j = position
-            layout.addWidget(widget, i, j)
 
-    def _showSAoptionWidgets(self):
+    def _getWellPlateIdDict(self):
+        wellPlateIdDict = {
+                            _WellSize : self.wellPullDown.get(),
+                            _WellPlateNumberDigits : self.wellDigitFormatPullDown.get(),
+                            _WellPrefix : self.wellPrefixLineEdit.get(),
+                            _WellSeparator : self.wellIDSeparatorFormatPullDown.get(),
+                            _WellPlateStartingNum : self.plateStrNum.get(),
+                            }
+        return wellPlateIdDict
 
-        if self.calculationMethod.get() == 'Simulated Annealing':
-            self.saSettingsLabel.show()
-            self.saSettingsButton.show()
-        else:
-            self.saSettingsLabel.hide()
-            self.saSettingsButton.hide()
+    def _updateWellPlateIdPreviewLabel(self, *args):
+        """
+        Update the preview label, show an example of formatting based on user input.
+        :return: 
+        """
+        wellPlateIdDict = self._getWellPlateIdDict()
+        wellSize = wellPlateIdDict.get(_WellSize)
+        wellPlateNumberDigits = wellPlateIdDict.get(_WellPlateNumberDigits)
+        wellPrefix = wellPlateIdDict.get(_WellPrefix)
+        wellSeparator = wellPlateIdDict.get(_WellSeparator)
+        wellPlateStartingNum = wellPlateIdDict.get(_WellPlateStartingNum)
+        wellValues = getAlphanumWellPosition(wellSize=wellSize)
+        firstWell = ''.join([str(i) for i in wellValues[0]])
+        plateValue = str(wellPlateStartingNum).zfill(wellPlateNumberDigits)
+        previewLabel = f'{wellPrefix}{plateValue}{wellSeparator}{firstWell}'
+        self.wellPreview.setText(previewLabel)
 
     def _modeSelection(self):
         """   """
@@ -218,8 +240,6 @@ class MixtureGenerationPopup(CcpnDialog):
                 for spectrumGroup in self.project.spectrumGroups:
                     self.dataPullDown.append(spectrumGroup.pid)
             self.selectSpectraPullDown.setData(self.dataPullDown)
-            if 'SG:H' in self.dataPullDown:
-                self.selectSpectraPullDown.select('SG:H')
 
             self.selectSpectraPullDown.activated[str].connect(self._setPerformButtonStatus)
 
@@ -235,12 +255,6 @@ class MixtureGenerationPopup(CcpnDialog):
             spectra = self.project.getByPid(selected).spectra
             return spectra
 
-    def _deleteMixtures(self):
-        mixtures = MixtureAnalysis._getVirtualSamples(self)
-        if len(mixtures) > 0:
-            for mixture in mixtures:
-                mixture.delete()
-
 
     def _showSAsettings(self):
         self.saPopup = SAsettingPopup(parent=self, project=self.project, params=self.simulatedAnnealingParams[-1])
@@ -248,15 +262,14 @@ class MixtureGenerationPopup(CcpnDialog):
         self.saPopup.raise_()
 
     def _getAllParameters(self):
-        calculationMethod = str(self.calculationMethod.get())
+        calculationMethod = SimulatedAnnealing
         simulatedAnnealingParm = self.simulatedAnnealingParams[-1]
         mode = str(self.modeRadioButtons.get())
         number = self.numberSlider.getValue()
         minimalDistance = self.ppmDistance.value()
+        sampleName_prefix = self.samplePrefixLineEdit.get()
         spectra = self._getPullDownSelectionSpectra()
-        wellSize = self.wellPullDown.get()
-        wellFormat = self.wellDigitFormatPullDown.get()
-        wellPrefix = self.wellPrefixLineEdit.get()
+        wellPlateIdDict = self._getWellPlateIdDict()
 
         params = OrderedDict((
             ('calculationMethod', calculationMethod),
@@ -265,10 +278,9 @@ class MixtureGenerationPopup(CcpnDialog):
             ('number', number),
             ('minimalDistance', minimalDistance),
             ('spectra', spectra),
-            ('wellSize', wellSize),
-            ('wellFormat', wellFormat),
-            ('wellPrefix', wellPrefix),
+            ('sampleName_prefix',sampleName_prefix)
             ))
+        params.update(wellPlateIdDict)
         return params
 
     def _genereteMixture(self):
@@ -282,9 +294,9 @@ class MixtureGenerationPopup(CcpnDialog):
         """ Activetes the perform button if spectra are selected  """
         selected = self.selectSpectraPullDown.getText()
         if selected == 'Select An Option':
-            self.calculateButtons.buttons[1].setEnabled(False)
+            self._okButton.setEnabled(False)
         else:
-            self.calculateButtons.buttons[1].setEnabled(True)
+            self._okButton.setEnabled(True)
 
     def _openMixtureAnalysisModule(self, samples):
         """   """
@@ -320,7 +332,7 @@ class SAsettingPopup(QtWidgets.QDialog):
                                           texts=['Cancel', 'Ok'],
                                           callbacks=[self.reject, self._okButton],
                                           tipTexts=[None, None],
-                                          direction='h', hAlign='r')
+                                          direction='h', hAlign='l')
 
     def _addWidgetsToMainLayout(self):
         self.mainLayout.addWidget(self.simulatedAnnealingWidgets)

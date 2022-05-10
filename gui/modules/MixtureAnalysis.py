@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-09 15:51:09 +0100 (Mon, May 09, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-10 15:38:33 +0100 (Tue, May 10, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -156,7 +156,8 @@ class MixtureAnalysis(CcpnModule):
     def _scoringTable(self):
         """ Fills the first table on the module with the virtual sample information """
 
-        columns = [Column('Mixture Name', lambda sample: str(sample.pid)),
+        columns = [Column('Name', lambda sample: str(sample.pid)),
+                   Column('PlateIdentifier', lambda sample: str(sample.plateIdentifier)),
                    Column('N Components', lambda sample: str(len(sample.sampleComponents))),
                    Column('N Overlaps', lambda sample: str(sample.spectralOverlapCount)),
                    Column('Score', lambda sample: str(sample.spectralOverlapScore)),

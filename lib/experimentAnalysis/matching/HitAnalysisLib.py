@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-25 18:50:29 +0100 (Mon, April 25, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-11 19:49:04 +0100 (Wed, May 11, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -610,7 +610,10 @@ def _calculateRelativeSNR(series, columnsHeaders=None, calculationMode='min'):
     col = series.loc[:, columnsHeaders]
     if calculationMode in ['min', 'max', 'std', 'mean', 'median']:
         func = getattr(col, calculationMode)
-        return func(axis=1).values[0]
+        try:
+            return func(axis=1).values[0]
+        except:
+            print('_calculateRelativeSNR-----> Ops. This is odd..')
 
 def _getNameFromPid(aPidStr):
     """
@@ -1310,6 +1313,104 @@ def _getSubstancesMockData(maxSubstances=10, maxPeaksPerSU=10):
     suData = buildSubstancesDataFrame(df=data,
                                       referenceSubstancePids=pids, )
     return suData
+
+
+
+class FilteringDefinitionsABC(object):
+    """
+    A base class for creating the filtering widgets
+    """
+    MappingNames = {}
+    DefaultConditions = {}
+    DefaultSorting = {}
+    _SORTING = 'sorting'
+
+    def getConditions(self):
+        """Get the values as a dict. Same format as the input"""
+        return self.DefaultConditions
+
+    def setConditions(self, conditions):
+        """Update the DefaultConditions"""
+        self.DefaultConditions.update(conditions)
+
+    def getSorting(self):
+        """Get the values as a dict. Same format as the input"""
+        return self.DefaultConditions
+
+    def setSorting(self, sortingDict):
+        """Update the DefaultSorting"""
+        self.DefaultSorting.update(sortingDict)
+
+
+class MatchesFilteringDefinition(FilteringDefinitionsABC):
+    """
+    Substance class for creating the filtering system
+    """
+    MappingNames = {
+                    mv.SpectrumHit_PeakScore: mv._BS,
+                    mv.Reference_PeakMatchScore: mv._MS,
+                    mv.Control_PeakSNR: mv._RelSNR_,
+                    mv.SpectrumHit_PeakDisplacementScore: mv._DS,
+                    }
+
+    DefaultConditions = {
+                        mv.SpectrumHit_PeakScore: ((">", 0.1), ("<", 1)),
+                        mv.SpectrumHit_PeakDisplacementScore: ((" ", " "),),
+                        mv.Reference_PeakMatchScore: ((">", 1),),
+                        mv.Control_PeakSNR: ((">", 1.5),),
+                        }
+
+    DefaultSorting = {
+                     mv.SpectrumHit_PeakScore: False # Ascending:True/False
+                     }
+
+
+class SubstancesFilteringDefinition(FilteringDefinitionsABC):
+    """
+    Substance class for creating the filtering system
+    """
+    MappingNames = {
+                    mv.Reference_Score:mv._SuBS_,
+                    mv.Reference_MatchScore: mv._SuMS_,
+                    mv.Control_Relative_SNR: mv._RelSNR_,
+                    mv.Reference_DisplacementScore: mv._SuDS_,
+                    }
+
+    DefaultConditions = {
+                        mv.Reference_Score: (('>', 0.01), ('<', 1)),
+                        mv.Reference_DisplacementScore: (('',''),),
+                        mv.Reference_MatchScore: (('>', 1),),
+                        mv.Control_Relative_SNR: (('>', 1.5),),
+                        }
+
+    DefaultSorting = {
+                     mv.Reference_Score: False # Ascending:True/False
+                     }
+
+
+class SamplesFilteringDefinition(FilteringDefinitionsABC):
+    """
+    Samples class for creating the filtering system
+    """
+    MappingNames = {
+                    mv.SpectrumHit_Score:mv._SaBS_,
+                    mv.Spectral_Similarity: mv._SaSS_,
+                    mv.SpectrumHit_MatchScore: mv._SaMS_,
+                    mv.Control_Relative_SNR: mv._RelSNR_,
+                    mv.SpectrumHit_DisplacementScore: mv._SaDS_,
+                    }
+
+    DefaultConditions = {
+                        mv.SpectrumHit_Score: (('>', 0.01), ('<', 1)),
+                        mv.SpectrumHit_DisplacementScore: (('', ''),),
+                        mv.SpectrumHit_MatchScore: (('', ''),),
+                        mv.Spectral_Similarity: (('', ''),),
+                        }
+
+    DefaultSorting = {
+                     mv.Spectral_Similarity: True # Ascending:True/False
+                     }
+
 
 # df = _getMockPeakMatches1D()
 # df.to_excel('/Users/luca/Desktop/test.xlsx')

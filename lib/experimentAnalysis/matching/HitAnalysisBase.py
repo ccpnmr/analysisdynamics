@@ -53,6 +53,12 @@ class HitsAnalysis(_DataModuleBase):
         ##### Matching classifier
         self._matchingClassifier = None
         self._setupMatchingClassifier(self._matchingScoreEngine)
+        ##### Filters
+        self._applyFilters = False
+        self._activeFilters = [mv.Matches]
+        self._matchesFilter = hLib.MatchesFilteringDefinition()
+        self._substanceFilter = hLib.SubstancesFilteringDefinition()
+        self._sampleFilter = hLib.SamplesFilteringDefinition()
 
     @property
     def data(self):
@@ -70,12 +76,21 @@ class HitsAnalysis(_DataModuleBase):
 
     @substancesData.getter
     def substancesData(self):
-        return hLib.buildSubstancesDataFrame(df=self.data,
-                                             referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
-                                             referenceDeltaScoreCalcMode=self.totalScoreEngine,
-                                             referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
-                                             referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
-                                             scaleDeltaScores=self.scaleDeltaScore)
+        # First apply filter to the main data
+        df = self.data
+        if self._applyFilters and mv.Matches in self._activeFilters:
+            df = self.filterBy(self.data, self._matchesFilter.getConditions(), sortBy=self._matchesFilter.getSorting())
+        substancesData = hLib.buildSubstancesDataFrame(df=df,
+                                         referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
+                                         referenceDeltaScoreCalcMode=self.totalScoreEngine,
+                                         referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
+                                         referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
+                                         scaleDeltaScores=self.scaleDeltaScore)
+        # Second apply filter to the substance data
+        if self._applyFilters and mv.Matches in self._activeFilters:
+            substancesData = self.filterBy(substancesData, self._substanceFilter.getConditions(),
+                                           sortBy=self._substanceFilter.getSorting())
+        return substancesData
 
     @property
     def samplesData(self):

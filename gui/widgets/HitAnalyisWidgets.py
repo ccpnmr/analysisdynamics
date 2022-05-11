@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-11 11:53:26 +0100 (Wed, May 11, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-11 19:49:04 +0100 (Wed, May 11, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -768,9 +768,7 @@ class _SubstanceTable(GuiTable):
         _mainData = parent.data
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
         # Filteres need to be applied here and not on the main data, otherwise the raw data get overridden.
-
-        applyFilter = (mv.Substance in parent._activeFilters and parent._applyFilters)
-        matchingDataFrame = parent.getMatchesDataForPids(pids, applyFilter=applyFilter)
+        matchingDataFrame = parent.getMatchesDataForPids(pids)
         matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame,) #don't include placeholder on GUI
         matchingTable = parent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
@@ -1003,34 +1001,43 @@ class _SampleTable(GuiTable):
     def _getMatchingDataForSelection(self, *args):
         selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
-        _mainData = self.moduleParent.data
         parent = self.moduleParent
+        mainData = parent.data
+        hitAnalysis = parent.hitAnalysis
+        if mv.Matches in hitAnalysis._activeFilters:
+            mainData = hitAnalysis.filterBy(mainData, hitAnalysis._matchesFilter.getConditions(),
+                                                 sortBy=hitAnalysis._matchesFilter.getSorting())
+        
         dfs = []
         for pid in targetPids:
-            matchingData = hLib._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
+            matchingData = hLib._getDFforSpectrumPid(mainData, pid, mv.Target_Pid)
             if matchingData is not None:
                 dfs.append(matchingData)
         if len(dfs)>0:
             matchingDataFrame = pd.concat(dfs)
-            applyFilter = (mv.Matches in parent._activeFilters and parent._applyFilters)
-            if applyFilter and mv.Matches in parent._activeFilters:
-                if parent._matchesFilter is not None:
-                    hitFilters = parent._matchesFilter.getConditions()
-                    sortingBy = parent._matchesFilter.getSorting()
-                    matchingDataFrame = parent.hitAnalysis.filterBy(matchingDataFrame, hitFilters, sortBy=sortingBy,)
+            applyFilter = (mv.Matches in hitAnalysis._activeFilters and hitAnalysis._applyFilters)
+            if applyFilter and mv.Matches in hitAnalysis._activeFilters:
+                hitFilters = hitAnalysis._matchesFilter.getConditions()
+                sortingBy = hitAnalysis._matchesFilter.getSorting()
+                matchingDataFrame = parent.hitAnalysis.filterBy(matchingDataFrame, hitFilters, sortBy=sortingBy,)
             return matchingDataFrame
 
     def selection(self, *args):
-        moduleParent = self.moduleParent
         if self.current:
             self.current.peaks = []
-        moduleParent.listWidgetPair.clear()
+        parent = self.moduleParent
+        mainData = parent.data
+        hitAnalysis = parent.hitAnalysis
+        parent.listWidgetPair.clear()
+        if mv.Matches in hitAnalysis._activeFilters:
+            mainData = hitAnalysis.filterBy(mainData, hitAnalysis._matchesFilter.getConditions(),
+                                            sortBy=hitAnalysis._matchesFilter.getSorting())
         matchingDataFrame = self._getMatchingDataForSelection(self)
-        _mainData = self.moduleParent.data
+       
         if matchingDataFrame is not None:
             matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
             targetPids = matchingDataFrame[mv.Target_Pid]
-            matchingTable = moduleParent.matchingTable
+            matchingTable = parent.matchingTable
             referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
             if self.project:
                 referencesSpectra = self.project.getObjectsByPids(referencesPids)
@@ -1039,22 +1046,20 @@ class _SampleTable(GuiTable):
             referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
             substancesData = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
             # now apply the filters and update tables if needed
-            applyFilter = (mv.Substance in moduleParent._activeFilters and
-                           # mv.Sample in moduleParent._activeFilters and
-                           moduleParent._applyFilters)
+            applyFilter = (mv.Substance in hitAnalysis._activeFilters and
+                           # mv.Sample in parent._activeFilters and
+                           hitAnalysis._applyFilters)
             if applyFilter:
-                if moduleParent._substanceFilter is not None:
-                    hitFilters = moduleParent._substanceFilter.getConditions()
-                    sortingBy = moduleParent._substanceFilter.getSorting()
-                    maxRows = None # take all...  self._filterMaxRows
-                    substancesData = moduleParent.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy,
-                                                               maxRow=maxRows)
-            matchingDataFrame = hLib.getDFforSubstancePids(_mainData, substancesData[mv.Reference_SubstancePid].values)
+                hitFilters = hitAnalysis._substanceFilter.getConditions()
+                sortingBy = hitAnalysis._substanceFilter.getSorting()
+                maxRows = None # take all...  self._filterMaxRows
+                substancesData = hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy,maxRow=maxRows)
+            matchingDataFrame = hLib.getDFforSubstancePids(mainData, substancesData[mv.Reference_SubstancePid].values)
             matchingTable.dataFrame = matchingDataFrame
-            moduleParent.hitScatterPlot.dataFrame = substancesData
-            moduleParent.hitScatterPlot.updatePlot()
+            parent.hitScatterPlot.dataFrame = substancesData
+            parent.hitScatterPlot.updatePlot()
             matchingTable.selectFirstRow()
-            moduleParent._lastTablesSelections.update({LastSelectedTargets: targetPids})
+            parent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
     def _selectSamplesForSubstances(self, substances, doCallback=True,):
         """
@@ -1560,15 +1565,11 @@ class FilteringWidget(Widget):
 
 
 
-class FilteringGroupWidgetABC(Widget):
+class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
     """
     A base class for creating the filtering widgets
     """
     Name = 'general'
-    MappingNames = {}
-    DefaultConditions = {}
-    DefaultSorting = {}
-    _SORTING = 'sorting'
 
     def __init__(self, parent, layout, guiRow=0, conditions=None, sorting=None, callback=None, **kwds):
         super().__init__(parent=None, setLayout=False, **kwds)
@@ -1669,76 +1670,25 @@ class FilteringGroupWidgetABC(Widget):
         return self.setAllValues(value)
 
 
-class MatchesFilteringGroupWidget(FilteringGroupWidgetABC):
+class MatchesFilteringGroupWidget(FilteringGroupWidgetABC, hLib.MatchesFilteringDefinition):
     """
     Substance class for creating the filtering widgets
     """
     Name = 'Single Matches'
-    MappingNames = {
-                    mv.SpectrumHit_PeakScore: mv._BS,
-                    mv.Reference_PeakMatchScore: mv._MS,
-                    mv.Control_PeakSNR: mv._RelSNR_,
-                    mv.SpectrumHit_PeakDisplacementScore: mv._DS,
-                    }
 
-    DefaultConditions = {
-                        mv.SpectrumHit_PeakScore: ((">", 0.1), ("<", 1)),
-                        mv.SpectrumHit_PeakDisplacementScore: ((" ", " "),),
-                        mv.Reference_PeakMatchScore: ((">", 1),),
-                        mv.Control_PeakSNR: ((">", 1.5),),
-                        }
 
-    DefaultSorting = {
-                     mv.SpectrumHit_PeakScore: False # Ascending:True/False
-                     }
-
-class SubstancesFilteringGroupWidget(FilteringGroupWidgetABC):
+class SubstancesFilteringGroupWidget(FilteringGroupWidgetABC, hLib.SubstancesFilteringDefinition):
     """
     Substance class for creating the filtering widgets
     """
     Name = 'Substances'
-    MappingNames = {
-                    mv.Reference_Score:mv._SuBS_,
-                    mv.Reference_MatchScore: mv._SuMS_,
-                    mv.Control_Relative_SNR: mv._RelSNR_,
-                    mv.Reference_DisplacementScore: mv._SuDS_,
-                    }
-
-    DefaultConditions = {
-                        mv.Reference_Score: (('>', 0.01), ('<', 1)),
-                        mv.Reference_DisplacementScore: (('',''),),
-                        mv.Reference_MatchScore: (('>', 1),),
-                        mv.Control_Relative_SNR: (('>', 1.5),),
-                        }
-
-    DefaultSorting = {
-                     mv.Reference_Score: False # Ascending:True/False
-                     }
 
 
-class SamplesFilteringGroupWidget(FilteringGroupWidgetABC):
+class SamplesFilteringGroupWidget(FilteringGroupWidgetABC, hLib.SamplesFilteringDefinition):
     """
-    Substance class for creating the filtering widgets
+    Samples class for creating the filtering widgets
     """
     Name = 'Samples'
-    MappingNames = {
-                    mv.SpectrumHit_Score:mv._SaBS_,
-                    mv.Spectral_Similarity: mv._SaSS_,
-                    mv.SpectrumHit_MatchScore: mv._SaMS_,
-                    mv.Control_Relative_SNR: mv._RelSNR_,
-                    mv.SpectrumHit_DisplacementScore: mv._SaDS_,
-                    }
-
-    DefaultConditions = {
-                        mv.SpectrumHit_Score: (('>', 0.01), ('<', 1)),
-                        mv.SpectrumHit_DisplacementScore: (('', ''),),
-                        mv.SpectrumHit_MatchScore: (('', ''),),
-                        mv.Spectral_Similarity: (('', ''),),
-                        }
-
-    DefaultSorting = {
-                     mv.Spectral_Similarity: True # Ascending:True/False
-                     }
 
 
 

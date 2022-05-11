@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-28 11:19:59 +0100 (Thu, April 28, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-11 11:53:25 +0100 (Wed, May 11, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -113,7 +113,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         ## Filters
         self._filterMaxRows = 30
         self._applyFilters = False
-        self._activeFilters = [mv.Substance]
+        self._activeFilters = [mv.Substance, mv.Matches]
         self._substanceFilter = None
         self._sampleFilter = None
         self._matchesFilter = None
@@ -157,8 +157,17 @@ class HitsAnalysisGuiModule(CcpnModule):
                 hitFilters = self._substanceFilter.getConditions()
                 sortingBy = self._substanceFilter.getSorting()
                 substancesData = self.hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy, maxRow=maxRow)
-
         return substancesData
+
+    def getMatchesDataForPids(self, substancesPids, applyFilter=False, maxRow=None):
+        """Get the dataframe containing the matches for selected substances pids.  """
+        matchesData = hLib.getDFforSubstancePids(self.data, substancesPids)
+        if applyFilter and mv.Matches in self._activeFilters:
+            if self._matchesFilter is not None:
+                hitFilters = self._matchesFilter.getConditions()
+                sortingBy = self._matchesFilter.getSorting()
+                matchesData = self.hitAnalysis.filterBy(matchesData, hitFilters, sortBy=sortingBy, maxRow=maxRow)
+        return matchesData
 
     def getSamplesData(self, applyFilter=False):
         sampleData = self.hitAnalysis.samplesData
@@ -608,6 +617,16 @@ class HitsAnalysisGuiModule(CcpnModule):
 
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
+        self.filterMatchesLabel = Label(pw, 'Matches', grid=(row, 0))
+        self.filterMatchesCheckBox = CheckBox(pw, checked=mv.Matches in self._activeFilters,
+                                              callback=partial(self._setFilterType, mv.Matches), grid=(row, 1))
+        row += 1
+        self._matchesFilter = _haWidgets.MatchesFilteringGroupWidget(self, layout=pw, guiRow=row,
+                                                                    callback=self._filterChanged)
+        row += self._matchesFilter._guiRow
+
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
         self.filterSubstanceLabel = Label(pw, 'Substances', grid=(row, 0))
         self.filterSubstancesCheckBox = CheckBox(pw, checked=mv.Substance in self._activeFilters,
                                               callback=partial(self._setFilterType, mv.Substance), grid=(row, 1))
@@ -623,6 +642,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._sampleFilter = _haWidgets.SamplesFilteringGroupWidget(self, layout=pw, guiRow=row, callback=self._filterChanged)
         row += self._sampleFilter._guiRow
         # HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+
+
 
     #####################################################################
     #####################  Widgets callbacks  ###########################

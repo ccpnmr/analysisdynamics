@@ -25,6 +25,7 @@ def _initialiseMixtures(params):
     wellPrefix = params.get('wellPrefix', '')
     wellSeparator = params.get('wellSeparator', '.')
     wellPlateStartingNum = params.get('wellPlateStartingNum', 1)
+    createSpectrumGroups = params.get('createSpectrumGroups', False)
 
     samples = []
     if len(spectra) > 0:
@@ -42,6 +43,9 @@ def _initialiseMixtures(params):
                              wellSeparator=wellSeparator,
                              wellPlateStartingNum=wellPlateStartingNum
                              )
+            if createSpectrumGroups:
+                sgs = _createSpectrumGroups(project, samples)
+                collection = _createSpectrumGroupsCollection(project, sgs)
     else:
         getLogger().warning('No spectra found')
 
@@ -82,6 +86,7 @@ def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistanc
     if method == 'Simulated Annealing':
         mixtures = iterateAnnealing(randomMixtures, startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations, minDistance, minTotalScore)
         samples = _createSamples(project, mixtures, minDistance)
+
     e = time.time()
     getLogger().info(f'Mixture generation. Done in {(e-s)*1000}s')
     return samples
@@ -154,10 +159,35 @@ def _setSampleComponentScores(sample, mixtureCompounds,  minDist=0.01):
                 score = len(overlaped) / len(compoundPeakList)
             except ZeroDivisionError:
                 score = 0
-
             newSampleComponent.spectralOverlapScore = round(score, 2)
             totalScore += score
             newSampleComponent.spectralOverlapCount = list(set(overlaped))
+
+def _createSpectrumGroupFromSample(project, sample):
+    """ Create a  spectrum group containing the spectra linked to the sample via the substance.referenceSpectra"""
+    spectra = sample.getSampleComponentsSpectra()
+    sg = project.newSpectrumGroup(name=str(sample.name), spectra=spectra)
+    return sg
+
+def _createSpectrumGroups(project, samples):
+    """ Create  spectrumGroups containing the spectra linked to the sample via the substance.referenceSpectra """
+    msg = 'Creating SpectrumGroups...'
+    getLogger().info(f'''{msg}''')
+    sgs = []
+    with undoBlockWithoutSideBar():
+        for sample in _stoppableProgressBar(samples):
+            sg = _createSpectrumGroupFromSample(project, sample)
+            sgs.append(sg)
+    return sgs
+
+def _createSpectrumGroupsCollection(project, spectrumGroups, collectionName=None):
+    """ Create  spectrumGroups containing the spectra linked to the sample via the substance.referenceSpectra.
+    Add all SpectrumGroups to a collection . (New from 3.1)"""
+    msg = 'Creating a collection of SpectrumGroups ...'
+    getLogger().info(f'''{msg}''')
+    with undoBlockWithoutSideBar():
+        collection = project.newCollection(name=collectionName, items=spectrumGroups)
+    return collection
 
 def _rescoreMixture(sample, minDist=0.01):
     spectra = [s.substance.referenceSpectra[0] for s in sample.sampleComponents]

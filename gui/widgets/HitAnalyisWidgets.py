@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-27 13:49:21 +0100 (Wed, April 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-11 11:53:26 +0100 (Wed, May 11, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -762,21 +762,25 @@ class _SubstanceTable(GuiTable):
     def selection(self, *args):
         if self.current:
             self.current.peaks = []
-        self.moduleParent.listWidgetPair.clear()
+        parent = self.moduleParent
+        parent.listWidgetPair.clear()
         selectedSeries = self.getSelectedObjects()  or []
-        _mainData = self.moduleParent.data
+        _mainData = parent.data
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
-        matchingDataFrame = hLib.getDFforSubstancePids(_mainData, pids)
-        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
-        matchingTable = self.moduleParent.matchingTable
+        # Filteres need to be applied here and not on the main data, otherwise the raw data get overridden.
+
+        applyFilter = (mv.Substance in parent._activeFilters and parent._applyFilters)
+        matchingDataFrame = parent.getMatchesDataForPids(pids, applyFilter=applyFilter)
+        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame,) #don't include placeholder on GUI
+        matchingTable = parent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         matchingTable.selectFirstRow()
         self._displaySpectraOnSelection()
-        self.moduleParent.hitScatterPlot.selectByPids(pids)
-        if self.moduleParent.topRighTabtwidget.tabText(self.moduleParent.topRighTabtwidget.currentIndex()) == OtherPlots:
-            self.moduleParent.otherPlotsWidget._displayMolecules()
-        self.moduleParent._lastTablesSelections.update({LastSelectedReferences: pids})
-        substances = self.moduleParent.substanceTable._getSelectedSubstances()
+        parent.hitScatterPlot.selectByPids(pids)
+        if parent.topRighTabtwidget.tabText(parent.topRighTabtwidget.currentIndex()) == OtherPlots:
+            parent.otherPlotsWidget._displayMolecules()
+        parent._lastTablesSelections.update({LastSelectedReferences: pids})
+        substances = parent.substanceTable._getSelectedSubstances()
         if self.current:
             self.current.substances = substances
 
@@ -1000,6 +1004,7 @@ class _SampleTable(GuiTable):
         selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         _mainData = self.moduleParent.data
+        parent = self.moduleParent
         dfs = []
         for pid in targetPids:
             matchingData = hLib._getDFforSpectrumPid(_mainData, pid, mv.Target_Pid)
@@ -1007,6 +1012,12 @@ class _SampleTable(GuiTable):
                 dfs.append(matchingData)
         if len(dfs)>0:
             matchingDataFrame = pd.concat(dfs)
+            applyFilter = (mv.Matches in parent._activeFilters and parent._applyFilters)
+            if applyFilter and mv.Matches in parent._activeFilters:
+                if parent._matchesFilter is not None:
+                    hitFilters = parent._matchesFilter.getConditions()
+                    sortingBy = parent._matchesFilter.getSorting()
+                    matchingDataFrame = parent.hitAnalysis.filterBy(matchingDataFrame, hitFilters, sortBy=sortingBy,)
             return matchingDataFrame
 
     def selection(self, *args):

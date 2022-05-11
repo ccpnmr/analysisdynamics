@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-10 15:38:33 +0100 (Tue, May 10, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-11 11:53:26 +0100 (Wed, May 11, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -38,6 +38,7 @@ from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.Slider import SliderSpinBox
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.Icon import Icon
+from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 
@@ -129,7 +130,15 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
         self.selectSpectraLabel = Label(self.mainWidget, text="Select SpectrumGroup",grid=(row, 0))
         self.selectSpectraPullDown = PulldownList(self.mainWidget, grid=(row, 1))
         self._populatePullDownSelection()
-
+        ##
+        row += 1
+        tipTextSG = '''Additionally to Samples, for each mixture create a SpectrumGroup containing the relative spectra. 
+        SpectrumGroups are also groupped in a new Collection. Note, these can be modified manually from sidebar.
+         This option is not recommended when creating many mixtures.'''
+        self.createSpectrumGroupsLabel = Label(self.mainWidget, text='Create new SpectrumGroups',grid=(row, 0))
+        self.createSpectrumGroupsCheckBox = CheckBox(self.mainWidget, checked=False, tipText=tipTextSG, grid=(row, 1))
+        row += 1
+        ##
         ### Sample identifier
         row += 1
         _frame = MoreLessFrame(self.mainWidget, name='Well Plate Identifiers',  showMore=False, grid=(row, 0), gridSpan=(1, 2))
@@ -270,7 +279,7 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
         sampleName_prefix = self.samplePrefixLineEdit.get()
         spectra = self._getPullDownSelectionSpectra()
         wellPlateIdDict = self._getWellPlateIdDict()
-
+        createSpectrumGroups = self.createSpectrumGroupsCheckBox.get()
         params = OrderedDict((
             ('calculationMethod', calculationMethod),
             ('simulatedAnnealingParm', simulatedAnnealingParm),
@@ -278,7 +287,8 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
             ('number', number),
             ('minimalDistance', minimalDistance),
             ('spectra', spectra),
-            ('sampleName_prefix',sampleName_prefix)
+            ('sampleName_prefix',sampleName_prefix),
+            ('createSpectrumGroups', createSpectrumGroups)
             ))
         params.update(wellPlateIdDict)
         return params

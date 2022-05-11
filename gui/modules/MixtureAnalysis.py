@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-10 15:38:33 +0100 (Tue, May 10, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-11 12:14:56 +0100 (Wed, May 11, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -689,11 +689,13 @@ class MixtureAnalysis(CcpnModule):
     def _createSettingGroup(self):
         """GroupBox creates the settingGroup"""
         self.settingButtons = ButtonList(self, texts=['', '', ],
-                                         callbacks=[self._exportMixtures, self._openOptimisationModule], icons=[self.exportIcon, self.settingIcon, ],
-                                         tipTexts=['', ''], direction='H')
-        # self.settingButtons.setStyleSheet("background-color: transparent")
-        self.settingFrameLayout.addStretch(1)
+                                         callbacks=[self._exportMixtures, self._openOptimisationModule],
+                                         icons=[self.exportIcon, self.settingIcon, ],
+                                         tipTexts=['', ''],direction='H')
+        self.settingButtons.setMaximumWidth(100)
         self.settingFrameLayout.addWidget(self.settingButtons)
+        self.settingFrameLayout.setAlignment(QtCore.Qt.AlignLeft)
+
 
 
 

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-27 13:49:21 +0100 (Wed, April 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-12 19:07:12 +0100 (Thu, May 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -228,7 +228,7 @@ _SaSS = '%s \n%s %s' % (Sample, Similarity, Score)
 _SaBS = '%s \n%s %s' % (Sample, Binding, Score)
 _SaDS = '%s \n%s %s' % (Sample, Displacement, Score)
 _SaMS = '%s \n%s %s' % (Sample, Matching, Score)
-_SaSC = '%s %s'      % (Substance, Count)
+_SaSC = '%s \n%s'      % (Substance, Count)
 
 _SuBS = '%s \n%s %s' % (Substance, Binding, Score)
 _SuDS = '%s \n%s %s' % (Substance, Displacement, Score)
@@ -247,7 +247,7 @@ _TaName = '%s \n%s'%(Target, Name)
 _SuLabel = '%s \n%s'%(Substance, Label)
 _RelSNR = '%s \n%s %s'%(Relative_, SN, Ratio)
 
-_SCORE_FORM = '%0.4f'
+_SCORE_FORM = '%0.3f'
 ######### used in graph and filters ####
 
 _PBS_ = '%s %s %s' % (Peak, Binding, Score)

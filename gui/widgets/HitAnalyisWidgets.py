@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-12 13:35:29 +0100 (Thu, May 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-12 19:07:11 +0100 (Thu, May 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -54,7 +54,7 @@ from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue, _setValueByHeader
-from ccpn.ui.gui.widgets.Column import ColumnClass
+from ccpn.ui.gui.widgets.Column import ColumnClass, Column
 import ccpn.ui.gui.lib.GuiStripContextMenus as cm
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
@@ -692,6 +692,21 @@ class _ListWidgetPair(Widget):
         self._addHeader(self.rightList, _SelectPeaksToAdd)
         self._addHeader(self.leftList, _SelectMatchesToAdd)
 
+def _oneLiner(theString):
+    """ Remove returns from string. E.g. the one in column Headers"""
+    return theString.replace("\n", " ")
+
+def _makeTT(columName, tipText):
+    """Make a TipText by joining Column name and tipText to same string """
+    return f'{_oneLiner(columName)}\n{tipText}'
+
+NAME    = 'name'
+GETTER  = 'getter'
+SETTER  = 'setter'
+TIPTEXT = 'tipText'
+FORMAT  = 'format'
+WIDTH   = 'width'
+HIDDEN  = 'hidden'
 
 class _SubstanceTable(GuiTable):
     """
@@ -701,6 +716,123 @@ class _SubstanceTable(GuiTable):
     className = '_SubstanceTable'
     OBJECT = 'object'
     TABLE = 'table'
+
+    _columnsDefs = {
+        mv.Hash: {NAME: mv.Hash,
+                  GETTER: lambda row: _getValueByHeader(row, mv.Serial),
+                  TIPTEXT: _makeTT(mv.Hash, "Enumerated entry value."),
+                  WIDTH: 40,
+                  HIDDEN: False
+                  },
+
+        mv._SuName: {NAME: mv._SuName,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstanceName),
+                     TIPTEXT: _makeTT(mv.Hash, ''),
+                     WIDTH: 100,
+                     HIDDEN: False
+                     },
+
+        mv._SaName: {NAME: mv._SaName,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Sample_Name),
+                     TIPTEXT: _makeTT(mv._SaName, ''),
+                     WIDTH: 80,
+                     HIDDEN: False
+                     },
+
+        mv._SuBS: {NAME: mv._SuBS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_Score),
+                   TIPTEXT: _makeTT(mv._SuBS, "Cumulative score calculated from Peak Binding scores"),
+                   FORMAT: mv._SCORE_FORM,
+                   WIDTH: 80,
+                   HIDDEN: False
+                   },
+
+        mv._SuDS: {NAME: mv._SuDS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore),
+                   TIPTEXT: _makeTT(mv._SuDS, "Cumulative score calculated from Peak Displacement scores"),
+                   FORMAT: mv._SCORE_FORM,
+                   WIDTH: 65,
+                   HIDDEN: False},
+
+        mv._SuMS: {NAME: mv._SuMS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_MatchScore),
+                   TIPTEXT: _makeTT(mv._SuMS, "Cumulative score calculated from Peak Matching scores"),
+                   WIDTH: 50,
+                   HIDDEN: False
+                   },
+
+        mv._SuLabel: {NAME: mv._SuLabel,
+                      GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),
+                      TIPTEXT: _makeTT(mv._SuLabel, "Label identifier for the substance"),
+                      WIDTH: 50,
+                      HIDDEN: True
+                      },
+
+        mv.Flag: {NAME: mv.Flag,
+                  GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),
+                  TIPTEXT: _makeTT(mv.Flag, "Flag identifier for the substance. E.g.: Hit, Non-Hit etc."),
+                  WIDTH: 50,
+                  HIDDEN: False
+                  },
+        #
+        mv._RelSNR: {NAME: mv._RelSNR,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Control_Relative_SNR),
+                     TIPTEXT: _makeTT(mv._RelSNR, "Cumulative Signal to Noise ratio for Control Peaks"),
+                     FORMAT: '%0.2f',
+                     WIDTH: 60,
+                     HIDDEN: False
+                     },
+
+        mv.Reference_SubstancePid: {NAME: mv.Reference_SubstancePid,
+                                    GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstancePid),
+                                    TIPTEXT: _makeTT(mv.Reference_SubstancePid, ''),
+                                    WIDTH: 50,
+                                    HIDDEN: True
+                                    },
+
+        mv._TaName: {NAME: mv._TaName,
+                     GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_Name),
+                     TIPTEXT: _makeTT(mv._TaName, ''),
+                     WIDTH: 50,
+                     HIDDEN: True},
+
+        mv.Reference_Pid: {NAME: mv.Reference_Pid,
+                           GETTER: lambda row: _getValueByHeader(row, mv.Reference_Pid),
+                           TIPTEXT: _makeTT(mv.Reference_Pid, ''),
+                           WIDTH: 50,
+                           HIDDEN: True
+                           },
+
+        mv.Control_Pid: {NAME: mv.Control_Pid,
+                         GETTER: lambda row: _getValueByHeader(row, mv.Control_Pid),
+                         TIPTEXT: _makeTT(mv.Control_Pid, ''),
+                         WIDTH: 50,
+                         HIDDEN: True
+                         },
+
+        mv.Target_Pid: {NAME: mv.Target_Pid,
+                        GETTER: lambda row: _getValueByHeader(row, mv.Target_Pid),
+                        TIPTEXT: _makeTT(mv.Target_Pid, ''),
+                        WIDTH: 50,
+                        HIDDEN: True
+                        },
+
+        mv.Displacer_Pid: {NAME: mv.Displacer_Pid,
+                           GETTER: lambda row: _getValueByHeader(row, mv.Displacer_Pid),
+                           TIPTEXT: _makeTT(mv.Displacer_Pid, ''),
+                           WIDTH: 50,
+                           HIDDEN: True
+                           },
+
+        mv.Comment: {NAME: mv.Comment,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
+                     # SETTER: lambda row, value: _SubstanceTable._setFreeText(row, mv.Comment, value),
+                     TIPTEXT: _makeTT(mv.Comment, ''),
+                     WIDTH: 50,
+                     HIDDEN: False
+                     },
+
+    }
 
     def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
         self.mainWindow = mainWindow
@@ -712,30 +844,14 @@ class _SubstanceTable(GuiTable):
                             selectionCallback=self.selection,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
-        self._columns = ColumnClass([
-            ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-            (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-            (mv._SuBS, lambda row: _getValueByHeader(row, mv.Reference_Score), '', None, mv._SCORE_FORM),
-            (mv._SuDS, lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore), '', None, mv._SCORE_FORM),
-            (mv._SuMS, lambda row: _getValueByHeader(row, mv.Reference_MatchScore), '', None, None),
-            (mv._SuLabel, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
-            (mv.Flag, lambda row: _getValueByHeader(row, mv.Reference_Flag_Colour), '', None, None),
-            (mv._RelSNR, lambda row: _getValueByHeader(row, mv.Control_Relative_SNR), 'Relative Control S/N', None, '%0.3f'),
-            (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
-            (mv.Reference_Pid,lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
-            (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
-            (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
-            (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
-            (mv.Comment, lambda row: _getValueByHeader(row, mv.Reference_Comment), None,
-             lambda row, value: _SubstanceTable._setFreeText(self, row, mv.Comment, value), None)
-        ])
+        self._columns = ColumnClass([])
+        for colName, defs in self._columnsDefs.items():
+            columnObject = Column(colName,defs.get(GETTER), tipText= defs.get(TIPTEXT),
+                                  setEditValue= defs.get(SETTER), format=defs.get(FORMAT))
+            self._columns.columns.append(columnObject)
 
-        self._hiddenColumns = [mv.Reference_Pid, mv.Reference_SubstancePid,
-                               mv.Flag, mv.Target,
-                               mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
 
+        self._hiddenColumns = self._getHiddenColumns()
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -743,6 +859,21 @@ class _SubstanceTable(GuiTable):
         self._selectOverride = True # otherwise very odd behaviour
         self.current = self.moduleParent.current
         # self.build(dataFrame)
+        self._resizeColumnWidths()
+
+    def _getHiddenColumns(self):
+        hidden =[]
+        for i in self._columnsDefs:
+            if self._columnsDefs[i].get(HIDDEN):
+                hidden.append(i)
+        return hidden
+
+    def _resizeColumnWidths(self):
+
+        columnsWidths = {}
+        for i in self._columnsDefs:
+            columnsWidths.update({i:self._columnsDefs[i].get(WIDTH)})
+        self._setColumnWidths(columnsWidths)
 
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
@@ -865,6 +996,8 @@ class _SubstanceTable(GuiTable):
         self.moduleParent.matchingTable.clean()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
+        self.setHiddenColumns(self._getHiddenColumns())
+        self._resizeColumnWidths()
 
     @staticmethod
     def _setFreeText(table, row, header, value):
@@ -924,7 +1057,92 @@ class _SampleTable(GuiTable):
     className = '_SampleTable'
     OBJECT = 'object'
     TABLE = 'table'
+    _sstt = 'Line-shape similarity between Control-Target spectra. 0-1; Higher value -> higher similarity'
+    _ttSaSC = 'Total count of Substances per sample. Filtered by active filters.'
 
+    _columnsDefs = {
+        mv.Hash: {NAME: mv.Hash,
+                  GETTER: lambda row: _getValueByHeader(row, mv.Serial),
+                  TIPTEXT: _makeTT(mv.Hash, "Enumerated entry value."),
+                  WIDTH: 40,
+                  HIDDEN: False
+                  },
+
+
+        mv._SaName: {NAME: mv._SaName,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Sample_Name),
+                     TIPTEXT: _makeTT(mv._SaName, ''),
+                     WIDTH: 60,
+                     HIDDEN: False
+                     },
+
+        mv._SaSS: {NAME: mv._SaSS,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Spectral_Similarity),
+                     TIPTEXT: _makeTT(mv._SaSS, _sstt),
+                     WIDTH: 70,
+                     HIDDEN: False},
+        
+        mv._SaBS: {NAME: mv._SaBS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_Score),
+                   TIPTEXT: _makeTT(mv._SaBS, ''),
+                   WIDTH: 70,
+                   HIDDEN: False},
+
+        mv._SaDS: {NAME: mv._SaDS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore),
+                   TIPTEXT: _makeTT(mv._SaDS, ''),
+                   WIDTH: 70,
+                   HIDDEN: False},
+
+        mv._SaMS: {NAME: mv._SaMS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore),
+                   TIPTEXT: _makeTT(mv._SaMS, ''),
+                   WIDTH: 70,
+                   HIDDEN: False},
+
+        mv._SaSC: {NAME: mv._SaSC,
+                   GETTER: lambda row: _getValueByHeader(row, mv.Substance_Count),
+                   TIPTEXT: _makeTT(mv._SaSC, _ttSaSC),
+                   WIDTH: 60,
+                   HIDDEN: False},
+
+        mv._TaName: {NAME: mv._TaName,
+                     GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_Name),
+                     TIPTEXT: _makeTT(mv._TaName, ''),
+                     WIDTH: 50,
+                     HIDDEN: True},
+
+        mv.Control_Pid: {NAME: mv.Control_Pid,
+                         GETTER: lambda row: _getValueByHeader(row, mv.Control_Pid),
+                         TIPTEXT: _makeTT(mv.Control_Pid, ''),
+                         WIDTH: 50,
+                         HIDDEN: True
+                         },
+
+        mv.Target_Pid: {NAME: mv.Target_Pid,
+                        GETTER: lambda row: _getValueByHeader(row, mv.Target_Pid),
+                        TIPTEXT: _makeTT(mv.Target_Pid, ''),
+                        WIDTH: 50,
+                        HIDDEN: True
+                        },
+
+        mv.Displacer_Pid: {NAME: mv.Displacer_Pid,
+                           GETTER: lambda row: _getValueByHeader(row, mv.Displacer_Pid),
+                           TIPTEXT: _makeTT(mv.Displacer_Pid, ''),
+                           WIDTH: 50,
+                           HIDDEN: True
+                           },
+
+        mv.Comment: {NAME: mv.Comment,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Comment),
+                     # SETTER: lambda row, value: _SubstanceTable._setFreeText(row, mv.Comment, value),
+                     TIPTEXT: _makeTT(mv.Comment, ''),
+                     WIDTH: 50,
+                     HIDDEN: False
+                     },
+
+    }
+    
     def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
         self.mainWindow = mainWindow
         self.dataFrameObject = None
@@ -935,33 +1153,52 @@ class _SampleTable(GuiTable):
                             selectionCallback=self.selection,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
 
-        tt_SaSS = 'Line-shape similarity between Control-Target spectra. 0-1; Higher value -> higher similarity'
-        tt_SaSC = 'Total count of Substances per sample. Filtered by active filters.'
-
-        self._columns = ColumnClass([
-            ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-            (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-            (mv._SaSS, lambda row: _getValueByHeader(row, mv.Spectral_Similarity), tt_SaSS, None, mv._SCORE_FORM),
-            (mv._SaBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, mv._SCORE_FORM),
-            (mv._SaDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, mv._SCORE_FORM),
-            (mv._SaMS, lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore), '', None, None),
-            (mv._SaSC, lambda row: _getValueByHeader(row, mv.Substance_Count), tt_SaSC, None, None),
-            (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
-            (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
-            (mv.Displacer_Pid, lambda row: _getValueByHeader(row, mv.Displacer_Pid), '', None, None),
-            (mv.Comment, lambda row: _getValueByHeader(row, mv.Comment), None, lambda row, value: _setValueByHeader(row, mv.Comment, value), None)
-            ])
+        
+        self._columns = ColumnClass([])
+        for colName, defs in self._columnsDefs.items():
+            columnObject = Column(colName,defs.get(GETTER), tipText= defs.get(TIPTEXT),
+                                  setEditValue= defs.get(SETTER), format=defs.get(FORMAT))
+            self._columns.columns.append(columnObject)
 
         self.moduleParent = moduleParent
 
-        self._hiddenColumns = [mv.Control_Pid, mv.Target_Pid, mv.Displacer_Pid]
+        self._hiddenColumns = self._getHiddenColumns()
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
         self._selectOverride = True # otherwise very odd behaviour
         self.current = self.moduleParent.current
+
+    @property
+    def dataFrame(self):
+        return self._dataFrame
+
+    @dataFrame.setter
+    def dataFrame(self, dataFrame):
+        self.build(dataFrame)
+        # self.moduleParent.barGraphWidget._updateBarGraph()
+
+    def build(self, dataFrame):
+        self.clear()
+        self.moduleParent.matchingTable.clean()
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
+        self.setHiddenColumns(self._getHiddenColumns())
+        self._resizeColumnWidths()
+
+    def _getHiddenColumns(self):
+        hidden =[]
+        for i in self._columnsDefs:
+            if self._columnsDefs[i].get(HIDDEN):
+                hidden.append(i)
+        return hidden
+
+    def _resizeColumnWidths(self):
+        columnsWidths = {}
+        for i in self._columnsDefs:
+            columnsWidths.update({i:self._columnsDefs[i].get(WIDTH)})
+        self._setColumnWidths(columnsWidths)
 
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
@@ -1097,20 +1334,7 @@ class _SampleTable(GuiTable):
         self.dataFrame = pd.DataFrame()
         self.moduleParent.matchingTable.clean()
 
-    @property
-    def dataFrame(self):
-        return self._dataFrame
 
-    @dataFrame.setter
-    def dataFrame(self, dataFrame):
-        self.build(dataFrame)
-        # self.moduleParent.barGraphWidget._updateBarGraph()
-
-    def build(self, dataFrame):
-        self.clear()
-        self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):
         """Subclass guiTable to add new items to context menu
@@ -1155,7 +1379,6 @@ class _SingleMatchPeakTable(GuiTable):
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
         self._columns = ColumnClass([
-
             (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
             (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
 
@@ -1207,6 +1430,55 @@ class _SingleMatchPeakTable(GuiTable):
         self.setMinimumHeight(100)
         self._selectOverride = True
         self._lastMark = None
+        self._resizeColumnWidths()
+
+    @property
+    def dataFrame(self):
+        return self._dataFrame
+
+    @dataFrame.setter
+    def dataFrame(self, dataFrame):
+        self._dataFrame = dataFrame
+        self.build(dataFrame)
+
+    def build(self, dataFrame):
+        self.clear()
+        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
+        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
+        self._resizeColumnWidths()
+
+    def _resizeColumnWidths(self):
+        columnsWidths = {
+            mv._SuName:70,
+            mv._SaName:70,
+            mv._PBS:65,
+            mv._PDS:65,
+            mv._PMS:65,
+            mv._PML:65,
+            mv._RefPeakPosition:70,
+            mv._ControlPeakPosition:70,
+            mv._TargetPeakPosition:70,
+            mv._DisplacerPeakPosition:70,
+            mv._ControlPeakHeight:70,
+            mv._TargetPeakHeight:70,
+            mv._DisplacerPeakHeight:70,
+            mv._ControlPeakLW:70,
+            mv._TargetPeakLW:70,
+            mv._DisplacerPeakLW:70,
+            mv._ControlPeakVolume:70,
+            mv._TargetPeakVolume:70,
+            mv._DisplacerPeakVolume:70,
+            mv._RTDeltaShift:70,
+            mv._AbsRTDeltaShift:70,
+            mv._CTDeltaShift:70,
+            mv._AbsCTDeltaShift:70,
+            mv.Reference_SubstancePid:70,
+            mv.Reference_Pid:70,
+            mv.Control_Pid:70,
+            mv.Target_Pid:70,
+            mv._ID:70,
+        }
+        self._setColumnWidths(columnsWidths)
 
     def isValidValue(self, value):
         import math
@@ -1329,19 +1601,6 @@ class _SingleMatchPeakTable(GuiTable):
         self.moduleParent.data = _mainData
         self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False)
 
-    @property
-    def dataFrame(self):
-        return self._dataFrame
-
-    @dataFrame.setter
-    def dataFrame(self, dataFrame):
-        self._dataFrame = dataFrame
-        self.build(dataFrame)
-
-    def build(self, dataFrame):
-        self.clear()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
 
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):

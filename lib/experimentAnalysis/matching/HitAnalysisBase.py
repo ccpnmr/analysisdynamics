@@ -76,7 +76,7 @@ class HitsAnalysis(_DataModuleBase):
 
     @substancesData.getter
     def substancesData(self):
-        # First apply filter to the main data
+        # First apply filter to the main data if required by the settings
         df = self.data
         if self._applyFilters and mv.Matches in self._activeFilters:
             df = self.filterBy(self.data, self._matchesFilter.getConditions(), sortBy=self._matchesFilter.getSorting())
@@ -87,7 +87,7 @@ class HitsAnalysis(_DataModuleBase):
                                          referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,
                                          scaleDeltaScores=self.scaleDeltaScore)
         # Second apply filter to the substance data
-        if self._applyFilters and mv.Matches in self._activeFilters:
+        if self._applyFilters and mv.Substance in self._activeFilters:
             substancesData = self.filterBy(substancesData, self._substanceFilter.getConditions(),
                                            sortBy=self._substanceFilter.getSorting())
         return substancesData
@@ -99,12 +99,24 @@ class HitsAnalysis(_DataModuleBase):
 
     @samplesData.getter
     def samplesData(self):
-        return hLib.buildSamplesDataFrame(df=self.data,
-                                          targetSpectraPids=self.data[mv.Target_Pid].dropna().unique(),
+
+        df = self.data
+        # First apply filter to the main data if required by the settings
+        if (self._applyFilters and mv.Matches in self._activeFilters):
+            df = self.filterBy(df, self._matchesFilter.getConditions(), sortBy=self._matchesFilter.getSorting())
+
+        samplesData = hLib.buildSamplesDataFrame(df=df,
+                                          targetSpectraPids=df[mv.Target_Pid].dropna().unique(),
                                           totScoreCalc=self.totalScoreEngine,
                                           referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
                                           scaleDeltaScores=self.scaleDeltaScore,
                                           project=self.project)
+        # Second apply filter to the sample data if required
+        if (self._applyFilters and mv.Sample in self._activeFilters):
+            samplesData = self.filterBy(samplesData, self._sampleFilter.getConditions(),
+                                           sortBy=self._sampleFilter.getSorting())
+
+        return samplesData
 
     @property
     def spectrumGroupsData(self):

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-11 19:49:04 +0100 (Wed, May 11, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-12 13:35:29 +0100 (Thu, May 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -767,7 +767,6 @@ class _SubstanceTable(GuiTable):
         selectedSeries = self.getSelectedObjects()  or []
         _mainData = parent.data
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
-        # Filteres need to be applied here and not on the main data, otherwise the raw data get overridden.
         matchingDataFrame = parent.getMatchesDataForPids(pids)
         matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame,) #don't include placeholder on GUI
         matchingTable = parent.matchingTable
@@ -998,16 +997,9 @@ class _SampleTable(GuiTable):
         return spectra
     #
 
-    def _getMatchingDataForSelection(self, *args):
+    def _getMatchingDataForSelection(self, mainData, *args):
         selectedSeries = self.getSelectedObjects() or []
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
-        parent = self.moduleParent
-        mainData = parent.data
-        hitAnalysis = parent.hitAnalysis
-        if mv.Matches in hitAnalysis._activeFilters:
-            mainData = hitAnalysis.filterBy(mainData, hitAnalysis._matchesFilter.getConditions(),
-                                                 sortBy=hitAnalysis._matchesFilter.getSorting())
-        
         dfs = []
         for pid in targetPids:
             matchingData = hLib._getDFforSpectrumPid(mainData, pid, mv.Target_Pid)
@@ -1015,11 +1007,6 @@ class _SampleTable(GuiTable):
                 dfs.append(matchingData)
         if len(dfs)>0:
             matchingDataFrame = pd.concat(dfs)
-            applyFilter = (mv.Matches in hitAnalysis._activeFilters and hitAnalysis._applyFilters)
-            if applyFilter and mv.Matches in hitAnalysis._activeFilters:
-                hitFilters = hitAnalysis._matchesFilter.getConditions()
-                sortingBy = hitAnalysis._matchesFilter.getSorting()
-                matchingDataFrame = parent.hitAnalysis.filterBy(matchingDataFrame, hitFilters, sortBy=sortingBy,)
             return matchingDataFrame
 
     def selection(self, *args):
@@ -1029,10 +1016,11 @@ class _SampleTable(GuiTable):
         mainData = parent.data
         hitAnalysis = parent.hitAnalysis
         parent.listWidgetPair.clear()
-        if mv.Matches in hitAnalysis._activeFilters:
+        # First apply filter to the main data if required by the settings, so we take only what is needed
+        if (hitAnalysis._applyFilters and mv.Matches in hitAnalysis._activeFilters):
             mainData = hitAnalysis.filterBy(mainData, hitAnalysis._matchesFilter.getConditions(),
                                             sortBy=hitAnalysis._matchesFilter.getSorting())
-        matchingDataFrame = self._getMatchingDataForSelection(self)
+        matchingDataFrame = self._getMatchingDataForSelection(mainData)
        
         if matchingDataFrame is not None:
             matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
@@ -1046,9 +1034,7 @@ class _SampleTable(GuiTable):
             referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
             substancesData = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
             # now apply the filters and update tables if needed
-            applyFilter = (mv.Substance in hitAnalysis._activeFilters and
-                           # mv.Sample in parent._activeFilters and
-                           hitAnalysis._applyFilters)
+            applyFilter = (mv.Substance in hitAnalysis._activeFilters and  hitAnalysis._applyFilters)
             if applyFilter:
                 hitFilters = hitAnalysis._substanceFilter.getConditions()
                 sortingBy = hitAnalysis._substanceFilter.getSorting()

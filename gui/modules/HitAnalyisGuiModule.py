@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-11 19:49:03 +0100 (Wed, May 11, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-12 13:35:29 +0100 (Thu, May 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -153,27 +153,20 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def getMatchesDataForPids(self, substancesPids):
         """Get the dataframe containing the matches for selected substances pids.  """
-        mainData = self.data
-        if mv.Matches in self.hitAnalysis._activeFilters:
-            mainData = self.hitAnalysis.filterBy(self.data, self.hitAnalysis._matchesFilter.getConditions(),
-                               sortBy=self.hitAnalysis._matchesFilter.getSorting())
-        matchesData = hLib.getDFforSubstancePids(mainData, substancesPids)
+        df = self.data
+        hitAnalysis = self.hitAnalysis
+        if hitAnalysis._applyFilters and mv.Matches in hitAnalysis._activeFilters:
+            df = hitAnalysis.filterBy(df, hitAnalysis._matchesFilter.getConditions(),
+                                      sortBy=hitAnalysis._matchesFilter.getSorting())
+        matchesData = hLib.getDFforSubstancePids(df, substancesPids)
         return matchesData
 
-    def getSamplesData(self, applyFilter=False):
+    def getSamplesData(self):
         sampleData = self.hitAnalysis.samplesData
-        if applyFilter and mv.Sample in self.hitAnalysis._activeFilters:
-            if self._sampleFilterWidget is not None:
-                hitFilters = self._sampleFilterWidget.getConditions()
-                sortingBy = self._sampleFilterWidget.getSorting()
-                maxRows = self._filterMaxRows
-                sampleData = self.hitAnalysis.filterBy(sampleData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
-        if self.hitAnalysis._applyFilters and mv.Substance in self.hitAnalysis._activeFilters:
-            # update the substance count
-            substancesData = self.getSubstancesData()
-            sd = substancesData.groupby(by=mv.Target_Pid)[mv.Reference_SubstanceName].count()
-            counts = sd.reindex(sampleData.index).values
-            sampleData[mv.Substance_Count] = counts
+        substancesData = self.getSubstancesData()
+        sd = substancesData.groupby(by=mv.Target_Pid)[mv.Reference_SubstanceName].count()
+        counts = sd.reindex(sampleData.index).values
+        sampleData[mv.Substance_Count] = counts
 
         return sampleData
 
@@ -861,8 +854,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         if viewMode == SampleViewMode:
             self.substanceTable.hide()
             self.sampleTable.show()
-            applyFilter = (mv.Sample in self.hitAnalysis._activeFilters and self.hitAnalysis._applyFilters)
-            dataFrame = self.getSamplesData(applyFilter=applyFilter)
+            dataFrame = self.getSamplesData()
             self.sampleTable.dataFrame = dataFrame
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)
             if len(lastSelectedSpPids)>0:

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-12 13:35:29 +0100 (Thu, May 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-12 17:54:22 +0100 (Thu, May 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -240,11 +240,16 @@ class HitsAnalysisGuiModule(CcpnModule):
                                       _haWidgets.LastSelectedTargets: [],
                                       _haWidgets.LastSelectedReferenceSingleMatchIDs: [],
                                       _haWidgets.LastSelectedTargetSingleMatchIDs: []}
-        self.hPlotsTableSplitter = Splitter()  # Horizontal
-        self.vBarTableSplitter = Splitter(horizontal=False)  # Vertical
-        self.hPlotsTableSplitterBottom = Splitter()  # Horizontal
+        self.hPlotsTableSplitter = Splitter(collapsible=True)  # Horizontal
+        self.vBarTableSplitter = Splitter(horizontal=False, collapsible=True) # Vertical
+        self.hPlotsTableSplitter.setHandleWidth(8)
+        self.vBarTableSplitter.setHandleWidth(8)
 
-        self._mainFrame = ScrollableFrame(self.mainWidget, setLayout=True, grid=(0, 0))
+
+        self.hPlotsTableSplitterBottom = Splitter(collapsible=True)  # Horizontal
+        self.hPlotsTableSplitterBottom.setHandleWidth(8)
+        self.toolBarFrame = Frame(self.mainWidget, setLayout=True,grid=(0, 0))
+        self._mainFrame = ScrollableFrame(self.mainWidget, setLayout=True, grid=(1, 0))
 
         #### top left widgets
         self.topLeftFrame =  Frame(self._mainFrame, setLayout=True)
@@ -252,9 +257,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.topRighTabtwidget = Tabs(self._mainFrame, setLayout=True)
         self.tabOneFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabOneFrame, 'Scores')
-        # self.tabTwoFrame = Frame(self._mainFrame, setLayout=True)
-        # self.topRighTabtwidget.addTab(self.tabTwoFrame, 'Samples Scores')
-        # self.topRighTabtwidget.setTabEnabled(1, False)
         self.tabThreeFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabThreeFrame, _haWidgets.OtherPlots)
         ##### bottom left widgets
@@ -263,13 +265,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.bottomRightFrame = Frame(self._mainFrame, setLayout=True)
         self.hPlotsTableSplitter.addWidget(self.topLeftFrame)
         self.hPlotsTableSplitter.addWidget(self.topRighTabtwidget)
-        self.hPlotsTableSplitter.setStretchFactor(0, 1)
+        # self.hPlotsTableSplitter.setStretchFactor(0, 1)
         self.hPlotsTableSplitterBottom.addWidget(self.bottomLeftFrame)
         self.hPlotsTableSplitterBottom.addWidget(self.bottomRightFrame)
-        self.hPlotsTableSplitterBottom.setStretchFactor(1, 0)
+        # self.hPlotsTableSplitterBottom.setStretchFactor(1, 0)
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # must keep this order
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitterBottom)
-        self.vBarTableSplitter.setStretchFactor(0, 1)
+        # self.vBarTableSplitter.setStretchFactor(0, 1)
         self._mainFrame.getLayout().addWidget(self.vBarTableSplitter)
         self._mainFrame.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
         self._addMainWidgets()
@@ -281,6 +283,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         # NOTE:ED - quick fix
         self._mainFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
         self._mainFrame.setMinimumSize(700, 250)
+
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)
@@ -312,27 +315,27 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _addMainWidgets(self):
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
-        self.runLabel = Label(self.topLeftSubFrame, text='DataTable:', vAlign='l', grid=(0, 0))
-        self._dataTablePulldown = PulldownList(parent=self.topLeftSubFrame,
+        self.runLabel = Label(self.toolBarFrame, text='DataTable:', vAlign='l', grid=(0, 0))
+        self._dataTablePulldown = PulldownList(parent=self.toolBarFrame,
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, 1))
-        self.viewModeLabel = Label(self.topLeftSubFrame, text='View Mode:', vAlign='l', grid=(0, 2))
+        self.viewModeLabel = Label(self.toolBarFrame, text='View Mode:', vAlign='l', grid=(0, 2))
         objectNames = ['view_' + x for x in ViewModes]
-        self.tableModeRadioButtons = RadioButtons(parent=self.topLeftSubFrame,
+        self.tableModeRadioButtons = RadioButtons(parent=self.toolBarFrame,
                                                   texts=ViewModes,
                                                   selectedInd=1,
                                                   callback=self._viewModeChanged,
                                                   objectName='tableMode',
                                                   objectNames=objectNames,
                                                   grid=(0, 3))
-        self.filterCheckBox = CheckBox(parent=self.topLeftSubFrame,
+        self.filterCheckBox = CheckBox(parent=self.toolBarFrame,
                                                   text='Apply Filters',
                                                   checked=self.hitAnalysis._applyFilters,
                                                   callback=self._filterModeChanged,
                                                   objectName='filterMode',
                                                   grid=(0, 4))
 
-        self.updateButton = Button(parent=self.topLeftSubFrame,
+        self.updateButton = Button(parent=self.toolBarFrame,
                                                   text='',
                                                   icon= Icon('icons/update'),
                                                   callback=self.updateAll,
@@ -340,8 +343,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   grid=(0, 5))
         self.updateButton.setFixedHeight(25)
         self.updateButton.setFixedWidth(25)
-        self.topLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
-        self.topLeftSubFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
+        self.toolBarFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
+        self.toolBarFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
         self.substanceTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                                          dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
         self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,

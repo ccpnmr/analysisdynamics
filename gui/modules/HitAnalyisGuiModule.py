@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-12 17:54:22 +0100 (Thu, May 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-12 18:09:58 +0100 (Thu, May 12, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -240,6 +240,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                       _haWidgets.LastSelectedTargets: [],
                                       _haWidgets.LastSelectedReferenceSingleMatchIDs: [],
                                       _haWidgets.LastSelectedTargetSingleMatchIDs: []}
+
         self.hPlotsTableSplitter = Splitter(collapsible=True)  # Horizontal
         self.vBarTableSplitter = Splitter(horizontal=False, collapsible=True) # Vertical
         self.hPlotsTableSplitter.setHandleWidth(8)
@@ -266,6 +267,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hPlotsTableSplitter.addWidget(self.topLeftFrame)
         self.hPlotsTableSplitter.addWidget(self.topRighTabtwidget)
         # self.hPlotsTableSplitter.setStretchFactor(0, 1)
+
         self.hPlotsTableSplitterBottom.addWidget(self.bottomLeftFrame)
         self.hPlotsTableSplitterBottom.addWidget(self.bottomRightFrame)
         # self.hPlotsTableSplitterBottom.setStretchFactor(1, 0)
@@ -352,7 +354,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._setupPlotWidgets()
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
-        self.matchingTableLabel = Label(self.bottomLeftSubFrame, text='Peak Binding Scores', vAlign='t', grid=(0, 0))
+        self.matchesEditPanelLabel = Label(self.bottomLeftSubFrame, text='Peak Binding Scores', vAlign='t', grid=(0, 0))
+        self.matchesEditPanelCheckBox = CheckBox(self.bottomLeftSubFrame, text='Show Edit Panel', checked=False,
+                                           callback=self._showMatchesEditPanel, grid=(0, 1))
+        self._showMatchesEditPanel()
+        self.bottomLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
+
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
@@ -784,6 +791,13 @@ class HitsAnalysisGuiModule(CcpnModule):
                     getLogger().warn('Auto-update enabled. They might be suspended changes. Refresh module.')
                     self._setIconUpdatesDetected()
             self._setLastUpdateIcon()
+
+    def _showMatchesEditPanel(self, *args):
+        value = self.matchesEditPanelCheckBox.get()
+        if value:
+            self.bottomRightFrame.show()
+        else:
+            self.bottomRightFrame.hide()
 
     def _setEnabledUpdatesOnPeakChanged(self, value):
         self.updatesOnPeakChanged = value

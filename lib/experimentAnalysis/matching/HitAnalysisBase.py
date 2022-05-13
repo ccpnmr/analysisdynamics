@@ -81,7 +81,7 @@ class HitsAnalysis(_DataModuleBase):
         if self._applyFilters and mv.Matches in self._activeFilters:
             df = self.filterBy(self.data, self._matchesFilter.getConditions(), sortBy=self._matchesFilter.getSorting())
         substancesData = hLib.buildSubstancesDataFrame(df=df,
-                                         referenceSubstancePids=self.data[mv.Reference_SubstancePid].dropna().unique(),
+                                         referenceSubstancePids=df[mv.Reference_SubstancePid].dropna().unique(),
                                          referenceDeltaScoreCalcMode=self.totalScoreEngine,
                                          referenceMatchingScoreCalcMode=self.totalMatchingScoreEngine,
                                          referenceRelativeSNRCalcMode=self.relativeSNRatioEngine,

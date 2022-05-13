@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-13 09:51:21 +0100 (Fri, May 13, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-13 10:14:01 +0100 (Fri, May 13, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -141,6 +141,21 @@ def _openLinkedSpectraOnNewDisplay(table):
         spectrumDisplay = table.moduleParent._openNewSpectrumDisplay(spectra[0])
         table.moduleParent._displaySpectra(spectra, spectrumDisplays=[spectrumDisplay])
 
+
+# custom table callbacks
+
+def _resizeColumnWidths(table):
+    columnsWidths = {}
+    for i in table._columnsDefs:
+        columnsWidths.update({i: table._columnsDefs[i].get(WIDTH)})
+    table._setColumnWidths(columnsWidths)
+
+def _getHiddenColumns(table):
+    hidden =[]
+    for i in table._columnsDefs:
+        if table._columnsDefs[i].get(HIDDEN):
+            hidden.append(i)
+    return hidden
 
 def _showSelectedSpectra(table, referencesSpectra=None):
     """
@@ -851,7 +866,7 @@ class _SubstanceTable(GuiTable):
             self._columns.columns.append(columnObject)
 
 
-        self._hiddenColumns = self._getHiddenColumns()
+        self._hiddenColumns = _getHiddenColumns(self)
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -859,21 +874,7 @@ class _SubstanceTable(GuiTable):
         self._selectOverride = True # otherwise very odd behaviour
         self.current = self.moduleParent.current
         # self.build(dataFrame)
-        self._resizeColumnWidths()
-
-    def _getHiddenColumns(self):
-        hidden =[]
-        for i in self._columnsDefs:
-            if self._columnsDefs[i].get(HIDDEN):
-                hidden.append(i)
-        return hidden
-
-    def _resizeColumnWidths(self):
-
-        columnsWidths = {}
-        for i in self._columnsDefs:
-            columnsWidths.update({i:self._columnsDefs[i].get(WIDTH)})
-        self._setColumnWidths(columnsWidths)
+        _resizeColumnWidths(self)
 
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
@@ -996,8 +997,8 @@ class _SubstanceTable(GuiTable):
         self.moduleParent.matchingTable.clean()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
-        self.setHiddenColumns(self._getHiddenColumns())
-        self._resizeColumnWidths()
+        self.setHiddenColumns(_getHiddenColumns(self))
+        _resizeColumnWidths(self)
 
     @staticmethod
     def _setFreeText(table, row, header, value):
@@ -1162,7 +1163,7 @@ class _SampleTable(GuiTable):
 
         self.moduleParent = moduleParent
 
-        self._hiddenColumns = self._getHiddenColumns()
+        self._hiddenColumns = _getHiddenColumns(self)
         self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
@@ -1184,21 +1185,8 @@ class _SampleTable(GuiTable):
         self.moduleParent.matchingTable.clean()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
-        self.setHiddenColumns(self._getHiddenColumns())
-        self._resizeColumnWidths()
-
-    def _getHiddenColumns(self):
-        hidden =[]
-        for i in self._columnsDefs:
-            if self._columnsDefs[i].get(HIDDEN):
-                hidden.append(i)
-        return hidden
-
-    def _resizeColumnWidths(self):
-        columnsWidths = {}
-        for i in self._columnsDefs:
-            columnsWidths.update({i:self._columnsDefs[i].get(WIDTH)})
-        self._setColumnWidths(columnsWidths)
+        self.setHiddenColumns(_getHiddenColumns(self))
+        _resizeColumnWidths(self)
 
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
@@ -1537,7 +1525,7 @@ class _SingleMatchPeakTable(GuiTable):
             columnObject = Column(colName,defs.get(GETTER), tipText= defs.get(TIPTEXT),
                                   setEditValue= defs.get(SETTER), format=defs.get(FORMAT))
             self._columns.columns.append(columnObject)
-        self._hiddenColumns = self._getHiddenColumns()
+        self._hiddenColumns = _getHiddenColumns(self)
         self._dataFrame = dataFrame
         # self.build(dataFrame)
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
@@ -1545,7 +1533,7 @@ class _SingleMatchPeakTable(GuiTable):
         self.setMinimumHeight(100)
         self._selectOverride = True
         self._lastMark = None
-        self._resizeColumnWidths()
+        _resizeColumnWidths(self)
 
     @property
     def dataFrame(self):
@@ -1560,21 +1548,8 @@ class _SingleMatchPeakTable(GuiTable):
         self.clear()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
-        self._hiddenColumns = self._getHiddenColumns()
-        self._resizeColumnWidths()
-
-    def _resizeColumnWidths(self):
-        columnsWidths = {}
-        for i in self._columnsDefs:
-            columnsWidths.update({i: self._columnsDefs[i].get(WIDTH)})
-        self._setColumnWidths(columnsWidths)
-
-    def _getHiddenColumns(self):
-        hidden =[]
-        for i in self._columnsDefs:
-            if self._columnsDefs[i].get(HIDDEN):
-                hidden.append(i)
-        return hidden
+        self._hiddenColumns = _getHiddenColumns(self)
+        _resizeColumnWidths(self)
 
     def isValidValue(self, value):
         import math

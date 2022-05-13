@@ -256,7 +256,7 @@ def getAlphanumWellPosition(wellSize=96, columnSubgroup=False, subgroupSize=4):
     return wells
 
 def _getSampleWellIdentifiers(samples,  wellSize=96, maxRowNumber=None, maxColumnNumber=None,
-                              columnSubgroup=False, subgroupSize=4):
+                              columnSubgroup=False, subgroupSize=4, wellPlateStartingNum=1):
     """
     distribute cyclically samples in increasing plates with a well value
     If a total number of samples is greater than the well count, than a new plate is started.
@@ -282,7 +282,7 @@ def _getSampleWellIdentifiers(samples,  wellSize=96, maxRowNumber=None, maxColum
                         wells.append((f'{i}{j}', col))
     else: # we have a predefined well
         wells = getAlphanumWellPosition(wellSize=wellSize, columnSubgroup=columnSubgroup, subgroupSize=subgroupSize)
-    plateCount = 0
+    plateCount = wellPlateStartingNum-1
     wellCycle = cycle(wells)
     data = []
     for sample, (row, columnNum) in zip_longest(samples, wellCycle):
@@ -307,7 +307,10 @@ def _assignRowColumn(samples,
     :param: plateZeroFill : number of 0 to put before the plate number. Default 1
     :param samples: list of objects
     """
-    wellValues = _getSampleWellIdentifiers(samples,  wellSize=wellSize, maxRowNumber=maxRowNumber, maxColumnNumber=maxColumnNumber)
+    wellValues = _getSampleWellIdentifiers(samples,  wellSize=wellSize,
+                                           maxRowNumber=maxRowNumber,
+                                           maxColumnNumber=maxColumnNumber,
+                                           wellPlateStartingNum=wellPlateStartingNum)
     with undoBlockWithoutSideBar():
         for n, (sample, wellValue) in enumerate(zip(samples, wellValues), start=wellPlateStartingNum):
             plateCount, rowColValues = list(wellValue.keys())[0], list(wellValue.values())[0]

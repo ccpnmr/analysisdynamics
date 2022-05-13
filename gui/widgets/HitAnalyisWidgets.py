@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-12 19:07:11 +0100 (Thu, May 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-13 09:51:21 +0100 (Fri, May 13, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1369,6 +1369,160 @@ class _SingleMatchPeakTable(GuiTable):
     OBJECT = 'object'
     TABLE = 'table'
 
+    _columnsDefs = {
+
+        mv._SuName: {NAME: mv._SuName,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstanceName),
+                     TIPTEXT: _makeTT(mv.Hash, ''),
+                     WIDTH: 100,
+                     HIDDEN: False
+                     },
+
+        mv._SaName: {NAME: mv._SaName,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Sample_Name),
+                     TIPTEXT: _makeTT(mv._SaName, ''),
+                     WIDTH: 80,
+                     HIDDEN: False
+                     },
+
+        mv._PBS: {NAME: mv._PBS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore),
+                   TIPTEXT: _makeTT(mv._PBS, "The peak binding score"),
+                   FORMAT: mv._SCORE_FORM,
+                   WIDTH: 100,
+                   HIDDEN: False
+                   },
+
+        mv._PDS: {NAME: mv._PDS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore),
+                   TIPTEXT: _makeTT(mv._PDS, ""),
+                   FORMAT: mv._SCORE_FORM,
+                   WIDTH: 80,
+                   HIDDEN: False},
+
+        mv._PMS: {NAME: mv._PMS,
+                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore),
+                   TIPTEXT: _makeTT(mv._PMS, ""),
+                   WIDTH: 65,
+                   HIDDEN: False
+                   },
+
+        mv._PML: {NAME: mv._PML,
+                      GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),
+                      TIPTEXT: _makeTT(mv._PML, "Label identifier for the match"),
+                      WIDTH: 65,
+                      HIDDEN: False
+                      },
+
+        mv._RTDeltaShift: {NAME: mv._RTDeltaShift,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift),
+                     TIPTEXT: _makeTT(mv._RTDeltaShift, ""),
+                     FORMAT: '%0.3f',
+                     WIDTH: 60,
+                     HIDDEN: False
+                     },
+
+        mv._AbsRTDeltaShift: {NAME: mv._AbsRTDeltaShift,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift),
+                     TIPTEXT: _makeTT(mv._AbsRTDeltaShift, ""),
+                     FORMAT: '%0.3f',
+                     WIDTH: 60,
+                     HIDDEN: False
+                     },
+
+        mv._AbsCTDeltaShift: {NAME: mv._AbsCTDeltaShift,
+                     GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift),
+                     TIPTEXT: _makeTT(mv._AbsCTDeltaShift, ""),
+                     FORMAT: '%0.3f',
+                     WIDTH: 60,
+                     HIDDEN: False
+                     },
+
+        mv._RefPeakPosition: {NAME: mv._RefPeakPosition,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakPosition),
+                     TIPTEXT: _makeTT(mv._RefPeakPosition, ""),
+                     FORMAT: '%0.3f',
+                     WIDTH: 60,
+                     HIDDEN: False
+                     }}
+
+    _ppTitles= ((mv._ControlPeakPosition,  mv.Control_PeakPosition),
+                (mv._TargetPeakPosition, mv.Target_PeakPosition),
+                (mv._DisplacerPeakPosition, mv.Displacer_PeakPosition),
+                (mv._ControlPeakHeight, mv.Control_PeakHeight),
+                (mv._TargetPeakHeight,mv.Target_PeakHeight),
+                (mv._DisplacerPeakHeight, mv.Displacer_PeakHeight),
+                (mv._ControlPeakLW, mv.Control_PeakLw),
+                (mv._TargetPeakLW,  mv.Target_PeakLw),
+                (mv._DisplacerPeakLW,  mv.Displacer_PeakLw),
+                (mv._ControlPeakVolume,  mv.Control_PeakVolume),
+                (mv._TargetPeakVolume, mv.Target_PeakVolume),
+                (mv._DisplacerPeakVolume, mv.Displacer_PeakVolume))
+
+    _peakPropertiesDefs = {displayName: {NAME: displayName,
+                                         GETTER: lambda row: _getValueByHeader(row, headerName),
+                                         TIPTEXT: _makeTT(displayName, ""),
+                                         FORMAT: '%0.3f',
+                                         WIDTH: 60,
+                                         HIDDEN: True}
+                           for displayName, headerName in _ppTitles}
+
+
+    _common = {
+        ####### ok down
+        mv.Reference_SubstancePid: {NAME: mv.Reference_SubstancePid,
+                                    GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstancePid),
+                                    TIPTEXT: _makeTT(mv.Reference_SubstancePid, ''),
+                                    WIDTH: 50,
+                                    HIDDEN: True
+                                    },
+
+        mv.Reference_Pid: {NAME: mv.Reference_Pid,
+                           GETTER: lambda row: _getValueByHeader(row, mv.Reference_Pid),
+                           TIPTEXT: _makeTT(mv.Reference_Pid, ''),
+                           WIDTH: 50,
+                           HIDDEN: True
+                           },
+
+        mv.Control_Pid: {NAME: mv.Control_Pid,
+                         GETTER: lambda row: _getValueByHeader(row, mv.Control_Pid),
+                         TIPTEXT: _makeTT(mv.Control_Pid, ''),
+                         WIDTH: 50,
+                         HIDDEN: True
+                         },
+
+        mv.Target_Pid: {NAME: mv.Target_Pid,
+                        GETTER: lambda row: _getValueByHeader(row, mv.Target_Pid),
+                        TIPTEXT: _makeTT(mv.Target_Pid, ''),
+                        WIDTH: 50,
+                        HIDDEN: True
+                        },
+
+        mv.Displacer_Pid: {NAME: mv.Displacer_Pid,
+                           GETTER: lambda row: _getValueByHeader(row, mv.Displacer_Pid),
+                           TIPTEXT: _makeTT(mv.Displacer_Pid, ''),
+                           WIDTH: 50,
+                           HIDDEN: True
+                           },
+
+        mv.Comment: {NAME: mv.Comment,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
+                     # SETTER: lambda row, value: _SubstanceTable._setFreeText(row, mv.Comment, value),
+                     TIPTEXT: _makeTT(mv.Comment, ''),
+                     WIDTH: 50,
+                     HIDDEN: True
+                     },
+        mv._ID: {NAME: mv._ID,
+                     GETTER: lambda row: _getValueByHeader(row, mv._ID),
+                     TIPTEXT: _makeTT(mv._ID, ''),
+                     WIDTH: 50,
+                     HIDDEN: True
+                     }
+        }
+    _columnsDefs.update(_peakPropertiesDefs)
+    _columnsDefs.update(_common)
+
+
     def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
         self.mainWindow = mainWindow
         self.dataFrameObject = None
@@ -1378,51 +1532,12 @@ class _SingleMatchPeakTable(GuiTable):
                             enableMouseMoveEvent=False,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
-        self._columns = ColumnClass([
-            (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-            (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-
-            (mv._PBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore), '', None,mv._SCORE_FORM),
-            (mv._PDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore), '', None,mv._SCORE_FORM),
-            (mv._PMS, lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore), '', None, None),
-            (mv._PML, lambda row: _getValueByHeader(row, mv.Reference_Flag_Label), '', None, None),
-            (mv._RefPeakPosition, lambda row: _getValueByHeader(row, mv.Reference_PeakPosition), '', None, '%0.3f'),
-            (mv._ControlPeakPosition, lambda row: _getValueByHeader(row, mv.Control_PeakPosition), '', None, '%0.3f'),
-            (mv._TargetPeakPosition, lambda row: _getValueByHeader(row, mv.Target_PeakPosition), '', None, '%0.3f'),
-            (mv._DisplacerPeakPosition, lambda row: _getValueByHeader(row, mv.Displacer_PeakPosition), '', None, '%0.3f'),
-
-            (mv._ControlPeakHeight, lambda row: _getValueByHeader(row, mv.Control_PeakHeight), '', None, '%0.2f'),
-            (mv._TargetPeakHeight, lambda row: _getValueByHeader(row, mv.Target_PeakHeight), '', None, '%0.2f'),
-            (mv._DisplacerPeakHeight, lambda row: _getValueByHeader(row, mv.Displacer_PeakHeight), '', None, '%0.2f'),
-
-            (mv._ControlPeakLW, lambda row: _getValueByHeader(row, mv.Control_PeakLw), '', None, '%0.3f'),
-            (mv._TargetPeakLW, lambda row: _getValueByHeader(row, mv.Target_PeakLw), '', None, '%0.3f'),
-            (mv._DisplacerPeakLW, lambda row: _getValueByHeader(row, mv.Displacer_PeakLw), '', None, '%0.3f'),
-
-            (mv._ControlPeakVolume, lambda row: _getValueByHeader(row, mv.Control_PeakVolume), '', None, '%0.3f'),
-            (mv._TargetPeakVolume, lambda row: _getValueByHeader(row, mv.Target_PeakVolume), '', None, '%0.3f'),
-            (mv._DisplacerPeakVolume, lambda row: _getValueByHeader(row, mv.Displacer_PeakVolume), '', None, '%0.3f'),
-
-            (mv._RTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift), '', None, '%0.3f'),
-            (mv._AbsRTDeltaShift, lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift), '', None, '%0.3f'),
-            (mv._CTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDeltaShift), '', None, '%0.3f'),
-            (mv._AbsCTDeltaShift, lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift), '', None, '%0.3f'),
-
-            (mv.Reference_SubstancePid, lambda row: _getValueByHeader(row, mv.Reference_SubstancePid), '', None, None),
-            (mv.Reference_Pid, lambda row: _getValueByHeader(row, mv.Reference_Pid), '', None, None),
-            (mv.Control_Pid, lambda row: _getValueByHeader(row, mv.Control_Pid), '', None, None),
-            (mv.Target_Pid, lambda row: _getValueByHeader(row, mv.Target_Pid), '', None, None),
-            (mv._ID, lambda row: _getValueByHeader(row, mv._ID), '', None, None),
-            ])
-
-        self._hiddenColumns = [
-            mv.Control_PeakPosition,
-            mv._ControlPeakHeight, mv._TargetPeakHeight, mv._DisplacerPeakHeight,
-            mv._ControlPeakLW, mv._TargetPeakLW, mv._DisplacerPeakLW,
-            mv._ControlPeakVolume, mv._TargetPeakVolume, mv._DisplacerPeakVolume,
-            mv._AbsRTDeltaShift, mv._AbsCTDeltaShift,mv._ID,
-            mv.Control_Pid, mv.Target_Pid, mv.Reference_Pid
-            ]
+        self._columns = ColumnClass([])
+        for colName, defs in self._columnsDefs.items():
+            columnObject = Column(colName,defs.get(GETTER), tipText= defs.get(TIPTEXT),
+                                  setEditValue= defs.get(SETTER), format=defs.get(FORMAT))
+            self._columns.columns.append(columnObject)
+        self._hiddenColumns = self._getHiddenColumns()
         self._dataFrame = dataFrame
         # self.build(dataFrame)
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
@@ -1445,40 +1560,21 @@ class _SingleMatchPeakTable(GuiTable):
         self.clear()
         self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
+        self._hiddenColumns = self._getHiddenColumns()
         self._resizeColumnWidths()
 
     def _resizeColumnWidths(self):
-        columnsWidths = {
-            mv._SuName:70,
-            mv._SaName:70,
-            mv._PBS:65,
-            mv._PDS:65,
-            mv._PMS:65,
-            mv._PML:65,
-            mv._RefPeakPosition:70,
-            mv._ControlPeakPosition:70,
-            mv._TargetPeakPosition:70,
-            mv._DisplacerPeakPosition:70,
-            mv._ControlPeakHeight:70,
-            mv._TargetPeakHeight:70,
-            mv._DisplacerPeakHeight:70,
-            mv._ControlPeakLW:70,
-            mv._TargetPeakLW:70,
-            mv._DisplacerPeakLW:70,
-            mv._ControlPeakVolume:70,
-            mv._TargetPeakVolume:70,
-            mv._DisplacerPeakVolume:70,
-            mv._RTDeltaShift:70,
-            mv._AbsRTDeltaShift:70,
-            mv._CTDeltaShift:70,
-            mv._AbsCTDeltaShift:70,
-            mv.Reference_SubstancePid:70,
-            mv.Reference_Pid:70,
-            mv.Control_Pid:70,
-            mv.Target_Pid:70,
-            mv._ID:70,
-        }
+        columnsWidths = {}
+        for i in self._columnsDefs:
+            columnsWidths.update({i: self._columnsDefs[i].get(WIDTH)})
         self._setColumnWidths(columnsWidths)
+
+    def _getHiddenColumns(self):
+        hidden =[]
+        for i in self._columnsDefs:
+            if self._columnsDefs[i].get(HIDDEN):
+                hidden.append(i)
+        return hidden
 
     def isValidValue(self, value):
         import math

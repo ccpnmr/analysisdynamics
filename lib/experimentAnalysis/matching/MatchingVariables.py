@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-12 19:07:12 +0100 (Thu, May 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-13 09:51:21 +0100 (Fri, May 13, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -235,10 +235,10 @@ _SuDS = '%s \n%s %s' % (Substance, Displacement, Score)
 _SuMS = '%s \n%s %s' % (Substance, Matching, Score)
 
 _RefSpectColour =  '%s \n%s' % (Reference, Colour)
-_RTDeltaShift = '%s-%s \n%s %s' %(Reference, Target, Delta, Shift)
-_CTDeltaShift = '%s-%s \n%s %s' %(Control, Target, Delta, Shift)
-_AbsRTDeltaShift = '|%s|'%_RTDeltaShift
-_AbsCTDeltaShift = '|%s|'%_CTDeltaShift
+_RTDeltaShift = 'Ref-Targ \n%s %s' %(Delta, Shift)
+_CTDeltaShift = 'Cont-Targ \n%s %s' %(Delta, Shift)
+_AbsRTDeltaShift = 'Ref-Targ \n|%s| %s' %(Delta, Shift)
+_AbsCTDeltaShift = 'Cont-Targ \n|%s| %s' %(Delta, Shift)
 
 _SuName = '%s \n%s'%(Substance, Name)
 _SaName = '%s \n%s'%(Sample, Name)

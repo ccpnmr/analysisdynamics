@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-11 19:49:04 +0100 (Wed, May 11, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-13 10:13:45 +0100 (Fri, May 13, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -601,19 +601,17 @@ def _calculateRelativeSNR(series, columnsHeaders=None, calculationMode='min'):
     """
     Calculate the Signal To Noise ratio based on multiple spectra
     :param columnsHeaders: a list of input columnHeaders eg. [mv.Control_PeakSNR, mv.Displacer_PeakSNR]
-                        default: use all ones available (reference, target, control, displacer)
     :param calculationMode: str. one of:  min, max, std, mean.
     :return: float
     """
     if columnsHeaders is None:
-        columnsHeaders = [mv.Reference_PeakSNR, mv.Target_PeakSNR, mv.Control_PeakSNR, mv.Displacer_PeakSNR]
+        columnsHeaders = [mv.Control_PeakSNR]
     col = series.loc[:, columnsHeaders]
     if calculationMode in ['min', 'max', 'std', 'mean', 'median']:
         func = getattr(col, calculationMode)
-        try:
-            return func(axis=1).values[0]
-        except:
-            print('_calculateRelativeSNR-----> Ops. This is odd..')
+        result = func(axis=1)
+        if len(result.values)>0:
+            return result.values[0]
 
 def _getNameFromPid(aPidStr):
     """
@@ -640,7 +638,7 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
-    referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
+    # referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
     referenceMatches1DRow[mv.Control_Relative_SNR] = _calculateRelativeSNR(referenceDf, columnsHeaders=[mv.Control_PeakSNR], calculationMode=referenceRelativeSNRCalcMode)
 
     # add other properties

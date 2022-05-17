@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-12 14:34:09 +0100 (Tue, April 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-17 14:57:09 +0100 (Tue, May 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -34,6 +34,7 @@ from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 
 #### NON GUI IMPORTS
+import numpy as np
 import datetime
 from tqdm import tqdm
 from pprint import pformat
@@ -46,6 +47,7 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
 from ccpn.core.Spectrum import Spectrum
+from ccpn.framework.Application import getProject
 
 ########################################################################################################################
 ###   Attributes:
@@ -120,8 +122,6 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     :param matchingEngine:
     :param useSUreferenceSpectra:
     :param trainingClassifierType:
-    :param addUnmatchedReferences: Add any reference even if it has not been matched to a Control-Target spectral peak
-    :param addUnmatchedToReference: Add any Control-Target pair even if it has not been matched to a reference spectral peak
     :param excludeBelowFigureOfMerit don't match peaks if their figure of merit is below this threshold
     :param kwargs:
     :return:
@@ -182,33 +182,31 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                                                                 matchingEngine=matchingEngine,
                                                                 excludeBelowFigureOfMerit=excludeBelowFigureOfMerit)
         ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
-        if addUnmatchedReferences:
-            unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
-            for refPeak in unmatchedReferencePeaks:
-                pdRow = peakMatches1D.getRowTemplate()
-                # if refPeak.figureOfMerit >0:
-                hLib._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
-                peakMatches1D.loc[hLib._getUniqueID()] = pdRow  # add row to df
-        ## add unmatched Target-Control peaks on dataset but only if Figure of Merit is > excludeBelowFigureOfMerit
-        if addUnmatchedToReference:
-            unmatchedTargetPeaks = []
-            unmatchedControlPeaks = []
-            for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
-                if targetPeak not in (list(set(matchedTargetPeaks))):
-                    if (controlPeak.figureOfMerit > excludeBelowFigureOfMerit and targetPeak.figureOfMerit > excludeBelowFigureOfMerit):
-                        unmatchedTargetPeaks.append(targetPeak)
-                        unmatchedControlPeaks.append(controlPeak)
-                        hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+        unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
+        for refPeak in unmatchedReferencePeaks:
+            pdRow = peakMatches1D.getRowTemplate()
+            # if refPeak.figureOfMerit >0:
+            hLib._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
+            peakMatches1D.loc[hLib._getUniqueID()] = pdRow  # add row to df
+        ## add unmatched Target-Control peaks on dataset, even if are not assigned to any peak. (Requested)
+        unmatchedTargetPeaks = []
+        unmatchedControlPeaks = []
+        for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
+            if targetPeak not in (list(set(matchedTargetPeaks))):
+                unmatchedTargetPeaks.append(targetPeak)
+                unmatchedControlPeaks.append(controlPeak)
+                hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
 
-    # now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
-
+    ## now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
     if useSUreferenceSpectra:
         getLogger().info('Searching for unmatched reference spectra/substances')
         hLib._addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectrumGroup.spectra,
                                                 targetSpectrumGroup.spectra, displacerSpectra )
 
-
-
+    ## remove scores for Matches if flagged EXCLUDED
+    peakMatches1D[mv.SpectrumHit_PeakScore] = np.where(peakMatches1D[mv.Reference_Flag_Label] == mv.EXCLUDED,
+                                                       np.nan, ## set to nan if condition
+                                                       peakMatches1D[mv.SpectrumHit_PeakScore]) ## else keep current
 
     peakMatches1D.__class__ = mdf.PeakMatches1D
     peakMatches1D._applyID()
@@ -247,12 +245,11 @@ class SetupScreeningDatasetGuiPipe(GuiPipe):
         setattr(self, TrainingClassifierExpType, PulldownList(self.pipeFrame, texts=AvailableExpTypes, grid=(row, 1)))
         row += 1
 
-        Label(self.pipeFrame, RefsFromSU, grid=(row, 0))
-        setattr(self, RefsFromSU, CheckBox(self.pipeFrame, checked=DefaultRefsFromSU, grid=(row, 1)))
+        tipText = 'Tick if not providing a Reference SpectrumGroup with reference Mixtures. '
+        Label(self.pipeFrame, RefsFromSU, tipText=tipText, grid=(row, 0))
+        setattr(self, RefsFromSU, CheckBox(self.pipeFrame, checked=DefaultRefsFromSU,
+                                           tipText=tipText, grid=(row, 1)))
         row += 1
-
-        Label(self.pipeFrame, IncludeUnmatchedSubstances, grid=(row, 0))
-        setattr(self, IncludeUnmatchedSubstances, CheckBox(self.pipeFrame, checked=DefaultIncludeUnmatchedSubstances, grid=(row, 1)))
 
         self._updateWidgets()
 
@@ -284,8 +281,6 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 RefsFromSU: DefaultRefsFromSU,
                 RunName: DefaultRunName,
                 TrainingClassifierExpType: DefaultTrainingClassifierExpType,
-                IncludeUnmatchedSubstances: DefaultIncludeUnmatchedSubstances,
-
                 # TargetPeakListIndex:DefaultTargetPeakListIndex,
                 # ReferencePeakListIndex:DefaultReferencePeakListIndex
                 }
@@ -308,7 +303,6 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         matchingEngine = MatchingAlgorithmsDict.get(matchingEngineName)
         runName =  self._kwargs[RunName]
         trainingClassifierType = self._kwargs[TrainingClassifierExpType]
-        includeUnmatchedSubstances = self._kwargs[IncludeUnmatchedSubstances]
 
         if runName is None or runName == '':
             runName = self.pipeline.pipelineName + '_' +  datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
@@ -318,8 +312,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 peakMatches1D = _createMatchDF(*groups, matchingEngine=matchingEngine,
                                                useSUreferenceSpectra=refsFromSU,
                                                trainingClassifierType=trainingClassifierType,
-                                               addUnmatchedReferences=includeUnmatchedSubstances,
-                                               addUnmatchedToReference=includeUnmatchedSubstances)
+                                               )
                 sgDict = hLib._getSGDict(*groups)
                 dataTable =  hLib._newDTfromDF(peakMatches1D, self.project, runName, sgDict=sgDict)
                 dataTable.setMetadata(mv.RunningPipelineSettings, self._kwargs)

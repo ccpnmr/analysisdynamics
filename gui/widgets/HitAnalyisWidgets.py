@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-13 10:14:01 +0100 (Fri, May 13, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-17 14:57:08 +0100 (Tue, May 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1043,10 +1043,14 @@ class _SubstanceTable(GuiTable):
         if len(selected)>0:
             pids = self._getSelectedReferenceSubstancePids()
             flag = self.sender().text()
+
             if cleanFlag:
                 flag = None
             df = self.moduleParent.data
-            newDf = hLib._setFlagLabelToReferences(df, pids, flag)
+            if flag == mv.EXCLUDED:
+                newDf = hLib._setExcludedLabelToReferences(df, pids, )
+            else:
+                newDf = hLib._setFlagLabelToReferences(df, pids, flag)
             self.moduleParent.data = newDf
             self.moduleParent.hitScatterPlot._updateBrushes()
 
@@ -1432,28 +1436,33 @@ class _SingleMatchPeakTable(GuiTable):
                      FORMAT: '%0.3f',
                      WIDTH: 60,
                      HIDDEN: False
-                     }}
+                     },
+        mv._ControlPeakHeight: {NAME: mv._ControlPeakHeight,
+                              GETTER: lambda row: _getValueByHeader(row, mv.Control_PeakHeight),
+                              TIPTEXT: _makeTT(mv._ControlPeakHeight, ""),
+                              FORMAT: '%0.3f',
+                              WIDTH: 60,
+                              HIDDEN: False
+                              },
+        mv._TargetPeakHeight: {NAME: mv._TargetPeakHeight,
+                                GETTER: lambda row: _getValueByHeader(row, mv.Target_PeakHeight),
+                                TIPTEXT: _makeTT(mv._TargetPeakHeight, ""),
+                                FORMAT: '%0.3f',
+                                WIDTH: 60,
+                                HIDDEN: False
+                                },
+        mv._DisplacerPeakHeight: {NAME: mv._DisplacerPeakHeight,
+                                GETTER: lambda row: _getValueByHeader(row, mv.Displacer_PeakHeight),
+                                TIPTEXT: _makeTT(mv._DisplacerPeakHeight, ""),
+                                FORMAT: '%0.3f',
+                                WIDTH: 60,
+                                HIDDEN: True
+                                },
+    }
 
-    _ppTitles= ((mv._ControlPeakPosition,  mv.Control_PeakPosition),
-                (mv._TargetPeakPosition, mv.Target_PeakPosition),
-                (mv._DisplacerPeakPosition, mv.Displacer_PeakPosition),
-                (mv._ControlPeakHeight, mv.Control_PeakHeight),
-                (mv._TargetPeakHeight,mv.Target_PeakHeight),
-                (mv._DisplacerPeakHeight, mv.Displacer_PeakHeight),
-                (mv._ControlPeakLW, mv.Control_PeakLw),
-                (mv._TargetPeakLW,  mv.Target_PeakLw),
-                (mv._DisplacerPeakLW,  mv.Displacer_PeakLw),
-                (mv._ControlPeakVolume,  mv.Control_PeakVolume),
-                (mv._TargetPeakVolume, mv.Target_PeakVolume),
-                (mv._DisplacerPeakVolume, mv.Displacer_PeakVolume))
 
-    _peakPropertiesDefs = {displayName: {NAME: displayName,
-                                         GETTER: lambda row: _getValueByHeader(row, headerName),
-                                         TIPTEXT: _makeTT(displayName, ""),
-                                         FORMAT: '%0.3f',
-                                         WIDTH: 60,
-                                         HIDDEN: True}
-                           for displayName, headerName in _ppTitles}
+
+    _peakPropertiesDefs = {}
 
 
     _common = {

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-13 09:51:21 +0100 (Fri, May 13, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-17 14:57:09 +0100 (Tue, May 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -66,6 +66,7 @@ Position = 'Position'
 Delta = '\u0394'
 Shift = 'Shift'
 Score = 'Score'
+FigureOfMerit = 'FigureOfMerit'
 Count = 'Count'
 Colour = 'Colour'
 Displacement = 'Displacement'
@@ -146,6 +147,7 @@ Control_PeakListPid = Control_+PeakList+Pid
 Control_Colour = Control_ + Colour
 Control_SgPid = Control_ + SpectrumGroup_ + Pid
 Control_Relative_SNR = Control_+Relative_+SNR            # -> Float | Relative (eg mean,min,std) s/n derived from matched control spectra only
+Control_PeakFoM = Control_+Peak+FigureOfMerit            # -> Float | control Peak Figure of merit
 
 ## Displacer_
 Displacer_PeakPosition = Displacer_+Peak+Position             # -> Float | position of the displacer peak
@@ -274,6 +276,7 @@ NONCOMPETITIVE = 'NonCompetitiveHit'
 INCONCLUSIVE = 'Inconclusive'
 INCONCLUSIVECOMPETITIVE = 'InconclusiveCompetitiveHit'
 UNMATCHED = 'Unmatched'
+EXCLUDED = 'Excluded'
 
 
 ####### used in Hit Analyis module settings
@@ -309,7 +312,7 @@ HitFlags = {
             NONCOMPETITIVE              : '#ADD8E6', ## lightblue
             INCONCLUSIVE                : '#FFA500', ## orange
             INCONCLUSIVECOMPETITIVE     : '#FF00FF', ## magenta
-            UNMATCHED                   : '#D3D3D3', ## lightgray
+            EXCLUDED                    : '#D3D3D3', ## lightgray
             Other                       : '#000000', ## black
            }
 

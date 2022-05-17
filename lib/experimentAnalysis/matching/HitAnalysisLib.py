@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-13 10:13:45 +0100 (Fri, May 13, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-17 14:57:09 +0100 (Tue, May 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -72,6 +72,7 @@ def updatePeakOnChange(df, index, peakPid, project, columnPrefix):
               mv.Volume: peak.volume, mv.LW: peak.lineWidths[0], mv.SNR: peak.signalToNoiseRatio}
         for suffix, value in dd.items():
             df.loc[index, columnPrefix + mv.Peak + suffix] = value
+            print('>>>>updating ----> ', suffix, value)
     return df
 
 def _getSubstanceFromPeak(peak):
@@ -155,11 +156,39 @@ def setReferenceFlagLabel(df, pid, flagLabel):
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Flag_Label] = [flagLabel]*len(indexes)
     df.loc[indexes, mv.Reference_Flag_Colour] = [flagColour] * len(indexes)
+    df.loc[indexes, mv.EXCLUDED] = [False] * len(indexes)
+    return df
+
+def setExcludedFromCalculation(df, pid, excluded=True, figureOfMerit=0):
+    """
+    :param df: the main dataFrame
+    :param pid: pid
+    :param excluded: bool
+    :return: amended dataFrame.
+    """
+    df.set_index(df[mv._ID], inplace=True, drop=False)
+    dfRef = _getDFforReference(df, pid, mv.Reference_SubstancePid)
+    indexes = dfRef[mv._ID]
+    if excluded:
+        flagColour = mv.HitFlags.get(mv.EXCLUDED)
+        df.loc[indexes, mv.Reference_Flag_Label] = [mv.EXCLUDED]*len(indexes)
+        df.loc[indexes, mv.Reference_Flag_Colour] = [flagColour] * len(indexes)
+
+    else:
+        # remove the excluded flag
+        df.loc[indexes, mv.Reference_Flag_Label] = [None] * len(indexes)
+        df.loc[indexes, mv.Reference_Flag_Colour] = [None] * len(indexes)
+
     return df
 
 def _setFlagLabelToReferences(df, referencesPids, flagLabel):
     for referencePid in referencesPids:
         df = setReferenceFlagLabel(df, referencePid, flagLabel)
+    return df
+
+def _setExcludedLabelToReferences(df, referencesPids, excluded=True, figureOfMerit=0):
+    for referencePid in referencesPids:
+        df = setExcludedFromCalculation(df, referencePid, excluded=excluded, figureOfMerit=figureOfMerit)
     return df
 
 def getIndexesFromPid(df, pid):
@@ -338,6 +367,16 @@ def reCalculateScoresByMode(df, mode=mv.Height, funcName=pa.RelativeChange.Metho
     else:
         df = reCalculateSignalChangeScoresFromEval(df=df, text=funcName, resultHeader=resultHeaders.get(calculation),
                                                    headers=modes.get(mode))
+    # don't include in calculation if flagged as excluded.
+    df = _setExcludedScores(df, conditionFlag=mv.EXCLUDED, replacingWith=np.nan)
+    return df
+
+def _setExcludedScores(df, excludingHeaders=None, conditionFlag=mv.EXCLUDED, replacingWith=np.nan):
+    """Replace with a value (e.g.Nan) in the excludingHeaders if a condition is met. Return the amended df."""
+    if not isinstance(excludingHeaders, (list,tuple)):
+        excludingHeaders = [mv.SpectrumHit_PeakScore, mv.SpectrumHit_PeakDisplacementScore]
+    for excludedScore in excludingHeaders:
+        df[excludedScore] = np.where(df[mv.Reference_Flag_Label] == conditionFlag, replacingWith, df[excludedScore])
     return df
 
 def recalculateMatchingScores(df, project, matchingClassifier, refOvT=1, tarOvT=1):
@@ -909,6 +948,12 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, di
     reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
     pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
+    pdRow[mv.Control_PeakFoM] = controlPeak.figureOfMerit
+
+    # if figureOfMerit == 0 exclude from calculations
+    if controlPeak.figureOfMerit == 0 or referencePeak.figureOfMerit == 0:
+        pdRow[mv.Reference_Flag_Label] = mv.EXCLUDED
+
     if matchingClassifier:
         try:
             prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
@@ -930,7 +975,7 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
     pdRow[mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
     pdRow[mv.Reference_PeakIsConfirmed] = False
-    pdRow[mv.Reference_Flag_Label] = mv.UNMATCHED
+    pdRow[mv.Reference_Flag_Label] = mv.EXCLUDED
     peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
 
 def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpectra, displacerSpectra):
@@ -982,13 +1027,11 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPea
     for refTargMatchedPair in refTargMatches:
         referencePeak, matchedTargetPeak = refTargMatchedPair
         for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
-            merits = np.array([getattr(p,'figureOfMerit',1) for p in (controlPeak, targetPeak, displacerPeak)])
-            if all(merits)>excludeBelowFigureOfMerit:
-                if matchedTargetPeak == targetPeak:
-                    _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
-                                       matchingClassifier)
-                    matchedReferencePeaks.append(referencePeak)
-                    matchedTargetPeaks.append(matchedTargetPeak)
+            if matchedTargetPeak == targetPeak:
+                _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
+                                   matchingClassifier)
+                matchedReferencePeaks.append(referencePeak)
+                matchedTargetPeaks.append(matchedTargetPeak)
     return matchedReferencePeaks, matchedTargetPeaks
 
 def _getSGDict(referencesSpectrumGroup=None, controlSpectrumGroup=None,

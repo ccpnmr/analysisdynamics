@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 14:57:09 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-17 18:57:39 +0100 (Tue, May 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -312,8 +312,28 @@ HitFlags = {
             NONCOMPETITIVE              : '#ADD8E6', ## lightblue
             INCONCLUSIVE                : '#FFA500', ## orange
             INCONCLUSIVECOMPETITIVE     : '#FF00FF', ## magenta
-            EXCLUDED                    : '#D3D3D3', ## lightgray
+            EXCLUDED                    : '#807C7C', ## gray
             Other                       : '#000000', ## black
            }
 
 ConditionSymbols = [">", ">=", "<", "<=", "=="]
+
+PredefinedComments = ['',
+                      'Confidence: High',
+                      'Confidence: Low',
+                      'Confidence: Medium',
+                      'Confirmed',
+                      'Dubious reference annotation',
+                      'False-Negative',
+                      'False-Positive',
+                      'Follow-up',
+                      'Impurities',
+                      'Inspect matching',
+                      'Interesting event',
+                      'Large shift effect',
+                      'Large broadening effect',
+                      'Not-Interesting event',
+                      'Revisit',
+                      'UnConfirmed']
+# PredefinedComments.sort()
+# print(PredefinedComments)

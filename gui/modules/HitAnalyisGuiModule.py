@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-12 18:09:58 +0100 (Thu, May 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-17 18:57:39 +0100 (Tue, May 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -67,6 +67,7 @@ from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
 import ccpn.ui.gui.guiSettings as gs
+from ccpn.ui.gui.widgets.FilteringPulldownList import FilteringPulldownList
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
 from ccpn.ui.gui.widgets.MessageDialog import showWarning, _stoppableProgressBar, progressManager
@@ -91,6 +92,12 @@ class HitsAnalysisGuiModule(CcpnModule):
     settingsPosition = 'left'
     className = 'HitAnalysis'
     _viewMode = None
+    _lastTablesSelections = {
+                            _haWidgets.LastSelectedReferences: [],
+                            _haWidgets.LastSelectedTargets: [],
+                            _haWidgets.LastSelectedReferenceSingleMatchIDs: [],
+                            _haWidgets.LastSelectedTargetSingleMatchIDs: []
+                            }
 
     def __init__(self, mainWindow, name='Hit Analysis (beta)', **kwds):
         super(HitsAnalysisGuiModule, self)
@@ -129,6 +136,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             self._updateDataSetPulldown()
         self._updateSilent = False
         self._setIconUpdatesDone()
+        ## Remember last Table selections
+
 
 
     @property
@@ -212,20 +221,17 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self._displayTableByMode(viewMode)
                     self.updateHitScatterPlot()
                     self._setIconUpdatesDone()
-                    self.listWidgetPair.clear()
                     self._peaksChangedQueue = set()
                     self.hitAnalysis._clearSettingsChangedQueue()
 
 
     def _addNewMatches(self, peaks=None):
-        if not peaks:
-            if self.current:
-                peaks = self.current.peaks
-        if not peaks:
-            MessageDialog.showWarning(*_haWidgets.AddPeaksWarning)
-        else:
-            data = self.hitAnalysis.addNewMatches(peaks)
-            self.data = data
+
+
+
+        popup = _haWidgets._MatchEditingPopup(self, moduleParent=self)
+        popup.exec_()
+
 
     def _exportRawData(self, path='~/table.xlsx'):
         from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
@@ -236,19 +242,13 @@ class HitsAnalysisGuiModule(CcpnModule):
     #################################################################
 
     def _createMainWidgets(self):
-        self._lastTablesSelections = {_haWidgets.LastSelectedReferences: [],
-                                      _haWidgets.LastSelectedTargets: [],
-                                      _haWidgets.LastSelectedReferenceSingleMatchIDs: [],
-                                      _haWidgets.LastSelectedTargetSingleMatchIDs: []}
+
 
         self.hPlotsTableSplitter = Splitter(collapsible=True)  # Horizontal
         self.vBarTableSplitter = Splitter(horizontal=False, collapsible=True) # Vertical
         self.hPlotsTableSplitter.setHandleWidth(8)
         self.vBarTableSplitter.setHandleWidth(8)
 
-
-        self.hPlotsTableSplitterBottom = Splitter(collapsible=True)  # Horizontal
-        self.hPlotsTableSplitterBottom.setHandleWidth(8)
         self.toolBarFrame = Frame(self.mainWidget, setLayout=True,grid=(0, 0))
         self._mainFrame = ScrollableFrame(self.mainWidget, setLayout=True, grid=(1, 0))
 
@@ -260,29 +260,26 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.topRighTabtwidget.addTab(self.tabOneFrame, 'Scores')
         self.tabThreeFrame = Frame(self._mainFrame, setLayout=True)
         self.topRighTabtwidget.addTab(self.tabThreeFrame, _haWidgets.OtherPlots)
-        ##### bottom left widgets
-        self.bottomLeftFrame = Frame(self._mainFrame, setLayout=True)
-        # bottom right
-        self.bottomRightFrame = Frame(self._mainFrame, setLayout=True)
+        ##### bottom  widgets
+        self.bottomFrame = Frame(self._mainFrame, setLayout=True)
+        self.bottomLeftFrame = Frame(self.bottomFrame, setLayout=True, grid=(0,0))
+        self.bottomRightFrame = Frame(self.bottomFrame, setLayout=True, grid=(0,1))
+
+        ##### add frames to splitters. Line ordering is crucial!
         self.hPlotsTableSplitter.addWidget(self.topLeftFrame)
         self.hPlotsTableSplitter.addWidget(self.topRighTabtwidget)
-        # self.hPlotsTableSplitter.setStretchFactor(0, 1)
-
-        self.hPlotsTableSplitterBottom.addWidget(self.bottomLeftFrame)
-        self.hPlotsTableSplitterBottom.addWidget(self.bottomRightFrame)
-        # self.hPlotsTableSplitterBottom.setStretchFactor(1, 0)
         self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # must keep this order
-        self.vBarTableSplitter.addWidget(self.hPlotsTableSplitterBottom)
-        # self.vBarTableSplitter.setStretchFactor(0, 1)
+        self.vBarTableSplitter.addWidget(self.bottomFrame)
         self._mainFrame.getLayout().addWidget(self.vBarTableSplitter)
-        self._mainFrame.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
+
+        ##### set the alignments etc
         self._addMainWidgets()
+        self._mainFrame.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
         self._mainFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.topLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.bottomLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.bottomRightFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
-
-        # NOTE:ED - quick fix
+        self.bottomRightFrame.setMaximumWidth(200)
         self._mainFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
         self._mainFrame.setMinimumSize(700, 250)
 
@@ -355,7 +352,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
         self.matchesEditPanelLabel = Label(self.bottomLeftSubFrame, text='Peak Binding Scores', vAlign='t', grid=(0, 0))
-        self.matchesEditPanelCheckBox = CheckBox(self.bottomLeftSubFrame, text='Show Edit Panel', checked=False,
+        self.matchesEditPanelCheckBox = CheckBox(self.bottomLeftSubFrame, text='Show Edit Panel', checked=True,
                                            callback=self._showMatchesEditPanel, grid=(0, 1))
         self._showMatchesEditPanel()
         self.bottomLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
@@ -363,11 +360,28 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
-        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['New match from current'],
-                                         tipTexts=['Add new matches from selected peaks'],
+
+        #### Edit Panel
+        erow = 0
+        self.editingLabel = Label(self.bottomRightFrame, 'Edit Panel', grid=(erow, 0))
+        erow += 1
+        self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['New/Edit Match...'],
+                                         tipTexts=['Create or edit matches from selected peaks'],
                                          callbacks=[self._addNewMatches, ],
-                                         grid=(1,0))
-        self.listWidgetPair = _haWidgets._ListWidgetPair(self.bottomRightFrame, moduleParent=self, grid=(0, 0))
+                                         grid=(erow, 0))
+        erow += 1
+        self.flagPulldown = PulldownList(self.bottomRightFrame,
+                                             callback=None,
+                                             grid=(erow, 0))
+        flagData = list(mv.HitFlags.keys())+['< Remove Flag >']
+        flagIcons = [Icon(color=colour) for colour in mv.HitFlags.values()]+[None]
+        self.flagPulldown.setData(texts=flagData, icons=flagIcons, headerText='< Select Flag >')
+        erow += 1
+        self.matchComment = FilteringPulldownList(self.bottomRightFrame, texts=mv.PredefinedComments,
+                                                  backgroundText='Type/Select Comment', grid=(erow, 0))
+        # PredefinedComments
+        erow += 1
+
 
         self.viewMode = self.tableModeRadioButtons.getSelectedText()
 
@@ -796,6 +810,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         value = self.matchesEditPanelCheckBox.get()
         if value:
             self.bottomRightFrame.show()
+
         else:
             self.bottomRightFrame.hide()
 
@@ -1224,13 +1239,13 @@ class _NotifierHandler():
     def _onCurrentPeak(guiModule, data):
         peaks = guiModule.current.peaks
         peaks = [x for x in peaks if x is not None]
-        if len(peaks)>0:
-            guiModule.listWidgetPair._addPeaksToList(guiModule.listWidgetPair.rightList, peaks, _haWidgets._DragAndDropOnto)
-            guiModule.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
-        else:
-            guiModule.listWidgetPair.leftList.clearSelection()
-            guiModule.listWidgetPair.rightList.clear()
-            guiModule.listWidgetPair._addHeader(guiModule.listWidgetPair.rightList, _haWidgets._SelectPeaksToAdd)
+        # if len(peaks)>0:
+        #     guiModule.listWidgetPair._addPeaksToList(guiModule.listWidgetPair.rightList, peaks, _haWidgets._DragAndDropOnto)
+        #     guiModule.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
+        # else:
+        #     guiModule.listWidgetPair.leftList.clearSelection()
+        #     guiModule.listWidgetPair.rightList.clear()
+        #     guiModule.listWidgetPair._addHeader(guiModule.listWidgetPair.rightList, _haWidgets._SelectPeaksToAdd)
     
     @staticmethod
     def _peakChanged(guiModule, data):

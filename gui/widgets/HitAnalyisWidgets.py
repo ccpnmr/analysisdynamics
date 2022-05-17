@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 14:57:08 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-17 18:57:39 +0100 (Tue, May 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -895,7 +895,6 @@ class _SubstanceTable(GuiTable):
         if self.current:
             self.current.peaks = []
         parent = self.moduleParent
-        parent.listWidgetPair.clear()
         selectedSeries = self.getSelectedObjects()  or []
         _mainData = parent.data
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
@@ -1244,7 +1243,6 @@ class _SampleTable(GuiTable):
         parent = self.moduleParent
         mainData = parent.data
         hitAnalysis = parent.hitAnalysis
-        parent.listWidgetPair.clear()
         # First apply filter to the main data if required by the settings, so we take only what is needed
         if (hitAnalysis._applyFilters and mv.Matches in hitAnalysis._activeFilters):
             mainData = hitAnalysis.filterBy(mainData, hitAnalysis._matchesFilter.getConditions(),
@@ -1442,14 +1440,14 @@ class _SingleMatchPeakTable(GuiTable):
                               TIPTEXT: _makeTT(mv._ControlPeakHeight, ""),
                               FORMAT: '%0.3f',
                               WIDTH: 60,
-                              HIDDEN: False
+                              HIDDEN: True
                               },
         mv._TargetPeakHeight: {NAME: mv._TargetPeakHeight,
                                 GETTER: lambda row: _getValueByHeader(row, mv.Target_PeakHeight),
                                 TIPTEXT: _makeTT(mv._TargetPeakHeight, ""),
                                 FORMAT: '%0.3f',
                                 WIDTH: 60,
-                                HIDDEN: False
+                                HIDDEN: True
                                 },
         mv._DisplacerPeakHeight: {NAME: mv._DisplacerPeakHeight,
                                 GETTER: lambda row: _getValueByHeader(row, mv.Displacer_PeakHeight),
@@ -1578,14 +1576,13 @@ class _SingleMatchPeakTable(GuiTable):
             _mainData = self.moduleParent.data
             _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
             _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
-            self.moduleParent.listWidgetPair.clear()
             for index in _ids:
                 row = _mainData.getRowByIndex(index)
                 values = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
                 vv = [x for x in values if isinstance(x, str)]
                 peaks = [self.moduleParent.project.getByPid(x) for x in vv]
-                self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
-                self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
+                # self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
+                # self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
                 mode = self.moduleParent.viewMode
                 if mode == Samples:
                     substancePid =  row[mv.Reference_SubstancePid]
@@ -1634,7 +1631,6 @@ class _SingleMatchPeakTable(GuiTable):
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
-        self.moduleParent.listWidgetPair.clear()
 
     def action(self, *args):
         MessageDialog.showNotImplementedMessage()
@@ -1657,7 +1653,6 @@ class _SingleMatchPeakTable(GuiTable):
             GuiTable.mousePressEvent(self, event)
 
     def clearSelection(self):
-        self.moduleParent.listWidgetPair.clear()
         self.selectionModel().clearSelection()
         if self.current:
             self.current.peaks = []
@@ -1691,6 +1686,48 @@ class _SingleMatchPeakTable(GuiTable):
 
     def deleteObjFromTable(self):
         self.removeSelectedRows()
+
+class _MatchEditingPopup(CcpnDialog):
+
+    def __init__(self, parent, moduleParent, title='Match Editing', **kwds):
+        CcpnDialog.__init__(self, parent, setLayout=True, windowTitle=title, **kwds)
+
+        if moduleParent:
+            self.moduleParent = moduleParent
+            self.mainWindow = moduleParent.mainWindow
+            self.project = moduleParent.project
+        self._spectrumGroups = {mv.Reference_:None, mv.Control_:None, mv.Target_:None}
+        self._addWidgets()
+
+    def _addWidgets(self):
+
+        self.listWidgetPair = _ListWidgetPair(self, moduleParent=self.moduleParent, grid=(0, 0), gridSpan=(1,2))
+        self.calculateButtons = ButtonList(self,
+                                           texts=['Cancel', 'Ok'],
+                                           callbacks=[self.reject, self._ok],
+                                           tipTexts=[None, None],
+                                           direction='h', hAlign='c',
+                                           grid=(1,1))
+
+
+    def _ok(self):
+
+        guiModule = self.moduleParent
+        print(guiModule.current.peaks, 'CLICKED OK')
+
+        # if not peaks:
+        #     if self.current:
+        #         peaks = self.current.peaks
+        #         popup = _haWidgets._MatchEditingPopup(self.current.peaks)
+        # if not peaks:
+        #     MessageDialog.showWarning(*_haWidgets.AddPeaksWarning)
+        #
+        #     data = self.hitAnalysis.addNewMatches(peaks)
+        #     self.data = data
+        #
+        # data = self.hitAnalysis.addNewMatches(peaks)
+        # self.data = data
+        self.accept()
 
 class _HASpectrumGroupsPopup(CcpnDialog):
 

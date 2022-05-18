@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-18 12:54:08 +0100 (Wed, May 18, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-18 18:43:01 +0100 (Wed, May 18, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -81,7 +81,8 @@ BackgroundColour = gs.getColours()[gs.CCPNGLWIDGET_HEXBACKGROUND]
 
 SampleViewMode = _haWidgets.Samples
 SubstanceViewMode = _haWidgets.Substances
-ViewModes = [SubstanceViewMode, SampleViewMode]
+MatchesViewMode = f'{_haWidgets.Matches} Only'
+ViewModes = [SubstanceViewMode, SampleViewMode, MatchesViewMode]
 
 #####################################################################
 #######################  The main GUI Module ########################
@@ -276,6 +277,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         ##### set the alignments etc
         self._addMainWidgets()
         self._mainFrame.setContentsMargins(5, 5, 5, 5)  # l,t,r,b
+        self.toolBarFrame.setContentsMargins(0, 5, 0, 0)  # l,t,r,b
         self._mainFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.topLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.bottomLeftFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
@@ -315,34 +317,47 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _addMainWidgets(self):
         self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
-        self.runLabel = Label(self.toolBarFrame, text='DataTable:', vAlign='l', grid=(0, 0))
+        fv = 0
+        self.runLabel = Label(self.toolBarFrame, text='DataTable:', vAlign='l', grid=(0, fv))
+        fv += 1
         self._dataTablePulldown = PulldownList(parent=self.toolBarFrame,
                                                   callback=self._setDataFromPulldown,
-                                                  grid=(0, 1))
-        self.viewModeLabel = Label(self.toolBarFrame, text='View Mode:', vAlign='l', grid=(0, 2))
+                                                  grid=(0, fv))
+        fv += 1
+        self.viewModeLabel = Label(self.toolBarFrame, text='View Mode:', vAlign='l', grid=(1,0))
         objectNames = ['view_' + x for x in ViewModes]
         self.tableModeRadioButtons = RadioButtons(parent=self.toolBarFrame,
                                                   texts=ViewModes,
                                                   selectedInd=1,
                                                   callback=self._viewModeChanged,
+                                                  squared=True,
                                                   objectName='tableMode',
                                                   objectNames=objectNames,
-                                                  grid=(0, 3))
-        self.filterCheckBox = CheckBox(parent=self.toolBarFrame,
-                                                  text='Apply Filters',
-                                                  checked=self.hitAnalysis._applyFilters,
-                                                  callback=self._filterModeChanged,
-                                                  objectName='filterMode',
-                                                  grid=(0, 4))
+                                                  grid=(1, 1))
 
+        fv += 1
+        self.filterButton = Button(parent=self.toolBarFrame,
+                                   # text='Filters',
+                                   icon=Icon('icons/filter'),
+                                   tipText='Apply filters as defined in settings',
+                                   toggle=True,
+                                   callback=self._filterModeChanged,
+                                   objectName='filterMode',
+                                   grid=(0,fv))
+        self.filterButton.setSelected(self.hitAnalysis._applyFilters)
+        fv += 1
         self.updateButton = Button(parent=self.toolBarFrame,
                                                   text='',
+                                                  tipText='Update all data and GUI',
                                                   icon= Icon('icons/update'),
                                                   callback=self.updateAll,
                                                   hAlign='r',
-                                                  grid=(0, 5))
+                                                  grid=(0, fv))
         self.updateButton.setFixedHeight(25)
         self.updateButton.setFixedWidth(25)
+        self.filterButton.setFixedHeight(25)
+        self.filterButton.setFixedWidth(25)
+
         self.toolBarFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
         self.toolBarFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
         self.substanceTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
@@ -353,8 +368,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
         self.matchesEditPanelLabel = Label(self.bottomLeftSubFrame, text='Peak Binding Scores', vAlign='t', grid=(0, 0))
-        self.matchesEditPanelCheckBox = CheckBox(self.bottomLeftSubFrame, text='Show Edit Panel', checked=True,
-                                           callback=self._showMatchesEditPanel, grid=(0, 1))
+
+        self.bottomLeftSubFrame.getLayout().setColumnStretch(1, 3)
+        self.matchesEditPanelButton = Button(self.bottomLeftSubFrame, text='',
+                                               icon=Icon('icons/editing'), toggle=True,
+                                               tipText='Toggle Editing Panel',
+                                               callback=self._showMatchesEditPanel, grid=(0, 2))
+        self.matchesEditPanelButton.setMaximumWidth(25)
+        self.matchesEditPanelButton.setMaximumHeight(25)
         self._showMatchesEditPanel()
         self.bottomLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
 
@@ -826,7 +847,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self._setLastUpdateIcon()
 
     def _showMatchesEditPanel(self, *args):
-        value = self.matchesEditPanelCheckBox.get()
+        value = self.matchesEditPanelButton.isChecked()
         if value:
             self.bottomRightFrame.show()
 
@@ -897,11 +918,22 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.viewMode = viewMode
 
     def _filterModeChanged(self):
-        filterMode = self.filterCheckBox.get()
+        filterMode = self.filterButton.isChecked()
         self.hitAnalysis._applyFilters = filterMode
         self._viewModeChanged()
 
     def _displayTableByMode(self, viewMode):
+
+        if viewMode == MatchesViewMode:
+            self.hPlotsTableSplitter.hide()
+            pids = self.data[mv.Reference_SubstancePid].dropna().unique()
+            matchingDataFrame = self.getMatchesDataForPids(pids)
+            matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame)  # don't include placeholder on GUI
+            self.matchingTable.dataFrame = matchingDataFrame
+            self.matchingTable.selectFirstRow()
+            return
+
+        self.hPlotsTableSplitter.show()
         if viewMode == SampleViewMode:
             self.substanceTable.hide()
             self.sampleTable.show()
@@ -1173,7 +1205,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         super().restoreWidgetsState(**widgetsState)
         self._updateSilent = False
         ## restore and apply filters correctly
-        self.hitAnalysis._applyFilters = self.filterCheckBox.get()
+        self.hitAnalysis._applyFilters = self.filterButton.isChecked
         ## apply the HA base class property as from the layout state
         self._initHitAnalysisSettings(False)
         self.updateAll()

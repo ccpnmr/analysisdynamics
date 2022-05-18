@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 14:57:09 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-18 12:54:08 +0100 (Wed, May 18, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -22,7 +22,7 @@ __date__ = "$Date: 2020-05-15 09:30:25 +0000 (Fri, May 15, 2020) $"
 #=========================================================================================
 # Start of code
 #=========================================================================================
-
+import math
 import os
 import uuid
 import collections
@@ -184,6 +184,23 @@ def setExcludedFromCalculation(df, pid, excluded=True, figureOfMerit=0):
 def _setFlagLabelToReferences(df, referencesPids, flagLabel):
     for referencePid in referencesPids:
         df = setReferenceFlagLabel(df, referencePid, flagLabel)
+    return df
+
+def _isNaN(value):
+    if not value:
+        return True
+    if isinstance(value, str):
+        return False
+    if math.isnan(value):
+        return True
+    if pd.isna(value):
+        return True
+    if np.isnan(value):
+        return True
+
+def _setCommentToReferences(df, referencesPids, comment):
+    for referencePid in referencesPids:
+        df = setReferenceComment(df, referencePid, comment)
     return df
 
 def _setExcludedLabelToReferences(df, referencesPids, excluded=True, figureOfMerit=0):

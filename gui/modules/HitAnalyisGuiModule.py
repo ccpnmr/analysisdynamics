@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 18:57:39 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-18 12:54:08 +0100 (Wed, May 18, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -71,6 +71,7 @@ from ccpn.ui.gui.widgets.FilteringPulldownList import FilteringPulldownList
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
 from ccpn.ui.gui.widgets.MessageDialog import showWarning, _stoppableProgressBar, progressManager
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingComments as mc
 
 LASTDISPLAY = 'Last Opened'
 NEW = '<New Item...>'
@@ -227,11 +228,11 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _addNewMatches(self, peaks=None):
 
-
-
         popup = _haWidgets._MatchEditingPopup(self, moduleParent=self)
         popup.exec_()
 
+    def _removeMatches(self, *args):
+        self.matchingTable.removeSelectedRows()
 
     def _exportRawData(self, path='~/table.xlsx'):
         from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
@@ -370,14 +371,20 @@ class HitsAnalysisGuiModule(CcpnModule):
                                          callbacks=[self._addNewMatches, ],
                                          grid=(erow, 0))
         erow += 1
+        self.deleteMatchButton = ButtonList(self.bottomRightFrame, texts=['Delete Match'],
+                                               tipTexts=['Delete Match from table. (Warning: Cannot be undone)'],
+                                               callbacks=[self._removeMatches,],
+                                               grid=(erow, 0))
+        erow += 1
         self.flagPulldown = PulldownList(self.bottomRightFrame,
-                                             callback=None,
+                                             callback=self._flagMenuCallback,
                                              grid=(erow, 0))
         flagData = list(mv.HitFlags.keys())+['< Remove Flag >']
         flagIcons = [Icon(color=colour) for colour in mv.HitFlags.values()]+[None]
-        self.flagPulldown.setData(texts=flagData, icons=flagIcons, headerText='< Select Flag >')
+        self.flagPulldown.setData(texts=flagData, icons=flagIcons, headerText='< Select Flag >', headerEnabled=True)
         erow += 1
-        self.matchComment = FilteringPulldownList(self.bottomRightFrame, texts=mv.PredefinedComments,
+        self.matchComment = FilteringPulldownList(self.bottomRightFrame, texts=mc.MatchingComments,
+                                                  callback=self._commentCallback,
                                                   backgroundText='Type/Select Comment', grid=(erow, 0))
         # PredefinedComments
         erow += 1
@@ -693,6 +700,18 @@ class HitsAnalysisGuiModule(CcpnModule):
         if self.viewMode == SubstanceViewMode:
             self.substanceTable.selectFirstRow(doCallback=True)
 
+    def _flagMenuCallback(self, *args):
+        """Set the flag to selected match on the Matching Table """
+        flag = self.flagPulldown.get()
+        flag = flag if flag in mv.HitFlags else None
+        pids = self.matchingTable.getSelectedMatchingProperty(columnHeader=mv.Reference_SubstancePid)
+        self.data = hLib._setFlagLabelToReferences(self.data, pids, flag)
+
+    def _commentCallback(self, *args):
+        """Set the comment to selected match on the Matching Table """
+        comment = self.matchComment.get()
+        pids = self.matchingTable.getSelectedMatchingProperty(columnHeader=mv.Reference_SubstancePid)
+        self.data = hLib._setCommentToReferences(self.data, pids, comment)
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._dataTablePulldown.getObject()

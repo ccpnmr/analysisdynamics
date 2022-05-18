@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 18:57:39 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-18 12:54:08 +0100 (Wed, May 18, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -30,7 +30,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 ######## core imports ########
 import pandas as pd
 import numpy as np
-from math import isnan
+import math
 from functools import partial
 from collections import OrderedDict as od, defaultdict
 from collections import defaultdict
@@ -839,10 +839,9 @@ class _SubstanceTable(GuiTable):
                            HIDDEN: True
                            },
 
-        mv.Comment: {NAME: mv.Comment,
+        mv._Su_comment: {NAME: mv._Su_comment,
                      GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
-                     # SETTER: lambda row, value: _SubstanceTable._setFreeText(row, mv.Comment, value),
-                     TIPTEXT: _makeTT(mv.Comment, ''),
+                     TIPTEXT: _makeTT(mv._Su_comment, ''),
                      WIDTH: 50,
                      HIDDEN: False
                      },
@@ -1137,14 +1136,12 @@ class _SampleTable(GuiTable):
                            HIDDEN: True
                            },
 
-        mv.Comment: {NAME: mv.Comment,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Comment),
-                     # SETTER: lambda row, value: _SubstanceTable._setFreeText(row, mv.Comment, value),
-                     TIPTEXT: _makeTT(mv.Comment, ''),
-                     WIDTH: 50,
-                     HIDDEN: False
-                     },
-
+        # mv._Sa_comment: {NAME: mv._Sa_comment,
+        #              GETTER: lambda row: _getValueByHeader(row, mv.Comment),
+        #              TIPTEXT: _makeTT(mv._Sa_comment, ''),
+        #              WIDTH: 50,
+        #              HIDDEN: False
+        #              },
     }
     
     def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
@@ -1502,7 +1499,6 @@ class _SingleMatchPeakTable(GuiTable):
 
         mv.Comment: {NAME: mv.Comment,
                      GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
-                     # SETTER: lambda row, value: _SubstanceTable._setFreeText(row, mv.Comment, value),
                      TIPTEXT: _makeTT(mv.Comment, ''),
                      WIDTH: 50,
                      HIDDEN: True
@@ -1570,41 +1566,63 @@ class _SingleMatchPeakTable(GuiTable):
         else:
             return False
 
-    def selection(self, *args):
-        if self.moduleParent.project:
-            selectedSeries = self.getSelectedObjects() or []
-            _mainData = self.moduleParent.data
-            _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
-            _ids = list(set([sel[mv._ID] for sel in selectedSeries]))
-            for index in _ids:
-                row = _mainData.getRowByIndex(index)
-                values = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
-                vv = [x for x in values if isinstance(x, str)]
-                peaks = [self.moduleParent.project.getByPid(x) for x in vv]
-                # self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
-                # self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
-                mode = self.moduleParent.viewMode
-                if mode == Samples:
-                    substancePid =  row[mv.Reference_SubstancePid]
-                    self.moduleParent.hitScatterPlot.selectByPids([substancePid])
-                peaks = [p for p in peaks if isinstance(p, Peak)]
-                if len(peaks)>0:
-                    self._showPeaksOnStrips(peaks)
-                    if self.moduleParent.addMarOnSelectionCheckBox.get():
-                        self._addMarkAtPeakPosition(peaks[0]) #o should be the ref peak
-                # allow only one selection for the moment
-                # is it selecting from sample or reference tables:
-                if mode == Samples:
-                    self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: [index]})
-                else:
-                    self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: [index]})
-                break
 
-    def _getSelectedIDs(self):
+    def getSelectedMatchingProperty(self, columnHeader=mv._ID):
         selectedSeries = self.getSelectedObjects()
         if selectedSeries is not None:
-            return [sel[mv._ID] for sel in selectedSeries]
+            return [sel[columnHeader] for sel in selectedSeries]
         return []
+
+    def _setFlagOnPullDown(self, flag):
+        flagPulldown = self.moduleParent.flagPulldown
+        with flagPulldown.blockWidgetSignals(recursive=False, additionalWidgets=[flagPulldown]):
+            if flag in mv.HitFlags:
+                flagPulldown.select(flag)
+            else:
+                flagPulldown.setIndex(0)
+
+    def _setCommentOnPullDown(self, comment):
+        pulldown = self.moduleParent.matchComment
+        with pulldown.blockWidgetSignals(recursive=False, additionalWidgets=[pulldown]):
+            if hLib._isNaN(comment):
+                pulldown.setIndex(0)
+            else:
+                pulldown.select(comment)
+
+
+    def selection(self, *args):
+        _mainData = self.moduleParent.data
+
+        _ids = self.getSelectedMatchingProperty(columnHeader=mv._ID)
+        for index in _ids:
+            row = _mainData.getRowByIndex(index)
+            values = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
+            vv = [x for x in values if isinstance(x, str)]
+            peaks = [self.moduleParent.project.getByPid(x) for x in vv]
+            self.current.peaks = peaks
+            # self.moduleParent.listWidgetPair._addPeaksToList(self.moduleParent.listWidgetPair.leftList, peaks)
+            # self.moduleParent.listWidgetPair.leftList.selectItems([x.pid for x in peaks if x is not None])
+            ## select the flag on the pulldown
+            self._setFlagOnPullDown(row[mv.Reference_Flag_Label])
+            self._setCommentOnPullDown(row[mv.Reference_Comment])
+
+            mode = self.moduleParent.viewMode
+            if mode == Samples:
+                substancePid =  row[mv.Reference_SubstancePid]
+                self.moduleParent.hitScatterPlot.selectByPids([substancePid])
+            peaks = [p for p in peaks if isinstance(p, Peak)]
+            if len(peaks)>0:
+                self._showPeaksOnStrips(peaks)
+                if self.moduleParent.addMarOnSelectionCheckBox.get():
+                    self._addMarkAtPeakPosition(peaks[0]) #o should be the ref peak
+            # allow only one selection for the moment
+            # is it selecting from sample or reference tables:
+            if mode == Samples:
+                self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: [index]})
+            else:
+                self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: [index]})
+            break
+
 
 
     def _addMarkAtPeakPosition(self, peak):

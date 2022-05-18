@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 18:57:39 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-18 12:54:08 +0100 (Wed, May 18, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -172,6 +172,7 @@ SpectrumHit_MatchScore = SpectrumHit_+MatchScore        # -> Float | total Match
 SpectrumHit_PeakDisplacementScore = SpectrumHit_+Displacement+Peak+Score   # -> Float | control/target/displacement peak score
 SpectrumHit_DisplacementScore = SpectrumHit_ +Displacement+Score                   # -> Float | total control/target  delta change
 Spectral_Similarity = f'Spectral_{Similarity}'          # -> Float | 0-1 | lineshape similarity  between control/target spectra. Score 1: identical spectra, Score 0: no similarity
+SpectrumHit_comment = SpectrumHit_+Comment                # -> str   | free text, A single match (spectrumHit) comment.
 Substance_Count = Substance_+Count                          # -> int. total number of substances present in the sample
 
 ## others
@@ -266,6 +267,8 @@ _SuDS_ = '%s %s %s' % (Substance, Displacement, Score)
 _SuMS_ = '%s %s %s' % (Substance, Matching, Score)
 
 _RelSNR_ = '%s %s %s'%(Relative_, SN, Ratio)
+_Sa_comment = '%s \n%s'%(Sample, Comment)                   # -> str   | free text, Sum of all substances comments.
+_Su_comment = '%s \n%s'%(Substance, Comment)                # -> str   | free text, Sum of all single match comments.
 
 ######## Hit Labelling ########
 

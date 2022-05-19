@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 13:53:19 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 16:01:23 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -48,7 +48,7 @@ from ccpn.util.Common import percentage
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
-from ccpn.ui.gui.widgets.Label import Label
+from ccpn.ui.gui.widgets.Label import Label, DividerLabel
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.Spinbox import Spinbox
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
@@ -324,7 +324,10 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   callback=self._setDataFromPulldown,
                                                   grid=(0, fv))
         fv += 1
-        self.viewModeLabel = Label(self.toolBarFrame, text='View Mode:', vAlign='l', grid=(1,0))
+        _dividerLabel = DividerLabel(self.toolBarFrame, grid=(0, fv))
+        fv += 1
+        self.viewModeLabel = Label(self.toolBarFrame, text='View:', vAlign='l', grid=(0,fv))
+        fv += 1
         objectNames = ['view_' + x for x in ViewModes]
         self.tableModeRadioButtons = RadioButtons(parent=self.toolBarFrame,
                                                   texts=ViewModes,
@@ -333,8 +336,10 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   squared=True,
                                                   objectName='tableMode',
                                                   objectNames=objectNames,
-                                                  grid=(1, 1))
+                                                  grid=(0, fv))
 
+        fv += 1
+        _dividerLabel = DividerLabel(self.toolBarFrame, grid=(0, fv))
         fv += 1
         self.filterButton = Button(parent=self.toolBarFrame,
                                    # text='Filters',
@@ -343,6 +348,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                    toggle=True,
                                    callback=self._filterModeChanged,
                                    objectName='filterMode',
+                                   hAlign='c',
                                    grid=(0,fv))
         self.filterButton.setSelected(self.hitAnalysis._applyFilters)
         fv += 1
@@ -351,7 +357,8 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   tipText='Update all data and GUI',
                                                   icon= Icon('icons/update'),
                                                   callback=self.updateAll,
-                                                  hAlign='r',
+                                                  # margins=[10, 1, 10, 1],
+                                                  hAlign='c',
                                                   grid=(0, fv))
         self.updateButton.setFixedHeight(25)
         self.updateButton.setFixedWidth(25)
@@ -367,7 +374,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._setupPlotWidgets()
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
-        self.matchesEditPanelLabel = Label(self.bottomLeftSubFrame, text='Peak Binding Scores', vAlign='t', grid=(0, 0))
+        self.matchesEditPanelLabel = Label(self.bottomLeftSubFrame, text='Peak Binding Scores', hAlign='l', grid=(0, 0))
 
         self.bottomLeftSubFrame.getLayout().setColumnStretch(1, 3)
         self.matchesEditPanelButton = Button(self.bottomLeftSubFrame, text='',
@@ -378,6 +385,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.matchesEditPanelButton.setMaximumHeight(25)
         self._showMatchesEditPanel()
         self.bottomLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
+        self.bottomLeftSubFrame.getLayout().setContentsMargins(0,1,1,1)
 
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
                                                    dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))

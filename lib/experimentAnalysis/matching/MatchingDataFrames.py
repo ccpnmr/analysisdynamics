@@ -25,7 +25,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 14:57:09 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 13:53:20 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -207,6 +207,7 @@ class PeakMatches1D(MatchesDataFrameBC):
                                 (mv.Reference_PeakMatchScore, None),
                                 (mv.Reference_MatchScore, None),
                                 (mv.Reference_Similarity, None),
+                                (mv.Control_PeakSNR, None),
                                 (mv.Reference_Comment, None),
                                 (mv.Reference_ShiftedOverTolerance, None),
                                 (mv.Reference_Flag_Colour, None),

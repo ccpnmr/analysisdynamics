@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-18 18:43:01 +0100 (Wed, May 18, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 13:53:19 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -81,7 +81,7 @@ BackgroundColour = gs.getColours()[gs.CCPNGLWIDGET_HEXBACKGROUND]
 
 SampleViewMode = _haWidgets.Samples
 SubstanceViewMode = _haWidgets.Substances
-MatchesViewMode = f'{_haWidgets.Matches} Only'
+MatchesViewMode = _haWidgets.MatchesOnly
 ViewModes = [SubstanceViewMode, SampleViewMode, MatchesViewMode]
 
 #####################################################################
@@ -927,6 +927,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         if viewMode == MatchesViewMode:
             self.hPlotsTableSplitter.hide()
             pids = self.data[mv.Reference_SubstancePid].dropna().unique()
+            self.matchingTable.clean()
             matchingDataFrame = self.getMatchesDataForPids(pids)
             matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame)  # don't include placeholder on GUI
             self.matchingTable.dataFrame = matchingDataFrame

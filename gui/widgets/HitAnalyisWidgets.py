@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-18 18:43:01 +0100 (Wed, May 18, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 13:53:19 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -92,6 +92,7 @@ References = 'References'
 Substances = 'Substances'
 Samples = 'Samples'
 Matches = 'Matches'
+MatchesOnly = 'Matches Only'
 DSName = 'Name'
 LastSelectedReferences = 'LastSelectedReferences'
 LastSelectedTargets = 'LastSelectedTargets'
@@ -1433,6 +1434,14 @@ class _SingleMatchPeakTable(GuiTable):
                      WIDTH: 60,
                      HIDDEN: False
                      },
+        mv._CtrSNR: {NAME: mv._CtrSNR,
+                     GETTER: lambda row: _getValueByHeader(row, mv.Control_PeakSNR),
+                     TIPTEXT: _makeTT(mv._CtrSNR, "Signal to Noise ratio for Control Peak"),
+                     FORMAT: '%0.2f',
+                     WIDTH: 60,
+                     HIDDEN: False
+                     },
+
         mv._ControlPeakHeight: {NAME: mv._ControlPeakHeight,
                               GETTER: lambda row: _getValueByHeader(row, mv.Control_PeakHeight),
                               TIPTEXT: _makeTT(mv._ControlPeakHeight, ""),
@@ -1606,11 +1615,12 @@ class _SingleMatchPeakTable(GuiTable):
             ## select the flag on the pulldown
             self._setFlagOnPullDown(row[mv.Reference_Flag_Label])
             self._setCommentOnPullDown(row[mv.Reference_Comment])
-
             mode = self.moduleParent.viewMode
             if mode == Samples:
                 substancePid =  row[mv.Reference_SubstancePid]
                 self.moduleParent.hitScatterPlot.selectByPids([substancePid])
+            if mode == MatchesOnly:
+                _showSelectedSpectra(self)
             peaks = [p for p in peaks if isinstance(p, Peak)]
             if len(peaks)>0:
                 self._showPeaksOnStrips(peaks)
@@ -1624,7 +1634,32 @@ class _SingleMatchPeakTable(GuiTable):
                 self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: [index]})
             break
 
-
+    def _getSpectraFromSelection(self, selectedObjects=None):
+        """
+        Get the spectra object for selected (rows) series on tables
+        """
+        spectra = {
+            mv.Control  : [],
+            mv.Target   : [],
+            mv.Displacer: [],
+            mv.Reference: [],
+            }
+        if self.project:
+            selectedSeries = selectedObjects or self.getSelectedObjects() or []
+            referenceSuPids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
+            controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
+            targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
+            displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
+            referenceSubstances = _getObjectsByPids(self.project, referenceSuPids)
+            referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
+            referenceSuSpectra = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra)>0]
+            if not referenceSuSpectra:
+                referenceSuSpectra = _getObjectsByPids(self.project, referencePids)
+            spectra[mv.Reference]     = referenceSuSpectra
+            spectra[mv.Control]     = _getObjectsByPids(self.project, controlPids)
+            spectra[mv.Target]      = _getObjectsByPids(self.project, targetPids)
+            spectra[mv.Displacer]   = _getObjectsByPids(self.project, displacerPids)
+        return spectra
 
     def _addMarkAtPeakPosition(self, peak):
         if self._lastMark and not self._lastMark.isDeleted:

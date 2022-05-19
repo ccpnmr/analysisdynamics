@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 17:26:09 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 18:29:07 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -841,12 +841,12 @@ class _SubstanceTable(GuiTable):
                            HIDDEN: True
                            },
 
-        mv._Su_comment: {NAME: mv._Su_comment,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
-                     TIPTEXT: _makeTT(mv._Su_comment, ''),
-                     WIDTH: 50,
-                     HIDDEN: False
-                     },
+        # mv._Su_comment: {NAME: mv._Su_comment,
+        #              GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
+        #              TIPTEXT: _makeTT(mv._Su_comment, ''),
+        #              WIDTH: 50,
+        #              HIDDEN: False
+        #              },
 
     }
 
@@ -1000,12 +1000,9 @@ class _SubstanceTable(GuiTable):
         self.setHiddenColumns(_getHiddenColumns(self))
         _resizeColumnWidths(self)
 
-    @staticmethod
-    def _setFreeText(table, row, header, value):
-        pid = row[mv.Reference_SubstancePid]
-        hLib.setReferenceComment(table.moduleParent.data, pid, value)
-        row = _setValueByHeader(row, header, value)
-        return row
+    def _rebuild(self):
+        self.build(self._dataFrame)
+
 
     def _setContextMenu(self, enableExport=True, enableDelete=True):
         """Subclass guiTable to add new items to context menu
@@ -1189,6 +1186,9 @@ class _SampleTable(GuiTable):
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
         self.setHiddenColumns(_getHiddenColumns(self))
         _resizeColumnWidths(self)
+
+    def _rebuild(self):
+        self.build(self._dataFrame)
 
     def mousePressEvent(self, event):
         if self.itemAt(event.pos()) is None:
@@ -1511,7 +1511,7 @@ class _SingleMatchPeakTable(GuiTable):
                      GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
                      TIPTEXT: _makeTT(mv.Comment, ''),
                      WIDTH: 50,
-                     HIDDEN: True
+                     HIDDEN: False
                      },
         mv._ID: {NAME: mv._ID,
                      GETTER: lambda row: _getValueByHeader(row, mv._ID),
@@ -1563,6 +1563,9 @@ class _SingleMatchPeakTable(GuiTable):
         self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
         self._hiddenColumns = _getHiddenColumns(self)
         _resizeColumnWidths(self)
+
+    def _rebuild(self):
+        self.build(self._dataFrame)
 
     def isValidValue(self, value):
         import math

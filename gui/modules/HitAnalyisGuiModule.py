@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 17:26:09 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 18:29:07 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -154,9 +154,17 @@ class HitsAnalysisGuiModule(CcpnModule):
         :param dataFrame: Main PeakMatchs1D dataframe containing all information about the screening
         sets data, and starts the (re)population of widgets.
         """
+        self._setData(dataFrame, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True)
+
+
+    def _setData(self, dataFrame, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True ):
+        """ Alternative way to set the data, but with the option for updates"""
         self.hitAnalysis.data = dataFrame
-        hLib._updateDataTableFrame(self._dataTable, dataFrame) # update dataTable object
-        self.updateAll()
+        hLib._updateDataTableFrame(self._dataTable, dataFrame)  # update dataTable object
+        self.updateAll(saveToDataTable=False, # already done
+            updateDeltaShift=updateDeltaShift,
+            updateDeltaScores=updateDeltaScores,
+            updateDisplacementScores=updateDisplacementScores)
 
     def getSubstancesData(self):
         substancesData = self.hitAnalysis.substancesData
@@ -199,14 +207,15 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     # from ccpn.util.decorators import profile
     # @profile('/Users/luca/Desktop/profiling/')
-    def updateAll(self, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
+    def updateAll(self, saveToDataTable=True, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
         getLogger().debug('UPDATING, HA module')
         with progressManager(self, f'{self.className} is updating its data. Please wait...'):
             if self.data is not None:
                 if self.data.empty:
                     return
-                hLib._updateDataTableFrame(self._dataTable, self.data)
+                if saveToDataTable:
+                    hLib._updateDataTableFrame(self._dataTable, self.data)
 
                 if not self._updateSilent:
                     if updateDeltaShift:
@@ -737,13 +746,20 @@ class HitsAnalysisGuiModule(CcpnModule):
         flag = self.flagPulldown.get()
         flag = flag if flag in mv.HitFlags else None
         pids = self.matchingTable.getSelectedMatchingProperty(columnHeader=mv.Reference_SubstancePid)
-        self.data = hLib._setFlagLabelToReferences(self.data, pids, flag)
+        newDataFrame = hLib._setFlagLabelToReferences(self.data, pids, flag)
+        if flag in [mv.EXCLUDED, None]:
+            self._setData(newDataFrame, updateDeltaShift=True, updateDeltaScores=False, updateDisplacementScores=True)
+        else:
+            self._setData(newDataFrame, updateDeltaShift=False, updateDeltaScores=False, updateDisplacementScores=False)
+
 
     def _commentCallback(self, *args):
         """Set the comment to selected match on the Matching Table """
         comment = self.matchComment.get()
-        pids = self.matchingTable.getSelectedMatchingProperty(columnHeader=mv.Reference_SubstancePid)
-        self.data = hLib._setCommentToReferences(self.data, pids, comment)
+        ids = self.matchingTable.getSelectedMatchingProperty(columnHeader=mv._ID)
+        newDataFrame = hLib._setCommentToReferences(self.data, ids, comment)
+        self._setData(newDataFrame, updateDeltaShift=False, updateDeltaScores=False, updateDisplacementScores=False)
+
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._dataTablePulldown.getObject()

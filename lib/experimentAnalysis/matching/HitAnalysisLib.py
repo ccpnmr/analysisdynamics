@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-18 12:54:08 +0100 (Wed, May 18, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 18:29:07 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -129,16 +129,13 @@ def setReferenceSubstanceConfirmed(df, referenceSuPid, state):
     df.loc[indexes, mv.Reference_PeakIsConfirmed] = [state]*len(indexes)
     return df
 
-def setReferenceComment(df, pid, comment):
+def setMatchesComment(df, indexes, comment):
     """
     :param df: the main dataFrame
-    :param pid: str
+    :param id: str
     :param comment: str
     :return: amended dataFrame.
     """
-    df.set_index(df[mv._ID], inplace=True, drop=False)
-    dfRef = _getDFforReference(df, pid, mv.Reference_SubstancePid)
-    indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Comment] = [comment]*len(indexes)
     return df
 
@@ -198,9 +195,9 @@ def _isNaN(value):
     if np.isnan(value):
         return True
 
-def _setCommentToReferences(df, referencesPids, comment):
-    for referencePid in referencesPids:
-        df = setReferenceComment(df, referencePid, comment)
+def _setCommentToReferences(df, ids, comment):
+
+    df = setMatchesComment(df, ids, comment)
     return df
 
 def _setExcludedLabelToReferences(df, referencesPids, excluded=True, figureOfMerit=0):

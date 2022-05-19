@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 18:29:07 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 20:14:32 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -227,8 +227,11 @@ class HitsAnalysisGuiModule(CcpnModule):
                     if len(self._peaksChangedQueue)>0:
                         _NotifierHandler._applyChangesToQueue(self)
                     viewMode = self.tableModeRadioButtons.getSelectedText()
-                    self._buildSubstancesTable()
-                    self._buildSampleTable()
+                    if viewMode == _haWidgets.Samples:
+                        self._buildSampleTable()
+                    if viewMode == _haWidgets.Substances:
+                        self._buildSubstancesTable()
+
                     self._displayTableByMode(viewMode)
                     self.updateHitScatterPlot()
                     self._setIconUpdatesDone()
@@ -1230,13 +1233,17 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def restoreWidgetsState(self, **widgetsState):
         self._updateSilent = True
+        # with self.blockWidgetSignals():
         super().restoreWidgetsState(**widgetsState)
         self._updateSilent = False
         ## restore and apply filters correctly
-        self.hitAnalysis._applyFilters = self.filterButton.isChecked
+        self.hitAnalysis._applyFilters = self.filterButton.isChecked()
         ## apply the HA base class property as from the layout state
         self._initHitAnalysisSettings(False)
-        self.updateAll()
+        self.updateAll(saveToDataTable=False,
+            updateDeltaShift=True,
+            updateDeltaScores=False,
+            updateDisplacementScores=True)
 
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()

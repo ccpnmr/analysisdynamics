@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 16:01:23 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 17:26:09 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -229,7 +229,10 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _addNewMatches(self, peaks=None):
 
-        popup = _haWidgets._MatchEditingPopup(self, moduleParent=self)
+        selectedMatchingPeaks = self.matchingTable.getSelectedMatchingPeaks()
+        if len(selectedMatchingPeaks)>0:
+            selectedMatchingPeaks = selectedMatchingPeaks[0]
+        popup = _haWidgets._MatchEditingPopup(self, moduleParent=self, selectedMatchingPeaks=selectedMatchingPeaks)
         popup.exec_()
 
     def _removeMatches(self, *args):
@@ -397,7 +400,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         erow += 1
         self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['New/Edit Match...'],
                                          tipTexts=['Create or edit matches from selected peaks'],
-                                         callbacks=[self._addNewMatches, ],
+                                         callbacks=[self._addNewMatches],
                                          grid=(erow, 0))
         erow += 1
         self.deleteMatchButton = ButtonList(self.bottomRightFrame, texts=['Delete Match'],
@@ -1297,15 +1300,9 @@ class _NotifierHandler():
     #### PEAKS ####
     @staticmethod
     def _onCurrentPeak(guiModule, data):
-        peaks = guiModule.current.peaks
-        peaks = [x for x in peaks if x is not None]
-        # if len(peaks)>0:
-        #     guiModule.listWidgetPair._addPeaksToList(guiModule.listWidgetPair.rightList, peaks, _haWidgets._DragAndDropOnto)
-        #     guiModule.listWidgetPair.leftList.selectItems([x.pid for x in peaks])
-        # else:
-        #     guiModule.listWidgetPair.leftList.clearSelection()
-        #     guiModule.listWidgetPair.rightList.clear()
-        #     guiModule.listWidgetPair._addHeader(guiModule.listWidgetPair.rightList, _haWidgets._SelectPeaksToAdd)
+        pass
+        # nothing should happen
+
     
     @staticmethod
     def _peakChanged(guiModule, data):

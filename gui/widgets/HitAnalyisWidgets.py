@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 13:53:19 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-19 17:26:09 +0100 (Thu, May 19, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1577,6 +1577,20 @@ class _SingleMatchPeakTable(GuiTable):
             return False
 
 
+    def getSelectedMatchingPeaks(self):
+        """ Return a list of lists. Each list is a group of matching peaks. """
+        _mainData = self.moduleParent.data
+        project = self.moduleParent.project
+        matchingPeaks = []
+        for index in self.getSelectedIDs():
+            row = _mainData.getRowByIndex(index)
+            values = [row[header] for header in
+                      [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
+            vv = [x for x in values if isinstance(x, str)]
+            peaks = project.getByPids(vv)
+            matchingPeaks.append(peaks)
+        return matchingPeaks
+
     def getSelectedMatchingProperty(self, columnHeader=mv._ID):
         selectedSeries = self.getSelectedObjects()
         if selectedSeries is not None:
@@ -1743,15 +1757,18 @@ class _SingleMatchPeakTable(GuiTable):
 
 class _MatchEditingPopup(CcpnDialog):
 
-    def __init__(self, parent, moduleParent, title='Match Editing', **kwds):
+    def __init__(self, parent, moduleParent, selectedMatchingPeaks=[], title='Match Editing', **kwds):
         CcpnDialog.__init__(self, parent, setLayout=True, windowTitle=title, **kwds)
 
-        if moduleParent:
-            self.moduleParent = moduleParent
-            self.mainWindow = moduleParent.mainWindow
-            self.project = moduleParent.project
+
+        self.moduleParent = moduleParent
+        self.mainWindow = moduleParent.mainWindow
+        self.current = moduleParent.current
+        self.project = moduleParent.project
         self._spectrumGroups = {mv.Reference_:None, mv.Control_:None, mv.Target_:None}
+        self.selectedMatchingPeaks = selectedMatchingPeaks
         self._addWidgets()
+        self._popupatePeaks(self.selectedMatchingPeaks, self.current.peaks)
 
     def _addWidgets(self):
 
@@ -1763,24 +1780,20 @@ class _MatchEditingPopup(CcpnDialog):
                                            direction='h', hAlign='c',
                                            grid=(1,1))
 
+    def _popupatePeaks(self, selectedMatchingPeaks, currentPeaks):
+
+        self.listWidgetPair._addPeaksToList(self.listWidgetPair.leftList, selectedMatchingPeaks)
+        self.listWidgetPair._addPeaksToList(self.listWidgetPair.rightList, currentPeaks)
 
     def _ok(self):
 
         guiModule = self.moduleParent
-        print(guiModule.current.peaks, 'CLICKED OK')
-
-        # if not peaks:
-        #     if self.current:
-        #         peaks = self.current.peaks
-        #         popup = _haWidgets._MatchEditingPopup(self.current.peaks)
-        # if not peaks:
-        #     MessageDialog.showWarning(*_haWidgets.AddPeaksWarning)
-        #
-        #     data = self.hitAnalysis.addNewMatches(peaks)
-        #     self.data = data
-        #
-        # data = self.hitAnalysis.addNewMatches(peaks)
-        # self.data = data
+        if self.current.peaks == self.selectedMatchingPeaks:
+            self.accept()
+        else:
+            if self.current.peaks:
+                data = guiModule.hitAnalysis.addNewMatches(self.current.peaks)
+                self.data = data
         self.accept()
 
 class _HASpectrumGroupsPopup(CcpnDialog):

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-11 11:53:26 +0100 (Wed, May 11, 2022) $"
+__dateModified__ = "$dateModified: 2022-05-31 14:25:45 +0100 (Tue, May 31, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -24,7 +24,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 #=========================================================================================
 
 from collections import OrderedDict
-from ccpn.AnalysisScreen.lib.MixturesGeneration import _initialiseMixtures, CommonWellSizes, getAlphanumWellPosition
+from ccpn.AnalysisScreen.lib.MixturesGeneration import _initialiseMixtures, CommonWellSizes, getAlphanumWellPosition, MODES, mode_SNOM, mode_SNOC
 from PyQt5 import QtGui, QtWidgets, QtCore
 from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
 from ccpn.AnalysisScreen.gui.modules.MixtureOptimisation import SimulatedAnnealingWidgets
@@ -41,7 +41,7 @@ from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
-
+from ccpn.ui.gui.widgets.MessageDialog import showWarning
 
 WellPulldownHeaderText = 'Not defined'
 SimulatedAnnealing = 'Simulated Annealing'
@@ -97,7 +97,7 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
 
     def _createWidgets(self):
 
-        mode = ['Select number of Mixtures', 'Select number of components']
+        mode = MODES
 
         ##
         row = 0
@@ -295,8 +295,18 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
 
     def _genereteMixture(self):
         """This function gets all the setting given by the user and runs the mixture generation algorithms"""
-        parameters = self._getAllParameters()
-        samples = _initialiseMixtures(parameters)
+        params = self._getAllParameters()
+        # some error checking before starting
+        modeNumber = params.get('number')
+        spectra = params.get('spectra')
+        if len(spectra)==0:
+            showWarning('Warning', 'Please select a SpectrumGroup with spectra')
+            return
+        if modeNumber > len(spectra):
+            showWarning('Error', f'''Not enough Spectra ({len(spectra)}). Reduce the number of components per mixtures or samples''')
+            return
+
+        samples = _initialiseMixtures(params)
         self._openMixtureAnalysisModule( samples=samples)
         self.accept()
 

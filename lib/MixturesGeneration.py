@@ -1,5 +1,6 @@
 import math
-from ccpn.AnalysisScreen.lib.SimulatedAnnealing import randomDictMixtures, iterateAnnealing, getOverlappedCount, scoreMixture, calculateOverlapCount
+from ccpn.AnalysisScreen.lib.SimulatedAnnealing import randomDictMixtures, iterateAnnealing, \
+    getOverlappedCount, scoreMixture, calculateOverlapCount, randomDictMixturesByCompoundCount
 from ccpn.util.Logging import getLogger
 from ccpn.core.Spectrum import Spectrum
 from ccpn.ui.gui.widgets.MessageDialog import _stoppableProgressBar
@@ -11,6 +12,9 @@ from string import ascii_uppercase
 from itertools import product, zip_longest, cycle
 
 MIXTURE_PREFIX = 'Mixture'
+mode_SNOM = 'Select number of Mixtures'
+mode_SNOC = 'Select number of components'
+MODES = [mode_SNOM, mode_SNOC]
 
 def _initialiseMixtures(params):
     calculationMethod = params.get('calculationMethod')
@@ -81,15 +85,22 @@ def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistanc
     compounds = _getCompounds(spectra)
     startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations = list(methodParam.values())
     samples = []
-    mixturesNumber = _getMixturesNumber(len(spectra), mode, n)
-    randomMixtures = randomDictMixtures(sampleName_prefix, compounds, mixturesNumber)
+
+    if mode == 'Select number of Mixtures':
+        randomMixtures = randomDictMixtures(sampleName_prefix, compounds, n)
+    else:
+        randomMixtures = randomDictMixturesByCompoundCount(sampleName_prefix, compounds, n)
+
     if method == 'Simulated Annealing':
         mixtures = iterateAnnealing(randomMixtures, startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations, minDistance, minTotalScore)
+        print('===', mixtures, len(mixtures))
         samples = _createSamples(project, mixtures, minDistance)
 
     e = time.time()
     getLogger().info(f'Mixture generation. Done in {(e-s)*1000}s')
     return samples
+
+
 
 def _getMixturesNumber(lenght, mode, n):
     if mode == 'Select number of Mixtures':

@@ -12,6 +12,11 @@ from itertools import combinations
 from numba import jit
 from ccpn.util.Logging import getLogger
 
+
+def divideChunks(l, n):
+  for i in range(0, len(l), n):
+    yield l[i:i + n]
+
 def randomDictMixtures(name, compounds, nMixtures):
   mixturesDict = {}
   n,b,mixtures = len(compounds),0,[]
@@ -23,6 +28,18 @@ def randomDictMixtures(name, compounds, nMixtures):
       value = compounds[a:b]
       mixturesDict.update({key:value})
   return mixturesDict
+
+def randomDictMixturesByCompoundCount(name, compounds, nCompoundsPerMixture):
+  mixturesDict = {}
+  compounds = list(compounds)
+  compounds = random.sample(compounds, len(compounds))
+  chunks = list(divideChunks(compounds, nCompoundsPerMixture))
+  sorted(chunks, key=len, reverse=True) #keep the shortest last
+  for i, chunk in enumerate(chunks):
+      key = str(name)+str(i+1)
+      mixturesDict.update({key:chunk})
+  return mixturesDict
+
 
 def _getScore(overlapCount, compoundPeaksCount,  scalingFactor=1):
   try:

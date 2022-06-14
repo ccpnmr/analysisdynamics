@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-12 15:28:11 +0100 (Tue, April 12, 2022) $"
+__dateModified__ = "$dateModified: 2022-06-14 16:12:59 +0100 (Tue, June 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -187,9 +187,9 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         targetPeakList = targetSpectrum.peakLists[-1]
                     targetPeakList = controlPeakList.copyTo(targetSpectrum, targetPeakList=targetPeakList)
                     if targetSpectrum.noiseLevel is None:
-                        targetSpectrum.noiseLevel = controlSpectrum.noiseLevel
+                        targetSpectrum.noiseLevel = targetSpectrum.estimateNoise()
                     if targetSpectrum.negativeNoiseLevel is None:
-                        targetSpectrum.negativeNoiseLevel = controlSpectrum.negativeNoiseLevel
+                        targetSpectrum.negativeNoiseLevel = -targetSpectrum.estimateNoise()
 
                     tolerance = self._kwargs[Tolerance]
                     toleranceFoM = self._kwargs[ToleranceFoM]
@@ -200,9 +200,9 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                                 shift = snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance,
                                                                           figOfMeritLimit=toleranceFoM, doNeg=snapToNeg)
                                 shifts.append(shift)
-                            recalculatePeaksHeightAtPosition(targetPeakList.peaks)
-                            snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM,
-                                                 doNeg=snapToNeg)
+                            else:
+                                snap1DPeaksToExtrema(targetPeakList.peaks, tolerance, figOfMeritLimit=toleranceFoM,
+                                                     doNeg=snapToNeg)
                         if original:
                             continue #do nothing
                         if keepPos:

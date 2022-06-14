@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-17 14:57:09 +0100 (Tue, May 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-06-14 16:12:59 +0100 (Tue, June 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -32,6 +32,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.CheckBox import CheckBox
+from ccpn.pipes.lib.Scale1Dspectra import getAutoScalingFactor1D
 
 #### NON GUI IMPORTS
 import numpy as np
@@ -90,6 +91,7 @@ TargetPeakListIndex = 'Target_PeakList'
 DefaultRunName = 'RunName' #this will be over written with a timestamp as default name
 DefaultTrainingClassifierExpType = mv.F
 IncludeUnmatchedSubstances = 'Include_Unmatched_Substances'
+AutoScaleControlSpectra = 'AutoScale_Control-Target_Spectra'
 
 ## defaults
 
@@ -102,6 +104,7 @@ DefaultMatchTargetOnlyOnce=False
 DefaultRefsFromSU=False
 DefaultMatchingEngine = 'ClosestChemicalShift'
 DefaultIncludeUnmatchedSubstances = False
+DefaultAutoScaleControlSpectra = False
 
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
@@ -112,6 +115,7 @@ DefaultIncludeUnmatchedSubstances = False
 def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
                    addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,
+                   autoScale=False,
                    **kwargs):
     """
 
@@ -144,6 +148,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     else:
         displacerSpectra = displacerSpectrumGroup.spectra
 
+    scalingFactors = []
 
     for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(
                                                                                 referencesSpectra,
@@ -166,6 +171,12 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
             references = [referenceSpectrum]
         if len(references) == 0:
             getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))
+
+        ## do the scaling first if requested.
+        if autoScale:
+            scalingFactor = getAutoScalingFactor1D(controlSpectrum, targetSpectrum)
+            targetSpectrum.scale *= scalingFactor
+            scalingFactors.append(scalingFactor)
 
         referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]
         targetPeaks = targetSpectrum.peakLists[DefaultPeakListIndice].peaks
@@ -207,6 +218,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     peakMatches1D[mv.SpectrumHit_PeakScore] = np.where(peakMatches1D[mv.Reference_Flag_Label] == mv.EXCLUDED,
                                                        np.nan, ## set to nan if condition
                                                        peakMatches1D[mv.SpectrumHit_PeakScore]) ## else keep current
+
 
     peakMatches1D.__class__ = mdf.PeakMatches1D
     peakMatches1D._applyID()
@@ -250,6 +262,11 @@ class SetupScreeningDatasetGuiPipe(GuiPipe):
         setattr(self, RefsFromSU, CheckBox(self.pipeFrame, checked=DefaultRefsFromSU,
                                            tipText=tipText, grid=(row, 1)))
         row += 1
+        tipText = '''Scale spectra in a way  to have the Control-Spectrum (e.g. without a protein-target) with higher intensities than a Target-Spectrum (recorded with a protein-target). '''
+        Label(self.pipeFrame, AutoScaleControlSpectra, tipText=tipText, grid=(row, 0))
+        setattr(self, AutoScaleControlSpectra, CheckBox(self.pipeFrame, checked=DefaultAutoScaleControlSpectra,
+                                           tipText=tipText, grid=(row, 1)))
+        row += 1
 
         self._updateWidgets()
 
@@ -281,6 +298,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 RefsFromSU: DefaultRefsFromSU,
                 RunName: DefaultRunName,
                 TrainingClassifierExpType: DefaultTrainingClassifierExpType,
+                AutoScaleControlSpectra: DefaultAutoScaleControlSpectra,
                 # TargetPeakListIndex:DefaultTargetPeakListIndex,
                 # ReferencePeakListIndex:DefaultReferencePeakListIndex
                 }
@@ -303,6 +321,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         matchingEngine = MatchingAlgorithmsDict.get(matchingEngineName)
         runName =  self._kwargs[RunName]
         trainingClassifierType = self._kwargs[TrainingClassifierExpType]
+        autoScale = self._kwargs[AutoScaleControlSpectra]
 
         if runName is None or runName == '':
             runName = self.pipeline.pipelineName + '_' +  datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
@@ -312,6 +331,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 peakMatches1D = _createMatchDF(*groups, matchingEngine=matchingEngine,
                                                useSUreferenceSpectra=refsFromSU,
                                                trainingClassifierType=trainingClassifierType,
+                                               autoScale=autoScale
                                                )
                 sgDict = hLib._getSGDict(*groups)
                 dataTable =  hLib._newDTfromDF(peakMatches1D, self.project, runName, sgDict=sgDict)

@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 20:14:32 +0100 (Thu, May 19, 2022) $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2022-07-07 12:48:53 +0100 (Thu, July 07, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -73,6 +73,7 @@ from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterS
 from ccpn.ui.gui.widgets.MessageDialog import showWarning, _stoppableProgressBar, progressManager
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingComments as mc
 
+
 LASTDISPLAY = 'Last Opened'
 NEW = '<New Item...>'
 EmptySpace = '< >'
@@ -83,6 +84,7 @@ SampleViewMode = _haWidgets.Samples
 SubstanceViewMode = _haWidgets.Substances
 MatchesViewMode = _haWidgets.MatchesOnly
 ViewModes = [SubstanceViewMode, SampleViewMode, MatchesViewMode]
+
 
 #####################################################################
 #######################  The main GUI Module ########################
@@ -95,11 +97,11 @@ class HitsAnalysisGuiModule(CcpnModule):
     className = 'HitAnalysis'
     _viewMode = None
     _lastTablesSelections = {
-                            _haWidgets.LastSelectedReferences: [],
-                            _haWidgets.LastSelectedTargets: [],
-                            _haWidgets.LastSelectedReferenceSingleMatchIDs: [],
-                            _haWidgets.LastSelectedTargetSingleMatchIDs: []
-                            }
+        _haWidgets.LastSelectedReferences             : [],
+        _haWidgets.LastSelectedTargets                : [],
+        _haWidgets.LastSelectedReferenceSingleMatchIDs: [],
+        _haWidgets.LastSelectedTargetSingleMatchIDs   : []
+        }
 
     def __init__(self, mainWindow, name='Hit Analysis (beta)', **kwds):
         super(HitsAnalysisGuiModule, self)
@@ -127,7 +129,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
         self._updateSilent = True
         self.updatesOnPeakChanged = False
-        self._peaksChangedQueue = set() #temp store any peaks that have been changed but not refrashed on table
+        self._peaksChangedQueue = set()  #temp store any peaks that have been changed but not refrashed on table
         self._dataTable = None
         self._createMainWidgets()
         self._createSettingsWidgets()
@@ -140,13 +142,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._setIconUpdatesDone()
         ## Remember last Table selections
 
-
-
     @property
     @hLib._setDataFrameType(mdf.PeakMatches1D)
     def data(self):
         return self.hitAnalysis.data
-
 
     @data.setter
     def data(self, dataFrame):
@@ -156,15 +155,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         """
         self._setData(dataFrame, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True)
 
-
-    def _setData(self, dataFrame, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True ):
+    def _setData(self, dataFrame, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True):
         """ Alternative way to set the data, but with the option for updates"""
         self.hitAnalysis.data = dataFrame
         hLib._updateDataTableFrame(self._dataTable, dataFrame)  # update dataTable object
-        self.updateAll(saveToDataTable=False, # already done
-            updateDeltaShift=updateDeltaShift,
-            updateDeltaScores=updateDeltaScores,
-            updateDisplacementScores=updateDisplacementScores)
+        self.updateAll(saveToDataTable=False,  # already done
+                       updateDeltaShift=updateDeltaShift,
+                       updateDeltaScores=updateDeltaScores,
+                       updateDisplacementScores=updateDisplacementScores)
 
     def getSubstancesData(self):
         substancesData = self.hitAnalysis.substancesData
@@ -224,7 +222,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                         self.hitAnalysis.updateSignalChangeScores()
                     if updateDisplacementScores:
                         self.hitAnalysis.updateDisplacementScores()
-                    if len(self._peaksChangedQueue)>0:
+                    if len(self._peaksChangedQueue) > 0:
                         _NotifierHandler._applyChangesToQueue(self)
                     viewMode = self.tableModeRadioButtons.getSelectedText()
                     if viewMode == _haWidgets.Samples:
@@ -238,11 +236,10 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self._peaksChangedQueue = set()
                     self.hitAnalysis._clearSettingsChangedQueue()
 
-
     def _addNewMatches(self, peaks=None):
 
         selectedMatchingPeaks = self.matchingTable.getSelectedMatchingPeaks()
-        if len(selectedMatchingPeaks)>0:
+        if len(selectedMatchingPeaks) > 0:
             selectedMatchingPeaks = selectedMatchingPeaks[0]
         popup = _haWidgets._MatchEditingPopup(self, moduleParent=self, selectedMatchingPeaks=selectedMatchingPeaks)
         popup.exec_()
@@ -252,6 +249,7 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _exportRawData(self, path='~/table.xlsx'):
         from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
+
         exportTableDialog(self.data, path=path)
 
     #################################################################
@@ -260,17 +258,16 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _createMainWidgets(self):
 
-
         self.hPlotsTableSplitter = Splitter(collapsible=True)  # Horizontal
-        self.vBarTableSplitter = Splitter(horizontal=False, collapsible=True) # Vertical
+        self.vBarTableSplitter = Splitter(horizontal=False, collapsible=True)  # Vertical
         self.hPlotsTableSplitter.setHandleWidth(8)
         self.vBarTableSplitter.setHandleWidth(8)
 
-        self.toolBarFrame = Frame(self.mainWidget, setLayout=True,grid=(0, 0))
+        self.toolBarFrame = Frame(self.mainWidget, setLayout=True, grid=(0, 0))
         self._mainFrame = ScrollableFrame(self.mainWidget, setLayout=True, grid=(1, 0))
 
         #### top left widgets
-        self.topLeftFrame =  Frame(self._mainFrame, setLayout=True)
+        self.topLeftFrame = Frame(self._mainFrame, setLayout=True)
         #### top right widgets
         self.topRighTabtwidget = Tabs(self._mainFrame, setLayout=True)
         self.tabOneFrame = Frame(self._mainFrame, setLayout=True)
@@ -279,13 +276,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.topRighTabtwidget.addTab(self.tabThreeFrame, _haWidgets.OtherPlots)
         ##### bottom  widgets
         self.bottomFrame = Frame(self._mainFrame, setLayout=True)
-        self.bottomLeftFrame = Frame(self.bottomFrame, setLayout=True, grid=(0,0))
-        self.bottomRightFrame = Frame(self.bottomFrame, setLayout=True, grid=(0,1))
+        self.bottomLeftFrame = Frame(self.bottomFrame, setLayout=True, grid=(0, 0))
+        self.bottomRightFrame = Frame(self.bottomFrame, setLayout=True, grid=(0, 1))
 
         ##### add frames to splitters. Line ordering is crucial!
         self.hPlotsTableSplitter.addWidget(self.topLeftFrame)
         self.hPlotsTableSplitter.addWidget(self.topRighTabtwidget)
-        self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter) # must keep this order
+        self.vBarTableSplitter.addWidget(self.hPlotsTableSplitter)  # must keep this order
         self.vBarTableSplitter.addWidget(self.bottomFrame)
         self._mainFrame.getLayout().addWidget(self.vBarTableSplitter)
 
@@ -301,12 +298,11 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._mainFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Ignored)
         self._mainFrame.setMinimumSize(700, 250)
 
-
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)
         self.settingsTabWidget = Tabs(self.settingsWidget, setLayout=True, grid=(0, 0))
         ## 1 Tab
-        self.calculationFrame = Frame(self.settingsWidget, setLayout=True )
+        self.calculationFrame = Frame(self.settingsWidget, setLayout=True)
         self.calculationFrame.getLayout().setAlignment(QtCore.Qt.AlignTop)
         self.settingsTabWidget.addTab(self.calculationFrame, 'Calculation')
         self._setCalculationWidgets(self.calculationFrame)
@@ -330,18 +326,18 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._setFilterGuiWidgets(self.filterGuiFrame)
 
     def _addMainWidgets(self):
-        self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0,0))
+        self.topLeftSubFrame = Frame(self.topLeftFrame, setLayout=True, grid=(0, 0))
         self.topLeftSubFrameTable = Frame(self.topLeftFrame, setLayout=True, grid=(1, 0))
         fv = 0
         self.runLabel = Label(self.toolBarFrame, text='DataTable:', vAlign='l', grid=(0, fv))
         fv += 1
         self._dataTablePulldown = PulldownList(parent=self.toolBarFrame,
-                                                  callback=self._setDataFromPulldown,
-                                                  grid=(0, fv))
+                                               callback=self._setDataFromPulldown,
+                                               grid=(0, fv))
         fv += 1
         _dividerLabel = DividerLabel(self.toolBarFrame, grid=(0, fv))
         fv += 1
-        self.viewModeLabel = Label(self.toolBarFrame, text='View:', vAlign='l', grid=(0,fv))
+        self.viewModeLabel = Label(self.toolBarFrame, text='View:', vAlign='l', grid=(0, fv))
         fv += 1
         objectNames = ['view_' + x for x in ViewModes]
         self.tableModeRadioButtons = RadioButtons(parent=self.toolBarFrame,
@@ -364,17 +360,17 @@ class HitsAnalysisGuiModule(CcpnModule):
                                    callback=self._filterModeChanged,
                                    objectName='filterMode',
                                    hAlign='c',
-                                   grid=(0,fv))
+                                   grid=(0, fv))
         self.filterButton.setSelected(self.hitAnalysis._applyFilters)
         fv += 1
         self.updateButton = Button(parent=self.toolBarFrame,
-                                                  text='',
-                                                  tipText='Update all data and GUI',
-                                                  icon= Icon('icons/update'),
-                                                  callback=self.updateAll,
-                                                  # margins=[10, 1, 10, 1],
-                                                  hAlign='c',
-                                                  grid=(0, fv))
+                                   text='',
+                                   tipText='Update all data and GUI',
+                                   icon=Icon('icons/update'),
+                                   callback=self.updateAll,
+                                   # margins=[10, 1, 10, 1],
+                                   hAlign='c',
+                                   grid=(0, fv))
         self.updateButton.setFixedHeight(25)
         self.updateButton.setFixedWidth(25)
         self.filterButton.setFixedHeight(25)
@@ -383,9 +379,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.toolBarFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
         self.toolBarFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
         self.substanceTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                                         dataFrame=pd.DataFrame(), moduleParent =self, grid=(0, 0))
+                                                         dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                        dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
+                                                   dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._setupPlotWidgets()
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
@@ -393,17 +389,17 @@ class HitsAnalysisGuiModule(CcpnModule):
 
         self.bottomLeftSubFrame.getLayout().setColumnStretch(1, 3)
         self.matchesEditPanelButton = Button(self.bottomLeftSubFrame, text='',
-                                               icon=Icon('icons/editing'), toggle=True,
-                                               tipText='Toggle Editing Panel',
-                                               callback=self._showMatchesEditPanel, grid=(0, 2))
+                                             icon=Icon('icons/editing'), toggle=True,
+                                             tipText='Toggle Editing Panel',
+                                             callback=self._showMatchesEditPanel, grid=(0, 2))
         self.matchesEditPanelButton.setMaximumWidth(25)
         self.matchesEditPanelButton.setMaximumHeight(25)
         self._showMatchesEditPanel()
         self.bottomLeftSubFrame.getLayout().setAlignment(QtCore.Qt.AlignLeft)
-        self.bottomLeftSubFrame.getLayout().setContentsMargins(0,1,1,1)
+        self.bottomLeftSubFrame.getLayout().setContentsMargins(0, 1, 1, 1)
 
         self.matchingTable = _haWidgets._SingleMatchPeakTable(self.bottomLeftSubFrameTable, mainWindow=self.mainWindow,
-                                                   dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
+                                                              dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
         self._selectDefaultFirstRow = True  # select the first row on matching table as default
 
         #### Edit Panel
@@ -411,20 +407,20 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.editingLabel = Label(self.bottomRightFrame, 'Edit Panel', grid=(erow, 0))
         erow += 1
         self.matchingTableButtons = ButtonList(self.bottomRightFrame, texts=['New/Edit Match...'],
-                                         tipTexts=['Create or edit matches from selected peaks'],
-                                         callbacks=[self._addNewMatches],
-                                         grid=(erow, 0))
-        erow += 1
-        self.deleteMatchButton = ButtonList(self.bottomRightFrame, texts=['Delete Match'],
-                                               tipTexts=['Delete Match from table. (Warning: Cannot be undone)'],
-                                               callbacks=[self._removeMatches,],
+                                               tipTexts=['Create or edit matches from selected peaks'],
+                                               callbacks=[self._addNewMatches],
                                                grid=(erow, 0))
         erow += 1
+        self.deleteMatchButton = ButtonList(self.bottomRightFrame, texts=['Delete Match'],
+                                            tipTexts=['Delete Match from table. (Warning: Cannot be undone)'],
+                                            callbacks=[self._removeMatches, ],
+                                            grid=(erow, 0))
+        erow += 1
         self.flagPulldown = PulldownList(self.bottomRightFrame,
-                                             callback=self._flagMenuCallback,
-                                             grid=(erow, 0))
-        flagData = list(mv.HitFlags.keys())+['< Remove Flag >']
-        flagIcons = [Icon(color=colour) for colour in mv.HitFlags.values()]+[None]
+                                         callback=self._flagMenuCallback,
+                                         grid=(erow, 0))
+        flagData = list(mv.HitFlags.keys()) + ['< Remove Flag >']
+        flagIcons = [Icon(color=colour) for colour in mv.HitFlags.values()] + [None]
         self.flagPulldown.setData(texts=flagData, icons=flagIcons, headerText='< Select Flag >', headerEnabled=True)
         erow += 1
         self.matchComment = FilteringPulldownList(self.bottomRightFrame, texts=mc.MatchingComments,
@@ -432,7 +428,6 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                   backgroundText='Type/Select Comment', grid=(erow, 0))
         # PredefinedComments
         erow += 1
-
 
         self.viewMode = self.tableModeRadioButtons.getSelectedText()
 
@@ -450,10 +445,10 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.displaysWidget = ListCompoundWidget(pw,
                                                  grid=(row, 1), vAlign='top', hAlign='left',
                                                  vPolicy='minimum', orientation='top',
-                                                 labelText='', # don't use this label, offsets the layout
+                                                 labelText='',  # don't use this label, offsets the layout
                                                  tipText='SpectrumDisplay modules to respond to double-click',
-                                                 texts= [LASTDISPLAY], # + [display.pid for display in
-                                                                # self.application.ui.mainWindow.spectrumDisplays],
+                                                 texts=[LASTDISPLAY],  # + [display.pid for display in
+                                                 # self.application.ui.mainWindow.spectrumDisplays],
                                                  defaults=[LASTDISPLAY]
                                                  )
         self.displaysWidget.setMaximumHeight(100)
@@ -462,9 +457,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.showMultiSelectedSpectraLabel = Label(pw, 'Show all Spectra on multi-selection',
                                                    tipText='Show all Spectra when selecting multiple Substances.', grid=(row, 0))
         self._showMultiSelectedSpectraCheckBox = CheckBox(pw, checked=False, grid=(row, 1))
-        row +=1
+        row += 1
         self.displayControlSpectraLabel = Label(pw, 'Show Control Spectra on selection', grid=(row, 0))
-        self._displayControlSpectraCheckBox = CheckBox(pw, checked=True,  grid=(row, 1))
+        self._displayControlSpectraCheckBox = CheckBox(pw, checked=True, grid=(row, 1))
         row += 1
         self._addUnmatchedPeaks = Label(pw, 'Show unmatched reference peaks', grid=(row, 0))
         self._addUnmatchedPeaksCheckBox = CheckBox(pw, checked=False, callback=self.substanceTable._addunMatchedPeaks, grid=(row, 1))
@@ -530,7 +525,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.hitScatterPlot._setLinkRoiCallback(self.roiLink.get())
         row += 1
         self.roiColourBoxLabel = Label(pw, text='ROI line colour', grid=(row, 0))
-        self.roiColourBox = PulldownList(pw, callback=self.hitScatterPlot._changeROILineColour,  grid=(row, 1))
+        self.roiColourBox = PulldownList(pw, callback=self.hitScatterPlot._changeROILineColour, grid=(row, 1))
         self.roiColourBox.setPulldownColour(selectColour='black')
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
@@ -545,7 +540,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                                           callback=self.hitScatterPlot._changePointSize, grid=(row, 1))
         row += 1
         self.pointSymbolLabel = Label(pw, text='Scatter point Symbol', grid=(row, 0))
-        self.pointSymbolBox = PulldownList(pw, callback=self.hitScatterPlot._changePointSymbol,  grid=(row, 1))
+        self.pointSymbolBox = PulldownList(pw, callback=self.hitScatterPlot._changePointSymbol, grid=(row, 1))
         icons = [Icon(x.get('icon')) for x in ScatterSymbolsDict.values()]
         self.pointSymbolBox.setData(texts=list(ScatterSymbolsDict.keys()), icons=icons)
         row += 1
@@ -554,33 +549,33 @@ class HitsAnalysisGuiModule(CcpnModule):
         row = 0
         self.calculationModeLabel = Label(pw, 'Mode', grid=(row, 0))
         texts = [mv.Height, mv.LW, mv.Volume]
-        objectNames = ['calculationMode_'+x for x in texts]
+        objectNames = ['calculationMode_' + x for x in texts]
         # TODO set initial values from self.hitAnalysis
         self.calculationModeOptions = EditableRadioButtons(pw, selectedInd=0, texts=texts,
-                                                   direction='v',
-                                                   callback=partial(self._haSettingsChanged, mv.CalculationMode),
-                                                   objectName='calculationMode',
-                                                   objectNames=objectNames,
-                                                   grid=(row, 1))
+                                                           direction='v',
+                                                           callback=partial(self._haSettingsChanged, mv.CalculationMode),
+                                                           objectName='calculationMode',
+                                                           objectNames=objectNames,
+                                                           grid=(row, 1))
         self.calculationModeOptions.set(self.hitAnalysis.calculationMode, silent=True)
         row += 1
-        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15) #colour=getColours()[DIVIDER],
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  #colour=getColours()[DIVIDER],
         row += 1
         self.calculationEngineLabel = Label(pw, 'Engine', grid=(row, 0))
         texts = list(pa.EngineNamesDict.keys()) + ['']
         objectNames = ['calculationEngine_' + x for x in list(pa.EngineNamesDict.keys())] + ['CalculationEngine_user_']
         tipTexts = list(map(lambda e: e.Description + ' \n' + e.Info, list(pa.EngineNamesDict.values())))
         self.calculationEngineOptions = EditableRadioButtons(pw,
-                                                     texts = texts,
-                                                     tipTexts = tipTexts + ['User Defined'],
-                                                     backgroundTexts=['']*len(pa.EngineNamesDict) + ['abs(V1)/abs(V2)'],
-                                                     editables=[''] * len(pa.EngineNamesDict) + [True],
-                                                     selectedInd=1,
-                                                     direction='v',
-                                                     objectName='calculationEngine',
-                                                     objectNames=objectNames,
-                                                     callback=partial(self._haSettingsChanged, mv.CalculationEngine),
-                                                     grid=(row, 1))
+                                                             texts=texts,
+                                                             tipTexts=tipTexts + ['User Defined'],
+                                                             backgroundTexts=[''] * len(pa.EngineNamesDict) + ['abs(V1)/abs(V2)'],
+                                                             editables=[''] * len(pa.EngineNamesDict) + [True],
+                                                             selectedInd=1,
+                                                             direction='v',
+                                                             objectName='calculationEngine',
+                                                             objectNames=objectNames,
+                                                             callback=partial(self._haSettingsChanged, mv.CalculationEngine),
+                                                             grid=(row, 1))
         row += 1
         self.calculationEngineOptions.set(self.hitAnalysis.calculationEngine, silent=True)
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
@@ -590,15 +585,15 @@ class HitsAnalysisGuiModule(CcpnModule):
         texts = list(pa.DisplacementEngineNamesDict.keys()) + ['']
         objectNames = ['displacementEngine_' + x for x in list(pa.DisplacementEngineNamesDict.keys())] + ['DisplacementEngine_user_']
         self.displacementEngineOptions = EditableRadioButtons(pw, texts=texts,
-                                                     tipTexts=tipTexts + ['User Defined'],
-                                                     backgroundTexts=['','v1/(V2+V3)'],
-                                                     editables=[False,True],
-                                                     selectedInd=0,
-                                                     direction='v',
-                                                     objectName='displacementEngine',
-                                                     objectNames=objectNames,
-                                                     callback=partial(self._haSettingsChanged, mv.DisplacementEngine),
-                                                     grid=(row, 1))
+                                                              tipTexts=tipTexts + ['User Defined'],
+                                                              backgroundTexts=['', 'v1/(V2+V3)'],
+                                                              editables=[False, True],
+                                                              selectedInd=0,
+                                                              direction='v',
+                                                              objectName='displacementEngine',
+                                                              objectNames=objectNames,
+                                                              callback=partial(self._haSettingsChanged, mv.DisplacementEngine),
+                                                              grid=(row, 1))
 
         row += 1
         self.displacementEngineOptions.set(self.hitAnalysis.displacementEngine, silent=True)
@@ -606,14 +601,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self.totalScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
         texts = mv.CalcOptions
-        objectNames = ['totalScore_'+x for x in texts]
+        objectNames = ['totalScore_' + x for x in texts]
         self.totalScoreOptions = EditableRadioButtons(pw, texts=texts,
-                                                         # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
-                                                         selectedInd=1,
-                                                         callback=partial(self._haSettingsChanged, mv.TotalScoreEngine),
-                                                         objectName='totalScoreMode',
-                                                         objectNames=objectNames,
-                                                         direction='v', grid=(row, 1))
+                                                      # tipTexts='Use one of these options to calculate the total reference score from individual control-target peak score.\ncontrol-target peak score calculated as above.'
+                                                      selectedInd=1,
+                                                      callback=partial(self._haSettingsChanged, mv.TotalScoreEngine),
+                                                      objectName='totalScoreMode',
+                                                      objectNames=objectNames,
+                                                      direction='v', grid=(row, 1))
         row += 1
         self.totalScoreOptions.set(self.hitAnalysis.totalScoreEngine, silent=True)
         self.scaleLabel = Label(pw, 'Scale Score (0-1)', grid=(row, 0))
@@ -625,9 +620,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self.relativeSNRLabel = Label(pw, 'Relative SNR', grid=(row, 0))
         texts = mv.CalcSNROptions
-        objectNames = ['relativeSNR_'+x for x in texts]
+        objectNames = ['relativeSNR_' + x for x in texts]
         self.relativeSNROptions = EditableRadioButtons(pw, texts=mv.CalcSNROptions,
-                                                      # tipTexts=_haWidgets.RelativeNoiseTipText,
+                                                       # tipTexts=_haWidgets.RelativeNoiseTipText,
                                                        selectedInd=-1,
                                                        callback=partial(self._haSettingsChanged, mv.RelativeSNRatioEngine),
                                                        objectName='relativeSNRmode',
@@ -640,21 +635,21 @@ class HitsAnalysisGuiModule(CcpnModule):
         row = 0
         self.matchingEngineLabel = Label(pw, 'Engine', grid=(row, 0))
         self.matchingEngineOptions = EditableRadioButtons(pw, texts=list(ClassifiersNames.keys()),
-                                                direction='v',
-                                                objectNames=['matchEngine_' + x for x in list(ClassifiersNames.keys())],
-                                                objectName='matchingEngineMode',
-                                                callback=None, grid=(row, 1))
-        self.matchingEngineOptions.setEnabled(False) #tobe enabled
+                                                          direction='v',
+                                                          objectNames=['matchEngine_' + x for x in list(ClassifiersNames.keys())],
+                                                          objectName='matchingEngineMode',
+                                                          callback=None, grid=(row, 1))
+        self.matchingEngineOptions.setEnabled(False)  #tobe enabled
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.totalMatchingScoreLabel = Label(pw, 'Total Score', grid=(row, 0))
         self.totalMatchingScoreOptions = EditableRadioButtons(pw, texts=mv.CalcMatchingOptions, selectedInd=None,
-                                            direction='v',
-                                            objectName='totalMatchingScoreMode',
-                                            objectNames=['totMatchMode_'+x for x in mv.CalcMatchingOptions],
-                                            callback=partial(self._haSettingsChanged, mv.TotalMatchingScoreEngine),
-                                            grid=(row, 1))
+                                                              direction='v',
+                                                              objectName='totalMatchingScoreMode',
+                                                              objectNames=['totMatchMode_' + x for x in mv.CalcMatchingOptions],
+                                                              callback=partial(self._haSettingsChanged, mv.TotalMatchingScoreEngine),
+                                                              grid=(row, 1))
         row += 1
         self.selectTrainingSetLabel = Label(pw, 'TrainingSet', grid=(row, 0))
         self.selectTrainingSetButton = Button(pw, 'Select ...', grid=(row, 1))
@@ -671,7 +666,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         row = 0
         self.filterMaxRowsLabel = Label(pw, 'Show top', grid=(row, 0))
         self.filterMaxRowsValue = Spinbox(pw, value=self._filterMaxRows, min=1, max=2147483646,
-                                              callback=self._setFilterMaxRow, grid=(row, 1))
+                                          callback=self._setFilterMaxRow, grid=(row, 1))
         row += 1
 
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
@@ -682,14 +677,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self._matchesFilterWidget = _haWidgets.MatchesFilteringGroupWidget(self, layout=pw, guiRow=row,
                                                                            callback=self._filterChanged)
-        self.hitAnalysis._matchesFilter =  self._matchesFilterWidget
+        self.hitAnalysis._matchesFilter = self._matchesFilterWidget
         row += self._matchesFilterWidget._guiRow
 
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
         self.filterSubstanceLabel = Label(pw, 'Substances', grid=(row, 0))
         self.filterSubstancesCheckBox = CheckBox(pw, checked=mv.Substance in self.hitAnalysis._activeFilters,
-                                              callback=partial(self._setFilterType, mv.Substance), grid=(row, 1))
+                                                 callback=partial(self._setFilterType, mv.Substance), grid=(row, 1))
         row += 1
         self._substanceFilterWidget = _haWidgets.SubstancesFilteringGroupWidget(self, layout=pw, guiRow=row, callback=self._filterChanged)
         self.hitAnalysis._substanceFilter = self._substanceFilterWidget
@@ -698,14 +693,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self.filterSamplesLabel = Label(pw, 'Samples', grid=(row, 0))
         self.filterSamplesCheckBox = CheckBox(pw, checked=mv.Sample in self.hitAnalysis._activeFilters,
-                                                 callback=partial(self._setFilterType, mv.Sample), grid=(row, 1))
+                                              callback=partial(self._setFilterType, mv.Sample), grid=(row, 1))
         row += 1
         self._sampleFilterWidget = _haWidgets.SamplesFilteringGroupWidget(self, layout=pw, guiRow=row, callback=self._filterChanged)
         self.hitAnalysis._sampleFilter = self._sampleFilterWidget
         row += self._sampleFilterWidget._guiRow
         # HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
-
-
 
     #####################################################################
     #####################  Widgets callbacks  ###########################
@@ -719,8 +712,8 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _initHitAnalysisSettings(self, updateAll=True):
         """ Ensure the HitAnalyisBase clase is in sync with this gui at startup."""
-        matchingEngine = self.matchingEngineOptions.get() #todo
-        trainingSetFilePath = '' #todo
+        matchingEngine = self.matchingEngineOptions.get()  #todo
+        trainingSetFilePath = ''  #todo
         with self.hitAnalysis.settingsChanged.blockChanges():
             self.hitAnalysis.calculationMode = self.calculationModeOptions.get()
             self.hitAnalysis.calculationEngine = self.calculationEngineOptions.get()
@@ -755,14 +748,12 @@ class HitsAnalysisGuiModule(CcpnModule):
         else:
             self._setData(newDataFrame, updateDeltaShift=False, updateDeltaScores=False, updateDisplacementScores=False)
 
-
     def _commentCallback(self, *args):
         """Set the comment to selected match on the Matching Table """
         comment = self.matchComment.get()
         ids = self.matchingTable.getSelectedMatchingProperty(columnHeader=mv._ID)
         newDataFrame = hLib._setCommentToReferences(self.data, ids, comment)
         self._setData(newDataFrame, updateDeltaShift=False, updateDeltaScores=False, updateDisplacementScores=False)
-
 
     def _setDataFromPulldown(self, *args):
         selectedObject = self._dataTablePulldown.getObject()
@@ -796,7 +787,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         #update the hitAnalysis.filter
 
     def _createEmptyDataTable(self):
-        sgDict = {k:None for k in mv.SGsPrefixes}
+        sgDict = {k: None for k in mv.SGsPrefixes}
         popup = _haWidgets._SetupNewHAPopup(moduleParent=self, spectrumGroupsDict=sgDict,
                                             dsNameEditable=True, isEditMode=False, title='Setup New DataTable')
         popup.show()
@@ -809,7 +800,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             df = mdf.PeakMatches1D()
 
             ### create Main DataTable
-            dataTable = hLib._newDTfromDF(df, project=self.project, dsName=dsName,)
+            dataTable = hLib._newDTfromDF(df, project=self.project, dsName=dsName, )
             ### Update SGroups in their Dataframe
             for v in mv.SGsPrefixes:
                 sgDict[v] = _kwargs.get(v)
@@ -831,12 +822,11 @@ class HitsAnalysisGuiModule(CcpnModule):
             else:
                 self._dataTablePulldown.select(EmptySpace)
 
-
     def _showEditSpGroups(self):
 
         if self._dataTable:
             popup = _haWidgets._SetupNewHAPopup(moduleParent=self, dsName=self._dataTable.name,
-                                                spectrumGroupsDict = self.spectrumGroupsData,
+                                                spectrumGroupsDict=self.spectrumGroupsData,
                                                 dsNameEditable=False, isEditMode=True, title='Edit SpectrumGroups')
             popup.show()
             popup.raise_()
@@ -846,7 +836,6 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.hitAnalysis._setSpectrumGroups(sgDict)
         else:
             MessageDialog.showWarning('', 'Select a dataTable first')
-
 
     def _haSettingsChanged(self, theProperty, value):
         """
@@ -892,8 +881,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             else:
                 self._setLastUpdateIcon()
         else:
-            if len(self._peaksChangedQueue)>0:
-                v =MessageDialog.showYesNo('Detected  peak changes', 'Do you want to refresh the data?')
+            if len(self._peaksChangedQueue) > 0:
+                v = MessageDialog.showYesNo('Detected  peak changes', 'Do you want to refresh the data?')
                 if v:
                     self.updateAll()
                 else:
@@ -921,7 +910,6 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.updateButton.setIcon(icon)
         self._lastUpdateIcon = icon
 
-
     def _updateDataSetPulldown(self, datasets=None, selectObj=None, doCallback=True):
         pulldown = self._dataTablePulldown
         if datasets is None:
@@ -930,12 +918,12 @@ class HitsAnalysisGuiModule(CcpnModule):
             selectObj = pulldown.getSelected()
         texts = [NEW] + [x.name for x in datasets]
         objects = [None] + datasets
-        pulldown.setData(texts= texts,
-                                      headerText=EmptySpace,
-                                      headerEnabled=False,
-                                      objects=objects )
+        pulldown.setData(texts=texts,
+                         headerText=EmptySpace,
+                         headerEnabled=False,
+                         objects=objects)
         if not doCallback:
-            with pulldown.blockWidgetSignals(recursive=False, additionalWidgets=[pulldown,]):
+            with pulldown.blockWidgetSignals(recursive=False, additionalWidgets=[pulldown, ]):
                 pulldown.select(selectObj)
         else:
             pulldown.select(selectObj)
@@ -971,10 +959,10 @@ class HitsAnalysisGuiModule(CcpnModule):
             dataFrame = self.getSamplesData()
             self.sampleTable.dataFrame = dataFrame
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)
-            if len(lastSelectedSpPids)>0:
+            if len(lastSelectedSpPids) > 0:
                 _selectRowsOnTable(self.sampleTable, values=lastSelectedSpPids, doCallback=True)
                 _selectRowsOnTable(self.matchingTable, values=self._lastTablesSelections.get(
-                    _haWidgets.LastSelectedTargetSingleMatchIDs), doCallback=True)
+                        _haWidgets.LastSelectedTargetSingleMatchIDs), doCallback=True)
             else:
                 self.matchingTable.clean()
                 self.sampleTable.selectFirstRow()
@@ -986,11 +974,11 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.substanceTable.dataFrame = dataFrame
             self.hitScatterPlot.updatePlot()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
-            if len(lastSelectedReferencesPids)>0:
+            if len(lastSelectedReferencesPids) > 0:
                 _selectRowsOnTable(self.substanceTable, values=lastSelectedReferencesPids, doCallback=True)
                 _selectRowsOnTable(self.matchingTable,
                                    values=self._lastTablesSelections.get(
-                                       _haWidgets.LastSelectedReferenceSingleMatchIDs),doCallback=True)
+                                           _haWidgets.LastSelectedReferenceSingleMatchIDs), doCallback=True)
             else:
                 self.matchingTable.clean()
                 self.substanceTable.selectFirstRow()
@@ -1005,15 +993,14 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.current.strip = spectrumDisplay.strips[0]
         self.area.moveModule(spectrumDisplay, position='top', neighbor=self)
         return spectrumDisplay
-    
-    
-    def _showPeaksOnStrip(self,  strip, peaks):
+
+    def _showPeaksOnStrip(self, strip, peaks):
         extraPpmLimit = self.xZoomWidthWidget.getValue()
         heightFactor = self.yZoomWidthWidget.getValue()
         autoZoom = self.autoZoomPeaksCheckBox.get()
         self._show1DPeaksOnStrip(strip, peaks, extraPpmLimit=extraPpmLimit,
                                  heightFactor=heightFactor, autoZoom=autoZoom)
-    
+
     def _show1DPeaksOnStrip(self, strip, peaks, extraPpmLimit=0.5, heightFactor=20.0, autoZoom=True):
 
         """
@@ -1055,7 +1042,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         if not strip: return
         peaks = [p for p in peaks
                  if isinstance(p, Peak)
-                 and p.spectrum.dimensionCount==1
+                 and p.spectrum.dimensionCount == 1
                  and p.height is not None]
 
         heights = np.array([p.height for p in peaks])
@@ -1063,21 +1050,21 @@ class HitsAnalysisGuiModule(CcpnModule):
         arrPeaks = np.array(peaks)
 
         if autoZoom:
-            if np.all([i>0 for i in heights]): ## all positive peaks
+            if np.all([i > 0 for i in heights]):  ## all positive peaks
                 indPeak = np.argmax(heights)
                 peak = arrPeaks[indPeak]
                 heightPercentValue = percentage(heightFactor, peak.height)
                 yMin = 0 - heightPercentValue
                 yMax = peak.height + heightPercentValue
 
-            elif np.all([i<0 for i in heights]): ## all negative peaks
+            elif np.all([i < 0 for i in heights]):  ## all negative peaks
                 indPeak = np.argmin(heights)
                 peak = arrPeaks[indPeak]
                 heightPercentValue = percentage(heightFactor, abs(peak.height))
                 yMin = 0 + heightPercentValue
                 yMax = peak.height - heightPercentValue
 
-            elif np.any([i>0 for i in heights]) and np.any([i<0 for i in heights]): ## some neg and positive peaks
+            elif np.any([i > 0 for i in heights]) and np.any([i < 0 for i in heights]):  ## some neg and positive peaks
                 indPosPeak = np.argmax(heights)
                 indNegPeak = np.argmin(heights)
                 posPeak = arrPeaks[indPosPeak]
@@ -1087,26 +1074,27 @@ class HitsAnalysisGuiModule(CcpnModule):
                 yMin = negPeak.height - posHeightFactor
                 yMax = posPeak.height + negHeightFactor
 
-            elif np.sum(heights)==0: ## all peaks are 0 in height
+            elif np.sum(heights) == 0:  ## all peaks are 0 in height
                 da = peaks[0].spectrum.getSliceData()
                 vv = float(np.std(da))
                 yMin, yMax = -vv, vv
 
-            else: # undefined case (to be spotted yet)
+            else:  # undefined case (to be spotted yet)
                 yMin, yMax = np.min(heights), np.max(heights)
 
             xMin = np.min(positions) - extraPpmLimit
             xMax = np.max(positions) + extraPpmLimit
             xRange = [xMin, xMax]
-            yRange =  [yMin, yMax]
+            yRange = [yMin, yMax]
             strip.zoom(xRange, yRange)
 
-        else: # default behaviour for navigate to peakPosition
+        else:  # default behaviour for navigate to peakPosition
             from ccpn.ui.gui.lib.StripLib import navigateToPositionInStrip, _getCurrentZoomRatio
+
             widths = _getCurrentZoomRatio(strip.viewRange())
             x = np.mean(positions)
             y = np.mean(heights)
-            navigateToPositionInStrip(strip=strip, positions=[x,y], widths=widths)
+            navigateToPositionInStrip(strip=strip, positions=[x, y], widths=widths)
 
     def _setZoomPeakWidgetFromStrip(self):
         """
@@ -1120,8 +1108,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self.xZoomWidthWidget.setValue(ppmFactor)
                 self.yZoomWidthWidget.setValue(heightFactor)
         except Exception as err:
-            showWarning('Error', 'Cannot set window factors from selected strip. %s' %err)
-
+            showWarning('Error', 'Cannot set window factors from selected strip. %s' % err)
 
     def _getZoomFactorsFromCurrentStrip(self):
         """
@@ -1139,15 +1126,14 @@ class HitsAnalysisGuiModule(CcpnModule):
         axisL, axisR, axisB, axisT = self.current.strip.zoomState
         xRange = np.absolute(np.array([axisL, axisR]))
         yRange = np.absolute(np.array([axisB, axisT]))
-        maxYRange =  np.max(yRange) if np.max(yRange) > 0 else 1 # avoid 0 divisions
+        maxYRange = np.max(yRange) if np.max(yRange) > 0 else 1  # avoid 0 divisions
         ppmFactor = abs(np.max(xRange) - np.min(xRange)) / 2
-        if maxPeak: # if there is a current peak, use its height
+        if maxPeak:  # if there is a current peak, use its height
             peakHeight = abs(maxPeak.height)
-            heightFactor = 1 - peakHeight/maxYRange
+            heightFactor = 1 - peakHeight / maxYRange
         else:
             heightFactor = abs(np.min(yRange) / maxYRange)
         return round(ppmFactor, 3), round(heightFactor * 100, 2)
-
 
     def _tabClicked(self, _int):
         if self.topRighTabtwidget.tabText(_int) == _haWidgets.OtherPlots:
@@ -1182,8 +1168,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             return []
         for gid in gids:
             if gid == LASTDISPLAY:
-                availableDisplays =  self.mainWindow.spectrumDisplays
-                if len(availableDisplays)>0:
+                availableDisplays = self.mainWindow.spectrumDisplays
+                if len(availableDisplays) > 0:
                     displays.append(availableDisplays[-1])
             else:
                 display = self.application.getByGid(gid)
@@ -1195,7 +1181,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         strips = []
         for display in displays:
             if display is not None:
-                if len(display.strips)>0:
+                if len(display.strips) > 0:
                     strip = display.strips[-1]
                     if not strip.isDeleted:
                         strips.append(strip)
@@ -1217,7 +1203,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             for display in displays:
                 if display:
                     display.clearSpectra()
-                    if len (display.strips)>0:
+                    if len(display.strips) > 0:
                         for sp in spectra:
                             if sp is not None:
                                 display.displaySpectrum(sp)
@@ -1241,9 +1227,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         ## apply the HA base class property as from the layout state
         self._initHitAnalysisSettings(False)
         self.updateAll(saveToDataTable=False,
-            updateDeltaShift=True,
-            updateDeltaScores=False,
-            updateDisplacementScores=True)
+                       updateDeltaShift=True,
+                       updateDeltaScores=False,
+                       updateDisplacementScores=True)
 
     def _closeModule(self):
         _NotifierHandler._unRegisterNotifiers()
@@ -1256,7 +1242,6 @@ class HitsAnalysisGuiModule(CcpnModule):
 
 
 class _NotifierHandler():
-
     _notifiers = {}
 
     def __init__(self, guiModule, *args, **kwargs):
@@ -1267,56 +1252,56 @@ class _NotifierHandler():
     def _setupNotifiers(gm):
 
         _NotifierHandler._notifiers.update({
-            'onCurrentPeak': Notifier(gm.current,
-                                      [Notifier.CURRENT],
-                                      targetName=Peak._currentAttributeName,
-                                      callback=partial(_NotifierHandler._onCurrentPeak, gm),
-                                      onceOnly=True),
+            'onCurrentPeak'     : Notifier(gm.current,
+                                           [Notifier.CURRENT],
+                                           targetName=Peak._currentAttributeName,
+                                           callback=partial(_NotifierHandler._onCurrentPeak, gm),
+                                           onceOnly=True),
             'onCurrentSubstance': Notifier(gm.current,
-                                      [Notifier.CURRENT],
-                                      targetName=Substance._currentAttributeName,
-                                      callback=partial(_NotifierHandler._onCurrentSubstance, gm),
-                                      onceOnly=True),
+                                           [Notifier.CURRENT],
+                                           targetName=Substance._currentAttributeName,
+                                           callback=partial(_NotifierHandler._onCurrentSubstance, gm),
+                                           onceOnly=True),
 
-            'onDeletePeak': Notifier(gm.project,
-                                     [Notifier.DELETE],
-                                     targetName=Peak.className,
-                                     callback=partial(_NotifierHandler._peakDeleted, gm),
-                                     onceOnly=True),
+            'onDeletePeak'      : Notifier(gm.project,
+                                           [Notifier.DELETE],
+                                           targetName=Peak.className,
+                                           callback=partial(_NotifierHandler._peakDeleted, gm),
+                                           onceOnly=True),
 
-            'onCreatePeak': Notifier(gm.project,
-                                     [Notifier.CREATE],
-                                     targetName=Peak.className,
-                                     callback=partial(_NotifierHandler._peakCreated, gm),
-                                     onceOnly=True),
+            'onCreatePeak'      : Notifier(gm.project,
+                                           [Notifier.CREATE],
+                                           targetName=Peak.className,
+                                           callback=partial(_NotifierHandler._peakCreated, gm),
+                                           onceOnly=True),
 
-            'onChangePeak': Notifier(gm.project,
-                                     [Notifier.CHANGE],
-                                     targetName=Peak.className,
-                                     callback=partial(_NotifierHandler._peakChanged, gm),
-                                     onceOnly=True),
+            'onChangePeak'      : Notifier(gm.project,
+                                           [Notifier.CHANGE],
+                                           targetName=Peak.className,
+                                           callback=partial(_NotifierHandler._peakChanged, gm),
+                                           onceOnly=True),
 
-            'onCreateDataTable': Notifier(gm.project,
-                                        [Notifier.CREATE],
-                                        targetName=DataTable.className,
-                                        callback=partial(_NotifierHandler._dataTableCreated, gm),
-                                        onceOnly=True),
-            'onRenameDataTable': Notifier(gm.project,
-                                        [Notifier.RENAME],
-                                        targetName=DataTable.className,
-                                        callback=partial(_NotifierHandler._dataTableRenamed, gm),
-                                        onceOnly=True),
+            'onCreateDataTable' : Notifier(gm.project,
+                                           [Notifier.CREATE],
+                                           targetName=DataTable.className,
+                                           callback=partial(_NotifierHandler._dataTableCreated, gm),
+                                           onceOnly=True),
+            'onRenameDataTable' : Notifier(gm.project,
+                                           [Notifier.RENAME],
+                                           targetName=DataTable.className,
+                                           callback=partial(_NotifierHandler._dataTableRenamed, gm),
+                                           onceOnly=True),
 
-            'onDeleteDataTable': Notifier(gm.project,
-                                        [Notifier.DELETE],
-                                        targetName=DataTable.className,
-                                        callback=partial(_NotifierHandler._dataTableDeleted, gm),
-                                        )
-        })
+            'onDeleteDataTable' : Notifier(gm.project,
+                                           [Notifier.DELETE],
+                                           targetName=DataTable.className,
+                                           callback=partial(_NotifierHandler._dataTableDeleted, gm),
+                                           )
+            })
 
     @staticmethod
     def _unRegisterNotifiers():
-        for k,v in _NotifierHandler._notifiers.items():
+        for k, v in _NotifierHandler._notifiers.items():
             if v is not None:
                 v.unRegister()
 
@@ -1326,7 +1311,6 @@ class _NotifierHandler():
         pass
         # nothing should happen
 
-    
     @staticmethod
     def _peakChanged(guiModule, data):
         peak = data[Notifier.OBJECT]
@@ -1389,7 +1373,6 @@ class _NotifierHandler():
     def _dataTableCreated(guiModule, data):
         guiModule._updateDataSetPulldown()
 
-
     @staticmethod
     def _dataTableRenamed(guiModule, data):
         newSelectedObj = data.get('object')
@@ -1431,9 +1414,10 @@ class _NotifierHandler():
             saTable._selectSamplesForSubstances(substances)
 
 
-if __name__ == '__main__':
+def main():
     from ccpn.ui.gui.widgets.Application import TestApplication
     from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
+
     app = TestApplication()
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
@@ -1444,10 +1428,10 @@ if __name__ == '__main__':
     m.data = data
     ii = hLib.getDFforSubstancePids(m.data, ['SU:Substance_2', 'SU:Substance_1'])
     # print(ii[mv.Reference_Relative_SNRSubstancePid])
-    v1, v2, v3  = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
+    v1, v2, v3 = data[mv.Target_PeakHeight], data[mv.Control_PeakHeight], data[mv.Displacer_PeakHeight]
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
     rdata = m.substancesData
-    a =  rdata[mv.Reference_Relative_SNR].values
+    a = rdata[mv.Reference_Relative_SNR].values
     # print('SimpleRatio:',pa.SimpleRatio.calculate(v1, v2))
     # print('W',pa.WLOGSYFactor.calculate(v1, v2))
     # print(data[[mv.Target_PeakHeight, mv.Control_PeakHeight, mv.Displacer_PeakHeight]])
@@ -1460,3 +1444,7 @@ if __name__ == '__main__':
     win.resize(1000, 500)
     win.show()
     app.start()
+
+
+if __name__ == '__main__':
+    main()

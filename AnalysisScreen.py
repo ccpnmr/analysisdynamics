@@ -4,19 +4,19 @@ Module Documentation here
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
                  "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Geerten Vuister $"
-__dateModified__ = "$dateModified: 2022-02-02 10:17:25 +0000 (Wed, February 02, 2022) $"
-__version__ = "$Revision: 3.0.4 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2022-07-07 12:49:37 +0100 (Thu, July 07, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -28,16 +28,10 @@ __date__ = "$Date: 2018-12-20 15:44:34 +0000 (Thu, December 20, 2018) $"
 
 from ccpn.framework.Version import applicationVersion
 from ccpn.framework.Application import ANALYSIS_SCREEN
-
 from ccpn.pipes import loadedPipes
-from ccpn.AnalysisScreen.pipes import _loadScreenPipes
-from ccpn.AnalysisScreen.gui.popups.MixtureGenerationPopup import MixtureGenerationPopup
-from ccpn.AnalysisScreen.gui.modules.HitAnalyisGuiModule import HitsAnalysisGuiModule
-from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.ui.gui.modules.PipelineModule import GuiPipeline
-from ccpn.ui.gui.popups.PickPeaks1DPopup import PickPeak1DPopup
 from ccpn.AnalysisAssign.AnalysisAssign import Assign
+from ccpn.AnalysisScreen.pipes import _loadScreenPipes
 from ccpn.util.decorators import logCommand
 
 
@@ -50,8 +44,8 @@ class Screen(Assign):
     applicationName = ANALYSIS_SCREEN
     applicationVersion = applicationVersion
 
-    def __init__(self, commandLineArguments):
-        Assign.__init__(self, commandLineArguments)
+    # def __init__(self, commandLineArguments):
+    #     Assign.__init__(self, commandLineArguments)
 
     #########################################    Start setup Menu      #############################################
 
@@ -72,10 +66,11 @@ class Screen(Assign):
 
         self._addApplicationMenuSpec(menuSpec)
 
-
     def showMixtureGenerationPopup(self):
         """Show the Sample creation popup
         """
+        from ccpn.AnalysisScreen.gui.popups.MixtureGenerationPopup import MixtureGenerationPopup
+
         popup = MixtureGenerationPopup(parent=self.ui.mainWindow, mainWindow=self.ui.mainWindow)
         popup.exec_()
 
@@ -83,6 +78,8 @@ class Screen(Assign):
     def showMixtureAnalysis(self, position='bottom', relativeTo=None):
         """Display the Mixtures Analysis Module
         """
+        from ccpn.AnalysisScreen.gui.modules.MixtureAnalysis import MixtureAnalysis
+
         showSa = MixtureAnalysis(mainWindow=self.ui.mainWindow)
         self.ui.mainWindow.moduleArea.addModule(showSa, position=position, relativeTo=relativeTo)
         return showSa
@@ -91,6 +88,8 @@ class Screen(Assign):
     def showScreeningPipeline(self, position='bottom', relativeTo=None):
         """Display the Screening pipeLine Module
         """
+        from ccpn.ui.gui.modules.PipelineModule import GuiPipeline
+
         guiPipeline = GuiPipeline(mainWindow=self.ui.mainWindow, pipes=loadedPipes, templates=None)
         self.ui.mainWindow.moduleArea.addModule(guiPipeline, position='bottom')
         return guiPipeline
@@ -99,6 +98,8 @@ class Screen(Assign):
     def showHitAnalysisModule(self, position='top', relativeTo=None):
         """Display the Hit Analysis Module
         """
+        from ccpn.AnalysisScreen.gui.modules.HitAnalyisGuiModule import HitsAnalysisGuiModule
+
         self.showScreeningHits = HitsAnalysisGuiModule(mainWindow=self.ui.mainWindow)
         self.ui.mainWindow.moduleArea.addModule(self.showScreeningHits, position, None)
         return self.showScreeningHits
@@ -108,10 +109,10 @@ class Screen(Assign):
         """Display the CompareScreeningDataset Module
         """
         from ccpn.AnalysisScreen.gui.modules.CompareScreens import CompareScreens
+
         self.showCompareScreens = CompareScreens(mainWindow=self.ui.mainWindow)
         self.ui.mainWindow.moduleArea.addModule(self.showCompareScreens, position, None)
         return self.showCompareScreens
-
 
     @logCommand('application.')
     def showDecompositionModule(self):
@@ -126,4 +127,4 @@ class Screen(Assign):
         except ImportError as ir:
             MessageDialog.showError("PCA Not Available", "The Metabolomics package is required for this module.")
 
-        #########################################    End setup Menus      #############################################
+    #########################################    End setup Menus      #############################################

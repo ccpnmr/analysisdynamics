@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-06-14 16:12:59 +0100 (Tue, June 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-07-27 15:40:59 +0100 (Wed, July 27, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -166,7 +166,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue
         if useSUreferenceSpectra:
-            references = _getReferencesFromSample(targetSpectrum)
+            references = _getReferencesFromSample(targetSpectrum.sample)
         else:
             references = [referenceSpectrum]
         if len(references) == 0:

@@ -179,13 +179,13 @@
 #         # targPeakListIndex = int(self._kwargs[TargetPeakListIndex])
 #         referenceMatches1D = ReferenceMatches1D()
 #         allReferences = [ref for targetSpectrum in targetSpectrumGroup.spectra
-#                          for ref in _getReferencesFromSample(targetSpectrum)]
+#                          for ref in _getReferencesFromSample(targetSpectrum.sample)]
 #
 #         referenceMatches1D._setIndexFromPids(allReferences)
 #
 #         peakMatchesDFs = []
 #         for targetSpectrum in targetSpectrumGroup.spectra:
-#             references = _getReferencesFromSample(targetSpectrum)
+#             references = _getReferencesFromSample(targetSpectrum.sample)
 #
 #             if len(references) == 0:
 #                 getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))

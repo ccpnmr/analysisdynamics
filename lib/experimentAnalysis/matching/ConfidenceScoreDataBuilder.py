@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-07 17:19:57 +0200 (Thu, April 07, 2022) $"
+__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -134,7 +134,7 @@ class ScreenMatchFeatures(ClassifierFeatures):
         :return: dataFrame
         '''
         targetSpectrum = targetPeak.peakList.spectrum
-        references = _getReferencesFromSample(targetSpectrum)
+        references = _getReferencesFromSample(targetSpectrum.sample)
         referencesPeaks = [p for reference in references for p in reference.peakLists[-1].peaks] # all peaks in all references for the mixture
         referencesPeakPositions = np.array([p.position[0] for p in referencesPeaks])
         targetPeaks = targetPeak.peakList.peaks

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 18:29:07 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1012,7 +1012,7 @@ def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpec
 
     for controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(controlSpectra, targetSpectra, displacerSpectra),
                                                                    total=len(targetSpectra)):
-        references = _getReferencesFromSample(targetSpectrum)
+        references = _getReferencesFromSample(targetSpectrum.sample)
         for reference in references:
             if isinstance(reference, Spectrum):
                 if reference not in currentReferences:
@@ -1122,7 +1122,7 @@ def _addPlaceHolders(df, referenceSG=None, controlSG=None, targetSG=None, displa
     for i, (controlSP, targetSP, displacerSP) in enumerate(zip(*allSpectraGroups)):
         _ID = _getUniqueID()
         if getReferencesFromSample: #get the singleton from the target spectrum linked sample
-            references = _getReferencesFromSample(targetSP)
+            references = _getReferencesFromSample(targetSP.sample)
             for j, singletonRef in enumerate(references):
                 substance = _fetchSubstanceFromReferenceSpectrum(singletonRef)
                 _ID = _getUniqueID()

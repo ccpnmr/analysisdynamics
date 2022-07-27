@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 18:29:07 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1216,7 +1216,7 @@ class _SampleTable(GuiTable):
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         displacersPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
         targets =_getObjectsByPids(self.project, targetPids)
-        references = [_getReferencesFromSample(spectrum) for spectrum in targets if spectrum is not None]
+        references = [_getReferencesFromSample(spectrum.sample) for spectrum in targets if spectrum is not None]
         spectra[mv.Reference] = makeIterableList(references)
         spectra[mv.Control] = _getObjectsByPids(self.project, controlPids)
         spectra[mv.Target] = _getObjectsByPids(self.project, targetPids)

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 17:26:09 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-08-08 15:21:17 +0100 (Mon, August 08, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -280,6 +280,7 @@ INCONCLUSIVE = 'Inconclusive'
 INCONCLUSIVECOMPETITIVE = 'InconclusiveCompetitiveHit'
 UNMATCHED = 'Unmatched'
 EXCLUDED = 'Excluded'
+REMOVEFLAG = '< Remove Flag >'
 
 
 ####### used in Hit Analyis module settings
@@ -318,6 +319,21 @@ HitFlags = {
             EXCLUDED                    : '#807C7C', ## gray
             Other                       : '#000000', ## black
            }
+
+HitFlagKeys = {
+            HIT                         : 'H', # key modifier + key
+            NONHIT                      : 'N',
+            COMPETITIVE                 : 'C',
+            NONCOMPETITIVE              : 'X',
+            INCONCLUSIVE                : 'I',
+            INCONCLUSIVECOMPETITIVE     : 'V',
+            EXCLUDED                    : 'E',
+            Other                       : 'O',
+            REMOVEFLAG                  : 'R',
+           }
+
+ReversedHitFlagKeys = {v:k for k,v in HitFlagKeys.items()}
+
 
 ConditionSymbols = [">", ">=", "<", "<=", "=="]
 

@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2022-07-07 12:48:53 +0100 (Thu, July 07, 2022) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-08-08 15:21:17 +0100 (Mon, August 08, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -419,9 +419,23 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.flagPulldown = PulldownList(self.bottomRightFrame,
                                          callback=self._flagMenuCallback,
                                          grid=(erow, 0))
-        flagData = list(mv.HitFlags.keys()) + ['< Remove Flag >']
-        flagIcons = [Icon(color=colour) for colour in mv.HitFlags.values()] + [None]
+        flagData = []
+        flagIcons = []
+        toolTips = []
+
+        _GUIFLAGS = []
+        for flag, colour in mv.HitFlags.items():
+            shortcut = mv.HitFlagKeys.get(flag)
+            toolTip = f'Select to set item(s) as {flag}; or use shortcut: ALT+{shortcut}' if shortcut else flag
+            flagIcon = Icon(color=colour)
+            flagData.append(flag)
+            toolTips.append(toolTip)
+            flagIcons.append(flagIcon)
+        flagData += [mv.REMOVEFLAG]
+        flagIcons += [None]
+        toolTips += ['Remove existing flags']
         self.flagPulldown.setData(texts=flagData, icons=flagIcons, headerText='< Select Flag >', headerEnabled=True)
+        self.flagPulldown.setToolTips(['']+toolTips)
         erow += 1
         self.matchComment = FilteringPulldownList(self.bottomRightFrame, texts=mc.MatchingComments,
                                                   callback=self._commentCallback,
@@ -949,7 +963,10 @@ class HitsAnalysisGuiModule(CcpnModule):
             matchingDataFrame = self.getMatchesDataForPids(pids)
             matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame)  # don't include placeholder on GUI
             self.matchingTable.dataFrame = matchingDataFrame
-            self.matchingTable.selectFirstRow()
+            # self.matchingTable.selectFirstRow()
+            lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferenceSingleMatchIDs)
+            if len(lastSelectedSpPids) > 0:
+                _selectRowsOnTable(self.matchingTable, values=lastSelectedSpPids, doCallback=True)
             return
 
         self.hPlotsTableSplitter.show()

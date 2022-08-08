@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-08-08 15:21:17 +0100 (Mon, August 08, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -133,7 +133,7 @@ def _addFlagsToContextMenu(obj, flagMenu):
     if flagMenu is not None:
         for label, colour in mv.HitFlags.items():
             flagMenu.addItem(label, icon=Icon(color=colour), callback=obj._flagMenuCallback)
-        flagMenu.addItem('< Remove Flag >', callback=partial(obj._flagMenuCallback, True))
+        flagMenu.addItem(mv.REMOVEFLAG, callback=partial(obj._flagMenuCallback, True))
 
 def _openLinkedSpectraOnNewDisplay(table):
 
@@ -1529,7 +1529,7 @@ class _SingleMatchPeakTable(GuiTable):
         self.dataFrameObject = None
 
         super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=False,  selectionCallback=self.selection,
+                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
                             enableMouseMoveEvent=False,
                             actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
         self.moduleParent = moduleParent
@@ -1579,6 +1579,21 @@ class _SingleMatchPeakTable(GuiTable):
         else:
             return False
 
+    def keyPressEvent(self, event):
+        """Handle keyPress events on the table
+        """
+        super().keyPressEvent(event)
+        key = event.key()
+        keyChr = None
+        flagDict = mv.ReversedHitFlagKeys
+        try:
+            keyChr = chr(key)
+        except:
+            return
+        flag = flagDict.get(keyChr)
+        if flag:
+            self._setFlagOnPullDown(flag, doCallback=True)
+
 
     def getSelectedMatchingPeaks(self):
         """ Return a list of lists. Each list is a group of matching peaks. """
@@ -1600,9 +1615,15 @@ class _SingleMatchPeakTable(GuiTable):
             return [sel[columnHeader] for sel in selectedSeries]
         return []
 
-    def _setFlagOnPullDown(self, flag):
+    def _setFlagOnPullDown(self, flag, doCallback=False):
         flagPulldown = self.moduleParent.flagPulldown
-        with flagPulldown.blockWidgetSignals(recursive=False, additionalWidgets=[flagPulldown]):
+        if not doCallback:
+            with flagPulldown.blockWidgetSignals(recursive=False, additionalWidgets=[flagPulldown]):
+                if flag in mv.HitFlags:
+                    flagPulldown.select(flag)
+                else:
+                    flagPulldown.setIndex(0)
+        else:
             if flag in mv.HitFlags:
                 flagPulldown.select(flag)
             else:
@@ -1621,7 +1642,8 @@ class _SingleMatchPeakTable(GuiTable):
         _mainData = self.moduleParent.data
 
         _ids = self.getSelectedMatchingProperty(columnHeader=mv._ID)
-        for index in _ids:
+        if len(_ids)>0:
+            index = _ids[-1]
             row = _mainData.getRowByIndex(index)
             values = [row[header] for header in [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]]
             vv = [x for x in values if isinstance(x, str)]
@@ -1649,7 +1671,6 @@ class _SingleMatchPeakTable(GuiTable):
                 self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: [index]})
             else:
                 self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: [index]})
-            break
 
     def _getSpectraFromSelection(self, selectedObjects=None):
         """

@@ -826,7 +826,7 @@ def _applyFuncToDf(df, func, resultHeader:str, headers) -> pd.DataFrame:
             arrays = [] # prepare data for avoiding unsupported operations
             for h in headers:
                 a = df[h].values
-                if not all(a):
+                if None in a:
                     a[a==None] = np.inf # this avoids Numpy Type errors
                 arrays.append(np.array(list(a))) # this conversion to a new array avoids any Zero Div Errors not trapped by the context
 

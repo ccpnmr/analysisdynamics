@@ -72,7 +72,6 @@ def updatePeakOnChange(df, index, peakPid, project, columnPrefix):
               mv.Volume: peak.volume, mv.LW: peak.lineWidths[0], mv.SNR: peak.signalToNoiseRatio}
         for suffix, value in dd.items():
             df.loc[index, columnPrefix + mv.Peak + suffix] = value
-            print('>>>>updating ----> ', suffix, value)
     return df
 
 def _getSubstanceFromPeak(peak):
@@ -569,7 +568,6 @@ def _updatePeakOnDF(df, peakPid, project, deletePeak=False, recalculateDeltaShif
         for index in indexes:
             if deletePeak:
                 peakPid = None
-            # df = replacePeak(df, index, peakPid, project, columnPrefix)
             df = updatePeakOnChange(df, index, peakPid, project, columnPrefix)
     if recalculateDeltaShifts:
         df = recalculateDeltaShiftScores(df)

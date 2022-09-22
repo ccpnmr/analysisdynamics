@@ -828,7 +828,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             hLib._updateDataTableFrame(dataTable, df, sgDict=sgDict)
 
             ### Finally select the new dataTable from pulldown. This will take care of setting on the HA base and updates
-            self._dataTablePulldown.select(dataTable)
+            self._dataTablePulldown.addItem(dataTable.pid, dataTable)
+            self._dataTablePulldown.select(dataTable.pid)
 
         else:  # creation was cancelled, reselect the previous
             if self._dataTable:
@@ -1388,7 +1389,10 @@ class _NotifierHandler():
     #### DataTableS ####
     @staticmethod
     def _dataTableCreated(guiModule, data):
-        guiModule._updateDataSetPulldown()
+        newObj = data.get('object')
+        print('newObj meta', newObj.getMetadata(mv.DataTableType))
+        if newObj.getMetadata(mv.DataTableType) == mv.DSkey:
+            guiModule._updateDataSetPulldown(datasets=[newObj])
 
     @staticmethod
     def _dataTableRenamed(guiModule, data):

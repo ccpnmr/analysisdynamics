@@ -216,14 +216,14 @@ class HitsAnalysisGuiModule(CcpnModule):
                     hLib._updateDataTableFrame(self._dataTable, self.data)
 
                 if not self._updateSilent:
+                    if len(self._peaksChangedQueue) > 0:
+                        _NotifierHandler._applyChangesToQueue(self)
                     if updateDeltaShift:
                         self.hitAnalysis.updateDeltaShifts()
                     if updateDeltaScores:
                         self.hitAnalysis.updateSignalChangeScores()
                     if updateDisplacementScores:
                         self.hitAnalysis.updateDisplacementScores()
-                    if len(self._peaksChangedQueue) > 0:
-                        _NotifierHandler._applyChangesToQueue(self)
                     viewMode = self.tableModeRadioButtons.getSelectedText()
                     if viewMode == _haWidgets.Samples:
                         self._buildSampleTable()
@@ -1335,7 +1335,6 @@ class _NotifierHandler():
         if guiModule.updatesOnPeakChanged:
             if peak and not peak.isDeleted and hLib._pidIsInDf(guiModule.data, peak.pid):
                 df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=True)
-
                 guiModule.data = df
                 # guiModule.updateAll(updateDeltaShift=False, updateSignalChangeScores=True,)
         else:
@@ -1354,12 +1353,12 @@ class _NotifierHandler():
             else:
                 if peak and not peak.isDeleted and hLib._pidIsInDf(guiModule.data, peak.pid):
                     df = hLib._updatePeakOnDF(guiModule.data, peak.pid, guiModule.project, recalculateDeltaShifts=False)
-        if df is not None:
-            guiModule.hitAnalysis.data = df
-            hLib._updateDataTableFrame(guiModule._dataTable, df)  # update dataTable objec
-            guiModule.hitAnalysis.updateDeltaShifts()
-            guiModule.hitAnalysis.updateSignalChangeScores()
-            guiModule.hitAnalysis.updateDisplacementScores()
+            if df is not None:
+                guiModule.hitAnalysis.data = df
+                hLib._updateDataTableFrame(guiModule._dataTable, df)  # update dataTable objec
+                guiModule.hitAnalysis.updateDeltaShifts()
+        guiModule.hitAnalysis.updateSignalChangeScores()
+        guiModule.hitAnalysis.updateDisplacementScores()
 
     @staticmethod
     def _peakDeleted(guiModule, data):

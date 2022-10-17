@@ -7,12 +7,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-08-08 15:21:17 +0100 (Mon, August 08, 2022) $"
+__dateModified__ = "$dateModified: 2022-10-17 13:54:42 +0100 (Mon, October 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1217,17 +1217,23 @@ class HitsAnalysisGuiModule(CcpnModule):
         :return: None
         """
         displays = spectrumDisplays or self._getDisplays()
+        # we need to keep the display open all the time. otherwise clear will close the current display module depending on the preferences
+        closeSpectrumDisplayOnLastSpectrum = self.application.preferences.appearance.closeSpectrumDisplayOnLastSpectrum
+        self.application.preferences.appearance.closeSpectrumDisplayOnLastSpectrum = False
         with notificationEchoBlocking():
             for display in displays:
-                if display:
+                if display and not display.isDeleted:
                     display.clearSpectra()
-                    if len(display.strips) > 0:
-                        for sp in spectra:
-                            if sp is not None:
-                                display.displaySpectrum(sp)
-                                if sp in toggledOffSpectra:
-                                    display.setVisibleSpectrum(sp, False)
+                    if not display.isDeleted:
+                        if len(display.strips) > 0:
+                            for sp in spectra:
+                                if sp is not None:
+                                    display.displaySpectrum(sp)
+                                    if sp in toggledOffSpectra:
+                                        display.setVisibleSpectrum(sp, False)
                     self._setStackModeCallback()
+        #  restore preferences
+        self.application.preferences.appearance.closeSpectrumDisplayOnLastSpectrum = closeSpectrumDisplayOnLastSpectrum
 
     def _setStackModeCallback(self):
         strips = self._getStrips()

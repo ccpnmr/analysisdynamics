@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-10-17 13:54:42 +0100 (Mon, October 17, 2022) $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2022-10-24 18:02:39 +0100 (Mon, October 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -489,13 +489,13 @@ class HitsAnalysisGuiModule(CcpnModule):
         zoomGrid = 0
         self.xZoomWidthWidget = ScientificSpinBoxCompoundWidget(self.xZoomWidthFrame,
                                                                 labelText='X width (ppm)', value=0.5,
-                                                                range=[0, 10],
+                                                                minimum=0, maximum=10,
                                                                 grid=(zoomGrid, 0))
         zoomGrid += 1
         self.yZoomWidthWidget = ScientificSpinBoxCompoundWidget(self.xZoomWidthFrame,
                                                                 labelText='Y height factor (%)', value=20,
                                                                 tipText='Show a window using the peak height plus a defined (%) factor',
-                                                                range=[0, 100],
+                                                                minimum=0, maximum=100,
                                                                 grid=(zoomGrid, 0))
         zoomGrid += 1
         self.setZoomWidgetsButton = Button(self.xZoomWidthFrame, 'Set from selected strip',

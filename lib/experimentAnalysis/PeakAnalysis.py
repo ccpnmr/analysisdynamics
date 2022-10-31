@@ -7,12 +7,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-04-20 10:29:26 +0100 (Wed, April 20, 2022) $"
+__dateModified__ = "$dateModified: 2022-10-31 11:50:20 +0000 (Mon, October 31, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -165,7 +165,7 @@ class DisplacementFraction(_SignalChange):
     .. [1] TODO
 
     """
-    Description = '[(V3/V1)-(V2/V1)]/[1-(V2/V1)]'
+    Description = '[(V3/V2)-(V1/V2)]/1-(V1/V2)'
     MethodName = 'DisplacementFraction'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
@@ -175,7 +175,7 @@ class DisplacementFraction(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, v3, *args):
-        return ((v3/v1)-(v2/v1)) / (1-(v2/v1))
+        return ((v3/v2)-(v1/v2)) / (1-(v1/v2))
 
 class QBind(_SignalChange):
     """

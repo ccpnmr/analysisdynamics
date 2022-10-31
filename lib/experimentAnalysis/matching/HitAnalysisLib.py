@@ -7,12 +7,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-10-31 15:01:59 +0000 (Mon, October 31, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -152,7 +152,7 @@ def setReferenceFlagLabel(df, pid, flagLabel):
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Flag_Label] = [flagLabel]*len(indexes)
     df.loc[indexes, mv.Reference_Flag_Colour] = [flagColour] * len(indexes)
-    df.loc[indexes, mv.EXCLUDED] = [False] * len(indexes)
+    # df.loc[indexes, mv.EXCLUDED] = [False] * len(indexes) #not in used/confusing
     return df
 
 def setExcludedFromCalculation(df, pid, excluded=True, figureOfMerit=0):
@@ -747,6 +747,13 @@ def _calculatePercPeakMatchSpectrumHit(df, project):
             return (foundMatches/availPeaks)*100
     return 0.0
 
+def _isWord(string):
+    try:
+        return not float(string)
+    except ValueError:
+        return True
+
+
 def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
     """
     filter a dataframe based on multiple "&" conditions.
@@ -769,7 +776,8 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
     theEval = ''
     theEnd = " & "
     lastCond = False
-    allowedConditions = [">", ">=", "<", "<=", "=="]
+    allowedConditions = [">", ">=", "<", "<=", "==", "!="]
+
     for header, conds in conditions.items():
         for condition in conds:
             if not isinstance(condition, (list, tuple)):
@@ -778,10 +786,19 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
                 if header == list(conditions.keys())[-1]:
                     lastCond = True
                 if not ' ' in condition:
-                    theEval += f"{header} {condition[0]} {condition[1]}"
+                    if _isWord(condition[1]):
+                        value = f"'{condition[1]}'"
+                    else:
+                        value = condition[1]
+                    if len(value)==0:
+                        continue
+
+                    theEval += f"{header} {condition[0]} {value}"
                 if not lastCond:
                     theEval += " & " # add an "and" if not last condition
     theEval = theEval.rstrip(theEnd) #just in case there is any left
+    if '' in theEval:
+        return dataFrame
     mask = dataFrame.eval(theEval)
     dataFrame = dataFrame[mask]
     sortByKeys, sortByAscs = [], []
@@ -1404,6 +1421,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_PeakMatchScore: mv._MS,
                     mv.Control_PeakSNR: mv._RelSNR_,
                     mv.SpectrumHit_PeakDisplacementScore: mv._DS,
+                    mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1411,6 +1429,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                         mv.SpectrumHit_PeakDisplacementScore: ((" ", " "),),
                         mv.Reference_PeakMatchScore: ((">", 1),),
                         mv.Control_PeakSNR: ((">", 1.5),),
+                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {
@@ -1427,6 +1446,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_MatchScore: mv._SuMS_,
                     mv.Control_Relative_SNR: mv._RelSNR_,
                     mv.Reference_DisplacementScore: mv._SuDS_,
+                    mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1434,6 +1454,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                         mv.Reference_DisplacementScore: (('',''),),
                         mv.Reference_MatchScore: (('>', 1),),
                         mv.Control_Relative_SNR: (('>', 1.5),),
+                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {

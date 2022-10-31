@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2022-10-24 18:02:39 +0100 (Mon, October 24, 2022) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-10-31 11:49:10 +0000 (Mon, October 31, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -540,7 +540,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self.roiColourBoxLabel = Label(pw, text='ROI line colour', grid=(row, 0))
         self.roiColourBox = PulldownList(pw, callback=self.hitScatterPlot._changeROILineColour, grid=(row, 1))
-        self.roiColourBox.setPulldownColour(selectColour='black')
+        self.hitScatterPlot._changeROILineColour('purple')
+        self.roiColourBox.setPulldownColour(selectColour='purple')
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1

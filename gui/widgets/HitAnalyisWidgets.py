@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2022-09-05 11:51:22 +0100 (Mon, September 05, 2022) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-10-31 11:49:11 +0000 (Mon, October 31, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -380,8 +380,9 @@ class _HitScatterPlot(ScatterPlot):
         callback from pulldown colour
         """
         colour = Colours.get(value)
-        pen = pg.functions.mkPen(hexToRgb(colour), width=0.5, style=QtCore.Qt.SolidLine)
+        pen = pg.functions.mkPen(hexToRgb(colour), width=2, style=QtCore.Qt.SolidLine)
         self.roiItem.setPen(pen)
+        self.roiItem._penColour = value
 
     def _changePointColour(self, value):
         """

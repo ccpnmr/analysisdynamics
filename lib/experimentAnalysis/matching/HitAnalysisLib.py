@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-10-31 15:01:59 +0000 (Mon, October 31, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-02 16:19:04 +0000 (Wed, November 02, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -773,33 +773,23 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
     if not all([i in dataFrame.columns for i in headers]):
         getLogger().warning('Impossible to apply filters. Check all header names exist in the dataFrame')
         return dataFrame
-    theEval = ''
-    theEnd = " & "
-    lastCond = False
+    _and = " & "
     allowedConditions = [">", ">=", "<", "<=", "==", "!="]
-
+    evaluations = []
     for header, conds in conditions.items():
         for condition in conds:
             if not isinstance(condition, (list, tuple)):
                 getLogger().warning(f'DataFrame filtering Error. Condition: {condition} not set correctly. See docs for usage.')
             if len(condition) == 2 and condition[0] in allowedConditions:
-                if header == list(conditions.keys())[-1]:
-                    lastCond = True
-                if not ' ' in condition:
-                    if _isWord(condition[1]):
-                        value = f"'{condition[1]}'"
-                    else:
-                        value = condition[1]
-                    if len(value)==0:
-                        continue
+                if _isWord(condition[1]):
+                    value = f"'{condition[1]}'"
+                else:
+                    value = condition[1]
+                theEval = f"{header} {condition[0]} {value}"
+                evaluations.append(theEval)
 
-                    theEval += f"{header} {condition[0]} {value}"
-                if not lastCond:
-                    theEval += " & " # add an "and" if not last condition
-    theEval = theEval.rstrip(theEnd) #just in case there is any left
-    if '' in theEval:
-        return dataFrame
-    mask = dataFrame.eval(theEval)
+    fullEvaluation = _and.join(evaluations)
+    mask = dataFrame.eval(fullEvaluation)
     dataFrame = dataFrame[mask]
     sortByKeys, sortByAscs = [], []
     for sortByKey, value in sortBy.items():

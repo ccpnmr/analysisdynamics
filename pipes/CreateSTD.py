@@ -1,18 +1,19 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
-__credits__ = ("Ed Brooksbank, Luca Mureddu, Timothy J Ragan & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
+               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2021-04-14 19:56:56 +0100 (Wed, April 14, 2021) $"
-__version__ = "$Revision: 3.0.3 $"
+__dateModified__ = "$dateModified: 2022-11-02 22:05:33 +0000 (Wed, November 02, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -33,7 +34,7 @@ from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.util.Logging import getLogger
 import numpy as np
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.pipes.lib._new1Dspectrum import _create1DSpectrum
+from ccpn.pipes.lib._new1Dspectrum import _createSTDSpectrum
 
 
 ########################################################################################################################
@@ -44,11 +45,13 @@ from ccpn.pipes.lib._new1Dspectrum import _create1DSpectrum
 ## Widget variables and/or _kwargs keys
 OffResonanceSpectrumGroup = 'Off_Resonance_SpectrumGroup'
 OnResonanceSpectrumGroup = 'On_Resonance_SpectrumGroup'
+NewSTDSpectrumPrefixName = 'New_STD_SpectrumPrefix_Name'
 NewSTDSpectrumGroupName = 'New_STD_SpectrumGroup_Name'
 SGVarNames = [OffResonanceSpectrumGroup, OnResonanceSpectrumGroup]
 
 ## defaults
 DefaultSTDname = 'STD_'
+DefaultSTDPrefixName = 'STD_'
 
 ## PipeName
 PipeName = 'STD Creator'
@@ -78,17 +81,14 @@ def spectrumDifference(spectrumA, spectrumB):
         return np.array([])
 
 
-def _createSTDs(project, offResonanceSpectrumGroup, onResonanceSpectrumGroup):
+def _createSTDs( offResonanceSpectrumGroup, onResonanceSpectrumGroup,
+                 prefixName=DefaultSTDPrefixName, savingPath=None):
     spectraSTD = []
     if offResonanceSpectrumGroup and onResonanceSpectrumGroup is not None:
         if len(offResonanceSpectrumGroup.spectra) == len(onResonanceSpectrumGroup.spectra):
-            for offResSpectrum, onResSpectrum in zip(offResonanceSpectrumGroup.spectra, onResonanceSpectrumGroup.spectra):
-                stdIntensities = spectrumDifference(offResSpectrum, onResSpectrum)
-                stdPositions = offResSpectrum.positions
-                # TODO link to samples
-
-                std = _create1DSpectrum(project=project, name=DefaultSTDname + offResSpectrum.name, intensities=stdIntensities,
-                                        positions=stdPositions, expType='STD.H', isotopeCodes=offResSpectrum.isotopeCodes)
+            for i, (offResSpectrum, onResSpectrum) in enumerate(zip(offResonanceSpectrumGroup.spectra, onResonanceSpectrumGroup.spectra)):
+                std = _createSTDSpectrum(onResSpectrum, offResSpectrum, stdName=str(i),
+                                         stdNamePrefix=prefixName, stdPath=savingPath)
                 std.sample = onResSpectrum.sample
                 spectraSTD.append(std)
     return spectraSTD
@@ -113,6 +113,10 @@ class STDCreatorGuiPipe(GuiPipe):
 
         self.newSTDSpectrumGroupLabel = Label(self.pipeFrame, NewSTDSpectrumGroupName, grid=(row, 0))
         setattr(self, NewSTDSpectrumGroupName, LineEdit(self.pipeFrame, text=DefaultSTDname, textAlignment='l', hAlign='l', grid=(row, 1)))
+        row +=1
+        Label(self.pipeFrame, NewSTDSpectrumPrefixName, grid=(row, 0))
+        setattr(self, NewSTDSpectrumPrefixName, LineEdit(self.pipeFrame, text=DefaultSTDPrefixName, textAlignment='l', hAlign='l', grid=(row, 1)))
+        row +=1
 
         self._updateWidgets()
 
@@ -134,6 +138,7 @@ class STDCreator(SpectraPipe):
         OffResonanceSpectrumGroup: 'OffResonanceSpectrumGroup.pid',
         OnResonanceSpectrumGroup: 'OnResonanceSpectrumGroup.pid',
         NewSTDSpectrumGroupName: DefaultSTDname,
+        NewSTDSpectrumPrefixName:DefaultSTDPrefixName,
         }
 
     def _createNewSTDspectrumGroup(self, name, stdSpectra):
@@ -155,8 +160,13 @@ class STDCreator(SpectraPipe):
         offResonanceSpectrumGroup = self._getSpectrumGroup(self._kwargs[OffResonanceSpectrumGroup])
         onResonanceSpectrumGroup = self._getSpectrumGroup(self._kwargs[OnResonanceSpectrumGroup])
         newSTDSpectrumGroupName = self._kwargs[NewSTDSpectrumGroupName]
+        newSTDSpectrumPrefixName = self._kwargs[NewSTDSpectrumPrefixName]
+
         if None not in [offResonanceSpectrumGroup, onResonanceSpectrumGroup, newSTDSpectrumGroupName]:
-            stds = _createSTDs(self.project, offResonanceSpectrumGroup, onResonanceSpectrumGroup)
+            stds = _createSTDs(offResonanceSpectrumGroup,
+                               onResonanceSpectrumGroup,
+                               prefixName=newSTDSpectrumPrefixName,
+                               savingPath=None)
             if len(stds) == len(offResonanceSpectrumGroup.spectra):
                 newSTDspectrumGroup = self._createNewSTDspectrumGroup(name=newSTDSpectrumGroupName, stdSpectra=stds)
                 if newSTDspectrumGroup is not None:

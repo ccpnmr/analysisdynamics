@@ -7,13 +7,13 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
 __dateModified__ = "$Date: 2021-05-19 16:26:00 +0100 (Wed, May 19, 2021) $"
-__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-04 10:28:43 +0000 (Fri, November 04, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -146,10 +146,12 @@ class  PropagatePeaksFromReferencesPipe(SpectraPipe):
                             pl= controlSpectrum.newPeakList()
                         else:
                             pl = controlSpectrum.peakLists[-1] or controlSpectrum.newPeakList() # New PL if None avail
+                        newPeaks = []
                         for peak in allPeaks:
-                            peak.copyTo(pl)
+                            newPeak = peak.copyTo(pl)
+                            newPeaks.append(newPeak)
                         if self._kwargs[SnapNewPeak]:
-                            snap1DPeaksToExtrema(allPeaks, self._kwargs[Tolerance])
+                            snap1DPeaksToExtrema(newPeaks, self._kwargs[Tolerance])
                     return spectra
                 else:
                     getLogger().warning('Spectra not present. Add spectra first')

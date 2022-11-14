@@ -20,12 +20,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-19 13:53:20 +0100 (Thu, May 19, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -205,7 +205,9 @@ class PeakMatches1D(MatchesDataFrameBC):
                                 (mv.SpectrumHit_PeakScore, None),
                                 (mv.SpectrumHit_PeakDisplacementScore, None),
                                 (mv.Reference_PeakMatchScore, None),
+                                (mv.Reference_PeakMatchError, None),
                                 (mv.Reference_MatchScore, None),
+                                (mv.Reference_MatchingError, None),
                                 (mv.Reference_Similarity, None),
                                 (mv.Control_PeakSNR, None),
                                 (mv.Reference_Comment, None),
@@ -305,6 +307,7 @@ class SubstanceMatches1D(MatchesDataFrameBC):
                             (mv.Reference_MatchedStatus, None),
                             (mv.Reference_Level, None),
                             (mv.Reference_MatchScore, None),
+                            (mv.Reference_MatchingError, None),
                             (mv.Reference_Relative_SNR, None),
                             (mv.Control_Relative_SNR, None),
                             # pids
@@ -357,6 +360,7 @@ class SamplesMatches1D(MatchesDataFrameBC):
                             (mv.Sample_Name, ''),
                             (mv.ExperimentType_Name, ''),
                             (mv.SpectrumHit_MatchScore, ''),
+                            (mv.SpectrumHit_MatchError, ''),
                             (mv.SpectrumHit_MatchedStatus, ''),
                             (mv.Substance_Count, ''),
                             # more scores

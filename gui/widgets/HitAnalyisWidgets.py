@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-10-31 11:49:11 +0000 (Mon, October 31, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-14 17:22:43 +0000 (Mon, November 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -329,6 +329,11 @@ class _HitScatterPlot(ScatterPlot):
                                 (mv._SuMS_, _ItemBC(
                                     selectorName=mv._SuMS,
                                     headerValueName=mv.Reference_MatchScore,
+                                    headerHexColour=mv.Reference_Flag_Colour,
+                                )),
+                                (mv._SuME_, _ItemBC(
+                                    selectorName=mv._SuME,
+                                    headerValueName=mv.Reference_MatchingError,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
                                 (mv._RelSNR_, _ItemBC(
@@ -779,6 +784,14 @@ class _SubstanceTable(GuiTable):
                    HIDDEN: False
                    },
 
+        mv._SuME: {NAME: mv._SuME,
+                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_MatchingError),
+                   TIPTEXT: _makeTT(mv._SuME, "Cumulative error calculated from Peak Matching errors"),
+                   WIDTH: 50,
+                   FORMAT: '%0.4f',
+                   HIDDEN: False
+                   },
+
         mv._SuLabel: {NAME: mv._SuLabel,
                       GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),
                       TIPTEXT: _makeTT(mv._SuLabel, "Label identifier for the substance"),
@@ -1104,6 +1117,13 @@ class _SampleTable(GuiTable):
                    WIDTH: 70,
                    HIDDEN: False},
 
+        mv._SaME: {NAME: mv._SaME,
+                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchError),
+                   TIPTEXT: _makeTT(mv._SaME, ''),
+                   WIDTH: 70,
+                   FORMAT: '%0.4f',
+                   HIDDEN: False},
+
         mv._SaSC: {NAME: mv._SaSC,
                    GETTER: lambda row: _getValueByHeader(row, mv.Substance_Count),
                    TIPTEXT: _makeTT(mv._SaSC, _ttSaSC),
@@ -1396,6 +1416,14 @@ class _SingleMatchPeakTable(GuiTable):
                    WIDTH: 65,
                    HIDDEN: False
                    },
+
+        mv._PME: {NAME: mv._PME,
+                  GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakMatchError),
+                  TIPTEXT: _makeTT(mv._PME, ""),
+                  WIDTH: 65,
+                  FORMAT: '%0.4f',
+                  HIDDEN: False
+                  },
 
         mv._PML: {NAME: mv._PML,
                       GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),

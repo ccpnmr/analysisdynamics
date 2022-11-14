@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-10-31 15:01:59 +0000 (Mon, October 31, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -79,7 +79,7 @@ Matches = 'Matches'
 Relative_ = 'Relative'
 Comment = 'Comment'
 Similarity = 'Similarity'
-
+Error = 'Error'
 Flag = 'Flag'
 Label = 'Label'
 FlagLabel = Flag+_+Label
@@ -109,9 +109,10 @@ Reference_MatchedStatus = Reference_+'MatchedStatus'      # -> Float | percentag
 Reference_PeakDeltaShift = Reference_ + Peak + 'DeltaShift'            # -> Float | deltas in positions between the reference peak and the control/target peak
 Reference_PeakAbsDeltaShift = Reference_ + Peak + 'Abs_DeltaShift'     # -> Float | abs deltas in positions
 Reference_PeakMatchScore = Reference_+Peak+MatchScore   # -> Float | single peak matching score between the reference peak and the control/target peak
+Reference_PeakMatchError = Reference_+Peak+Matching+Error
 Reference_Score = Reference_ + Score                    # -> Float | total peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
 Reference_DisplacementScore = Reference_ + Displacement + Score                  # -> Float | total Displacement peak merit, derived from the screening calculation method, e.g. %change in peak Intensity, Volume or LW between the control/target peak
-
+Reference_MatchingError =  Reference_+Matching+Error   # -> Float | high score, bad matching. 0 perfect match of multiple peaks.
 Reference_MatchScore = Reference_+MatchScore            # -> Float | total peak matching score between the reference peak and the control/target peak
 Reference_Similarity = Reference_+'LineShapeSimilaritiy'  # -> Float | similarity score based on the lineshape calculation mode between the reference peak and the control/target peak
 Reference_ShiftedOverTolerance = Reference_+'ShiftedOverTolerance'   # -> Bool  | when the matched (reference-control/target) peak has shifted over a given tolerance
@@ -169,6 +170,8 @@ SpectrumHit_PeakAbsDeltaShift = SpectrumHit_+Peak+'Abs_DeltaShift'# -> Float | a
 SpectrumHit_Score = SpectrumHit_ +Score                   # -> Float | total control/target  delta change
 SpectrumHit_MatchedStatus = SpectrumHit_+'MatchedStatus'  # -> Float | percentage of matched peaks
 SpectrumHit_MatchScore = SpectrumHit_+MatchScore        # -> Float | total Match Score derived from single peaks
+SpectrumHit_MatchError = SpectrumHit_+Matching+Error        # -> Float | total Match Error derived from single peaks
+
 SpectrumHit_PeakDisplacementScore = SpectrumHit_+Displacement+Peak+Score   # -> Float | control/target/displacement peak score
 SpectrumHit_DisplacementScore = SpectrumHit_ +Displacement+Score                   # -> Float | total control/target  delta change
 Spectral_Similarity = f'Spectral_{Similarity}'          # -> Float | 0-1 | lineshape similarity  between control/target spectra. Score 1: identical spectra, Score 0: no similarity
@@ -225,17 +228,20 @@ _MS = '%s %s' % (Matching, Score)
 _PBS = '%s \n%s %s' % (Peak, Binding, Score)
 _PDS = '%s \n%s %s' % (Peak, Displacement, Score)
 _PMS = '%s \n%s %s' % (Peak, Matching, Score)
+_PME = '%s \n%s %s' % (Peak, Matching, Error)
 _PML = '%s %s'      % (Peak, Label)
 
 _SaSS = '%s \n%s %s' % (Sample, Similarity, Score)
 _SaBS = '%s \n%s %s' % (Sample, Binding, Score)
 _SaDS = '%s \n%s %s' % (Sample, Displacement, Score)
 _SaMS = '%s \n%s %s' % (Sample, Matching, Score)
+_SaME = '%s \n%s %s' % (Sample, Matching, Error)
 _SaSC = '%s \n%s'      % (Substance, Count)
 
 _SuBS = '%s \n%s %s' % (Substance, Binding, Score)
 _SuDS = '%s \n%s %s' % (Substance, Displacement, Score)
 _SuMS = '%s \n%s %s' % (Substance, Matching, Score)
+_SuME = '%s \n%s %s' % (Substance, Matching, Error)
 
 _RefSpectColour =  '%s \n%s' % (Reference, Colour)
 _RTDeltaShift = 'Ref-Targ \n%s %s' %(Delta, Shift)
@@ -265,6 +271,7 @@ _SaMS_ = '%s %s %s' % (Sample, Matching, Score)
 _SuBS_ = '%s %s %s' % (Substance, Binding, Score)
 _SuDS_ = '%s %s %s' % (Substance, Displacement, Score)
 _SuMS_ = '%s %s %s' % (Substance, Matching, Score)
+_SuME_ = '%s %s %s' % (Substance, Matching, Error)
 
 _RelSNR_ = '%s %s %s'%(Relative_, SN, Ratio)
 _Sa_comment = '%s \n%s'%(Sample, Comment)                   # -> str   | free text, Sum of all substances comments.

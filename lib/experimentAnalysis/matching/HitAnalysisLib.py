@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-02 16:19:04 +0000 (Wed, November 02, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -456,6 +456,8 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
     sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_DisplacementScore] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakDisplacementScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore],referenceMatchingScoreCalcMode)
+    sampleMatches1DRow[mv.SpectrumHit_MatchError] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchError],
+                                                                           referenceMatchingScoreCalcMode)
     sampleMatches1DRow[mv.Substance_Count] = _getSubstanceCountPerSample(spectrumDf, targetSpectrumPid)
     targetSpectrumName = targetSpectrumPid.split('SP:')[-1]
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrumName
@@ -689,6 +691,8 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_MatchingError] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchError], referenceMatchingScoreCalcMode)
+
     # referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
     referenceMatches1DRow[mv.Control_Relative_SNR] = _calculateRelativeSNR(referenceDf, columnsHeaders=[mv.Control_PeakSNR], calculationMode=referenceRelativeSNRCalcMode)
 
@@ -976,7 +980,11 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, di
     if matchingClassifier:
         try:
             prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
+            from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import MatchingPeaksError
+            mpe = MatchingPeaksError([referencePeak, targetPeak, controlPeak, displacerPeak], intraLimits=[0.02])
+            matchingError = round(mpe.calculateErrorScore(),4)
             pdRow[mv.Reference_PeakMatchScore] = prediction
+            pdRow[mv.Reference_PeakMatchError] = matchingError
         except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_Similarity] = None

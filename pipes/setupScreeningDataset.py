@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-16 13:05:58 +0000 (Wed, November 16, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -111,8 +111,8 @@ DefaultAutoScaleControlSpectra = False
 ########################################################################################################################
 
 ## see more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
-from ccpn.util.decorators import profile
-@profile('/Users/luca/Documents/V3-testings/profiling/')
+# from ccpn.util.decorators import profile
+# @profile('/Users/luca/Documents/V3-testings/profiling/')
 def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
                    addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,

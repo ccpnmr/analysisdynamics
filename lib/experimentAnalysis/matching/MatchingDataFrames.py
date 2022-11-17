@@ -25,7 +25,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-17 14:55:09 +0000 (Thu, November 17, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -70,36 +70,12 @@ class MatchesDataFrameBC(pd.DataFrame):
             columns = self._reservedColumns
         super().__init__(columns=columns, *args, **kwargs)
 
-
-    def __setattr__(self, key: str, value: typing.Any) -> None:
-
-        columnTypeData = self._reservedColumns.get(key)
-        if columnTypeData:
-            self[key] = value
-        else:
-            super().__setattr__(key, value)
-
-    def __setitem__(self, key: str, value: typing.Any) -> None:
-        """If the key is a single string with a reserved column name
-        the value(s) must be of the right type, and the operation is echoed and undoable.
-        Other keys are treated like native Pandas operations: no echoing, no undoing,
-        and no type checking.
-        """
-
-        columnTypeData = self._reservedColumns.get(key)
-        if columnTypeData is None:
-            super().__setitem__(key, value)
-
-        else:
-            # TODO add with undo features?
-            super().__setitem__(key, value)
-
     def _finaliseParent(self, action: str):
         """finalise an action on the parent - should be a subclass of DataTable.
         """
         pass
 
-    #
+
     def __getitem__(self, key):
         """
         Subclass to avoid hard crashes if a requested a column header which is not present in the dataFrame.

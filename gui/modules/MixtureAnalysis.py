@@ -7,12 +7,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-11 12:14:56 +0100 (Wed, May 11, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-22 15:57:35 +0000 (Tue, November 22, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -23,34 +23,59 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 # Start of code
 #=========================================================================================
 
+import numpy as np
+import pandas as pd
+from ccpn.util.Common import percentage
 from functools import partial
-
 from PyQt5 import QtCore, QtGui, QtWidgets
-
 from ccpn.AnalysisScreen.lib.MixturesGeneration import _getCompounds, _createSamples
 from ccpn.AnalysisScreen.lib.SimulatedAnnealing import calculateOverlapCount, scoreMixture
 from ccpn.AnalysisScreen.gui.modules.MixtureOptimisation import MixtureOptimisation
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
 from ccpn.ui.gui.widgets.Button import Button
-from ccpn.ui.gui.popups.Dialog import CcpnDialog
-from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
-from ccpn.ui.gui.widgets.Icon import Icon
-from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.Frame import Frame
-from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.Menu import Menu
-from ccpn.ui.gui.widgets.PulldownList import PulldownList
-from ccpn.ui.gui.widgets.Table import ObjectTable, Column
+from ccpn.ui.gui.widgets.OLD_ObjectTable import  ObjectTable, OLD_Column
 from ccpn.ui.gui.lib.GuiStrip1d import GuiStrip1d
 from ccpn.util.Logging import getLogger
+from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
+from ccpn.ui.gui.widgets.Column import Column
+import  ccpn.AnalysisScreen.lib.MixturesExporter as MixtureExporter
+from ccpn.ui.gui.widgets.ButtonList import ButtonList
+from ccpn.ui.gui.widgets.Frame import Frame
+from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
+from ccpn.ui.gui.widgets.LineEdit import LineEdit
+from ccpn.ui.gui.widgets.Icon import Icon
+from ccpn.ui.gui.widgets.Label import Label
+from ccpn.ui.gui.widgets.PulldownList import PulldownList
+from ccpn.ui.gui.popups.ExportDialog import ExportDialogABC
+from ccpn.util.Path import aPath
+from ccpn.ui.gui.widgets.Splitter import Splitter
+from ccpn.ui.gui.widgets.Tabs import Tabs
 
 green = QtGui.QColor('Green')
 red = QtGui.QColor('Red')
 yellow = QtGui.QColor('yellow')
 DefaultMinimalDistance = 0.01  #ppm
 
+SubstanceName = 'SubstanceName'
+SampleName = 'SampleName'
+SamplePid = 'SamplePid'
+PeakPid = 'PeakPid'
+SpectrumName = 'SpectrumName'
+ppmPosition = 'ppmPosition'
+LineWidth = 'LineWidth'
+Height = 'Height'
+Volume = 'Volume'
+Annotation = 'Annotation'
+FigureOfMerit = 'figureOfMerit'
+Comment = 'Comment'
+
+PlateIdentifier = 'plateIdentifier'
+ComponentsCount = 'componentsCount'
+OverlapsCount = 'overlapsCount'
+OverlapScore = 'overlapScore'
 
 class MixtureAnalysis(CcpnModule):
     """Creates a module to analyse the mixtures"""
@@ -84,24 +109,27 @@ class MixtureAnalysis(CcpnModule):
         self.exportIcon = Icon('icons/export')
 
         ######## ======== Set Main Layout ====== ########
-        self.mainFrame = Frame(self.mainWidget, setLayout=False)
-        self.mainLayout = QtWidgets.QVBoxLayout()
-        self.mainFrame.setLayout(self.mainLayout)
-        self.mainWidget.getLayout().addWidget(self.mainFrame, 0, 0)
+
 
         ######## ======== Set Secondary Layout ====== ########
-        self.settingFrameLayout = QtWidgets.QHBoxLayout()
-        self.analysisFrameLayout = QtWidgets.QHBoxLayout()
-        self.mainLayout.addLayout(self.settingFrameLayout)
-        self.mainLayout.addLayout(self.analysisFrameLayout)
+        self.frameA = Frame(self.mainWidget, setLayout=True)
+        self.frameB = Frame(self.mainWidget, setLayout=True)
+
 
         ######## ======== Create widgets ====== ########
         self._createSettingGroup()
         self._scoringTable()
 
         ######## ======== Set Tabs  ====== ########
-        self.tabWidget = QtWidgets.QTabWidget()
-        self.analysisFrameLayout.addWidget(self.tabWidget)
+        self.tabWidget = Tabs(self.frameB, grid=(0,0))
+
+
+        self.vBarTableSplitter = Splitter(horizontal=True)  # Vertical
+
+        self.vBarTableSplitter.addWidget(self.frameA)
+        self.vBarTableSplitter.addWidget(self.frameB)
+        self.vBarTableSplitter.setStretchFactor(0, 1)
+        self.mainWidget.getLayout().addWidget(self.vBarTableSplitter)
 
         ######## ======== Create 1thTab with peak Table and Molecule view  ====== ########
         self.tabPeaksMolecule = Frame(None, setLayout=False)
@@ -143,12 +171,13 @@ class MixtureAnalysis(CcpnModule):
         """ Returns spectra mixtures (virtual samples) across all project sample if not already defined on init """
         samples = []
         if self.samples:
+
             samples = self.samples
         else:
             if self.project is not None:
                 if len(self.project.samples) > 0:
                     samples = self.project.samples
-        samples = [sa for sa in samples if sa.isVirtual]
+        samples = [sa for sa in samples if sa is not None and sa.isVirtual]
         return samples
 
     """######## ======== Scoring and Selection Table ====== ########"""
@@ -156,26 +185,33 @@ class MixtureAnalysis(CcpnModule):
     def _scoringTable(self):
         """ Fills the first table on the module with the virtual sample information """
 
-        columns = [Column('Name', lambda sample: str(sample.pid)),
-                   Column('PlateIdentifier', lambda sample: str(sample.plateIdentifier)),
-                   Column('N Components', lambda sample: str(len(sample.sampleComponents))),
-                   Column('N Overlaps', lambda sample: str(sample.spectralOverlapCount)),
-                   Column('Score', lambda sample: str(sample.spectralOverlapScore)),
+        columns = [
+                   Column('Name', SampleName),
+                   Column('Pid', SamplePid, isHidden=True),
+                   Column('PlateIdentifier', 'plateIdentifier' ),
+                   Column('Components Count', 'componentsCount',  format='%.0f' ),
+                   Column('Overlaps Count', 'overlapsCount',  format='%.0f'),
+                   Column('Overlap Score', 'overlapScore'),
                    ]
 
-        self.scoringTable = ObjectTable(self, columns, objects=[], selectionCallback=self._tableSelection)
-        self.scoringTable.setFixedWidth(400)
-        if len(self._getVirtualSamples()) > 0:
-            self.scoringTable.setObjects(self._getVirtualSamples())
-        self.analysisFrameLayout.addWidget(self.scoringTable)
+        df = self.getSamplesAsDataFrame()
+        self.scoringTable = CustomDataFrameTable(self.frameA, dataFrame=df,
+                                                 columns=columns,
+                                                 selectionCallback=self._tableSelection,
+                                                 multiSelect=False,
+                                                 grid=(1,0), gridSpan=(1,2))
+        # self.scoringTable.setFixedWidth(400)
 
-    def _tableSelection(self, row: int = None, col: int = None, obj: object = None):
+    def _tableSelection(self,  *args, **kwargs):
         """ For each row of the scoring table all the module information are refreshed """
-        objRow = self.scoringTable.getCurrentObject()
-        self._createButtons(objRow)
-        self._displayMixture(objRow)
-        self._displayMolecules(objRow)
-        self._displayMixturesInfo(objRow)
+        sample = self._getSelectedSample()
+        if sample is None:
+            return
+        self._createPeakList(sample)
+        self._displayMixture(sample)
+        self.mixturePeakTable.selectRow(0)
+        self._displayMolecules(sample)
+        self._displayMixturesInfo(sample)
         self._populatePullDownSelection()
         self._populateLeftListWidget()
         self.rightListWidget.clear()
@@ -187,13 +223,93 @@ class MixtureAnalysis(CcpnModule):
         """ This creates the peak table in the first tab"""
         self.peakListObjects = []
 
-        columns = [Column('#', 'serial'),
-                   Column('Position', lambda peak: '%.3f' % peak.position[0]),
-                   Column('Height', lambda peak: peak.height)]
+        columns = [
+                   Column('Sample', SampleName),
+                   Column('Substance', SubstanceName),
+                   Column('Spectrum', SpectrumName),
+                   Column('Ppm Position', ppmPosition,  format='%.3f' ),
+                   Column('LineWidth', LineWidth, format='%.3f'),
+                   Column('Height', Height, format='%.3f'),
+                   Column('Annotation', Annotation),
+                   Column('Merit', FigureOfMerit),
+                   Column('Comment', Comment),
+                   Column('PeakPid', PeakPid),
+            ]
 
-        self.peakTable = ObjectTable(self, columns, objects=[], selectionCallback=None, multiSelect=True)
-        self.tabPeaksMoleculeLayout.addWidget(self.peakTable, 1, 0)
+        self.mixturePeakTable = CustomDataFrameTable(self, columns=columns,
+                                                     selectionCallback=self._peakTableSelection,
+                                                     )
+        self.tabPeaksMoleculeLayout.addWidget(self.mixturePeakTable, 1, 0)
 
+
+    def _peakTableSelection(self, *args, **kwargs):
+        selected = self.mixturePeakTable.getSelectedObjects()
+        pids = [series[PeakPid] for series in selected]
+        objs = self.project.getByPids(pids)
+        if len(objs)>0:
+            self.current.peaks = objs
+            self._navigateToPeak(objs[-1])
+
+    def _getPeaksInMixture(self, sample, plIndex = -1):
+        """ Get all  peaks from the referenceSpectra in a sample using the link
+        sample.sampleComponent.substance.referenceSpectra"""
+
+        spectra = sample.getSampleComponentsSpectra()
+        peaks = [pk for sp in spectra for pk in sp.peakLists[plIndex].peaks]
+        return peaks
+
+    def getSamplesAsDataFrame(self):
+
+        samples = self._getVirtualSamples()
+        df = pd.DataFrame()
+        for ix, sample in enumerate(samples, start=1):
+                df.loc[ix, f'{SampleName}'] = sample.name
+                df.loc[ix, f'{SamplePid}'] = sample.pid
+                df.loc[ix, f'{PlateIdentifier}'] = sample.plateIdentifier
+                df.loc[ix, f'{ComponentsCount}'] = int(len(sample.sampleComponents))
+                df.loc[ix, f'{OverlapsCount}'] = int(sample.spectralOverlapCount)
+                df.loc[ix, f'{OverlapScore}'] = sample.spectralOverlapScore
+        return df
+
+    def _navigateToPeak(self, peak):
+
+        strip = self.current.strip
+        if not strip:
+            return
+        x = peak.position[0]
+        y = peak.height
+        xRange = [x - 0.5, x + 0.5]
+        yfPerc = percentage(30, y)
+        yRange = [0-yfPerc/2,  y+yfPerc]
+        strip.zoom(xRange, yRange)
+
+
+    def _getDataFrameForMixturePeaks(self, peaks):
+
+        df = pd.DataFrame()
+        for ix, peak in enumerate(peaks, start=1):
+            if len(peak.spectrum.referenceSubstances)==0:
+                return df
+            su = peak.spectrum.referenceSubstances[-1]
+            if su is not None:
+                df.loc[ix, f'{SubstanceName}'] = su.name
+                sa = su.sampleComponents[-1].sample
+                df.loc[ix, f'{SampleName}'] = sa.name
+                df.loc[ix, f'{SpectrumName}'] = peak.spectrum.name
+                df.loc[ix, f'{ppmPosition}'] = peak.position[0]
+                df.loc[ix, f'{LineWidth}'] = peak.lineWidths[0]
+                df.loc[ix, f'{Height}'] = peak.height
+                df.loc[ix, f'{Volume}'] = peak.volume
+                df.loc[ix, f'{FigureOfMerit}'] = peak.figureOfMerit
+                df.loc[ix, f'{Comment}'] = peak.comment
+                df.loc[ix, f'{PeakPid}'] = peak.pid
+        return df
+
+    def _createPeakList(self, sample):
+
+        peaks = self._getPeaksInMixture(sample)
+        df = self._getDataFrameForMixturePeaks(peaks)
+        self.mixturePeakTable.setDataFrame(df)
 
     def _createButtons(self, sample):
         """ This creates buttons according with how many spectra are inside the mixture. """
@@ -225,7 +341,8 @@ class MixtureAnalysis(CcpnModule):
 
         for peakList in spectrum.peakLists:
             self.peakListObjects.append(peakList.peaks)
-            self.peakTable.setObjects(self.peakListObjects[-1])
+
+            self.mixturePeakTable.setDataFrame(self.peakListObjects[-1])
 
         for sampleComponent in sample.sampleComponents:
             if sampleComponent.substance is not None:
@@ -266,21 +383,30 @@ class MixtureAnalysis(CcpnModule):
 
     def _widgetsTabComponentsInfo(self):
         """ creates a table with the relevant information about the substances/component in the mixture """
-        columns = [Column('Name', lambda substance: str(substance.pid)),
-                   Column('logP', lambda substance: str(substance.logPartitionCoefficient)),
-                   Column('psa', lambda substance: str(substance.polarSurfaceArea)),
-                   Column('H acceptors', lambda substance: str(substance.hBondAcceptorCount)),
-                   Column('H donors', lambda substance: str(substance.hBondDonorCount)),
-                   Column('MW', lambda substance: str(substance.molecularMass))]
+        columns = [
+                        Column('Name', 'Substance', rawDataHeading='Substance'),
+                        Column('logP', 'logPartitionCoefficient',rawDataHeading='logPartitionCoefficient'),
+                        Column('psa', 'polarSurfaceArea',rawDataHeading='polarSurfaceArea'),
+                        Column('H acceptors', 'hBondAcceptorCount',rawDataHeading='hBondAcceptorCount'),
+                        Column('H donors', 'hBondDonorCount',rawDataHeading='hBondDonorCount'),
+                        Column('MW', 'molecularMass',rawDataHeading='molecularMass')
+                        ]
 
-        self.sampleInfoTable = ObjectTable(self, columns, objects=[])
+        self.sampleInfoTable = CustomDataFrameTable(self,  columns=columns,
+                                                    selectionCallback=self._subtanceTableSelection,
+                                                    )
         self.tabMoleculeInfoLayout.addWidget(self.sampleInfoTable)
+
+
+    def _subtanceTableSelection(self, *args, **kwargs):
+        getLogger().debug('Selection for substance table not yet implemented')
+        pass
 
     def _displayMixturesInfo(self, sample):
         """ fill the  sampleInfoTable  """
-        self.sampleComponents = sample.sampleComponents
-        substances = [sc.substance for sc in self.sampleComponents]
-        self.sampleInfoTable.setObjects(substances)
+
+        df = sample.getLinkedSubstanceAsDataFrame()
+        self.sampleInfoTable.setDataFrame(df)
 
     """ ###### ==== Fourth Tab properties (mixtureManagement) === ####
       This tab is made by two widget lists. Each widget list has the spectra present in the respective mixture.
@@ -290,7 +416,7 @@ class MixtureAnalysis(CcpnModule):
 
     def _mixtureManagementWidgets(self):
         """ creates all the widgets present in the mixture Management tab """
-        currentMixture = self.scoringTable.getCurrentObject()
+        currentMixture =  sample = self._getSelectedSample()
         self.contextMenu = Menu('', self, isFloatWidget=True)
         self.contextMenu.addItem("", callback=None)
         self.leftListWidget = ListWidget(self, contextMenu=False, copyDrop=False)
@@ -332,7 +458,7 @@ class MixtureAnalysis(CcpnModule):
 
     def _populateLeftListWidget(self):
         """ fills the left widget with spectra scores from the selected mixture on the scoring table """
-        sample = self.scoringTable.getCurrentObject()
+        sample = self._getSelectedSample()
         self.leftListWidget.clear()
         if sample is not None:
             self.leftMixtureLineEdit.setText(str(sample.name))
@@ -357,9 +483,19 @@ class MixtureAnalysis(CcpnModule):
         # self.connect(self.leftListWidget, QtCore.SIGNAL("dropped"), self._itemsDropped)
         self.leftListWidget.currentItemChanged.connect(self._itemClicked)
 
+    def _getSelectedSample(self):
+        """ Get the sample object from the selected row in the scoring table"""
+        selectedSeries = self.scoringTable.getSelectedObjects()
+        if len(selectedSeries) == 0 or selectedSeries is None:
+            return
+        lastSelectedSerie = selectedSeries[-1]
+        pid = lastSelectedSerie[SamplePid]
+        sample = self.project.getByPid(pid)
+        return sample
+
     def _populatePullDownSelection(self):
         """ fills the pulldown with the mixtures on the project (excludes the one already selected on the left listWidget)  """
-        currentMixture = self.scoringTable.getCurrentObject()
+        currentMixture =  self._getSelectedSample()
         self.dataPullDown = ['Select An Option', 'New empty mixture']
         for mixture in self._getVirtualSamples():
             if mixture.name != currentMixture.name:
@@ -452,40 +588,83 @@ class MixtureAnalysis(CcpnModule):
 
     def _deleteMixture(self):
         """ delete the mixture from the project """
-        sample = self.scoringTable.getCurrentObject()
+        sample = self._getSelectedSample()
         if sample is not None:
             sample.delete()
-        self._upDateScoringTable()
+        self._updateScoringTable()
 
-    def _upDateScoringTable(self):
+    def _updateScoringTable(self):
         """ refresh the scoring table """
-        self.scoringTable.setObjects(self._getVirtualSamples())
+        df = self.getSamplesAsDataFrame()
+        self.scoringTable.setDataFrame(df)
 
     def _createNewMixture(self):
         """ create new mixtures after the items have been moved across the list widgets or a new empty mixture has been selected """
         getLeftSpectra = self._getListWidgetItems()['leftSpectra']
         getRightSpectra = self._getListWidgetItems()['rightSpectra']
 
-        oldLeftMixture = self.scoringTable.getCurrentObject()
+        print( self.samples, 'BEFORE')
+        oldLeftMixture =   self._getSelectedSample()
         oldRightMixture = self._getMixtureFromPullDown()
 
         leftMixtureName = str(self.leftMixtureLineEdit.text())
         rightMixtureName = str(self.rightMixtureLineEdit.text())
+        restoreAttrs = [
+             'amount',
+             'amountUnit',
+             'amountUnits',
+             'batchIdentifier',
+             'columnNumber',
+             'comment',
+             'creationDate',
+             'ionicStrength',
+             'ionicStrengthUnits',
+             'isHazardous',
+             'pH',
+             'plateIdentifier',
+             'rowNumber',
+             'sampleNumber',
+            ]
+        oldMixtureProperties = {leftMixtureName:{}, rightMixtureName: {}}
 
         if self.pullDownSelection.getText() == 'New empty mixture':
-            rightMixtureName = 'Mixture-' + str(len(self._getVirtualSamples()) + 1)
             mixtures = {leftMixtureName: self.leftCompounds, rightMixtureName: self.rightCompounds}
-            oldLeftMixture.delete()
+            dd = {attr:getattr(oldLeftMixture, attr) for attr in restoreAttrs}
+            oldMixtureProperties.update({leftMixtureName:dd} )
+
+            currentSamples = [sa for sa in self.samples if sa != oldLeftMixture]
+            if oldLeftMixture is not None:
+                oldLeftMixture.delete()
             samples = _createSamples(self.project, mixtures, self.minimalDistance)
+
 
         else:
             mixtures = {leftMixtureName: self.leftCompounds, rightMixtureName: self.rightCompounds}
-            oldRightMixture.delete()
-            oldLeftMixture.delete()
+            currentSamples = [sa for sa in self.samples if sa != oldLeftMixture]
+            currentSamples = [sa for sa in currentSamples if sa != oldRightMixture]
+            leftDd = {attr:getattr(oldLeftMixture, attr) for attr in restoreAttrs}
+            oldDd= {attr:getattr(oldRightMixture, attr) for attr in restoreAttrs}
+            oldMixtureProperties.update({leftMixtureName: leftDd})
+            oldMixtureProperties.update({rightMixtureName: oldDd})
+            if oldRightMixture is not None:
+                oldRightMixture.delete()
+            if oldLeftMixture is not None:
+                oldLeftMixture.delete()
+
             samples = _createSamples(self.project, mixtures, self.minimalDistance)
 
-        self.samples = samples
+        for sample in samples:
+            oldProperties = oldMixtureProperties.get(sample.name, {})
+            try:
+                for x, v in oldProperties.items():
+                    setattr(sample, x, v)
+            except Exception as err:
+                getLogger().warning('Error in setting attr in Mixture Editor. %s' % err)
+
+        self.samples = list(set(samples+currentSamples))
+
         self._confirmNewMixtures()
+
 
     def _itemsDropped(self):
         """ Returns the event of dropping data """
@@ -548,25 +727,11 @@ class MixtureAnalysis(CcpnModule):
     def _temporaryScoringStatus(self):  # to do shorter
         """ Disable all the commands so user is forced to take a decision with the new scoring after a mixture has been recalculated """
         pass
-        # self.pullDownSelection.setEnabled(False)
-        # for i in range(3):
-        #   self.tabWidget.setTabEnabled(i,False)
-        # self.calculateButtons.hide()
-        # self.applyButtons.show()
-        # self.rightListWidget.setAcceptDrops(False)
-        # self.leftListWidget.setAcceptDrops(False)
-        # for item in self._getListWidgetItemsTest(self.leftListWidget):
-        #   item.setFlags(QtCore.Qt.NoItemFlags)
-        # for item in self._getListWidgetItemsTest(self.rightListWidget):
-        #   item.setFlags(QtCore.Qt.NoItemFlags)
-        # self.warningLabel.show()
-        # self.scoringTable.selectionCallback = None
-        # print('Selection Table Disabled. Cancel or apply the new mixtures scores')
 
-    def _confirmNewMixtures(self):  # to do shorter
+
+    def _confirmNewMixtures(self):
         """ restore the normal behavior if the buttons """
-
-        self._upDateScoringTable()
+        self._updateScoringTable()
         self._selectAnOptionState()
         self._populateLeftListWidget()
 
@@ -596,7 +761,7 @@ class MixtureAnalysis(CcpnModule):
 
     def _changeLeftMixtureName(self):
         """ changes the mixture name """
-        currentMixture = self.scoringTable.getCurrentObject()
+        currentMixture =  self._getSelectedSample()
         if self.leftMixtureLineEdit.isModified():
             currentMixture.rename(self.leftMixtureLineEdit.text())
 
@@ -688,13 +853,14 @@ class MixtureAnalysis(CcpnModule):
 
     def _createSettingGroup(self):
         """GroupBox creates the settingGroup"""
-        self.settingButtons = ButtonList(self, texts=['', '', ],
+        self.settingButtons = ButtonList(self.frameA, texts=['', '', ],
                                          callbacks=[self._exportMixtures, self._openOptimisationModule],
                                          icons=[self.exportIcon, self.settingIcon, ],
-                                         tipTexts=['', ''],direction='H')
+                                         tipTexts=['', ''],direction='H',
+                                         grid=(0,0))
         self.settingButtons.setMaximumWidth(100)
-        self.settingFrameLayout.addWidget(self.settingButtons)
-        self.settingFrameLayout.setAlignment(QtCore.Qt.AlignLeft)
+
+        # self.settingFrameLayout.setAlignment(QtCore.Qt.AlignLeft)
 
 
 
@@ -720,26 +886,6 @@ class MixtureAnalysis(CcpnModule):
         except:
             return None
 
-
-import  ccpn.AnalysisScreen.lib.MixturesExporter as MixtureExporter
-from ccpn.ui.gui.widgets.ButtonList import ButtonList
-from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
-from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.Frame import Frame
-from ccpn.ui.gui.widgets.PulldownList import PulldownList
-from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
-from ccpn.ui.gui.widgets.Slider import SliderSpinBox
-from ccpn.ui.gui.widgets.LineEdit import LineEdit
-from ccpn.ui.gui.widgets.Icon import Icon
-
-from ccpn.core.lib.SpectrumLib import PROJECTION_METHODS
-from ccpn.ui.gui.widgets.CheckBox import CheckBox
-from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.PulldownList import PulldownList
-from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
-from ccpn.ui.gui.widgets.MessageDialog import progressManager
-from ccpn.ui.gui.popups.ExportDialog import ExportDialogABC
-from ccpn.util.Path import aPath
 
 
 class MixtureExporterPopup(ExportDialogABC):

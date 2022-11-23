@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-23 12:33:23 +0000 (Wed, November 23, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-23 13:40:36 +0000 (Wed, November 23, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -37,7 +37,7 @@ from collections import defaultdict
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import MatchingVariables as mv, HitAnalysisLib as hLib
 from ccpn.util.Logging import getLogger
 from ccpn.core.Peak import Peak
-from ccpn.core.lib.ContextManagers import notificationEchoBlocking
+from ccpn.core.lib.ContextManagers import notificationEchoBlocking, notificationBlanking
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
 from ccpn.util.Common import flattenLists
@@ -729,173 +729,64 @@ FORMAT  = 'format'
 WIDTH   = 'width'
 HIDDEN  = 'hidden'
 
-class _SubstanceTable(GuiTable):
+
+
+class _SubstanceTable(CustomDataFrameTable):
     """
     Table containing reference information. Scores and values are calculated on the fly from the main dataframe
     stored in datasets.
     """
+    _defaultEditable = False
     className = '_SubstanceTable'
     OBJECT = 'object'
     TABLE = 'table'
 
-    _columnsDefs = {
-        mv.Hash: {NAME: mv.Hash,
-                  GETTER: lambda row: _getValueByHeader(row, mv.Serial),
-                  TIPTEXT: _makeTT(mv.Hash, "Enumerated entry value."),
-                  WIDTH: 40,
-                  HIDDEN: False
-                  },
+    def __init__(self, parent,  moduleParent, **kwds):
 
-        mv._SuName: {NAME: mv._SuName,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstanceName),
-                     TIPTEXT: _makeTT(mv.Hash, ''),
-                     WIDTH: 100,
-                     HIDDEN: False
-                     },
-
-        mv._SaName: {NAME: mv._SaName,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Sample_Name),
-                     TIPTEXT: _makeTT(mv._SaName, ''),
-                     WIDTH: 80,
-                     HIDDEN: False
-                     },
-
-        mv._SuBS: {NAME: mv._SuBS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_Score),
-                   TIPTEXT: _makeTT(mv._SuBS, "Cumulative score calculated from Peak Binding scores"),
-                   FORMAT: mv._SCORE_FORM,
-                   WIDTH: 80,
-                   HIDDEN: False
-                   },
-
-        mv._SuDS: {NAME: mv._SuDS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_DisplacementScore),
-                   TIPTEXT: _makeTT(mv._SuDS, "Cumulative score calculated from Peak Displacement scores"),
-                   FORMAT: mv._SCORE_FORM,
-                   WIDTH: 65,
-                   HIDDEN: False},
-
-        mv._SuMS: {NAME: mv._SuMS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_MatchScore),
-                   TIPTEXT: _makeTT(mv._SuMS, "Cumulative score calculated from Peak Matching scores"),
-                   WIDTH: 50,
-                   HIDDEN: False
-                   },
-
-        mv._SuME: {NAME: mv._SuME,
-                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_MatchingError),
-                   TIPTEXT: _makeTT(mv._SuME, "Cumulative error calculated from Peak Matching errors"),
-                   WIDTH: 50,
-                   FORMAT: '%0.4f',
-                   HIDDEN: False
-                   },
-
-        mv._SuLabel: {NAME: mv._SuLabel,
-                      GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),
-                      TIPTEXT: _makeTT(mv._SuLabel, "Label identifier for the substance"),
-                      WIDTH: 50,
-                      HIDDEN: True
-                      },
-
-        mv.Flag: {NAME: mv.Flag,
-                  GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),
-                  TIPTEXT: _makeTT(mv.Flag, "Flag identifier for the substance. E.g.: Hit, Non-Hit etc."),
-                  WIDTH: 50,
-                  HIDDEN: False
-                  },
-        #
-        mv._RelSNR: {NAME: mv._RelSNR,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Control_Relative_SNR),
-                     TIPTEXT: _makeTT(mv._RelSNR, "Cumulative Signal to Noise ratio for Control Peaks"),
-                     FORMAT: '%0.2f',
-                     WIDTH: 60,
-                     HIDDEN: False
-                     },
-
-        mv.Reference_SubstancePid: {NAME: mv.Reference_SubstancePid,
-                                    GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstancePid),
-                                    TIPTEXT: _makeTT(mv.Reference_SubstancePid, ''),
-                                    WIDTH: 50,
-                                    HIDDEN: True
-                                    },
-
-        mv._TaName: {NAME: mv._TaName,
-                     GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_Name),
-                     TIPTEXT: _makeTT(mv._TaName, ''),
-                     WIDTH: 50,
-                     HIDDEN: True},
-
-        mv.Reference_Pid: {NAME: mv.Reference_Pid,
-                           GETTER: lambda row: _getValueByHeader(row, mv.Reference_Pid),
-                           TIPTEXT: _makeTT(mv.Reference_Pid, ''),
-                           WIDTH: 50,
-                           HIDDEN: True
-                           },
-
-        mv.Control_Pid: {NAME: mv.Control_Pid,
-                         GETTER: lambda row: _getValueByHeader(row, mv.Control_Pid),
-                         TIPTEXT: _makeTT(mv.Control_Pid, ''),
-                         WIDTH: 50,
-                         HIDDEN: True
-                         },
-
-        mv.Target_Pid: {NAME: mv.Target_Pid,
-                        GETTER: lambda row: _getValueByHeader(row, mv.Target_Pid),
-                        TIPTEXT: _makeTT(mv.Target_Pid, ''),
-                        WIDTH: 50,
-                        HIDDEN: True
-                        },
-
-        mv.Displacer_Pid: {NAME: mv.Displacer_Pid,
-                           GETTER: lambda row: _getValueByHeader(row, mv.Displacer_Pid),
-                           TIPTEXT: _makeTT(mv.Displacer_Pid, ''),
-                           WIDTH: 50,
-                           HIDDEN: True
-                           },
-
-        # mv._Su_comment: {NAME: mv._Su_comment,
-        #              GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
-        #              TIPTEXT: _makeTT(mv._Su_comment, ''),
-        #              WIDTH: 50,
-        #              HIDDEN: False
-        #              },
-
-    }
-
-    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
-        self.mainWindow = mainWindow
-        self.dataFrameObject = None
-
-        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=True,
-                            enableMouseMoveEvent=False,
-                            selectionCallback=self.selection,
-                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+        self._columns = self._getColumns()
+        super().__init__(parent, columns=self._columns,  wordWrap=True, **kwds)
         self.moduleParent = moduleParent
-        self._columns = ColumnClass([])
-        for colName, defs in self._columnsDefs.items():
-            columnObject = Column(colName,defs.get(GETTER), tipText= defs.get(TIPTEXT),
-                                  setEditValue= defs.get(SETTER), format=defs.get(FORMAT))
-            self._columns.columns.append(columnObject)
-
-
-        self._hiddenColumns = _getHiddenColumns(self)
-        self._dataFrame = dataFrame
+        self._dataFrame = None
+        self.dataFrameObject = None
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
-        self._selectOverride = True # otherwise very odd behaviour
+        self.horizontalHeader().setFixedHeight(35)
+        self._selectOverride = True
+        self._selectionHeader = mv.Reference_Pid
         self.current = self.moduleParent.current
-        # self.build(dataFrame)
-        _resizeColumnWidths(self)
+        self.project = self.moduleParent.project
+        self._lastMark = None
+
+    def _getColumns(self):
+        """ Make the columns """
+        columns = [
+            Column(mv._SuName, mv.Reference_SubstanceName, tipText=_makeTT(mv._SuName, ''), columnWidth=100),
+            Column(mv._SaName, mv.Sample_Name, tipText=_makeTT(mv._SaName, ''), columnWidth=70),
+            Column(mv._SuBS, mv.Reference_Score, tipText=_makeTT(mv._SuBS, mv._rsTT), columnWidth=100, format=mv._SCORE_FORM),
+            Column(mv._SuDS, mv.Reference_DisplacementScore, tipText=_makeTT(mv._SuDS,mv._sdstt), columnWidth=65, format=mv._SCORE_FORM),
+            Column(mv._SuMS, mv.Reference_MatchScore, tipText=_makeTT(mv._SuMS, mv._cmstt), columnWidth=50, format=mv._SCORE_FORM),
+            Column(mv._SuME, mv.Reference_MatchingError, tipText=_makeTT(mv._SuME, 'Cumulative matching error'), columnWidth=50, format= '%0.4f'),
+            # Column(mv._SuLabel, mv.Reference_Flag_Label, tipText=_makeTT(mv._SuLabel, 'Label identifier for the substance'),  columnWidth=50),
+            Column(mv.Flag, mv.Reference_Flag_Label,  tipText=_makeTT(mv.Flag, mv._fitt), columnWidth=50),
+            Column(mv._RelSNR, mv.Control_Relative_SNR, tipText=_makeTT(mv._RelSNR, 'Cumulative Signal to Noise ratio for Control Peaks'), columnWidth=50, format='%0.2f'),
+            Column(mv.Reference_SubstancePid, mv.Reference_SubstancePid, ipText=_makeTT(mv.Reference_SubstancePid, ''), columnWidth=50),
+            Column(mv._TaName, mv.SpectrumHit_Name, ipText=_makeTT(mv._TaName, ''), columnWidth=50, isHidden=True),
+            Column(mv.Reference_Pid, mv.Reference_Pid, ipText=_makeTT(mv.Reference_Pid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Control_Pid, mv.Control_Pid, ipText=_makeTT(mv.Control_Pid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Target_Pid, mv.Target_Pid, ipText=_makeTT(mv.Target_Pid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Displacer_Pid, mv.Displacer_Pid, ipText=_makeTT(mv.Displacer_Pid, ''), columnWidth=50, isHidden=True),
+        ]
+        return columns
 
     def mousePressEvent(self, event):
-        if self.itemAt(event.pos()) is None:
+        self._currentIndex = self.indexAt(event.pos())
+        if self._currentIndex is None:
             self.clearSelection()
             self.moduleParent._lastTablesSelections.update({LastSelectedReferences: []})
             return
         else:
-            GuiTable.mousePressEvent(self, event)
+            super().mousePressEvent(event)
 
     def clearSelection(self):
         self.moduleParent.matchingTable.clean()
@@ -904,7 +795,7 @@ class _SubstanceTable(GuiTable):
         self.selectionModel().clearSelection()
         self.moduleParent.hitScatterPlot.selectByPids([])
 
-    def selection(self, *args):
+    def selectionCallback(self, *args, **kwargs):
         if self.current:
             self.current.peaks = []
         parent = self.moduleParent
@@ -923,7 +814,9 @@ class _SubstanceTable(GuiTable):
         parent._lastTablesSelections.update({LastSelectedReferences: pids})
         substances = parent.substanceTable._getSelectedSubstances()
         if self.current:
-            self.current.substances = substances
+            if list(self.current.substances) != list(substances):
+                with notificationBlanking():
+                    self.current.substances = substances
 
     def _displaySpectraOnSelection(self):
         if self.project:
@@ -963,14 +856,20 @@ class _SubstanceTable(GuiTable):
         objs =_getObjectsByPids(self.project, pids)
         return objs
 
-    def _selectSubstances(self, substances, doCallback=True):
+    def _selectSubstances(self, substances):
         pids = []
+        selectedSubstances = self._getSelectedSubstances()
+        if list(self.current.substances) == list(selectedSubstances):
+            return
         for substance in substances:
             if isinstance(substance, str): #should be instance PID
                 pids.append(substance)
             if isinstance(substance, Substance):
                 pids.append(substance.pid)
-        _selectRowsOnTable(self, values=pids, doCallback=doCallback)
+        self.selectRowsByValues(values=pids,
+                                               headerName=self._selectionHeader,
+                                               doCallback=False)
+        self.selectionCallback()  # Do callback only once
 
     def action(self, *args):
         MessageDialog.showNotImplementedMessage()
@@ -1005,12 +904,9 @@ class _SubstanceTable(GuiTable):
         self.build(dataFrame)
 
     def build(self, dataFrame):
-        self.clear()
+
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
-        self.setHiddenColumns(_getHiddenColumns(self))
-        _resizeColumnWidths(self)
+        self.setDataFrame(dataFrame)
 
     def _rebuild(self):
         self.build(self._dataFrame)

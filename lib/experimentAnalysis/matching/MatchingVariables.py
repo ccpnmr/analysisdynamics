@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-23 12:33:23 +0000 (Wed, November 23, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -257,6 +257,10 @@ _SuLabel = '%s \n%s'%(Substance, Label)
 _RelSNR = '%s \n%s %s'%(Relative_, SN, Ratio)
 _CtrSNR = '%s \n%s %s'%(Control, SN, Ratio)
 _SCORE_FORM = '%0.3f'
+
+_sstt = 'Line-shape similarity between Control-Target spectra. 0-1; Higher value -> higher similarity'
+_ttSaSC = 'Total count of Substances per sample. Filtered by active filters.'
+_pbstt = 'The peak binding score'
 ######### used in graph and filters ####
 
 _PBS_ = '%s %s %s' % (Peak, Binding, Score)

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-10-31 11:49:10 +0000 (Mon, October 31, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-23 12:33:23 +0000 (Wed, November 23, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -380,8 +380,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.toolBarFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
         self.substanceTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                                          dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
-        self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                                   dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
+        self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable,
+                                                  moduleParent=self,
+                                                   grid=(0, 0))
         self._setupPlotWidgets()
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
@@ -979,9 +980,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.sampleTable.dataFrame = dataFrame
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)
             if len(lastSelectedSpPids) > 0:
-                _selectRowsOnTable(self.sampleTable, values=lastSelectedSpPids, doCallback=True)
-                _selectRowsOnTable(self.matchingTable, values=self._lastTablesSelections.get(
-                        _haWidgets.LastSelectedTargetSingleMatchIDs), doCallback=True)
+                self.sampleTable.selectRowsByValues(values=lastSelectedSpPids, headerName=self.sampleTable._selectionHeader, doCallback=False)
+                self.sampleTable.selectionCallback()
             else:
                 self.matchingTable.clean()
                 self.sampleTable.selectFirstRow()
@@ -995,9 +995,10 @@ class HitsAnalysisGuiModule(CcpnModule):
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids) > 0:
                 _selectRowsOnTable(self.substanceTable, values=lastSelectedReferencesPids, doCallback=True)
-                _selectRowsOnTable(self.matchingTable,
-                                   values=self._lastTablesSelections.get(
-                                           _haWidgets.LastSelectedReferenceSingleMatchIDs), doCallback=True)
+                values= self._lastTablesSelections.get( _haWidgets.LastSelectedReferenceSingleMatchIDs, [])
+                self.matchingTable.selectRowsByValues(values=values, headerName=self.matchingTable._selectionHeader, doCallback=False)
+                self.matchingTable.selectionCallback()
+
             else:
                 self.matchingTable.clean()
                 self.substanceTable.selectFirstRow()

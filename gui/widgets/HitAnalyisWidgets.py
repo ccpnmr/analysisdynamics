@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-14 17:22:43 +0000 (Mon, November 14, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-23 12:33:23 +0000 (Wed, November 23, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -54,6 +54,7 @@ from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue, _setValueByHeader
+from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
 from ccpn.ui.gui.widgets.Column import ColumnClass, Column
 import ccpn.ui.gui.lib.GuiStripContextMenus as cm
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
@@ -371,14 +372,11 @@ class _HitScatterPlot(ScatterPlot):
         substanceTable = self.moduleParent.substanceTable
         matchingTable = self.moduleParent.matchingTable
         if mode == Samples:
-            _selectRowsOnTable(matchingTable, values=pids[:1], doCallback=True, scrollToSelection=True)
-            self.selectByPids(pids) # select all rest items on scatterPlot , but do only the first callback. (#requested)
+            matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
+            # self.selectByPids(pids)
         else:
-            if len(pids)>1:
-                with substanceTable._tableBlockSignals('_selectionTableCallback', blanking=False, _disableScroll=True):
-                    _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)
-            else:
-                _selectRowsOnTable(substanceTable, values=pids, doCallback=True, scrollToSelection=True)
+            substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
+
 
     def _changeROILineColour(self, value):
         """
@@ -1066,131 +1064,49 @@ class _SubstanceTable(GuiTable):
             self.moduleParent.data = newDf
             self.moduleParent.hitScatterPlot._updateBrushes()
 
-class _SampleTable(GuiTable):
+
+class _SampleTable(CustomDataFrameTable):
     """
     Table containing Samples information. Scores and values are calculated on the fly from the main dataframe
     stored in datasets.
     """
+    _defaultEditable = False
     className = '_SampleTable'
     OBJECT = 'object'
     TABLE = 'table'
-    _sstt = 'Line-shape similarity between Control-Target spectra. 0-1; Higher value -> higher similarity'
-    _ttSaSC = 'Total count of Substances per sample. Filtered by active filters.'
 
-    _columnsDefs = {
-        mv.Hash: {NAME: mv.Hash,
-                  GETTER: lambda row: _getValueByHeader(row, mv.Serial),
-                  TIPTEXT: _makeTT(mv.Hash, "Enumerated entry value."),
-                  WIDTH: 40,
-                  HIDDEN: False
-                  },
+    def __init__(self, parent,  moduleParent, **kwds):
 
-
-        mv._SaName: {NAME: mv._SaName,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Sample_Name),
-                     TIPTEXT: _makeTT(mv._SaName, ''),
-                     WIDTH: 60,
-                     HIDDEN: False
-                     },
-
-        mv._SaSS: {NAME: mv._SaSS,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Spectral_Similarity),
-                     TIPTEXT: _makeTT(mv._SaSS, _sstt),
-                     WIDTH: 70,
-                     HIDDEN: False},
-        
-        mv._SaBS: {NAME: mv._SaBS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_Score),
-                   TIPTEXT: _makeTT(mv._SaBS, ''),
-                   WIDTH: 70,
-                   HIDDEN: False},
-
-        mv._SaDS: {NAME: mv._SaDS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore),
-                   TIPTEXT: _makeTT(mv._SaDS, ''),
-                   WIDTH: 70,
-                   HIDDEN: False},
-
-        mv._SaMS: {NAME: mv._SaMS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchScore),
-                   TIPTEXT: _makeTT(mv._SaMS, ''),
-                   WIDTH: 70,
-                   HIDDEN: False},
-
-        mv._SaME: {NAME: mv._SaME,
-                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_MatchError),
-                   TIPTEXT: _makeTT(mv._SaME, ''),
-                   WIDTH: 70,
-                   FORMAT: '%0.4f',
-                   HIDDEN: False},
-
-        mv._SaSC: {NAME: mv._SaSC,
-                   GETTER: lambda row: _getValueByHeader(row, mv.Substance_Count),
-                   TIPTEXT: _makeTT(mv._SaSC, _ttSaSC),
-                   WIDTH: 60,
-                   HIDDEN: False},
-
-        mv._TaName: {NAME: mv._TaName,
-                     GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_Name),
-                     TIPTEXT: _makeTT(mv._TaName, ''),
-                     WIDTH: 50,
-                     HIDDEN: True},
-
-        mv.Control_Pid: {NAME: mv.Control_Pid,
-                         GETTER: lambda row: _getValueByHeader(row, mv.Control_Pid),
-                         TIPTEXT: _makeTT(mv.Control_Pid, ''),
-                         WIDTH: 50,
-                         HIDDEN: True
-                         },
-
-        mv.Target_Pid: {NAME: mv.Target_Pid,
-                        GETTER: lambda row: _getValueByHeader(row, mv.Target_Pid),
-                        TIPTEXT: _makeTT(mv.Target_Pid, ''),
-                        WIDTH: 50,
-                        HIDDEN: True
-                        },
-
-        mv.Displacer_Pid: {NAME: mv.Displacer_Pid,
-                           GETTER: lambda row: _getValueByHeader(row, mv.Displacer_Pid),
-                           TIPTEXT: _makeTT(mv.Displacer_Pid, ''),
-                           WIDTH: 50,
-                           HIDDEN: True
-                           },
-
-        # mv._Sa_comment: {NAME: mv._Sa_comment,
-        #              GETTER: lambda row: _getValueByHeader(row, mv.Comment),
-        #              TIPTEXT: _makeTT(mv._Sa_comment, ''),
-        #              WIDTH: 50,
-        #              HIDDEN: False
-        #              },
-    }
-    
-    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
-        self.mainWindow = mainWindow
-        self.dataFrameObject = None
-
-        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=True,
-                            enableMouseMoveEvent=False,
-                            selectionCallback=self.selection,
-                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
-
-        
-        self._columns = ColumnClass([])
-        for colName, defs in self._columnsDefs.items():
-            columnObject = Column(colName,defs.get(GETTER), tipText= defs.get(TIPTEXT),
-                                  setEditValue= defs.get(SETTER), format=defs.get(FORMAT))
-            self._columns.columns.append(columnObject)
-
+        self._columns = self._getColumns()
+        super().__init__(parent, columns=self._columns,  wordWrap=True, **kwds)
         self.moduleParent = moduleParent
 
-        self._hiddenColumns = _getHiddenColumns(self)
-        self._dataFrame = dataFrame
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
-        self._selectOverride = True # otherwise very odd behaviour
+        self.horizontalHeader().setFixedHeight(35)
+        self._selectOverride = True
         self.current = self.moduleParent.current
+        self.project = self.moduleParent.project
+        self._selectionHeader = mv.Target_Pid
+
+    def _getColumns(self):
+        """ Make the columns """
+        columns = [
+            Column(mv.Hash, mv.Serial, tipText=_makeTT(mv.Hash, 'Enumerated entry value.'), columnWidth=40),
+            Column(mv._SaName, mv.Sample_Name, tipText=_makeTT(mv._SaName, ''), columnWidth=70),
+            Column(mv._SaSS, mv.Spectral_Similarity, tipText=_makeTT(mv._SaSS, mv._sstt), columnWidth=70),
+            Column(mv._SaBS, mv.SpectrumHit_Score, tipText=_makeTT(mv._SaBS, ''), columnWidth=70),
+            Column(mv._SaDS, mv.SpectrumHit_DisplacementScore, tipText=_makeTT(mv._SaDS, ''), columnWidth=70),
+            Column(mv._SaME, mv.SpectrumHit_MatchError, tipText=_makeTT(mv._SaME, ''), columnWidth=70, format= '%0.4f'),
+            Column(mv._SaSC, mv.Substance_Count, tipText=_makeTT(mv._SaSC, mv._ttSaSC), columnWidth=60, format='%0.4f'),
+            Column(mv._TaName, mv.Substance_Count, tipText=_makeTT(mv._TaName, ''), columnWidth=50, isHidden=True),
+            Column(mv.Control_Pid, mv.Control_Pid, tipText=_makeTT(mv.Control_Pid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Target_Pid, mv.Target_Pid, tipText=_makeTT(mv.Target_Pid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Displacer_Pid, mv.Displacer_Pid, tipText=_makeTT(mv.Displacer_Pid, ''), columnWidth=50, isHidden=True),
+             ]
+
+        return columns
 
     @property
     def dataFrame(self):
@@ -1199,26 +1115,24 @@ class _SampleTable(GuiTable):
     @dataFrame.setter
     def dataFrame(self, dataFrame):
         self.build(dataFrame)
-        # self.moduleParent.barGraphWidget._updateBarGraph()
 
     def build(self, dataFrame):
-        self.clear()
+        self.setDataFrame(dataFrame)
         self.moduleParent.matchingTable.clean()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
-        self.setHiddenColumns(_getHiddenColumns(self))
-        _resizeColumnWidths(self)
+        # _resizeColumnWidths(self)
 
     def _rebuild(self):
         self.build(self._dataFrame)
 
     def mousePressEvent(self, event):
-        if self.itemAt(event.pos()) is None:
+        self._currentIndex = self.indexAt(event.pos())
+        if self._currentIndex is None:
             self.clearSelection()
             self.moduleParent._lastTablesSelections.update({LastSelectedTargets: []})
+            self.moduleParent.matchingTable.clean()
             return
         else:
-            GuiTable.mousePressEvent(self, event)
+            super().mousePressEvent(event)
 
     def clearSelection(self):
         self.moduleParent.matchingTable.clean()
@@ -1258,7 +1172,7 @@ class _SampleTable(GuiTable):
             matchingDataFrame = pd.concat(dfs)
             return matchingDataFrame
 
-    def selection(self, *args):
+    def selectionCallback(self, *args, **kwargs):
         if self.current:
             self.current.peaks = []
         parent = self.moduleParent
@@ -1313,9 +1227,10 @@ class _SampleTable(GuiTable):
         sampleNames = filtered[mv.Sample_Name]
         if len(sampleNames)>0:
             toSelect = sampleNames.values
-            _selectRowsOnTable(self, values=toSelect, doCallback=doCallback, scrollToSelection=True)
+
+            self.selectRowsByValues(values=toSelect, headerName=mv.Sample_Name, doCallback=doCallback)
             matchesTable = self.moduleParent.matchingTable
-            _selectRowsOnTable(matchesTable, values=pids[:1], doCallback=doCallback, scrollToSelection=True)
+            matchesTable.selectRowsByValues(values=pids, headerName=matchesTable._pidHeader, doCallback=doCallback)
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:
@@ -1369,213 +1284,67 @@ class _SampleTable(GuiTable):
             df = hLib._removeRowsByValues(self.moduleParent.data, saNames, mv.Sample_Name)
             self.moduleParent.data = df
 
-
-class _SingleMatchPeakTable(GuiTable):
+class _SingleMatchPeakTable(CustomDataFrameTable):
     """
     Table containing reference/control and target single peak information.
     Scores and values are calculated on the fly from the main dataframe stored in datasets.
     """
+    _defaultEditable = False
     className = '_SingleMatchPeakTable'
     OBJECT = 'object'
     TABLE = 'table'
 
-    _columnsDefs = {
+    def __init__(self, parent,  moduleParent, **kwds):
 
-        mv._SuName: {NAME: mv._SuName,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstanceName),
-                     TIPTEXT: _makeTT(mv.Hash, ''),
-                     WIDTH: 100,
-                     HIDDEN: False
-                     },
-
-        mv._SaName: {NAME: mv._SaName,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Sample_Name),
-                     TIPTEXT: _makeTT(mv._SaName, ''),
-                     WIDTH: 80,
-                     HIDDEN: False
-                     },
-
-        mv._PBS: {NAME: mv._PBS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakScore),
-                   TIPTEXT: _makeTT(mv._PBS, "The peak binding score"),
-                   FORMAT: mv._SCORE_FORM,
-                   WIDTH: 100,
-                   HIDDEN: False
-                   },
-
-        mv._PDS: {NAME: mv._PDS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakDisplacementScore),
-                   TIPTEXT: _makeTT(mv._PDS, ""),
-                   FORMAT: mv._SCORE_FORM,
-                   WIDTH: 80,
-                   HIDDEN: False},
-
-        mv._PMS: {NAME: mv._PMS,
-                   GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakMatchScore),
-                   TIPTEXT: _makeTT(mv._PMS, ""),
-                   WIDTH: 65,
-                   HIDDEN: False
-                   },
-
-        mv._PME: {NAME: mv._PME,
-                  GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakMatchError),
-                  TIPTEXT: _makeTT(mv._PME, ""),
-                  WIDTH: 65,
-                  FORMAT: '%0.4f',
-                  HIDDEN: False
-                  },
-
-        mv._PML: {NAME: mv._PML,
-                      GETTER: lambda row: _getValueByHeader(row, mv.Reference_Flag_Label),
-                      TIPTEXT: _makeTT(mv._PML, "Label identifier for the match"),
-                      WIDTH: 65,
-                      HIDDEN: False
-                      },
-
-        mv._RTDeltaShift: {NAME: mv._RTDeltaShift,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakDeltaShift),
-                     TIPTEXT: _makeTT(mv._RTDeltaShift, ""),
-                     FORMAT: '%0.3f',
-                     WIDTH: 60,
-                     HIDDEN: False
-                     },
-
-        mv._AbsRTDeltaShift: {NAME: mv._AbsRTDeltaShift,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakAbsDeltaShift),
-                     TIPTEXT: _makeTT(mv._AbsRTDeltaShift, ""),
-                     FORMAT: '%0.3f',
-                     WIDTH: 60,
-                     HIDDEN: False
-                     },
-
-        mv._AbsCTDeltaShift: {NAME: mv._AbsCTDeltaShift,
-                     GETTER: lambda row: _getValueByHeader(row, mv.SpectrumHit_PeakAbsDeltaShift),
-                     TIPTEXT: _makeTT(mv._AbsCTDeltaShift, ""),
-                     FORMAT: '%0.3f',
-                     WIDTH: 60,
-                     HIDDEN: False
-                     },
-
-        mv._RefPeakPosition: {NAME: mv._RefPeakPosition,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_PeakPosition),
-                     TIPTEXT: _makeTT(mv._RefPeakPosition, ""),
-                     FORMAT: '%0.3f',
-                     WIDTH: 60,
-                     HIDDEN: False
-                     },
-        mv._CtrSNR: {NAME: mv._CtrSNR,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Control_PeakSNR),
-                     TIPTEXT: _makeTT(mv._CtrSNR, "Signal to Noise ratio for Control Peak"),
-                     FORMAT: '%0.2f',
-                     WIDTH: 60,
-                     HIDDEN: False
-                     },
-
-        mv._ControlPeakHeight: {NAME: mv._ControlPeakHeight,
-                              GETTER: lambda row: _getValueByHeader(row, mv.Control_PeakHeight),
-                              TIPTEXT: _makeTT(mv._ControlPeakHeight, ""),
-                              FORMAT: '%0.3f',
-                              WIDTH: 60,
-                              HIDDEN: True
-                              },
-        mv._TargetPeakHeight: {NAME: mv._TargetPeakHeight,
-                                GETTER: lambda row: _getValueByHeader(row, mv.Target_PeakHeight),
-                                TIPTEXT: _makeTT(mv._TargetPeakHeight, ""),
-                                FORMAT: '%0.3f',
-                                WIDTH: 60,
-                                HIDDEN: True
-                                },
-        mv._DisplacerPeakHeight: {NAME: mv._DisplacerPeakHeight,
-                                GETTER: lambda row: _getValueByHeader(row, mv.Displacer_PeakHeight),
-                                TIPTEXT: _makeTT(mv._DisplacerPeakHeight, ""),
-                                FORMAT: '%0.3f',
-                                WIDTH: 60,
-                                HIDDEN: True
-                                },
-    }
-
-
-
-    _peakPropertiesDefs = {}
-
-
-    _common = {
-        ####### ok down
-        mv.Reference_SubstancePid: {NAME: mv.Reference_SubstancePid,
-                                    GETTER: lambda row: _getValueByHeader(row, mv.Reference_SubstancePid),
-                                    TIPTEXT: _makeTT(mv.Reference_SubstancePid, ''),
-                                    WIDTH: 50,
-                                    HIDDEN: True
-                                    },
-
-        mv.Reference_Pid: {NAME: mv.Reference_Pid,
-                           GETTER: lambda row: _getValueByHeader(row, mv.Reference_Pid),
-                           TIPTEXT: _makeTT(mv.Reference_Pid, ''),
-                           WIDTH: 50,
-                           HIDDEN: True
-                           },
-
-        mv.Control_Pid: {NAME: mv.Control_Pid,
-                         GETTER: lambda row: _getValueByHeader(row, mv.Control_Pid),
-                         TIPTEXT: _makeTT(mv.Control_Pid, ''),
-                         WIDTH: 50,
-                         HIDDEN: True
-                         },
-
-        mv.Target_Pid: {NAME: mv.Target_Pid,
-                        GETTER: lambda row: _getValueByHeader(row, mv.Target_Pid),
-                        TIPTEXT: _makeTT(mv.Target_Pid, ''),
-                        WIDTH: 50,
-                        HIDDEN: True
-                        },
-
-        mv.Displacer_Pid: {NAME: mv.Displacer_Pid,
-                           GETTER: lambda row: _getValueByHeader(row, mv.Displacer_Pid),
-                           TIPTEXT: _makeTT(mv.Displacer_Pid, ''),
-                           WIDTH: 50,
-                           HIDDEN: True
-                           },
-
-        mv.Comment: {NAME: mv.Comment,
-                     GETTER: lambda row: _getValueByHeader(row, mv.Reference_Comment),
-                     TIPTEXT: _makeTT(mv.Comment, ''),
-                     WIDTH: 50,
-                     HIDDEN: False
-                     },
-        mv._ID: {NAME: mv._ID,
-                     GETTER: lambda row: _getValueByHeader(row, mv._ID),
-                     TIPTEXT: _makeTT(mv._ID, ''),
-                     WIDTH: 50,
-                     HIDDEN: True
-                     }
-        }
-    _columnsDefs.update(_peakPropertiesDefs)
-    _columnsDefs.update(_common)
-
-
-    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
-        self.mainWindow = mainWindow
-        self.dataFrameObject = None
-
-        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=True,  selectionCallback=self.selection,
-                            enableMouseMoveEvent=False,
-                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
+        self._columns = self._getColumns()
+        super().__init__(parent, columns=self._columns,  wordWrap=True, **kwds)
         self.moduleParent = moduleParent
-        self._columns = ColumnClass([])
-        for colName, defs in self._columnsDefs.items():
-            columnObject = Column(colName,defs.get(GETTER), tipText= defs.get(TIPTEXT),
-                                  setEditValue= defs.get(SETTER), format=defs.get(FORMAT))
-            self._columns.columns.append(columnObject)
-        self._hiddenColumns = _getHiddenColumns(self)
-        self._dataFrame = dataFrame
-        # self.build(dataFrame)
+        self._dataFrame = None
+
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
+        self.horizontalHeader().setFixedHeight(35)
         self._selectOverride = True
+        self._selectionHeader = mv._ID
+        self.current = self.moduleParent.current
+        self.project = self.moduleParent.project
         self._lastMark = None
-        _resizeColumnWidths(self)
+
+    def _getColumns(self):
+        """ Make the columns """
+
+        _columnsDefs = {
+        }
+
+        _peakPropertiesDefs = {}
+
+        columns = [
+            Column(mv._SuName, mv.Reference_SubstanceName, tipText=_makeTT(mv._SuName, ''), columnWidth=100),
+            Column(mv._SaName, mv.Sample_Name, tipText=_makeTT(mv._SaName, ''), columnWidth=70),
+            Column(mv._PBS, mv.SpectrumHit_PeakScore, tipText=_makeTT(mv._PBS, mv._pbstt), columnWidth=100, format=mv._SCORE_FORM),
+            Column(mv._PDS, mv.SpectrumHit_PeakDisplacementScore, tipText=_makeTT(mv._PDS, ''), columnWidth=80, format=mv._SCORE_FORM),
+            Column(mv._PMS, mv.Reference_PeakMatchScore, tipText=_makeTT(mv._PMS, ''), columnWidth=60),
+            Column(mv._PME, mv.Reference_PeakMatchError, tipText=_makeTT(mv._PME, ''), columnWidth=70, format='%0.4f'),
+            Column(mv._PML, mv.Reference_Flag_Label,   tipText=_makeTT(mv._PML, 'Label identifier for the match'), columnWidth=65, ),
+            Column(mv._RTDeltaShift, mv.Reference_PeakDeltaShift, tipText=_makeTT(mv._RTDeltaShift, ''), columnWidth=60, format='%0.3f', ),
+            Column(mv._AbsRTDeltaShift, mv.Reference_PeakAbsDeltaShift, tipText=_makeTT(mv._AbsRTDeltaShift, ''), columnWidth=60,  format='%0.3f', ),
+            Column(mv._AbsCTDeltaShift, mv.SpectrumHit_PeakAbsDeltaShift,  tipText=_makeTT(mv._AbsCTDeltaShift, ''),columnWidth=60, format='%0.3f', ),
+            Column(mv._RefPeakPosition, mv.Reference_PeakPosition,tipText=_makeTT(mv._RefPeakPosition, ''), columnWidth=60, format='%0.3f', ),
+            Column(mv._CtrSNR, mv.Control_PeakSNR, tipText=_makeTT(mv._CtrSNR, ''),columnWidth=60, format='%0.2f', ),
+            Column(mv._ControlPeakHeight, mv.Control_PeakHeight, tipText=_makeTT(mv._ControlPeakHeight, ''), columnWidth=60, format='%0.3f', isHidden=True),
+            Column(mv._TargetPeakHeight, mv.Target_PeakHeight, tipText=_makeTT(mv._TargetPeakHeight, ''),columnWidth=60, format='%0.3f', isHidden=True),
+            Column(mv._DisplacerPeakHeight, mv.Displacer_PeakHeight, tipText=_makeTT(mv._DisplacerPeakHeight, ''),columnWidth=60, format='%0.3f', isHidden=True),
+            Column(mv.Reference_SubstancePid, mv.Reference_SubstancePid, tipText=_makeTT(mv.Reference_SubstancePid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Reference_Pid, mv.Reference_Pid, tipText=_makeTT(mv.Reference_Pid, ''),columnWidth=50, isHidden=True),
+            Column(mv.Control_Pid, mv.Control_Pid, tipText=_makeTT(mv.Control_Pid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Target_Pid, mv.Target_Pid, tipText=_makeTT(mv.Target_Pid, ''),columnWidth=50, isHidden=True),
+            Column(mv.Displacer_Pid, mv.Displacer_Pid, tipText=_makeTT(mv.Displacer_Pid, ''), columnWidth=50, isHidden=True),
+            Column(mv.Comment, mv.Reference_Comment, tipText=_makeTT(mv.Comment, ''), columnWidth=50, isHidden=False),
+            Column(mv._ID, mv._ID, tipText=_makeTT(mv._ID, ''), columnWidth=50, isHidden=True),
+        ]
+
+        return columns
 
     @property
     def dataFrame(self):
@@ -1587,11 +1356,7 @@ class _SingleMatchPeakTable(GuiTable):
         self.build(dataFrame)
 
     def build(self, dataFrame):
-        self.clear()
-        self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self._columns)
-        self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self._columns)
-        self._hiddenColumns = _getHiddenColumns(self)
-        _resizeColumnWidths(self)
+        self.setDataFrame(dataFrame)
 
     def _rebuild(self):
         self.build(self._dataFrame)
@@ -1666,8 +1431,7 @@ class _SingleMatchPeakTable(GuiTable):
             else:
                 pulldown.select(comment)
 
-
-    def selection(self, *args):
+    def selectionCallback(self, *args, **kwargs):
         _mainData = self.moduleParent.data
 
         _ids = self.getSelectedMatchingProperty(columnHeader=mv._ID)
@@ -1767,11 +1531,12 @@ class _SingleMatchPeakTable(GuiTable):
             self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: []})
 
     def mousePressEvent(self, event):
-        if self.itemAt(event.pos()) is None:
+        self._currentIndex = self.indexAt(event.pos())
+        if self._currentIndex is None:
             self.clearSelection()
             return
         else:
-            GuiTable.mousePressEvent(self, event)
+            super().mousePressEvent(event)
 
     def clearSelection(self):
         self.selectionModel().clearSelection()

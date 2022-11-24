@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-24 13:37:49 +0000 (Thu, November 24, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-24 13:45:06 +0000 (Thu, November 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -779,15 +779,6 @@ class _SubstanceTable(CustomDataFrameTable):
         ]
         return columns
 
-    def mousePressEvent(self, event):
-        self._currentIndex = self.indexAt(event.pos())
-        if self._currentIndex is None:
-            self.clearSelection()
-            self.moduleParent._lastTablesSelections.update({LastSelectedReferences: []})
-            return
-        else:
-            super().mousePressEvent(event)
-
     def clearSelection(self):
         self.moduleParent.matchingTable.clean()
         if self.current:
@@ -1031,15 +1022,6 @@ class _SampleTable(CustomDataFrameTable):
 
     def _rebuild(self):
         self.build(self._dataFrame)
-
-    def mousePressEvent(self, event):
-        self._currentIndex = self.indexAt(event.pos())
-        if self._currentIndex is None:
-            self.clearSelection()
-            self.moduleParent._lastTablesSelections.update({LastSelectedTargets: []})
-            return
-        else:
-            super().mousePressEvent(event)
 
     def clearSelection(self):
         self.moduleParent.matchingTable.clean()
@@ -1443,14 +1425,6 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
             self.moduleParent._lastTablesSelections.update({LastSelectedTargetSingleMatchIDs: []})
         else:
             self.moduleParent._lastTablesSelections.update({LastSelectedReferenceSingleMatchIDs: []})
-
-    def mousePressEvent(self, event):
-        self._currentIndex = self.indexAt(event.pos())
-        if self._currentIndex is None:
-            self.clearSelection()
-            return
-        else:
-            super().mousePressEvent(event)
 
     def clearSelection(self):
         self.selectionModel().clearSelection()

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-24 13:06:40 +0000 (Thu, November 24, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-24 15:25:35 +0000 (Thu, November 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -231,7 +231,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                         self._buildSubstancesTable()
 
                     self._displayTableByMode(viewMode)
-                    self.updateHitScatterPlot()
+                    # self.updateHitScatterPlot()
                     self._setIconUpdatesDone()
                     self._peaksChangedQueue = set()
                     self.hitAnalysis._clearSettingsChangedQueue()
@@ -992,7 +992,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.sampleTable.hide()
             dataFrame = self.getSubstancesData()
             self.substanceTable.dataFrame = dataFrame
-            self.hitScatterPlot.updatePlot()
+            self.hitScatterPlot.dataFrame = dataFrame
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids) > 0:
                 self.substanceTable.selectRowsByValues(values=lastSelectedReferencesPids, headerName=self.substanceTable._selectionHeader, doCallback=False)
@@ -1004,6 +1004,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             else:
                 self.matchingTable.clean()
                 self.substanceTable.selectFirstRow()
+
+            self.hitScatterPlot.updatePlot()
 
     def _openNewSpectrumDisplay(self, spectrum):
         """ open a new spectrum display """

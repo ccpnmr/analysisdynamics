@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-24 13:45:06 +0000 (Thu, November 24, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-24 15:25:35 +0000 (Thu, November 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -909,26 +909,24 @@ class _SubstanceTable(CustomDataFrameTable):
     def _rebuild(self):
         self.build(self._dataFrame)
 
+    
+    def addTableMenuOptions(self, menu):
+        super().addTableMenuOptions(menu)
 
-    def _setContextMenu(self):
-        """Subclass guiTable to add new items to context menu
-        """
-        super()._setContextMenu()
-
-        _actions = self.tableMenu.actions()
+        _actions = menu.actions()
         if _actions:
             _topMenuItem = _actions[0]
-            _topSeparator = self.tableMenu.insertSeparator(_topMenuItem)
-            self.flagMenu = Menu(FlagMenuTitle, self.tableMenu)
+            _topSeparator = menu.insertSeparator(_topMenuItem)
+            self.flagMenu = Menu(FlagMenuTitle, menu)
             _addFlagsToContextMenu(self, self.flagMenu)
             # move flags to the top of the list
-            self.tableMenu.insertMenu(_topSeparator, self.flagMenu)
-            sa = self.tableMenu.addAction('Open linked spectra on new display',
+            menu.insertMenu(_topSeparator, self.flagMenu)
+            sa = menu.addAction('Open linked spectra on new display',
                                           partial(_openLinkedSpectraOnNewDisplay, self))
-            self.tableMenu.insertAction(_topMenuItem, sa)
-            self.tableMenu.insertSeparator(_topMenuItem)
-            ra = self.tableMenu.addAction('Export Raw Data', self._exportRawData)
-            self.tableMenu.moveActionAboveName(ra, 'Export Visible Table')
+            menu.insertAction(_topMenuItem, sa)
+            menu.insertSeparator(_topMenuItem)
+            ra = menu.addAction('Export Raw Data', self._exportRawData)
+            menu.moveActionAboveName(ra, 'Export Visible Table')
 
     def _exportRawData(self):
         if self.moduleParent:
@@ -956,7 +954,8 @@ class _SubstanceTable(CustomDataFrameTable):
             else:
                 newDf = hLib._setFlagLabelToReferences(df, pids, flag)
             self.moduleParent.data = newDf
-            self.moduleParent.hitScatterPlot._updateBrushes()
+
+            # self.moduleParent.hitScatterPlot._updateBrushes()
 
 
 class _SampleTable(CustomDataFrameTable):

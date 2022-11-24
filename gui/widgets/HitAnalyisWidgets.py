@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-24 13:06:40 +0000 (Thu, November 24, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-24 13:37:49 +0000 (Thu, November 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -872,7 +872,7 @@ class _SubstanceTable(CustomDataFrameTable):
                                                doCallback=False)
         self.selectionCallback()  # Do callback only once
 
-    def action(self, *args):
+    def actionCallback(self, *args, **kwargs):
         MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
@@ -1037,7 +1037,6 @@ class _SampleTable(CustomDataFrameTable):
         if self._currentIndex is None:
             self.clearSelection()
             self.moduleParent._lastTablesSelections.update({LastSelectedTargets: []})
-            self.moduleParent.matchingTable.clean()
             return
         else:
             super().mousePressEvent(event)
@@ -1082,7 +1081,7 @@ class _SampleTable(CustomDataFrameTable):
 
     def selectionCallback(self, *args, **kwargs):
         if self.current:
-            self.current.peaks = []
+            self.moduleParent.matchingTable.clean()
         parent = self.moduleParent
         mainData = parent.data
         hitAnalysis = parent.hitAnalysis
@@ -1156,7 +1155,7 @@ class _SampleTable(CustomDataFrameTable):
     def _getSelectedReferences(self):
         pass
 
-    def action(self, *args):
+    def actionCallback(self, *args, **kwargs):
         MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
@@ -1430,8 +1429,9 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
+        self.current.peaks = []
 
-    def action(self, *args):
+    def actionCallback(self, *args, **kwargs):
         MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, *args):

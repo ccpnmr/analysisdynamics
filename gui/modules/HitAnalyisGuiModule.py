@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-23 13:40:36 +0000 (Wed, November 23, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-24 13:06:40 +0000 (Thu, November 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -969,7 +969,9 @@ class HitsAnalysisGuiModule(CcpnModule):
             # self.matchingTable.selectFirstRow()
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferenceSingleMatchIDs)
             if len(lastSelectedSpPids) > 0:
-                _selectRowsOnTable(self.matchingTable, values=lastSelectedSpPids, doCallback=True)
+                self.matchingTable.selectRowsByValues(values=lastSelectedSpPids, headerName=self.matchingTable._selectionHeader,
+                                                      doCallback=False)
+                self.matchingTable.selectionCallback()  # Do callback only once
             return
 
         self.hPlotsTableSplitter.show()
@@ -989,7 +991,6 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.substanceTable.show()
             self.sampleTable.hide()
             dataFrame = self.getSubstancesData()
-            self.hitScatterPlot.dataFrame = dataFrame
             self.substanceTable.dataFrame = dataFrame
             self.hitScatterPlot.updatePlot()
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
@@ -1230,7 +1231,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                     if not display.isDeleted:
                         if len(display.strips) > 0:
                             for sp in spectra:
-                                if sp is not None:
+                                if isinstance(sp, Spectrum):
                                     display.displaySpectrum(sp)
                                     if sp in toggledOffSpectra:
                                         display.setVisibleSpectrum(sp, False)

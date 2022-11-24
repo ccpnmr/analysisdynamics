@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-23 13:40:36 +0000 (Wed, November 23, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-24 13:06:40 +0000 (Thu, November 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -55,6 +55,7 @@ from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Frame import Frame, ScrollableFrame
 from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue, _setValueByHeader
 from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
+from ccpn.ui.gui.widgets.table._TableModel import _TableModel
 from ccpn.ui.gui.widgets.Column import ColumnClass, Column
 import ccpn.ui.gui.lib.GuiStripContextMenus as cm
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
@@ -730,7 +731,6 @@ WIDTH   = 'width'
 HIDDEN  = 'hidden'
 
 
-
 class _SubstanceTable(CustomDataFrameTable):
     """
     Table containing reference information. Scores and values are calculated on the fly from the main dataframe
@@ -856,11 +856,12 @@ class _SubstanceTable(CustomDataFrameTable):
         objs =_getObjectsByPids(self.project, pids)
         return objs
 
-    def _selectSubstances(self, substances):
+    def _selectSubstances(self, substances, ignoreCurrent=False):
         pids = []
         selectedSubstances = self._getSelectedSubstances()
-        if list(self.current.substances) == list(selectedSubstances):
-            return
+        if not ignoreCurrent:
+            if list(self.current.substances) == list(selectedSubstances):
+                return
         for substance in substances:
             if isinstance(substance, str): #should be instance PID
                 pids.append(substance)
@@ -902,6 +903,12 @@ class _SubstanceTable(CustomDataFrameTable):
     def dataFrame(self, dataFrame):
         self._dataFrame = dataFrame
         self.build(dataFrame)
+
+    @property
+    def visibleDataFrame(self):
+        df = self._displayedDf
+        df[mv.Serial] = np.arange(1, len(df) + 1)
+        return self._displayedDf
 
     def build(self, dataFrame):
 
@@ -989,7 +996,6 @@ class _SampleTable(CustomDataFrameTable):
     def _getColumns(self):
         """ Make the columns """
         columns = [
-            Column(mv.Hash, mv.Serial, tipText=_makeTT(mv.Hash, 'Enumerated entry value.'), columnWidth=40),
             Column(mv._SaName, mv.Sample_Name, tipText=_makeTT(mv._SaName, ''), columnWidth=70),
             Column(mv._SaSS, mv.Spectral_Similarity, tipText=_makeTT(mv._SaSS, mv._sstt), columnWidth=70),
             Column(mv._SaBS, mv.SpectrumHit_Score, tipText=_makeTT(mv._SaBS, ''), columnWidth=70),
@@ -1011,6 +1017,12 @@ class _SampleTable(CustomDataFrameTable):
     @dataFrame.setter
     def dataFrame(self, dataFrame):
         self.build(dataFrame)
+
+    @property
+    def visibleDataFrame(self):
+        df = self._displayedDf
+        df[mv.Serial] = np.arange(1, len(df) + 1)
+        return self._displayedDf
 
     def build(self, dataFrame):
         self.setDataFrame(dataFrame)
@@ -1256,6 +1268,12 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
 
     def _rebuild(self):
         self.build(self._dataFrame)
+
+    @property
+    def visibleDataFrame(self):
+        df = self._displayedDf
+        df[mv.Serial] = np.arange(1, len(df) + 1)
+        return self._displayedDf
 
     def isValidValue(self, value):
         import math

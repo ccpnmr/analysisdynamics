@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-17 14:55:09 +0000 (Thu, November 17, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-29 15:45:09 +0000 (Tue, November 29, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1247,13 +1247,16 @@ def _upgradeColumns(df, newDfType):
     :param newDfType:
     :return: df with added missing columns according to newDfType
     """
-    dfCols = df.columns
+    dff = df.copy()
+    dfCols = dff.columns
     newDf = newDfType()
     latestDfCols = newDf.columns
     missC = latestDfCols.difference(dfCols)
-    df[missC] = [None] * len(missC)
-    del newDf
-    return df
+    if len(missC)>0:
+        dff[missC] = [None] * len(missC)
+        del newDf
+    dff.__class__ = PeakMatches1D
+    return dff
 
 def _updateDataTableFrame(dataTable, dataframe, sgDict=None):
     getLogger().info('Saving data in DataTable.')
@@ -1263,7 +1266,7 @@ def _updateDataTableFrame(dataTable, dataframe, sgDict=None):
                 getLogger().critical('Saving an empty dataFrame in DataTable. Skipped.')
                 return
             dataframe.__class__ = PeakMatches1D
-        _upgradeColumns(dataframe, PeakMatches1D)
+        dataframe = _upgradeColumns(dataframe, PeakMatches1D)
         dataTable.data = dataframe
         updateSGroupsInMatchingDataTable(dataTable, sgDict)
 

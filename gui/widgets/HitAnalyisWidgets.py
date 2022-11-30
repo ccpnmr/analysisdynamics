@@ -751,7 +751,7 @@ class _SubstanceTable(CustomDataFrameTable):
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
-        self.horizontalHeader().setFixedHeight(35)
+        # self.horizontalHeader().setFixedHeight(35)
         self._selectOverride = True
         self._selectionHeader = mv.Reference_Pid
         self.current = self.moduleParent.current
@@ -976,7 +976,7 @@ class _SampleTable(CustomDataFrameTable):
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
-        self.horizontalHeader().setFixedHeight(35)
+        # self.horizontalHeader().setFixedHeight(35)
         self._selectOverride = True
         self.current = self.moduleParent.current
         self.project = self.moduleParent.project
@@ -1191,7 +1191,7 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
         self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
         self.setMinimumHeight(100)
-        self.horizontalHeader().setFixedHeight(35)
+        # self.horizontalHeader().setFixedHeight(35)
         self._selectOverride = True
         self._selectionHeader = mv._ID
         self.current = self.moduleParent.current

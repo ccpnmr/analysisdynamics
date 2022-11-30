@@ -1,19 +1,19 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-12-09 11:29:02 +0000 (Thu, December 09, 2021) $"
-__version__ = "$Revision: 3.0.4 $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-11-21 14:39:50 +0000 (Mon, November 21, 2022) $"
+__version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -25,41 +25,23 @@ __date__ = "$Date: 2020-09-07 10:28:42 +0000 (Mon, September 07, 2020) $"
 
 
 ######## gui/ui imports
-from PyQt5 import QtCore, QtGui, QtWidgets
+from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
-from ccpn.ui.gui.widgets.Label import Label
-from ccpn.ui.gui.widgets.PulldownList import PulldownList
-from ccpn.ui.gui.widgets.Frame import Frame
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
-from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader
-from ccpn.ui.gui.widgets.ButtonList import ButtonList
-from ccpn.ui.gui.widgets.Splitter import Splitter
-from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.Button import Button
-from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.ui.gui.widgets.FileDialog import ExcelFileDialog
 from ccpn.ui.gui.widgets.Icon import Icon
-from ccpn.ui.gui.widgets.SettingsWidgets import SpectrumDisplaySelectionWidget, DataTableSelectionWidget
-from ccpn.ui.gui.widgets.GuiTable import GuiTable, _getValueByHeader, _selectRowsOnTable, _colourTableByValue, _setValueByHeader
-from ccpn.ui.gui.widgets.Column import ColumnClass
+from ccpn.ui.gui.widgets.PulldownList import PulldownList
+from ccpn.ui.gui.widgets.Label import Label
+from ccpn.ui.gui.widgets.Column import Column
+from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
+
 
 ######## core imports
-import random
 import pandas as pd
-from math import isnan
 from functools import partial
-from ccpn.util.Logging import getLogger
-from ccpn.util.Common import makeIterableList
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as smf
-from ccpn.core.lib.Notifiers import Notifier
-from collections import OrderedDict as od
-from collections import defaultdict
-import numpy as np
-from ccpn.util.Path import aPath
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
-from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
 
 
 SampleMergeMode = _haWidgets.Samples
@@ -73,81 +55,6 @@ RatioTargetColumn = 'RatioTarget'
 QBindColumn = 'QBind'
 
 
-class _ComparingTable(GuiTable):
-    """
-    Table containing Samples information. Scores and values are calculated on the fly from the main dataframe
-    stored in datasets.
-    """
-    className = '_ComparingTable'
-    OBJECT = 'object'
-    TABLE = 'table'
-    _internalColumns = []
-
-    def __init__(self, parent, mainWindow, moduleParent, dataFrame, **kwds):
-        self.mainWindow = mainWindow
-        self.dataFrameObject = None
-        super().__init__(parent=parent, mainWindow=self.mainWindow, dataFrameObject=None,  # class collating table and objects and headings,
-                            setLayout=True, autoResize=True, multiSelect=False,
-                            enableMouseMoveEvent=False,
-                            selectionCallback=self.selection,
-                            actionCallback=self.selection, checkBoxCallback=self.actionCheckBox,  grid=(0, 0))
-        self._columns = ColumnClass([
-            ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
-
-            (mv._SuName, lambda row: _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-            (mv._SaName, lambda row: _getValueByHeader(row, mv.Sample_Name), '', None, None),
-            (mv._TaName, lambda row: _getValueByHeader(row, mv.SpectrumHit_Name), '', None, None),
-
-            (mv._SaBS, lambda row: _getValueByHeader(row, mv.SpectrumHit_Score), '', None, '%0.4f'),
-            (mv._SaDS, lambda row: _getValueByHeader(row, mv.SpectrumHit_DisplacementScore), '', None, '%0.4f'),
-
-            (mv.Comment, lambda row: _getValueByHeader(row, mv.Comment), None, lambda row, value: _setValueByHeader(row, mv.Comment, value), None)
-            ])
-        self.moduleParent = moduleParent
-
-        self._hiddenColumns = []
-        self._dataFrame = dataFrame
-        self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
-        self.setSizeAdjustPolicy(QtWidgets.QAbstractScrollArea.AdjustIgnored)
-        self.setMinimumHeight(100)
-        self._selectOverride = True # otherwise very odd behaviour
-        self.current = self.moduleParent.current
-
-
-    @property
-    def dataFrame(self):
-        return self._dataFrame
-
-    @dataFrame.setter
-    def dataFrame(self, dataFrame):
-        self._dataFrame = dataFrame
-        # self.build(dataFrame)
-
-    def build(self, dataFrame):
-        self.clear()
-        # self.dfo = self.getDataFromFrame(table=self, df=dataFrame, colDefs=self.columns,
-        #                                  hiddenColumns=self._hiddenColumns)
-        # self.setTableFromDataFrameObject(dataFrameObject=self.dfo, columnDefs=self.columns)
-
-        # self.setData(dataFrame)
-
-    def action(self, *args):
-        pass
-
-    def selection(self, *args):
-        selectedDF = self.getSelectedRowAsDataFrame()
-        substanceNames = selectedDF[mv._SuName]
-        substances = []
-        for substanceName in substanceNames:
-            # quick hack for testing
-            su = self.moduleParent.project.getByPid(f'SU:{substanceName}.')
-            if su:
-                substances.append(su)
-        self.current.substances = substances
-
-
-    def actionCheckBox(self):
-        pass
 
 class CompareScreens(CcpnModule):
     includeSettingsWidget = True
@@ -197,7 +104,6 @@ class CompareScreens(CcpnModule):
         Update the table on the module
         :return:
         """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, QBind, RelativeChange
 
         table = self._table
         controlDataFrame = self._controlDataFrame
@@ -259,29 +165,30 @@ class CompareScreens(CcpnModule):
                                                    ])
         # create the table
         table = self._table
-        table._columns = ColumnClass([
-            # ('#', lambda row: _getValueByHeader(row, mv.Serial),  '', None, None),
+        columns = [
+            Column(headerText=mv._SuName, getValue=mv.Reference_SubstanceName, rawDataHeading=mv.Reference_SubstanceName),
+            Column(headerText='Position', getValue=mv.Target_PeakPosition + '_' + mv.Target, rawDataHeading=mv.Target_PeakPosition + '_' + mv.Target, format='%0.3f'),
+            Column(headerText=QBindColumn, getValue=QBindColumn, rawDataHeading=QBindColumn, format='%0.3f'),
+            Column(headerText=RatioControlColumn, getValue=RatioControlColumn, rawDataHeading=RatioControlColumn, format='%0.3f'),
+            Column(headerText=RatioTargetColumn, getValue=RatioTargetColumn, rawDataHeading=RatioTargetColumn, format='%0.3f'),
+            Column(headerText='Ct0_height', getValue=mv.Control_PeakHeight + '_' + mv.Control,
+                        rawDataHeading=mv.Control_PeakHeight + '_' + mv.Control,
+                        format='%0.3f'),
+            Column(headerText='Ctx_height', getValue=mv.Target_PeakHeight + '_' + mv.Control,
+                        rawDataHeading=mv.Target_PeakHeight + '_' + mv.Control,
+                        format='%0.3f'),
+            Column(headerText='Tt0_height', getValue=mv.Control_PeakHeight + '_' + mv.Target,
+                        rawDataHeading=mv.Control_PeakHeight + '_' + mv.Target,
+                        format='%0.3f'),
+            Column(headerText='TtX_height', getValue=mv.Target_PeakHeight + '_' + mv.Target,
+                        rawDataHeading=mv.Target_PeakHeight + '_' + mv.Target,
+                        format='%0.3f'),
+            ]
 
-            (mv._SuName, lambda row:  _getValueByHeader(row, mv.Reference_SubstanceName), '', None, None),
-            (mv._SaName, lambda row: self._getSampleName(row, mv.Reference_SubstanceName), '', None, None),
-            ('Position', lambda row: _getValueByHeader(row, mv.Target_PeakPosition+'_'+mv.Target), '', None, '%0.3f'),
-
-            (QBindColumn, lambda row: _getValueByHeader(row, QBindColumn), '', None, '%0.3f'),
-            # (mv.Comment, lambda row: _getValueByHeader(row, mv.Comment), None, lambda row, value: _setValueByHeader(row, mv.Comment, value), None),
-            (RatioControlColumn, lambda row: _getValueByHeader(row, RatioControlColumn), '', None, '%0.3f'),
-            (RatioTargetColumn, lambda row: _getValueByHeader(row, RatioTargetColumn), '', None, '%0.3f'),
-            ('Ct0_height', lambda row: _getValueByHeader(row, mv.Control_PeakHeight+'_'+ mv.Control), '', None, '%0.3f'),
-            ('Ctx_height', lambda row: _getValueByHeader(row, mv.Target_PeakHeight + '_' + mv.Control), '', None,
-             '%0.3f'),
-            ('Tt0_height', lambda row: _getValueByHeader(row, mv.Control_PeakHeight + '_' + mv.Target), '', None, '%0.3f'),
-            ('TtX_height', lambda row: _getValueByHeader(row, mv.Target_PeakHeight + '_' + mv.Target), '', None, '%0.3f'),
-            ])
-
-        table.dfo = table.getDataFromFrame(table=self, df=mergedFrame, colDefs=table._columns, )
-        table.setTableFromDataFrameObject(dataFrameObject=table.dfo, columnDefs=table._columns)
-        table.dataFrame = mergedFrame
+        table._columnDefs.setColumns(columns)
+        table.setDataFrame(mergedFrame)
         self.data = mergedFrame
-        # self._table.setData(mergedFrame)
+
 
     def _getSampleName(self, row, subName):
         """Quick way to ge
@@ -302,7 +209,7 @@ class CompareScreens(CcpnModule):
         Quick test for calculating the QBinds. Defined as in PeakAnalysis QRatio.
         :return:
         """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, QBind
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import QBind
         qbind = QBind.calculate(controlValueT0, controlValueTx, targetValueT0, targetValueTx,)
         return qbind
 
@@ -311,7 +218,7 @@ class CompareScreens(CcpnModule):
         Quick test for calculating the QBinds as relative change
         :return:
         """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, QBind, RelativeChange
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import RelativeChange
 
         qbind = RelativeChange.calculate(tx, t0)
         return qbind
@@ -321,7 +228,7 @@ class CompareScreens(CcpnModule):
         Quick test for calculating the QBinds as relative change
         :return:
         """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, QBind, AbsoluteRelativeDifference
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import AbsoluteRelativeDifference
         control = AbsoluteRelativeDifference.calculate(controlValueTx,controlValueT0)
         target = AbsoluteRelativeDifference.calculate(targetValueTx,targetValueT0)
         qbind = AbsoluteRelativeDifference.calculate(target, control)
@@ -332,7 +239,7 @@ class CompareScreens(CcpnModule):
         Quick test for calculating the QBinds as relative change
         :return:
         """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, QBind, AbsoluteRelativeDifference
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, AbsoluteRelativeDifference
         control = AbsoluteRelativeDifference.calculate(controlValueTx,controlValueT0)
         target = AbsoluteRelativeDifference.calculate(targetValueTx,targetValueT0)
         qbind = SimpleRatio.calculate(target, control)
@@ -342,23 +249,14 @@ class CompareScreens(CcpnModule):
         self.mainWidget.setContentsMargins(5, 5, 5, 5)
 
         row = 0
-
-
         #table
         row += 1
-        self._table = _ComparingTable(self.mainWidget,
-                                      mainWindow=self.mainWindow,
-                                      moduleParent=self,
+        self._table = CustomDataFrameTable(self.mainWidget,
                                       dataFrame = self.data,
-                                      actionCallback=None,
-                                      selectionCallback=None,
                                       enableExport=True,
                                       enableDelete=False,
                                       enableSearch=True,
                                       grid=(row, 0))
-
-
-
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)
@@ -486,8 +384,8 @@ if __name__ == '__main__':
     app.start()
 
     ## opening from console
-    from ccpn.AnalysisScreen.gui.modules.CompareDatasets import CompareScreeningDataset
-    m = CompareScreeningDataset(mainWindow)
+    from ccpn.AnalysisScreen.gui.modules.CompareScreens import CompareScreens
+    m = CompareScreens(mainWindow)
     mainWindow.moduleArea.addModule(m)
     # cd = mainWindow.moduleArea.modules['Compare Screening Dataset (beta):1']
 

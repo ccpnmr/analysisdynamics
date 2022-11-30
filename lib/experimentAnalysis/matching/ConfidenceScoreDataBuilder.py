@@ -7,12 +7,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -30,6 +30,157 @@ import pandas as pd
 import abc
 from collections import OrderedDict as od
 from tqdm import tqdm
+from ccpn.core.lib.peakUtils import _1DregionsFromLimits, _getAdjacentPeakPositions1D, find_nearest
+from ccpn.core.lib.PeakPickers.PeakPicker1D import _find1DMaxima
+from ccpn.core.Peak import Peak
+import itertools
+from ccpn.util.Logging import getLogger
+
+
+OTHERLIMIT = 1 # tolerance for a searching region of overlap in ppm limit for unkwnow isotopeCodes
+OtherICValue = 'OtherICValue'
+
+
+class MatchingPeaksError(object):
+
+    def __init__(self, peaks, intraLimits=None):
+
+        self.peaks = [p for p in peaks if isinstance(p, Peak) and p is not None]
+        self.intraLimits = intraLimits
+        self._limitsByIsotopeCode = { # used if  intraLimits are not given
+                                                    '1H'    : 0.02,
+                                                    '19F'   : 0.02,
+                                                    '13C'   : 0.5,
+                                                    '15N'   : 0.2,
+                                                    OtherICValue:OTHERLIMIT,
+                                                    }
+
+        self._spectra = [p.spectrum for p in self.peaks]
+        self._combinations = list(itertools.combinations(self.peaks, 2))
+
+    def setLimitsByIsotopeCode(self, limits:dict):
+        self._limitsByIsotopeCode.update(limits)
+
+    def _getLimitsByAxisCodes(self, spectrum):
+        """ Given a peak, get the spectrum axisCodes,
+            map the spectrum IsotopeCode to the internal
+            tolerance limits
+        """
+        limits = []
+        isotopeCodes = spectrum.getByAxisCodes('isotopeCodes', spectrum.axisCodes)
+        for isotopeCode in isotopeCodes:
+            value = self._limitsByIsotopeCode.get(isotopeCode)
+            if value is None:
+                value = self._limitsByIsotopeCode.get(OtherICValue, OTHERLIMIT)
+            limits.append(value)
+        return limits
+
+    @staticmethod
+    def _getNonZero(value):
+        if value == 0:
+            return np.nextafter(0, 1)
+        return value
+
+    def _getDeltaMatchedPeaks(self, peakA, peakB):
+        matchingArray = np.array(peakA.position)
+        matchedArray = np.array(peakB.position)
+        return abs(matchingArray-matchedArray)
+
+    @staticmethod
+    def _getPeaksCountWithLimits(origPeak, destPeak, searchingRegion):
+        origSpectrum = origPeak.spectrum
+        if origSpectrum.dimensionCount >1:
+            _all = np.array([np.array(p.getByAxisCodes('position', origSpectrum.axisCodes)) for p in origPeak.peakList.peaks])
+            pos = np.array(destPeak.getByAxisCodes('position', destPeak.spectrum.axisCodes))
+        else: # getByAxisCodes is very time-expensive and not necessary for 1D!
+            _all = np.array([np.array(p.position) for p in origPeak.peakList.peaks])
+            pos = np.array(destPeak.position)
+        deltas = np.abs(_all) - np.abs(pos)
+        withinLimitsBools = np.all(np.abs(deltas) <= np.array(searchingRegion), axis=1)
+        return np.sum(withinLimitsBools)
+
+    def _getOtherMaxima(self, peakA, peakB):
+        """Get unpicked maxima in the peakA.spectrum
+         using as limits peakA and peakB positions.
+         Only 1D for now """
+        sp = peakA.spectrum
+        if not self._areCompatibleSpectra(sp, peakB.spectrum):
+            getLogger().warning('Spectra not compatible (AxisCodes mismatch)')
+            return 0
+        if not sp.dimensionCount + peakB.spectrum.dimensionCount == 2:
+            getLogger().warning('This routine is available only for 1D spectra')
+            return 0
+
+        xRf, yRf = _1DregionsFromLimits(sp.positions,  sp.intensities,
+                                        [peakA.position[0], peakB.position[0]])
+
+        maxVR, minVR = _find1DMaxima(yRf, xRf,
+                                   positiveThreshold=sp.noiseLevel,
+                                   negativeThreshold=sp.negativeNoiseLevel,
+                                   findNegative=peakA.height < 0)
+
+        return  maxVR + minVR
+
+    def _areCompatibleSpectra(self, sp1, sp2):
+        return sp1.axisCodes == sp2.axisCodes
+
+    def getAllPeaks(self):
+        """All peaks in  the peaklists of peaks"""
+        return np.sum([len(p.peakList.peaks) for p in self.peaks])
+
+    def getUnpickedCount(self):
+        seen = []
+        for combo in  self._combinations:
+            seen.extend(self._getOtherMaxima(*combo))
+        return float(len(set(seen)))
+
+    def getIntraOverlaps(self):
+        # intra-overlaps count. Peaks within a distance in the same peaklist
+        # Ordered as overlapped in matchingPeak, matchedPeak, others peaklists
+        # TODO expand  peaks if the matchingPeak.referenceSpectra is part of  a mixture
+        intraOverlaps = []
+        for p in self.peaks:
+            intraLimits = self.intraLimits
+            if intraLimits is None:
+                intraLimits = self._getLimitsByAxisCodes(p.spectrum)
+            _c = self._getPeaksCountWithLimits(p, p, intraLimits)
+            intraOverlaps.append(_c)
+        return np.sum(intraOverlaps) - len(self.peaks)
+
+    def getInterOverlaps(self):
+        totalOverlpapped = []
+        for combo in self._combinations:
+            deltaMatchedPeaks = np.mean(self._getDeltaMatchedPeaks(*combo))
+            count = self._getPeaksCountWithLimits(*combo, searchingRegion=deltaMatchedPeaks)
+            totalOverlpapped.append(count)
+        return np.sum(totalOverlpapped) - len(self._combinations)
+
+    def getPeakDeltas(self):
+        deltas = []
+        for combo in self._combinations:
+            deltaMatchedPeaks = np.mean(self._getDeltaMatchedPeaks(*combo))
+            deltas.append(deltaMatchedPeaks)
+        return deltas
+
+    @staticmethod
+    def calculateError(deltas, intra, inter, unpicked, overlapFactor=3):
+        totalOverlapsCount = np.sum([intra,
+                                     inter*overlapFactor,
+                                     unpicked*overlapFactor])
+        delta = abs(np.mean(deltas))
+        delta = MatchingPeaksError._getNonZero(delta)
+        return  delta * totalOverlapsCount
+
+    def calculateErrorScore(self):
+
+        e = self.calculateError(
+                                deltas= self.getPeakDeltas(),
+                                intra=self.getIntraOverlaps(),
+                                inter=self.getInterOverlaps(),
+                                unpicked= self.getUnpickedCount(),
+                                )
+        return e
+
 
 class ClassifierFeatures(abc.ABC):
 

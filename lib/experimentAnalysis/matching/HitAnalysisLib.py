@@ -7,12 +7,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-07-27 15:40:58 +0100 (Wed, July 27, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-29 15:45:09 +0000 (Tue, November 29, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -152,7 +152,7 @@ def setReferenceFlagLabel(df, pid, flagLabel):
     indexes = dfRef[mv._ID]
     df.loc[indexes, mv.Reference_Flag_Label] = [flagLabel]*len(indexes)
     df.loc[indexes, mv.Reference_Flag_Colour] = [flagColour] * len(indexes)
-    df.loc[indexes, mv.EXCLUDED] = [False] * len(indexes)
+    # df.loc[indexes, mv.EXCLUDED] = [False] * len(indexes) #not in used/confusing
     return df
 
 def setExcludedFromCalculation(df, pid, excluded=True, figureOfMerit=0):
@@ -456,6 +456,8 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
     sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_DisplacementScore] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakDisplacementScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore],referenceMatchingScoreCalcMode)
+    sampleMatches1DRow[mv.SpectrumHit_MatchError] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchError],
+                                                                           referenceMatchingScoreCalcMode)
     sampleMatches1DRow[mv.Substance_Count] = _getSubstanceCountPerSample(spectrumDf, targetSpectrumPid)
     targetSpectrumName = targetSpectrumPid.split('SP:')[-1]
     sampleMatches1DRow[mv.SpectrumHit_Name] = targetSpectrumName
@@ -689,6 +691,8 @@ def _updateReferenceDFfromMainDF(referenceSubstancePid, referenceDf, referenceMa
     referenceMatches1DRow[mv.Reference_Score] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_DisplacementScore] = _applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode)
     referenceMatches1DRow[mv.Reference_MatchScore] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode)
+    referenceMatches1DRow[mv.Reference_MatchingError] = _applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchError], referenceMatchingScoreCalcMode)
+
     # referenceMatches1DRow[mv.Reference_Relative_SNR] = _calculateRelativeSNR(referenceDf, calculationMode=referenceRelativeSNRCalcMode)
     referenceMatches1DRow[mv.Control_Relative_SNR] = _calculateRelativeSNR(referenceDf, columnsHeaders=[mv.Control_PeakSNR], calculationMode=referenceRelativeSNRCalcMode)
 
@@ -747,6 +751,13 @@ def _calculatePercPeakMatchSpectrumHit(df, project):
             return (foundMatches/availPeaks)*100
     return 0.0
 
+def _isWord(string):
+    try:
+        return not float(string)
+    except ValueError:
+        return True
+
+
 def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
     """
     filter a dataframe based on multiple "&" conditions.
@@ -766,23 +777,23 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
     if not all([i in dataFrame.columns for i in headers]):
         getLogger().warning('Impossible to apply filters. Check all header names exist in the dataFrame')
         return dataFrame
-    theEval = ''
-    theEnd = " & "
-    lastCond = False
-    allowedConditions = [">", ">=", "<", "<=", "=="]
+    _and = " & "
+    allowedConditions = [">", ">=", "<", "<=", "==", "!="]
+    evaluations = []
     for header, conds in conditions.items():
         for condition in conds:
             if not isinstance(condition, (list, tuple)):
                 getLogger().warning(f'DataFrame filtering Error. Condition: {condition} not set correctly. See docs for usage.')
             if len(condition) == 2 and condition[0] in allowedConditions:
-                if header == list(conditions.keys())[-1]:
-                    lastCond = True
-                if not ' ' in condition:
-                    theEval += f"{header} {condition[0]} {condition[1]}"
-                if not lastCond:
-                    theEval += " & " # add an "and" if not last condition
-    theEval = theEval.rstrip(theEnd) #just in case there is any left
-    mask = dataFrame.eval(theEval)
+                if _isWord(condition[1]):
+                    value = f"'{condition[1]}'"
+                else:
+                    value = condition[1]
+                theEval = f"{header} {condition[0]} {value}"
+                evaluations.append(theEval)
+
+    fullEvaluation = _and.join(evaluations)
+    mask = dataFrame.eval(fullEvaluation)
     dataFrame = dataFrame[mask]
     sortByKeys, sortByAscs = [], []
     for sortByKey, value in sortBy.items():
@@ -969,7 +980,11 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, di
     if matchingClassifier:
         try:
             prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
+            from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import MatchingPeaksError
+            mpe = MatchingPeaksError([referencePeak, targetPeak, controlPeak, displacerPeak], intraLimits=[0.02])
+            matchingError = round(mpe.calculateErrorScore(),4)
             pdRow[mv.Reference_PeakMatchScore] = prediction
+            pdRow[mv.Reference_PeakMatchError] = matchingError
         except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_Similarity] = None
@@ -1225,6 +1240,24 @@ def _newDTfromDF(dataFrame, project, dsName, sgDict=None):
 
     return dataTable
 
+def _upgradeColumns(df, newDfType):
+    """
+    Ensure columns in older df versions are updated to the latest DFtype.
+    :param df:
+    :param newDfType:
+    :return: df with added missing columns according to newDfType
+    """
+    dff = df.copy()
+    dfCols = dff.columns
+    newDf = newDfType()
+    latestDfCols = newDf.columns
+    missC = latestDfCols.difference(dfCols)
+    if len(missC)>0:
+        dff[missC] = [None] * len(missC)
+        del newDf
+    dff.__class__ = PeakMatches1D
+    return dff
+
 def _updateDataTableFrame(dataTable, dataframe, sgDict=None):
     getLogger().info('Saving data in DataTable.')
     if dataTable is not None:
@@ -1233,6 +1266,7 @@ def _updateDataTableFrame(dataTable, dataframe, sgDict=None):
                 getLogger().critical('Saving an empty dataFrame in DataTable. Skipped.')
                 return
             dataframe.__class__ = PeakMatches1D
+        dataframe = _upgradeColumns(dataframe, PeakMatches1D)
         dataTable.data = dataframe
         updateSGroupsInMatchingDataTable(dataTable, sgDict)
 
@@ -1404,6 +1438,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_PeakMatchScore: mv._MS,
                     mv.Control_PeakSNR: mv._RelSNR_,
                     mv.SpectrumHit_PeakDisplacementScore: mv._DS,
+                    mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1411,6 +1446,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                         mv.SpectrumHit_PeakDisplacementScore: ((" ", " "),),
                         mv.Reference_PeakMatchScore: ((">", 1),),
                         mv.Control_PeakSNR: ((">", 1.5),),
+                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {
@@ -1427,6 +1463,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_MatchScore: mv._SuMS_,
                     mv.Control_Relative_SNR: mv._RelSNR_,
                     mv.Reference_DisplacementScore: mv._SuDS_,
+                    mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1434,6 +1471,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                         mv.Reference_DisplacementScore: (('',''),),
                         mv.Reference_MatchScore: (('>', 1),),
                         mv.Control_Relative_SNR: (('>', 1.5),),
+                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {

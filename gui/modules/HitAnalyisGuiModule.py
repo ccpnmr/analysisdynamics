@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2022-10-24 18:02:39 +0100 (Mon, October 24, 2022) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2022-11-24 15:25:35 +0000 (Thu, November 24, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -231,7 +231,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                         self._buildSubstancesTable()
 
                     self._displayTableByMode(viewMode)
-                    self.updateHitScatterPlot()
+                    # self.updateHitScatterPlot()
                     self._setIconUpdatesDone()
                     self._peaksChangedQueue = set()
                     self.hitAnalysis._clearSettingsChangedQueue()
@@ -380,8 +380,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.toolBarFrame.setSizePolicy(QtWidgets.QSizePolicy.Ignored, QtWidgets.QSizePolicy.Minimum)
         self.substanceTable = _haWidgets._SubstanceTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
                                                          dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
-        self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable, mainWindow=self.mainWindow,
-                                                   dataFrame=pd.DataFrame(), moduleParent=self, grid=(0, 0))
+        self.sampleTable = _haWidgets._SampleTable(self.topLeftSubFrameTable,
+                                                  moduleParent=self,
+                                                   grid=(0, 0))
         self._setupPlotWidgets()
         self.bottomLeftSubFrame = Frame(self.bottomLeftFrame, setLayout=True, grid=(0, 0))
         self.bottomLeftSubFrameTable = Frame(self.bottomLeftFrame, setLayout=True, grid=(1, 0))
@@ -540,7 +541,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         row += 1
         self.roiColourBoxLabel = Label(pw, text='ROI line colour', grid=(row, 0))
         self.roiColourBox = PulldownList(pw, callback=self.hitScatterPlot._changeROILineColour, grid=(row, 1))
-        self.roiColourBox.setPulldownColour(selectColour='black')
+        self.hitScatterPlot._changeROILineColour('purple')
+        self.roiColourBox.setPulldownColour(selectColour='purple')
         row += 1
         HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
         row += 1
@@ -967,7 +969,9 @@ class HitsAnalysisGuiModule(CcpnModule):
             # self.matchingTable.selectFirstRow()
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferenceSingleMatchIDs)
             if len(lastSelectedSpPids) > 0:
-                _selectRowsOnTable(self.matchingTable, values=lastSelectedSpPids, doCallback=True)
+                self.matchingTable.selectRowsByValues(values=lastSelectedSpPids, headerName=self.matchingTable._selectionHeader,
+                                                      doCallback=False)
+                self.matchingTable.selectionCallback()  # Do callback only once
             return
 
         self.hPlotsTableSplitter.show()
@@ -978,9 +982,8 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.sampleTable.dataFrame = dataFrame
             lastSelectedSpPids = self._lastTablesSelections.get(_haWidgets.LastSelectedTargets)
             if len(lastSelectedSpPids) > 0:
-                _selectRowsOnTable(self.sampleTable, values=lastSelectedSpPids, doCallback=True)
-                _selectRowsOnTable(self.matchingTable, values=self._lastTablesSelections.get(
-                        _haWidgets.LastSelectedTargetSingleMatchIDs), doCallback=True)
+                self.sampleTable.selectRowsByValues(values=lastSelectedSpPids, headerName=self.sampleTable._selectionHeader, doCallback=False)
+                self.sampleTable.selectionCallback() #Do callback only once
             else:
                 self.matchingTable.clean()
                 self.sampleTable.selectFirstRow()
@@ -988,18 +991,21 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.substanceTable.show()
             self.sampleTable.hide()
             dataFrame = self.getSubstancesData()
-            self.hitScatterPlot.dataFrame = dataFrame
             self.substanceTable.dataFrame = dataFrame
-            self.hitScatterPlot.updatePlot()
+            self.hitScatterPlot.dataFrame = dataFrame
             lastSelectedReferencesPids = self._lastTablesSelections.get(_haWidgets.LastSelectedReferences)
             if len(lastSelectedReferencesPids) > 0:
-                _selectRowsOnTable(self.substanceTable, values=lastSelectedReferencesPids, doCallback=True)
-                _selectRowsOnTable(self.matchingTable,
-                                   values=self._lastTablesSelections.get(
-                                           _haWidgets.LastSelectedReferenceSingleMatchIDs), doCallback=True)
+                self.substanceTable.selectRowsByValues(values=lastSelectedReferencesPids, headerName=self.substanceTable._selectionHeader, doCallback=False)
+                self.substanceTable.selectionCallback() #Do callback only once
+                values= self._lastTablesSelections.get( _haWidgets.LastSelectedReferenceSingleMatchIDs, [])
+                self.matchingTable.selectRowsByValues(values=values, headerName=self.matchingTable._selectionHeader, doCallback=False)
+                self.matchingTable.selectionCallback() #Do callback only once
+
             else:
                 self.matchingTable.clean()
                 self.substanceTable.selectFirstRow()
+
+            self.hitScatterPlot.updatePlot()
 
     def _openNewSpectrumDisplay(self, spectrum):
         """ open a new spectrum display """
@@ -1227,7 +1233,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                     if not display.isDeleted:
                         if len(display.strips) > 0:
                             for sp in spectra:
-                                if sp is not None:
+                                if isinstance(sp, Spectrum):
                                     display.displaySpectrum(sp)
                                     if sp in toggledOffSpectra:
                                         display.setVisibleSpectrum(sp, False)

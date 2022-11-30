@@ -93,7 +93,6 @@ def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistanc
 
     if method == 'Simulated Annealing':
         mixtures = iterateAnnealing(randomMixtures, startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations, minDistance, minTotalScore)
-        print('===', mixtures, len(mixtures))
         samples = _createSamples(project, mixtures, minDistance)
 
     e = time.time()

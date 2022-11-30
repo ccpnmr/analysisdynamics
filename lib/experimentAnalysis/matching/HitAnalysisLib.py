@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-29 15:45:09 +0000 (Tue, November 29, 2022) $"
+__dateModified__ = "$dateModified: 2022-11-30 15:55:51 +0000 (Wed, November 30, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -277,6 +277,11 @@ def buildSubstancesDataFrame(df, referenceSubstancePids,
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
     referenceMatches1D[mv.Serial] = np.arange(1, len(referenceSubstancePids) + 1)
+
+    ## replace scores with Nan if substanceFlag is Excluded
+    scoreHeaders = [mv.Reference_Score, mv.Reference_DisplacementScore ]
+    referenceMatches1D = _setExcludedScores(referenceMatches1D,  excludingHeaders=scoreHeaders, conditionFlag=mv.EXCLUDED, replacingWith=np.nan)
+
     return referenceMatches1D
 
 def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, scaleDeltaScores=False, project=None):

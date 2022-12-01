@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-01 19:48:28 +0000 (Thu, December 01, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-01 20:06:04 +0000 (Thu, December 01, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -864,7 +864,9 @@ class _SubstanceTable(CustomDataFrameTable):
         self.selectionCallback()  # Do callback only once
 
     def actionCallback(self, *args, **kwargs):
-        MessageDialog.showNotImplementedMessage()
+        # redo a selection
+        self.selectionCallback()
+        # MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
         state = data.get('checked')
@@ -1137,7 +1139,8 @@ class _SampleTable(CustomDataFrameTable):
         pass
 
     def actionCallback(self, *args, **kwargs):
-        MessageDialog.showNotImplementedMessage()
+        self.selectionCallback()
+        # MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
         state = data.get('checked')
@@ -1413,7 +1416,8 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         self.current.peaks = []
 
     def actionCallback(self, *args, **kwargs):
-        MessageDialog.showNotImplementedMessage()
+        self.selectionCallback()
+        # MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, *args):
         MessageDialog.showNotImplementedMessage()

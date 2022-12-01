@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-24 15:25:35 +0000 (Thu, November 24, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-01 19:48:28 +0000 (Thu, December 01, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -799,7 +799,8 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._filterChanged()
 
     def _filterChanged(self, *args):
-        self._setIconUpdatesDetected()
+        if self.filterButton.isChecked():
+            self._setIconUpdatesDetected()
         #update the hitAnalysis.filter
 
     def _createEmptyDataTable(self):

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-30 15:55:51 +0000 (Wed, November 30, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-01 19:48:28 +0000 (Thu, December 01, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -798,8 +798,12 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
                 evaluations.append(theEval)
 
     fullEvaluation = _and.join(evaluations)
-    mask = dataFrame.eval(fullEvaluation)
-    dataFrame = dataFrame[mask]
+    if fullEvaluation is not None and len(fullEvaluation)>0:
+        try:
+            mask = dataFrame.eval(fullEvaluation)
+            dataFrame = dataFrame[mask]
+        except Exception as err:
+            getLogger().warning(f'DataFrame filtering Error. {err}. Failed filtering conditions {fullEvaluation}')
     sortByKeys, sortByAscs = [], []
     for sortByKey, value in sortBy.items():
         if sortByKey in dataFrame.columns:
@@ -1443,7 +1447,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_PeakMatchScore: mv._MS,
                     mv.Control_PeakSNR: mv._RelSNR_,
                     mv.SpectrumHit_PeakDisplacementScore: mv._DS,
-                    mv.Reference_Flag_Label: mv.Flag,
+                    # mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1451,7 +1455,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                         mv.SpectrumHit_PeakDisplacementScore: ((" ", " "),),
                         mv.Reference_PeakMatchScore: ((">", 1),),
                         mv.Control_PeakSNR: ((">", 1.5),),
-                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
+                        # mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {
@@ -1468,7 +1472,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_MatchScore: mv._SuMS_,
                     mv.Control_Relative_SNR: mv._RelSNR_,
                     mv.Reference_DisplacementScore: mv._SuDS_,
-                    mv.Reference_Flag_Label: mv.Flag,
+                    # mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1476,7 +1480,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                         mv.Reference_DisplacementScore: (('',''),),
                         mv.Reference_MatchScore: (('>', 1),),
                         mv.Control_Relative_SNR: (('>', 1.5),),
-                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
+                        # mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {

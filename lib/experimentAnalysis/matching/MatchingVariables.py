@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-24 13:06:40 +0000 (Thu, November 24, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-02 11:43:16 +0000 (Fri, December 02, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -351,7 +351,20 @@ HitFlagKeys = {
 ReversedHitFlagKeys = {v:k for k,v in HitFlagKeys.items()}
 
 
-ConditionSymbols = [">", ">=", "<", "<=", "==", "!="]
+ConditionSymbolsDict = {
+                        '>':    'Greater than',
+                        '>=':   'Greater than or equal to',
+                        '<':    'Less than',
+                        '<=':   'Less than or equal to',
+                        }
+
+StrConditionSymbolsDict = {
+                        '==':   'Equal',
+                        '!=':   'Not equal to'
+                        }
+
+RevStrCondSymDict = {v:k for k,v in StrConditionSymbolsDict.items()}
+AllConditionsDict = dict(ConditionSymbolsDict, **StrConditionSymbolsDict)
 
 PredefinedComments = ['',
                       'Confidence: High',

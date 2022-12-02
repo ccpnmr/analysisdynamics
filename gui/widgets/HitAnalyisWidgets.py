@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-28 15:42:03 +0000 (Mon, November 28, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-01 20:06:04 +0000 (Thu, December 01, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -43,6 +43,7 @@ from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromOb
 from ccpn.util.Common import flattenLists
 from ccpn.util.OrderedSet import OrderedSet
 from ccpn.core.Substance import Substance
+import re
 
 ######## gui/ui imports ########
 from PyQt5 import QtCore, QtGui, QtWidgets
@@ -863,7 +864,9 @@ class _SubstanceTable(CustomDataFrameTable):
         self.selectionCallback()  # Do callback only once
 
     def actionCallback(self, *args, **kwargs):
-        MessageDialog.showNotImplementedMessage()
+        # redo a selection
+        self.selectionCallback()
+        # MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
         state = data.get('checked')
@@ -908,7 +911,7 @@ class _SubstanceTable(CustomDataFrameTable):
     def _rebuild(self):
         self.build(self._dataFrame)
 
-    
+
     def addTableMenuOptions(self, menu):
         super().addTableMenuOptions(menu)
 
@@ -1070,7 +1073,7 @@ class _SampleTable(CustomDataFrameTable):
             mainData = hitAnalysis.filterBy(mainData, hitAnalysis._matchesFilter.getConditions(),
                                             sortBy=hitAnalysis._matchesFilter.getSorting())
         matchingDataFrame = self._getMatchingDataForSelection(mainData)
-       
+
         if matchingDataFrame is not None:
             matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
             targetPids = matchingDataFrame[mv.Target_Pid]
@@ -1136,7 +1139,8 @@ class _SampleTable(CustomDataFrameTable):
         pass
 
     def actionCallback(self, *args, **kwargs):
-        MessageDialog.showNotImplementedMessage()
+        self.selectionCallback()
+        # MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, data):
         state = data.get('checked')
@@ -1412,7 +1416,8 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         self.current.peaks = []
 
     def actionCallback(self, *args, **kwargs):
-        MessageDialog.showNotImplementedMessage()
+        self.selectionCallback()
+        # MessageDialog.showNotImplementedMessage()
 
     def actionCheckBox(self, *args):
         MessageDialog.showNotImplementedMessage()
@@ -1634,6 +1639,18 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.accept()
         return self._kwargs
 
+def _setWarningColour(widget, clearWarning=False):
+    """ Set a border colour around a widget"""
+    styleSheet = widget.styleSheet()
+    warningBorder = f'border: 2px solid red; '
+    if not styleSheet:
+        styleSheet = '{}'
+    if clearWarning: # set  default
+        styleSheet = styleSheet.replace(warningBorder, '')
+    else:
+        styleSheet = styleSheet.replace('}', warningBorder+'}' )
+    widget.setStyleSheet(styleSheet)
+
 class FilteringWidget(Widget):
     """
     Create filtering widgets from Dict
@@ -1644,45 +1661,86 @@ class FilteringWidget(Widget):
         super().__init__(parent=parent, setLayout=setLayout, **kwds)
         self._parent = parent
         self._mainWindow = mainWindow
-        self._callback = callback or callable(None)  # All  widgets respond to the same callback/event finished
+        self._callback = callback # All  widgets respond to the same callback/event finished
 
         col = 0
         self.setObjectName(name)
-        self.conditionSymbol1 = PulldownList(self, texts=mv.ConditionSymbols,
+        headerConditionTipText = 'Unselect a condition'
+        conditiontipTexts = [headerConditionTipText]
+        conditionSymbolsDict = mv.ConditionSymbolsDict
+        conditionSymbolsTexts = list(conditionSymbolsDict.keys())
+        conditionSymbolsTipTexts = list(conditionSymbolsDict.values())
+        conditiontipTexts += conditionSymbolsTipTexts
+        self.conditionSymbol1 = PulldownList(self,
+                                             texts=conditionSymbolsTexts,
+                                             toolTips=conditiontipTexts,
                                              headerText=' ', headerEnabled=True,
-                                             callback=self._callback, grid=(0, col))
+                                             callback=self._defaultCallback, grid=(0, col))
         col +=1
         self.conditionValue1 = LineEdit(self, grid=(0, col))
-        self.conditionValue1.editingFinished.connect(self._callback)
+        self.conditionValue1.editingFinished.connect(self._defaultCallback)
+        self._defaultPalette = self.conditionValue1.palette()
         col += 1
-        self.conditionSymbol2 = PulldownList(self, texts=mv.ConditionSymbols,
+        self.conditionSymbol2 = PulldownList(self,
+                                             texts=conditionSymbolsTexts,
+                                             toolTips=conditiontipTexts,
                                              headerText=' ', headerEnabled=True,
-                                             callback=self._callback, grid=(0, col))
+                                             callback=self._defaultCallback, grid=(0, col))
         col += 1
         self.conditionValue2 = LineEdit(self, grid=(0, col))
-        self.conditionValue2.editingFinished.connect(self._callback)
-
+        self.conditionValue2.editingFinished.connect(self._defaultCallback)
         col += 1
         self.conditionWidgets = ((self.conditionSymbol1, self.conditionValue1),
                                 (self.conditionSymbol2, self.conditionValue2),)
         self.setConditions(conditionDict)
+        self._validateEntries()
 
 
+
+    def _isValidNumber(self, value):
+        regex = r"^[+-]?((\d+(\.\d+)?)|(\.\d+))$"
+        matches = list(re.finditer(regex, value))
+        return len(list(matches))>0
+
+    def _validateEntries(self):
+        """ Check if symbols and values are in sync or add red border. """
+        for _conditionWidgets in self.conditionWidgets:
+            symbolWiget, valueWidget = _conditionWidgets
+            _setWarningColour(symbolWiget, clearWarning=True)
+            _setWarningColour(valueWidget,  clearWarning=True)
+            valueCount = len(valueWidget.get())
+            if symbolWiget.get() not in mv.ConditionSymbolsDict.keys() and valueCount>0:
+                _setWarningColour(symbolWiget)
+            if symbolWiget.get() in mv.ConditionSymbolsDict.keys() and valueCount==0:
+                _setWarningColour(valueWidget)
+            if valueCount>0:
+                if not self._isValidNumber(valueWidget.get()):
+                    _setWarningColour(valueWidget)
+
+    def _defaultCallback(self, *args, **kwargs):
+
+        self._validateEntries()
+        if self._callback:
+            conditions = self.getConditions()
+            self._callback(conditions)
+        #   Validate first.
+        # There is a condition symbol and a value.
 
     def setConditions(self, conditionDict):
         """ Populate the widgets from a dict {name:((symbol,value1),(symbol,value2))}"""
-        for name, conds in conditionDict.items():
-            self.setObjectName(name)
-            if len(conds) == 1: #add an empty one to zip as a pair
-                conds += (('',''),)
-            for _conditionWidgets , condition in zip(self.conditionWidgets, conds):
-                symbol, value = condition
-                symbolWiget, valueWidget = _conditionWidgets
-                if symbol in mv.ConditionSymbols:
-                    symbolWiget.select(symbol)
-                    symbolWiget.setObjectName(f'{name}_conditionSymbol1')
-                    valueWidget.setText(str(value))
-                    valueWidget.setObjectName(f'{name}_conditionValue1')
+        with self.blockWidgetSignals():
+            for name, conds in conditionDict.items():
+                self.setObjectName(name)
+                if len(conds) == 1: #add an empty one to zip as a pair
+                    conds += (('',''),)
+                for _conditionWidgets , condition in zip(self.conditionWidgets, conds):
+                    symbol, value = condition
+                    symbolWiget, valueWidget = _conditionWidgets
+                    if symbol in mv.ConditionSymbolsDict.keys():
+                        symbolWiget.select(symbol)
+                        symbolWiget.setObjectName(f'{name}_conditionSymbol1')
+                        valueWidget.setText(str(value))
+                        valueWidget.setObjectName(f'{name}_conditionValue1')
 
     def getConditions(self):
         """Get the values as a dict. Same format as the input"""
@@ -1691,7 +1749,7 @@ class FilteringWidget(Widget):
             symbolWiget, valueWidget = _conditionWidgets
             symbol = symbolWiget.get()
             value = valueWidget.get()
-            if symbol in mv.ConditionSymbols:
+            if symbol in mv.ConditionSymbolsDict.keys() and len(value)>0:
                 vals += ((symbol, value),)
         return {self.objectName():vals}
 
@@ -1728,8 +1786,22 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
             filterWidget = FilteringWidget(pw, condName, {condName: values}, grid=(row, 1), callback=self._callback)
             self.conditionsWidgets[condName] = filterWidget
             row += 1
-        self.filterSortByLabel = Label(pw, 'Sort By', grid=(row, 0))
 
+        self.flagLabel = Label(pw, 'Flag', grid=(row, 0))
+        allowedFlags = [''] + list(mv.HitFlags.keys())
+        flagSyms = [''] + list(mv.RevStrCondSymDict.keys())
+        self.flagFilterWidgetPair = Widget(pw, setLayout=True, grid=(row, 1))
+        self.filterFlagsSymbolPulldown = PulldownList(self.flagFilterWidgetPair, texts=flagSyms,
+                                                 callback=self._flagFilterCallback,
+                                                      objectName=f'flag_cond_sym_{self.Name}',
+                                                      grid=(0, 0))
+        self.filterFlagsPulldown = PulldownList(self.flagFilterWidgetPair, texts=allowedFlags,
+                                                 index=0,
+                                                objectName=f'flag_cond_value_{self.Name}',
+                                                 callback=self._flagFilterCallback, grid=(0, 1))
+        row += 1
+
+        self.filterSortByLabel = Label(pw, 'Sort By', grid=(row, 0))
         defaultSorting = list(self.sorting.keys())[0]
         defaultSortingAsc = self.sorting.get(defaultSorting)
         useValue = self.MappingNames.get(defaultSorting)
@@ -1737,12 +1809,15 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         index = texts.index(useValue) if useValue in texts else 0
         self.filterSortByPulldown = PulldownList(pw, texts=texts,
                                                  index=index,
-                                                 callback=self._callback, grid=(row, 1))
+                                                 callback=self._callback,
+                                                 objectName=f'filter_cond_{self.Name}',
+                                                 grid=(row, 1))
         row += 1
         self.filterSortAscendingLabel = Label(pw, 'Ascending Sort', grid=(row, 0))
         self.filterSortAscendingCheckBox = CheckBox(pw, checked=defaultSortingAsc,
                                                     callback=self._callback, grid=(row, 1))
         self._guiRow = row
+        self._validateFlagFilter()
 
     def getConditions(self):
         """Get the values as a dict. Same format as the input"""
@@ -1750,6 +1825,7 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         for name, filteringWidget in self.conditionsWidgets.items():
             conditionDict = filteringWidget.getConditions()
             conditions.update(conditionDict)
+        conditions.update(self._getFlagConditions())
         return conditions
 
     def getSorting(self):
@@ -1772,6 +1848,7 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
     def getAllValues(self):
         dd = {}
         dd.update(self.getConditions())
+        dd.update(self._getFlagConditions())
         dd[self._SORTING] = self.getSorting()
         return dd
 
@@ -1784,10 +1861,55 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
             if k in conditions:
                 values = conditions.get(k)
                 v.setConditions({k: values})
+        ## setup the flags
+        flagConds = conditions.get(mv.Reference_Flag_Label, [])
+        for flagCond in flagConds:
+            if len(flagCond==2):
+                sym, value = flagCond
+                self.filterFlagsSymbolPulldown.select(sym)
+                self.filterFlagsPulldown.select(value)
+                break
+
         ## setup  the sorting conditions
         for sk, sv in sorting.items():
             self.setSortingValue(sk, ascending=sv)
             break #only 1 sorting enabled for reducing user setting options
+
+    def _validateFlagFilter(self):
+        valid = True
+        _setWarningColour(self.filterFlagsSymbolPulldown, clearWarning=True)
+        _setWarningColour(self.filterFlagsPulldown, clearWarning=True)
+
+        symbolText = self.filterFlagsSymbolPulldown.get()
+        symbol = mv.RevStrCondSymDict.get(symbolText, )
+        value = self.filterFlagsPulldown.get()
+        if symbol is None and value in mv.HitFlags:
+            _setWarningColour(self.filterFlagsSymbolPulldown )
+            valid = False
+        if symbol is not None and value not in mv.HitFlags:
+            _setWarningColour(self.filterFlagsPulldown)
+            valid = False
+        return valid
+
+    def _flagFilterCallback(self, *args, **kwargs):
+        """called from pulldowns. needs args. """
+        self._validateFlagFilter()
+        if self._callback is not None:
+            self._callback()
+
+    def _getFlagConditions(self):
+        #first check is a valid entry:
+        symbolText = self.filterFlagsSymbolPulldown.get()
+        symbol = mv.RevStrCondSymDict.get(symbolText,'')
+        value = self.filterFlagsPulldown.get()
+        isValid = self._validateFlagFilter()
+        condition = {mv.Reference_Flag_Label:(())}
+        if isValid:
+            condition = {mv.Reference_Flag_Label: ((symbol, value),)}
+        return condition
+
+    def _setFlagConditions(self, conds):
+        pass
 
     def _getSaveState(self):
         """

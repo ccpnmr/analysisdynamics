@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-29 15:45:09 +0000 (Tue, November 29, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-02 11:43:16 +0000 (Fri, December 02, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -277,6 +277,11 @@ def buildSubstancesDataFrame(df, referenceSubstancePids,
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
     referenceMatches1D[mv.Serial] = np.arange(1, len(referenceSubstancePids) + 1)
+
+    ## replace scores with Nan if substanceFlag is Excluded
+    scoreHeaders = [mv.Reference_Score, mv.Reference_DisplacementScore ]
+    referenceMatches1D = _setExcludedScores(referenceMatches1D,  excludingHeaders=scoreHeaders, conditionFlag=mv.EXCLUDED, replacingWith=np.nan)
+
     return referenceMatches1D
 
 def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatchingScoreCalcMode, scaleDeltaScores=False, project=None):
@@ -753,10 +758,14 @@ def _calculatePercPeakMatchSpectrumHit(df, project):
 
 def _isWord(string):
     try:
-        return not float(string)
+        value =  float(string)
+        if value is not None: #this to include also 0 as a digit
+            return False
     except ValueError:
         return True
 
+def _converToNonZero(value):
+    pass
 
 def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
     """
@@ -778,7 +787,7 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
         getLogger().warning('Impossible to apply filters. Check all header names exist in the dataFrame')
         return dataFrame
     _and = " & "
-    allowedConditions = [">", ">=", "<", "<=", "==", "!="]
+    allowedConditions = list(mv.AllConditionsDict.keys())
     evaluations = []
     for header, conds in conditions.items():
         for condition in conds:
@@ -791,10 +800,13 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
                     value = condition[1]
                 theEval = f"{header} {condition[0]} {value}"
                 evaluations.append(theEval)
-
     fullEvaluation = _and.join(evaluations)
-    mask = dataFrame.eval(fullEvaluation)
-    dataFrame = dataFrame[mask]
+    if fullEvaluation is not None and len(fullEvaluation)>0:
+        try:
+            mask = dataFrame.eval(fullEvaluation)
+            dataFrame = dataFrame[mask]
+        except Exception as err:
+            getLogger().warning(f'DataFrame filtering Error. {err}. Failed filtering conditions {fullEvaluation}')
     sortByKeys, sortByAscs = [], []
     for sortByKey, value in sortBy.items():
         if sortByKey in dataFrame.columns:
@@ -1438,7 +1450,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_PeakMatchScore: mv._MS,
                     mv.Control_PeakSNR: mv._RelSNR_,
                     mv.SpectrumHit_PeakDisplacementScore: mv._DS,
-                    mv.Reference_Flag_Label: mv.Flag,
+                    # mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1446,7 +1458,7 @@ class MatchesFilteringDefinition(FilteringDefinitionsABC):
                         mv.SpectrumHit_PeakDisplacementScore: ((" ", " "),),
                         mv.Reference_PeakMatchScore: ((">", 1),),
                         mv.Control_PeakSNR: ((">", 1.5),),
-                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
+                        # mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {
@@ -1463,7 +1475,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                     mv.Reference_MatchScore: mv._SuMS_,
                     mv.Control_Relative_SNR: mv._RelSNR_,
                     mv.Reference_DisplacementScore: mv._SuDS_,
-                    mv.Reference_Flag_Label: mv.Flag,
+                    # mv.Reference_Flag_Label: mv.Flag,
                     }
 
     DefaultConditions = {
@@ -1471,7 +1483,7 @@ class SubstancesFilteringDefinition(FilteringDefinitionsABC):
                         mv.Reference_DisplacementScore: (('',''),),
                         mv.Reference_MatchScore: (('>', 1),),
                         mv.Control_Relative_SNR: (('>', 1.5),),
-                        mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
+                        # mv.Reference_Flag_Label: (('!=', mv.EXCLUDED),),
                         }
 
     DefaultSorting = {

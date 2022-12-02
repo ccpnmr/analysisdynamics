@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-01 19:48:28 +0000 (Thu, December 01, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-02 11:43:16 +0000 (Fri, December 02, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -758,10 +758,14 @@ def _calculatePercPeakMatchSpectrumHit(df, project):
 
 def _isWord(string):
     try:
-        return not float(string)
+        value =  float(string)
+        if value is not None: #this to include also 0 as a digit
+            return False
     except ValueError:
         return True
 
+def _converToNonZero(value):
+    pass
 
 def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
     """
@@ -783,7 +787,7 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
         getLogger().warning('Impossible to apply filters. Check all header names exist in the dataFrame')
         return dataFrame
     _and = " & "
-    allowedConditions = [">", ">=", "<", "<=", "==", "!="]
+    allowedConditions = list(mv.AllConditionsDict.keys())
     evaluations = []
     for header, conds in conditions.items():
         for condition in conds:
@@ -796,7 +800,6 @@ def _filterDataTable(dataFrame, conditions:dict, sortBy:dict, maxRow=10):
                     value = condition[1]
                 theEval = f"{header} {condition[0]} {value}"
                 evaluations.append(theEval)
-
     fullEvaluation = _and.join(evaluations)
     if fullEvaluation is not None and len(fullEvaluation)>0:
         try:

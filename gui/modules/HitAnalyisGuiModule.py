@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-01 19:48:28 +0000 (Thu, December 01, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-08 15:03:47 +0000 (Thu, December 08, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -743,6 +743,7 @@ class HitsAnalysisGuiModule(CcpnModule):
             self.updateAll()
 
     def selectDataTable(self, dataTable):
+        self.hitScatterPlot.clear()
         self._dataTable = dataTable
         df = hLib.getDataFrameFromScreeningDataTable(dataTable)
         sgDict = dataTable.getMetadata(mv.SGpids)
@@ -772,6 +773,7 @@ class HitsAnalysisGuiModule(CcpnModule):
         self._setData(newDataFrame, updateDeltaShift=False, updateDeltaScores=False, updateDisplacementScores=False)
 
     def _setDataFromPulldown(self, *args):
+
         selectedObject = self._dataTablePulldown.getObject()
         selectedText = self._dataTablePulldown.getText()
         if selectedText == NEW:
@@ -1171,6 +1173,7 @@ class HitsAnalysisGuiModule(CcpnModule):
     def _cleanData(self):
         self.data = mdf.PeakMatches1D()
         self.hitScatterPlot.clear()
+        self._displayTableByMode(self.viewMode)
 
     def _addMarkSelectionCallback(self):
         isChecked = self.addMarOnSelectionCheckBox.get()
@@ -1402,7 +1405,6 @@ class _NotifierHandler():
     @staticmethod
     def _dataTableCreated(guiModule, data):
         newObj = data.get('object')
-        print('newObj meta', newObj.getMetadata(mv.DataTableType))
         if newObj.getMetadata(mv.DataTableType) == mv.DSkey:
             guiModule._updateDataSetPulldown(datasets=[newObj])
 

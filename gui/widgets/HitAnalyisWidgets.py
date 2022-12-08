@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-01 20:06:04 +0000 (Thu, December 01, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-08 15:03:47 +0000 (Thu, December 08, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -456,6 +456,7 @@ class _HitScatterPlot(ScatterPlot):
         if _dataTable:
             name = f'{_dataTable.name}-filtered'
             newDataTable = hLib.newDSFromSubstancesPids(parentDataTable=_dataTable, df=df, pids=pids, name=name, sgDict=sgDf)
+            self.moduleParent._updateDataSetPulldown(selectObj=newDataTable)
 
 
 

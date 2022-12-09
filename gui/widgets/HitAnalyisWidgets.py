@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-08 15:03:47 +0000 (Thu, December 08, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-09 10:58:38 +0000 (Fri, December 09, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -1153,8 +1153,9 @@ class _SampleTable(CustomDataFrameTable):
         self.moduleParent.matchingTable.clean()
 
 
-    def _setContextMenu(self):
-        """Subclass guiTable to add new items to context menu
+    def _setContextMenu(self, *args, **kwargs):
+        """Subclass guiTable to add new items to context menu.
+        \Keep *args, **kwargs for back-compatibility
         """
         super()._setContextMenu()
 

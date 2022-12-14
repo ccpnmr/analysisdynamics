@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-08 16:51:18 +0000 (Thu, December 08, 2022) $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2022-12-14 19:07:10 +0000 (Wed, December 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -88,7 +88,9 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
         self.setOkButton(callback=self._genereteMixture, tipText=tipText, text='Perform', enabled=True)
         self.setCloseButton(callback=self.reject, tipText='Close')
         self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
-        self.__postInit__()
+
+        # initialise the buttons and dialog size
+        self._postInit()
         self._okButton = self.dialogButtons.button(self.OKBUTTON)
 
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)

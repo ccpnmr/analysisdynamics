@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-01 20:06:04 +0000 (Thu, December 01, 2022) $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2022-12-14 19:07:11 +0000 (Wed, December 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -456,6 +456,7 @@ class _HitScatterPlot(ScatterPlot):
         if _dataTable:
             name = f'{_dataTable.name}-filtered'
             newDataTable = hLib.newDSFromSubstancesPids(parentDataTable=_dataTable, df=df, pids=pids, name=name, sgDict=sgDf)
+            self.moduleParent._updateDataSetPulldown(selectObj=newDataTable)
 
 
 
@@ -1152,8 +1153,9 @@ class _SampleTable(CustomDataFrameTable):
         self.moduleParent.matchingTable.clean()
 
 
-    def _setContextMenu(self):
-        """Subclass guiTable to add new items to context menu
+    def _setContextMenu(self, *args, **kwargs):
+        """Subclass guiTable to add new items to context menu.
+        \Keep *args, **kwargs for back-compatibility
         """
         super()._setContextMenu()
 
@@ -1628,7 +1630,9 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.setOkButton(callback=self._ok)
         self.setCancelButton(callback=self.reject)
         self.setDefaultButton(CcpnDialogMainWidget.OKBUTTON)
-        self.__postInit__()
+
+        # initialise the buttons and dialog size
+        self._postInit()
         self.getButton(self.OKBUTTON).setEnabled(True)
 
     def _ok(self):

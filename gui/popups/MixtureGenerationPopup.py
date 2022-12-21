@@ -7,12 +7,12 @@ __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliz
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-05-31 14:25:45 +0100 (Tue, May 31, 2022) $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2022-12-14 19:07:10 +0000 (Wed, December 14, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -88,7 +88,9 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
         self.setOkButton(callback=self._genereteMixture, tipText=tipText, text='Perform', enabled=True)
         self.setCloseButton(callback=self.reject, tipText='Close')
         self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
-        self.__postInit__()
+
+        # initialise the buttons and dialog size
+        self._postInit()
         self._okButton = self.dialogButtons.button(self.OKBUTTON)
 
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
@@ -268,7 +270,6 @@ class MixtureGenerationPopup(CcpnDialogMainWidget):
     def _showSAsettings(self):
         self.saPopup = SAsettingPopup(parent=self, project=self.project, params=self.simulatedAnnealingParams[-1])
         self.saPopup.exec_()
-        self.saPopup.raise_()
 
     def _getAllParameters(self):
         calculationMethod = SimulatedAnnealing

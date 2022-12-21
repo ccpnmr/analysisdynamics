@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-02 11:43:16 +0000 (Fri, December 02, 2022) $"
+__dateModified__ = "$dateModified: 2022-12-09 10:58:38 +0000 (Fri, December 09, 2022) $"
 __version__ = "$Revision: 3.1.0 $"
 #=========================================================================================
 # Created
@@ -461,7 +461,8 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
     sampleMatches1DRow[mv.SpectrumHit_Score] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_DisplacementScore] = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakDisplacementScore],totScoreCalc)
     sampleMatches1DRow[mv.SpectrumHit_MatchScore] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore],referenceMatchingScoreCalcMode)
-    sampleMatches1DRow[mv.SpectrumHit_MatchError] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchError],
+    if mv.Reference_PeakMatchError in spectrumDf:
+        sampleMatches1DRow[mv.SpectrumHit_MatchError] = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchError],
                                                                            referenceMatchingScoreCalcMode)
     sampleMatches1DRow[mv.Substance_Count] = _getSubstanceCountPerSample(spectrumDf, targetSpectrumPid)
     targetSpectrumName = targetSpectrumPid.split('SP:')[-1]

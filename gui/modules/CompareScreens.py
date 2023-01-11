@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-21 14:39:50 +0000 (Mon, November 21, 2022) $"
-__version__ = "$Revision: 3.1.0 $"
+__dateModified__ = "$dateModified: 2023-01-11 12:50:55 +0000 (Wed, January 11, 2023) $"
+__version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -256,6 +256,7 @@ class CompareScreens(CcpnModule):
                                       enableExport=True,
                                       enableDelete=False,
                                       enableSearch=True,
+                                      selectionCallback=self._selectionOnTable,
                                       grid=(row, 0))
 
     def _createSettingsWidgets(self):
@@ -349,7 +350,18 @@ class CompareScreens(CcpnModule):
                 dataFrame = hLib._removePlaceHolders(dataFrame)
                 self._targetDataFrame = dataFrame
 
+    def _selectionOnTable(self, *args):
+        selectedRows = self._table.getSelectedObjects() or []
+        if len(selectedRows) == 0:
+            return
+        selectedRow =  selectedRows[-1]
+        substanceName = selectedRow[mv.Reference_SubstanceName]
+        su = self.project.getByPid(f'SU:{substanceName}.')
+        if su:
+            self.current.substance = su
 
+    def _actionOnTable(self, *args):
+        pass
 
     def _closeModule(self):
         self._table._close()

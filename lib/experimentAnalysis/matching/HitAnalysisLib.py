@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-12-09 10:58:38 +0000 (Fri, December 09, 2022) $"
-__version__ = "$Revision: 3.1.0 $"
+__dateModified__ = "$dateModified: 2023-01-27 16:30:58 +0000 (Fri, January 27, 2023) $"
+__version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -46,6 +46,22 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, Ma
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, DecisionTreeClassifier
 from ccpn.core.Substance import _getSubstanceByName
+from collections import defaultdict
+from ccpn.util.decorators import singleton
+
+
+
+@singleton
+class SubstanceNames(dict):
+    """
+    Class to contain substances and their names
+    """
+    def __init__(self):
+        super(SubstanceNames, self).__init__()
+
+        project = getProject()
+        ll = filter(None, map(lambda x: (x.name,x), project.substances))
+        self.update(**dict(ll))
 
 
 def _setDataFrameType(cls):
@@ -865,9 +881,9 @@ def _getDefaultThreshold(referenceDF, header, _sigma = 3):
     v = referenceDF[header]
     return _sigma * v.std()
 
-def _getUniqueID():
+def _getUniqueID(splitter='-'):
     _id = uuid.uuid4()
-    shortID = str(_id).split('-')[-1]
+    shortID = str(_id).split(splitter)[-1]
     return str(shortID)
 
 def _getID(value, currrentValues):
@@ -935,7 +951,23 @@ def _fillCommonPeakProperies(pdRow, prefix, peak, fetchSuPidFromPkAnnotation=Tru
     pdRow[prefix + mv.Pid] = peak.peakList.spectrum.pid
     pdRow[prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
     pdRow[prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
-    _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix)
+    # _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix)
+
+def _fillCommonPeakProperies_(df, rowId, prefix, peak, fetchSuPidFromPkAnnotation=True):
+
+    df[rowId, prefix + mv.Peak + mv.Pid] = peak.pid
+    df[rowId, prefix + mv.Peak + mv.Height] = peak.height
+    df[rowId, prefix + mv.Peak + mv.Position] = peak.position[0]
+    df[rowId, prefix + mv.Peak + mv.LW] = peak.lineWidths[0]
+    df[rowId, prefix + mv.Peak + mv.Volume] = peak.volume
+    df[rowId, prefix + mv.Peak + mv.SNR] = peak.signalToNoiseRatio
+    df[rowId, prefix + mv.Pid] = peak.peakList.spectrum.pid
+    df[rowId, prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
+    df[rowId, prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
+    substance = _getSubstanceFromPk(peak, prefix, fetchSuPidFromPkAnnotation=fetchSuPidFromPkAnnotation)
+    if substance is not None:
+        df.loc[rowId, mv.Reference_SubstancePid] = substance.pid
+        df.loc[rowId, mv.Reference_SubstanceName] = substance.name
 
 def _fetchSubstanceFromReferenceSpectrum(spectrum):
     substance = None
@@ -943,7 +975,9 @@ def _fetchSubstanceFromReferenceSpectrum(spectrum):
         substance = spectrum.referenceSubstances[-1]
     return substance
 
-def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
+def _getSubstanceFromPk( peak, prefix, fetchSuPidFromPkAnnotation=True, substancesDict=None):
+    if not substancesDict:
+        substancesDict = SubstanceNames()
     substance = None
     if prefix == mv.Reference_:  # add link to substance
         if fetchSuPidFromPkAnnotation:
@@ -954,23 +988,80 @@ def _updateSuPidFromPk(fetchSuPidFromPkAnnotation, pdRow, peak, prefix):
                 #  Need to check for multiple splitters....
                 if mv.SubstanceSplitter in annotation:
                     substanceName, *tags = annotation.split(mv.SubstanceSplitter)
-                    substance = _getSubstanceByName(project, name=substanceName)
+                    substance = substancesDict.get(substanceName)
                 else:
-                    substance = _getSubstanceByName(project, name=annotation)
+                    substance = substancesDict.get(annotation)
             else:
                 substance = _fetchSubstanceFromReferenceSpectrum(peak.peakList.spectrum)
         else:
             substance = _fetchSubstanceFromReferenceSpectrum(peak.peakList.spectrum)
 
-    if substance:
-        pdRow[mv.Reference_SubstancePid] = substance.pid
-        pdRow[mv.Reference_SubstanceName] = substance.name
+    return substance
+
 
 def _fillCommonPeakProperiesOnRowDict(pdRow, referencePeak, controlPeak, targetPeak, displacerPeak):
     for peak, prefix in zip([referencePeak, controlPeak, targetPeak, displacerPeak],
                             [mv.Reference_, mv.Control_, mv.Target_, mv.Displacer_]):
         if peak is not None:
             _fillCommonPeakProperies(pdRow, prefix, peak)
+
+
+def mergeDefaultDicts(d,d1):
+    for k,v in d1.items():
+        if (k in d):
+            d[k].extend(d1[k])
+        else:
+            d[k] = d1[k]
+    return d
+
+def _writeMatchesDictToFrame(matches, substancesDict=None ):
+    if not substancesDict:
+        substancesDict = SubstanceNames()
+    dd = defaultdict(list)
+    for match in matches:
+        referencePeak, controlPeak, targetPeak, displacerPeak = match
+        i = _getUniqueID()
+        for peak, prefix in zip(match, [mv.Reference_, mv.Control_, mv.Target_, mv.Displacer_]):
+            dd[ prefix + mv.Peak + mv.Pid].append(peak.pid)
+            dd[ prefix + mv.Peak + mv.Height].append(peak.height)
+            dd[ prefix + mv.Peak + mv.Position].append(peak.position[0])
+            dd[ prefix + mv.Peak + mv.LW].append(peak.lineWidths[0])
+            dd[ prefix + mv.Peak + mv.Volume].append(peak.volume)
+            dd[ prefix + mv.Peak + mv.SNR].append(peak.signalToNoiseRatio)
+            dd[ prefix + mv.Pid].append(peak.peakList.spectrum.pid)
+            dd[ prefix + mv.PeakList + mv.Pid].append(peak.peakList.pid)
+            dd[ prefix + mv.Colour].append(peak.peakList.spectrum.sliceColour)
+
+        substance = _getSubstanceFromPk(referencePeak, mv.Reference_, substancesDict)
+        if substance is not None:
+            dd[mv.Reference_SubstancePid].append(substance.pid)
+            dd[mv.Reference_SubstanceName].append(substance.name)
+        else:
+            dd[mv.Reference_SubstancePid].append(None)
+            dd[mv.Reference_SubstanceName].append(None)
+        targetSpectrum = targetPeak.spectrum
+        dd[ mv.SpectrumHit_Name].append(targetSpectrum.name)  # spectrumHit Info are derived from targetSpectrum
+        dd[ mv.ExperimentType_Name].append(targetSpectrum.experimentType)
+        if targetSpectrum.sample:
+            dd[ mv.Sample_Name].append(targetSpectrum.sample.name)
+        else:
+            dd[mv.Sample_Name].append(None)
+        dd[ mv.SpectrumHit_PeakScore].append(pa.RelativeChange.calculate(controlPeak.height, targetPeak.height))
+        reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
+        dd[ mv.Reference_PeakDeltaShift].append(reftarDeltaShift)
+        dd[ mv.Reference_PeakAbsDeltaShift].append(abs(reftarDeltaShift))
+        dd[ mv.Control_PeakFoM].append(controlPeak.figureOfMerit)
+        if controlPeak.figureOfMerit == 0 or referencePeak.figureOfMerit == 0:
+            dd[ mv.Reference_Flag_Label].append(mv.EXCLUDED)
+        else:
+            dd[mv.Reference_Flag_Label].append(None)
+        dd[ mv.Reference_PeakIsConfirmed].append(False)
+        dd[ mv.Reference_Similarity].append(None)
+        dd[ mv._ID].append(i)
+
+        #  add the confidenceScore
+    return dd
+
 
 def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
                        matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
@@ -990,15 +1081,15 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, di
     if controlPeak.figureOfMerit == 0 or referencePeak.figureOfMerit == 0:
         pdRow[mv.Reference_Flag_Label] = mv.EXCLUDED
 
-    if matchingClassifier:
-        try:
-            prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
-            from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import MatchingPeaksError
-            mpe = MatchingPeaksError([referencePeak, targetPeak, controlPeak, displacerPeak], intraLimits=[0.02])
-            matchingError = round(mpe.calculateErrorScore(),4)
-            pdRow[mv.Reference_PeakMatchScore] = prediction
-            pdRow[mv.Reference_PeakMatchError] = matchingError
-        except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
+    # if matchingClassifier:
+    #     try:
+    #         prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
+    #         from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import MatchingPeaksError
+    #         mpe = MatchingPeaksError([referencePeak, targetPeak, controlPeak, displacerPeak], intraLimits=[0.02])
+    #         matchingError = round(mpe.calculateErrorScore(),4)
+    #         pdRow[mv.Reference_PeakMatchScore] = prediction
+    #         pdRow[mv.Reference_PeakMatchError] = matchingError
+    #     except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_Similarity] = None
     pdRow[mv.Reference_ShiftedOverTolerance] = abs(reftarDeltaShift)>refTarDeltaShiftTolerance
@@ -1006,17 +1097,18 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, di
 
 
 def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
-    pdRow = peakMatches1D.getRowTemplate()
+    # pdRow = peakMatches1D.getRowTemplate()
+    df = peakMatches1D
+    i = _getUniqueID()
     for peak, prefix in zip([controlPeak, targetPeak], [mv.Control_, mv.Target_]):
-        _fillCommonPeakProperies(pdRow, prefix, peak)
+        _fillCommonPeakProperies_(df, i , prefix, peak)
     targetSpectrum = targetPeak.peakList.spectrum
-    pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
-    pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
-    if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
-    pdRow[mv.Reference_PeakIsConfirmed] = False
-    pdRow[mv.Reference_Flag_Label] = mv.EXCLUDED
-    peakMatches1D.loc[_getUniqueID()] = pdRow  # add row to df
+    df[i, mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
+    df[i, mv.ExperimentType_Name] = targetSpectrum.experimentType
+    if targetSpectrum.sample: df[i, mv.Sample_Name] = targetSpectrum.sample.name
+    df[i, mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
+    df[i, mv.Reference_PeakIsConfirmed] = False
+    df[i, mv.Reference_Flag_Label] = mv.EXCLUDED
 
 def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpectra, displacerSpectra):
 
@@ -1058,21 +1150,25 @@ def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpec
                     peakMatches1D.loc[_ID, mv._ID] = _ID
         return peakMatches1D
 
+
 def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPeaks, targetPeaks, displacerPeaks,
                                        matchingClassifier, matchingEngine=NearestMatch,
-                                       excludeBelowFigureOfMerit=0.5):
+                                       excludeBelowFigureOfMerit=0.5, substancesDict=None):
     refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=matchingEngine)
     matchedReferencePeaks = []
     matchedTargetPeaks = []
+    matches = []
     for refTargMatchedPair in refTargMatches:
         referencePeak, matchedTargetPeak = refTargMatchedPair
         for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
             if matchedTargetPeak == targetPeak:
-                _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
-                                   matchingClassifier)
+                # _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
+                #                    matchingClassifier)
+                matches.append( (referencePeak, controlPeak, targetPeak, displacerPeak))
                 matchedReferencePeaks.append(referencePeak)
                 matchedTargetPeaks.append(matchedTargetPeak)
-    return matchedReferencePeaks, matchedTargetPeaks
+    dd = _writeMatchesDictToFrame(matches=matches, substancesDict=None)
+    return matchedReferencePeaks, matchedTargetPeaks, dd
 
 def _getSGDict(referencesSpectrumGroup=None, controlSpectrumGroup=None,
                 targetSpectrumGroup=None, displacerSpectrumGroup=None) -> dict:

@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-16 13:05:58 +0000 (Wed, November 16, 2022) $"
-__version__ = "$Revision: 3.1.0 $"
+__dateModified__ = "$dateModified: 2023-01-27 16:30:58 +0000 (Fri, January 27, 2023) $"
+__version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -25,6 +25,8 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 
 
 #### GUI IMPORTS
+import pandas as pd
+
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames as mdf
 from ccpn.AnalysisScreen.gui.widgets import HitFinderWidgets as hw
 from ccpn.ui.gui.widgets.PipelineWidgets import GuiPipe
@@ -49,6 +51,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFrom
 from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
 from ccpn.core.Spectrum import Spectrum
 from ccpn.framework.Application import getProject
+from collections import defaultdict
 
 ########################################################################################################################
 ###   Attributes:
@@ -111,8 +114,8 @@ DefaultAutoScaleControlSpectra = False
 ########################################################################################################################
 
 ## see more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
-# from ccpn.util.decorators import profile
-# @profile('/Users/luca/Documents/V3-testings/profiling/')
+from ccpn.util.decorators import profile
+@profile('/Users/luca/Documents/V3-testings/profiling/')
 def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
                    addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,
@@ -134,6 +137,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     peakMatches1D = mdf.PeakMatches1D()
     matchingClassifier = hLib._getMatchingScoreClassifier(trainingClassifierType=trainingClassifierType)
     getLogger().info('Matching spectral peaks')
+    substancesDict = hLib.SubstanceNames()
 
     if useSUreferenceSpectra: ## gets references spectra from the link sample-component-substance-referenceSpectra
         referencesSpectra = [None]*len(controlSpectrumGroup.spectra)
@@ -151,7 +155,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
 
     scalingFactors = []
 
-
+    dDict =  defaultdict(list)
     for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(
                                                                                 referencesSpectra,
                                                                                 controlSpectrumGroup.spectra,
@@ -189,18 +193,19 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
             displacerPeaks = [None]*len(controlPeaks)
         ## do the actual match and fill dataframe
         groupPeaks = [referencePeaks, controlPeaks, targetPeaks, displacerPeaks]
-        matchedReferencePeaks, matchedTargetPeaks = hLib._getMatchedReferenceAndTargetPeaks(peakMatches1D,
+        matchedReferencePeaks, matchedTargetPeaks, dd = hLib._getMatchedReferenceAndTargetPeaks(peakMatches1D,
                                                                 *groupPeaks,
                                                                 matchingClassifier,
                                                                 matchingEngine=matchingEngine,
                                                                 excludeBelowFigureOfMerit=excludeBelowFigureOfMerit)
+        dDict = hLib.mergeDefaultDicts(dDict, dd)
         ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
         unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
         for refPeak in unmatchedReferencePeaks:
-            pdRow = peakMatches1D.getRowTemplate()
+            # pdRow = peakMatches1D.getRowTemplate()
             # if refPeak.figureOfMerit >0:
-            hLib._fillCommonPeakProperies(pdRow, mv.Reference_, refPeak)
-            peakMatches1D.loc[hLib._getUniqueID()] = pdRow  # add row to df
+            i = hLib._getUniqueID()
+            hLib._fillCommonPeakProperies_(peakMatches1D, i, mv.Reference_, refPeak)
         ## add unmatched Target-Control peaks on dataset, even if are not assigned to any peak. (Requested)
         unmatchedTargetPeaks = []
         unmatchedControlPeaks = []
@@ -210,6 +215,9 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                 unmatchedControlPeaks.append(controlPeak)
                 hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
 
+
+    df = pd.DataFrame(dDict)
+    peakMatches1D[df.columns] = df.values
     ## now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
     if useSUreferenceSpectra:
         getLogger().info('Searching for unmatched reference spectra/substances')
@@ -224,6 +232,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
 
     peakMatches1D.__class__ = mdf.PeakMatches1D
     peakMatches1D._applyID()
+    peakMatches1D[mv._IsPlaceHolder] = False
     return peakMatches1D
 
 

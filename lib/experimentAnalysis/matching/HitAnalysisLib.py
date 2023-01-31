@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 17:25:18 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-01-31 17:38:37 +0000 (Tue, January 31, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -267,9 +267,11 @@ def buildSubstancesDataFrame(df, referenceSubstancePids,
     :return:
     """
     df.__class__ = PeakMatches1D
+    _mainDict = defaultdict(list)
+    # _args = [df, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode]
+    # dictList = list(map(lambda suPid: _getReferenceDataDict(suPid, *_args), referenceSubstancePids))
+    # mainDict = list(map(lambda dd: mergeDefaultDicts(_mainDict, dd), dictList))[-1]
 
-    # _args = [df, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode]
-    # list(map(lambda suPid: _tempRefBuild(suPid, *_args), referenceSubstancePids))
     mainDict = defaultdict(list)
     for referenceSubstancePid in referenceSubstancePids:
         dd = _getReferenceDataDict(referenceSubstancePid, df, referenceDeltaScoreCalcMode,  referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode)

@@ -151,10 +151,6 @@ class HitsAnalysis(_DataModuleBase):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""
         self.data = hLib.recalculateDeltaShiftScores(self.data)
 
-    def updateMatchingScores(self,  refOvT=1, tarOvT=1):
-        """ update the MatchingScores on self.data when a peak has changed/deleted"""
-        self.data = hLib.recalculateMatchingScores(self.data, self.project, self.matchingClassifier, refOvT, tarOvT)
-
     def filterBy(self, dataFrame, conditions: dict, sortBy: dict, maxRow:int=None):
         """
         filter a dataframe based on multiple "&" conditions.

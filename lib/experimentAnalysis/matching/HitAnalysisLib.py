@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-27 16:30:58 +0000 (Fri, January 27, 2023) $"
+__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -46,23 +46,8 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets, Ma
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
     DefaultClassifiersInputs, DecisionTreeClassifier
 from ccpn.core.Substance import _getSubstanceByName
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import SubstanceNames
 from collections import defaultdict
-from ccpn.util.decorators import singleton
-
-
-
-@singleton
-class SubstanceNames(dict):
-    """
-    Class to contain substances and their names
-    """
-    def __init__(self):
-        super(SubstanceNames, self).__init__()
-
-        project = getProject()
-        ll = filter(None, map(lambda x: (x.name,x), project.substances))
-        self.update(**dict(ll))
-
 
 def _setDataFrameType(cls):
     """
@@ -411,24 +396,6 @@ def _setExcludedScores(df, excludingHeaders=None, conditionFlag=mv.EXCLUDED, rep
         excludingHeaders = [mv.SpectrumHit_PeakScore, mv.SpectrumHit_PeakDisplacementScore]
     for excludedScore in excludingHeaders:
         df[excludedScore] = np.where(df[mv.Reference_Flag_Label] == conditionFlag, replacingWith, df[excludedScore])
-    return df
-
-def recalculateMatchingScores(df, project, matchingClassifier, refOvT=1, tarOvT=1):
-    """
-    :param df: the main df PeakMatches1D
-    :return: amended df
-    """
-    df.set_index(df[mv._ID], inplace=True, drop=False)
-    # df[mv.Reference_PeakMatchScore] = ...
-    matches = []
-    for i, row in tqdm(df.iterrows()):
-        peaks = [project.getByPid(str(row[h])) for h in [mv.Reference_PeakPid, mv.Target_PeakPid]]
-        if all(peaks):
-            match, conf = _getConfidenceScoreForPeaks(matchingClassifier, *peaks, refOvT=1, tarOvT=1)
-        else:
-            match = None
-        matches.append(match)
-    df[mv.Reference_PeakMatchScore] = matches
     return df
 
 def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='19F'):
@@ -933,7 +900,7 @@ def _guessOverlapsParameters(xs, factor=2):
 def _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.01, tarOvT=0.001):
     from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures as sm
     testData = sm.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
-    testData = testData[testData.columns[0:-1]] # TODO error-check for columns, although convention is [0:-1]
+    testData = testData[testData.columns[0:-1]]
     predictions = matchingClassifier.predict(testData.values)
     score = matchingClassifier.score()
     if len(predictions)==1:
@@ -1014,7 +981,7 @@ def mergeDefaultDicts(d,d1):
             d[k] = d1[k]
     return d
 
-def _writeMatchesDictToFrame(matches, substancesDict=None ):
+def _writeMatchesDictToFrame(matches, substancesDict=None, matchingClassifier=None):
     if not substancesDict:
         substancesDict = SubstanceNames()
     dd = defaultdict(list)
@@ -1059,6 +1026,17 @@ def _writeMatchesDictToFrame(matches, substancesDict=None ):
         dd[ mv.Reference_Similarity].append(None)
         dd[ mv._ID].append(i)
 
+
+        # if matchingClassifier:
+        #     try:
+        #         # This can be done all in one go as in AnalysisScreen.lib.experimentAnalysis.matching.Classifier._calculateScoreForDataFrame
+        #         prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005,
+        #                                                         tarOvT=0.005)
+        #         dd[mv.Reference_PeakMatchScore].append(prediction)
+        #     except Exception as err:
+        #         dd[mv.Reference_PeakMatchScore].append(None)
+        #         getLogger().warn(f'Error calculating matching scores. {err}')
+
         #  add the confidenceScore
     return dd
 
@@ -1080,16 +1058,15 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, di
     # if figureOfMerit == 0 exclude from calculations
     if controlPeak.figureOfMerit == 0 or referencePeak.figureOfMerit == 0:
         pdRow[mv.Reference_Flag_Label] = mv.EXCLUDED
-
-    # if matchingClassifier:
-    #     try:
-    #         prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
-    #         from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import MatchingPeaksError
-    #         mpe = MatchingPeaksError([referencePeak, targetPeak, controlPeak, displacerPeak], intraLimits=[0.02])
-    #         matchingError = round(mpe.calculateErrorScore(),4)
-    #         pdRow[mv.Reference_PeakMatchScore] = prediction
-    #         pdRow[mv.Reference_PeakMatchError] = matchingError
-    #     except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
+    if matchingClassifier:
+        try:
+            prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005, tarOvT=0.005)
+            from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import MatchingPeaksError
+            mpe = MatchingPeaksError([referencePeak, targetPeak, controlPeak, displacerPeak], intraLimits=[0.02])
+            matchingError = round(mpe.calculateErrorScore(),4)
+            pdRow[mv.Reference_PeakMatchScore] = prediction
+            pdRow[mv.Reference_PeakMatchError] = matchingError
+        except Exception as e: getLogger().warn('Matching score not available. Error: %s' %e)
     pdRow[mv.Reference_PeakIsConfirmed] = False
     pdRow[mv.Reference_Similarity] = None
     pdRow[mv.Reference_ShiftedOverTolerance] = abs(reftarDeltaShift)>refTarDeltaShiftTolerance
@@ -1110,9 +1087,8 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     df[i, mv.Reference_PeakIsConfirmed] = False
     df[i, mv.Reference_Flag_Label] = mv.EXCLUDED
 
-def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpectra, displacerSpectra):
+def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpectra, displacerSpectra, sampleReferenceSingletons):
 
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
     from ccpn.core.Spectrum import Spectrum
     from ccpn.util.Common import  _getObjectsByPids
 
@@ -1130,7 +1106,7 @@ def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpec
 
     for controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(controlSpectra, targetSpectra, displacerSpectra),
                                                                    total=len(targetSpectra)):
-        references = _getReferencesFromSample(targetSpectrum.sample)
+        references = sampleReferenceSingletons.get(targetSpectrum.sample.pid, [])
         for reference in references:
             if isinstance(reference, Spectrum):
                 if reference not in currentReferences:
@@ -1162,12 +1138,10 @@ def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPea
         referencePeak, matchedTargetPeak = refTargMatchedPair
         for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
             if matchedTargetPeak == targetPeak:
-                # _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
-                #                    matchingClassifier)
                 matches.append( (referencePeak, controlPeak, targetPeak, displacerPeak))
                 matchedReferencePeaks.append(referencePeak)
                 matchedTargetPeaks.append(matchedTargetPeak)
-    dd = _writeMatchesDictToFrame(matches=matches, substancesDict=None)
+    dd = _writeMatchesDictToFrame(matches=matches, substancesDict=None, matchingClassifier=matchingClassifier)
     return matchedReferencePeaks, matchedTargetPeaks, dd
 
 def _getSGDict(referencesSpectrumGroup=None, controlSpectrumGroup=None,

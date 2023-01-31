@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-14 17:22:44 +0000 (Mon, November 14, 2022) $"
-__version__ = "$Revision: 3.1.0 $"
+__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
+__version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -237,15 +237,16 @@ class ScreenMatchFeatures(ClassifierFeatures):
     HIGH = 'high'
     VERY_HIGH = 'very_high'
 
-    _dataFrame = pd.DataFrame(columns = [
-                                         ABS_Delta_Reference_TargetPeak_Header,
-                                         otherCloserRefPeaksToTargetHeader,
-                                         ReferencePeaks_withinLimit_Header,
-                                         TargetPeaks_withinLimit_Header,
-                                         ReferencePeak_SNR_Header,
-                                         TargetPeak_SNR_Header,
-                                         Label_ID_Header,
-                                        ])
+    _features =  [
+                         ABS_Delta_Reference_TargetPeak_Header,
+                         otherCloserRefPeaksToTargetHeader,
+                         ReferencePeaks_withinLimit_Header,
+                         TargetPeaks_withinLimit_Header,
+                         ReferencePeak_SNR_Header,
+                         TargetPeak_SNR_Header,
+                        ]
+    columns = _features + [ Label_ID_Header]
+    _dataFrame = pd.DataFrame(columns = columns)
     @property
     def labels(self):
         matchingLabels = [
@@ -271,10 +272,12 @@ class ScreenMatchFeatures(ClassifierFeatures):
         return super().getLabelsDict()
 
     @staticmethod
-    def getFeaturesData(referencePeak, targetPeak,
+    def _getFeaturesData(referencePeak, targetPeak,
+                         sampleReferenceSingletons,
                         referenceOverlapsTolerance = 0.001,
                         targetOverlapsTolerance = 0.005,
-                        label_ID = None):
+                        label_ID = None,
+                         ):
         '''
         :param referencePeak:
         :param targetPeak:
@@ -285,8 +288,8 @@ class ScreenMatchFeatures(ClassifierFeatures):
         :return: dataFrame
         '''
         targetSpectrum = targetPeak.peakList.spectrum
-        references = _getReferencesFromSample(targetSpectrum.sample)
-        referencesPeaks = [p for reference in references for p in reference.peakLists[-1].peaks] # all peaks in all references for the mixture
+        references = sampleReferenceSingletons.get(targetSpectrum.sample.pid, [])
+        referencesPeaks = [p for reference in references for p in reference.peakLists[-1].peaks] # all peaks in all references for the mixture # could be cached
         referencesPeakPositions = np.array([p.position[0] for p in referencesPeaks])
         targetPeaks = targetPeak.peakList.peaks
         targetPeakPositions = np.array([p.position[0] for p in targetPeaks])
@@ -309,27 +312,78 @@ class ScreenMatchFeatures(ClassifierFeatures):
                 referencePeak_SNR,
                 referencePeak_SNR,
                 label_ID,],]
-        return pd.DataFrame(data, columns=ScreenMatchFeatures._dataFrame.columns)
+        return data
 
     @staticmethod
-    def getFeaturesDataForPeaks(referencePeaks, targetPeaks,
+    def getFeaturesData(referencePeak, targetPeak,
                         referenceOverlapsTolerance = 0.001,
-                        targetOverlapsTolerance = 0.005):
-        columns = ScreenMatchFeatures._dataFrame.columns
-        dfs = []
-        if len(referencePeaks) != len(targetPeaks):
-            raise ValueError('Reference and target peaks must be of same length.')
-        for referencePeak, targetPeak in tqdm(zip(referencePeaks, targetPeaks)):
-            if referencePeak is None or targetPeak is None:
-                _df = pd.DataFrame([[None]*len(columns)], columns=columns)
-            if referencePeak is not None and targetPeak is not None:
-                _df = ScreenMatchFeatures.getFeaturesData(referencePeak, targetPeak,
-                                                          referenceOverlapsTolerance, targetOverlapsTolerance)
-                dfs.append(_df)
-        return pd.concat(dfs)
+                        targetOverlapsTolerance = 0.005,
+                        label_ID = None):
+        """ Get the feature data for two peaks. For speed issues, don't use this in a loop, see instead _calculateScoreForDataFrame"""
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import SampleReferenceSingletons
+        sampleReferenceSingletons = SampleReferenceSingletons()
+        data = ScreenMatchFeatures._getFeaturesData(referencePeak, targetPeak,
+                                                    sampleReferenceSingletons=sampleReferenceSingletons,
+                                                    referenceOverlapsTolerance = referenceOverlapsTolerance,
+                        targetOverlapsTolerance =targetOverlapsTolerance,
+                        label_ID = label_ID)
+        df = pd.DataFrame(data, columns=ScreenMatchFeatures._dataFrame.columns)
+        return df
+
+    def _calculateScoreForDataFrame(self, peakMatches1D, matchingClassifier,  referenceOverlapsTolerance = 0.001,  targetOverlapsTolerance = 0.005):
+        # calculate the confidenceScore
+        import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
+        INDEX = 'index'
+        gb = peakMatches1D.groupby(mv.Target_Pid)
+        orderedIndexes = []
+        allData = []
+        for i, ff in gb:
+            referencePeakPids = ff[mv.Reference_PeakPid].values
+            referencesPeakPositions = ff[mv.Reference_PeakPosition].values
+            targetPeakPositions = ff[mv.Target_PeakPosition].values
+
+            for ii, row in ff.iterrows():
+                mainDfIndex = row[mv._ID]
+                referencePeakPosition = row[mv.Reference_PeakPosition]
+                targetPeakPosition = row[mv.Target_PeakPosition]
+                # calculations
+                absDeltaReferenceTargetPeak = abs(referencePeakPosition - targetPeakPosition)
+                referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeakPosition,
+                                                               absDeltaReferenceTargetPeak + referenceOverlapsTolerance)
+                referencePeaksWithinLimitOtherSide = _findClosestShifts(referencesPeakPositions, referencePeakPosition,
+                                                                        -absDeltaReferenceTargetPeak - referenceOverlapsTolerance)
+                referencePeaksWithinLimit = np.concatenate(
+                    [referencePeaksWithinLimit, referencePeaksWithinLimitOtherSide])
+                otherCloserRefPeaksToTarget = np.sum(referencePeaksWithinLimit < absDeltaReferenceTargetPeak) - 1
+                referencePeaksWithinLimitCount = len(referencePeaksWithinLimit) - 1
+                targetPeaksWithinLimitCount = len(
+                    _findClosestShifts(targetPeakPositions, targetPeakPosition, targetOverlapsTolerance)) - 1
+                referencePeak_SNR = row[mv.Reference_PeakSNR]
+                targetPeak_SNR = row[mv.Target_PeakSNR]  # do not use target. all of this to be refactored
+                label_id = None
+                data = [absDeltaReferenceTargetPeak,
+                        otherCloserRefPeaksToTarget,
+                        referencePeaksWithinLimitCount,
+                        targetPeaksWithinLimitCount,
+                        referencePeak_SNR,
+                        referencePeak_SNR,
+                        label_id,
+                        mainDfIndex ]
+                allData.append(data)
+
+        columns = list(ScreenMatchFeatures._dataFrame.columns.values)
+        testData = pd.DataFrame(allData, columns= columns+[INDEX])
+        testData.set_index(INDEX, drop=True, inplace=True)
+        testData = testData[testData.columns[0:-1]]
+        predictions = matchingClassifier.predict(testData.values)
+        testData[mv.Reference_PeakMatchScore] = predictions
+        toDrop = [c for c in testData.columns if c != mv.Reference_PeakMatchScore]
+        testData.drop(columns=toDrop, inplace=True)
+        return testData
 
     def _guessLabelID(self, df):
         '''
+        _Internal. This is not where/how  matching scores are given by the classifier. See  matchingClassifier.predict.
         A crude approach of guessing the initial Label
         :param df: 
         :return: df with the estimated labelID (0-5).
@@ -449,32 +503,6 @@ class ScreenMatchFeatures(ClassifierFeatures):
                   (df[self.TargetPeak_SNR_Header] > 0)]
         return series
 
-
-def _getConfidenceScore(referencePeaks, targetPeaks, trainingDataFrame=None, refOvT=0.01, tarOvT=0.001):
-    from ccpn.util.Path import aPath
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching import trainingSets
-
-    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import MatchingClassifier, \
-        DefaultClassifiersInputs, RandomForestClassifier, DecisionTreeClassifier
-    from os import path
-    trainingFilesPath = aPath(trainingSets.__file__)
-    directory = str(trainingFilesPath.parent)
-    testTrainingFile = path.join(directory, '19F_1.xlsx')
-    df = MatchingClassifier.readTrainingDataset(testTrainingFile)
-
-    testData = ScreenMatchFeatures.getFeaturesDataForPeaks(referencePeaks, targetPeaks, refOvT, tarOvT)
-    _smf = ScreenMatchFeatures()
-    labelsDict = _smf.getLabelsDict()
-    testData = testData[df.columns[1:-1]]
-    dd = DefaultClassifiersInputs.get(DecisionTreeClassifier)
-    mc = MatchingClassifier(DecisionTreeClassifier, **dd)
-    mc.setTrainingData(df, fit=True)
-    predictions = mc.predict(testData)
-    score = mc.score()
-    if len(predictions)==1:
-        predictedLabel = labelsDict.get(predictions[0])
-        return (predictions[0], predictedLabel, score)
-    return (predictions, [labelsDict.get(i) for i in predictions], score)
 
 def testScreenMatchFeatures():
     id5 = [0.00, 0, 0, 0, 20, 22, None]

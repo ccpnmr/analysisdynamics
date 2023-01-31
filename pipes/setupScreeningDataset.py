@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-27 16:30:58 +0000 (Fri, January 27, 2023) $"
+__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -25,6 +25,8 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 
 
 #### GUI IMPORTS
+import time
+
 import pandas as pd
 
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames as mdf
@@ -49,10 +51,12 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLi
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import SubstanceNames
 from ccpn.core.Spectrum import Spectrum
 from ccpn.framework.Application import getProject
 from collections import defaultdict
-
+from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import SampleReferenceSingletons
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures
 ########################################################################################################################
 ###   Attributes:
 ###   Used in setting the dictionary keys on _kwargs either in GuiPipe and Pipe
@@ -114,8 +118,8 @@ DefaultAutoScaleControlSpectra = False
 ########################################################################################################################
 
 ## see more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
-from ccpn.util.decorators import profile
-@profile('/Users/luca/Documents/V3-testings/profiling/')
+# from ccpn.util.decorators import profile
+# @profile('/Users/luca/Documents/V3-testings/profiling/')
 def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
                    addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,
@@ -135,9 +139,9 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     :return:
     """
     peakMatches1D = mdf.PeakMatches1D()
+
     matchingClassifier = hLib._getMatchingScoreClassifier(trainingClassifierType=trainingClassifierType)
     getLogger().info('Matching spectral peaks')
-    substancesDict = hLib.SubstanceNames()
 
     if useSUreferenceSpectra: ## gets references spectra from the link sample-component-substance-referenceSpectra
         referencesSpectra = [None]*len(controlSpectrumGroup.spectra)
@@ -154,7 +158,6 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         displacerSpectra = displacerSpectrumGroup.spectra
 
     scalingFactors = []
-
     dDict =  defaultdict(list)
     for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(
                                                                                 referencesSpectra,
@@ -172,7 +175,8 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
             continue
         if useSUreferenceSpectra:
-            references = _getReferencesFromSample(targetSpectrum.sample)
+            sampleReferenceSingletons = SampleReferenceSingletons()
+            references = sampleReferenceSingletons.get(targetSpectrum.sample.pid)
         else:
             references = [referenceSpectrum]
         if len(references) == 0:
@@ -215,30 +219,36 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                 unmatchedControlPeaks.append(controlPeak)
                 hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
 
-
     df = pd.DataFrame(dDict)
     peakMatches1D[df.columns] = df.values
     ## now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
     if useSUreferenceSpectra:
+        sampleReferenceSingletons = SampleReferenceSingletons()
         getLogger().info('Searching for unmatched reference spectra/substances')
         hLib._addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectrumGroup.spectra,
-                                                targetSpectrumGroup.spectra, displacerSpectra )
+                                                targetSpectrumGroup.spectra, displacerSpectra,  sampleReferenceSingletons=sampleReferenceSingletons)
 
     ## remove scores for Matches if flagged EXCLUDED
     peakMatches1D[mv.SpectrumHit_PeakScore] = np.where(peakMatches1D[mv.Reference_Flag_Label] == mv.EXCLUDED,
                                                        np.nan, ## set to nan if condition
                                                        peakMatches1D[mv.SpectrumHit_PeakScore]) ## else keep current
 
-
-    peakMatches1D.__class__ = mdf.PeakMatches1D
+    # add Matching scores
+    smf = ScreenMatchFeatures()
     peakMatches1D._applyID()
+    peakMatches1D.set_index(mv._ID, drop=False, inplace=True)
+    peakMatches1D.drop(columns=[mv.Reference_PeakMatchScore], inplace=True) #need to drop before concat the new scores
+    scoreDf = smf._calculateScoreForDataFrame(peakMatches1D, matchingClassifier)
+    peakMatches1D = pd.concat([peakMatches1D, scoreDf], axis=1)
+    peakMatches1D.__class__ = mdf.PeakMatches1D
     peakMatches1D[mv._IsPlaceHolder] = False
+
     return peakMatches1D
 
 
-########################################################################################################################
-##########################################     GUI PIPE    #############################################################
-########################################################################################################################
+############################################################
+######################     GUI PIPE    ##########################
+############################################################
 
 
 class SetupScreeningDatasetGuiPipe(GuiPipe):

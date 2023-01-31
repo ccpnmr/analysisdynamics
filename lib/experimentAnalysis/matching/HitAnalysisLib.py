@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 16:05:15 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-01-31 17:25:18 +0000 (Tue, January 31, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -267,13 +267,18 @@ def buildSubstancesDataFrame(df, referenceSubstancePids,
     :return:
     """
     df.__class__ = PeakMatches1D
-    referenceMatches1D = SubstanceMatches1D()
-    referenceMatches1D[mv.Reference_SubstancePid] = referenceSubstancePids
-    referenceMatches1D[mv.Reference_Pid] = referenceSubstancePids
-    referenceMatches1D.set_index(mv.Reference_SubstancePid, inplace=True, drop=False)
 
-    _args = [df, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode]
-    list(map(lambda suPid: _tempRefBuild(suPid, *_args), referenceSubstancePids))
+    # _args = [df, referenceMatches1D, referenceDeltaScoreCalcMode, referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode]
+    # list(map(lambda suPid: _tempRefBuild(suPid, *_args), referenceSubstancePids))
+    mainDict = defaultdict(list)
+    for referenceSubstancePid in referenceSubstancePids:
+        dd = _getReferenceDataDict(referenceSubstancePid, df, referenceDeltaScoreCalcMode,  referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode)
+        mainDict = mergeDefaultDicts(mainDict, dd)
+
+    referenceMatches1D = pd.DataFrame(mainDict)
+    referenceMatches1D.__class__ = SubstanceMatches1D
+    if referenceMatches1D.empty:
+        return referenceMatches1D
 
     if scaleDeltaScores:
         referenceMatches1D[mv.Reference_Score] = _normaliseArray(referenceMatches1D[mv.Reference_Score].values)
@@ -282,6 +287,7 @@ def buildSubstancesDataFrame(df, referenceSubstancePids,
     ## replace scores with Nan if substanceFlag is Excluded
     scoreHeaders = [mv.Reference_Score, mv.Reference_DisplacementScore ]
     referenceMatches1D = _setExcludedScores(referenceMatches1D,  excludingHeaders=scoreHeaders, conditionFlag=mv.EXCLUDED, replacingWith=np.nan)
+    referenceMatches1D.set_index(mv.Reference_SubstancePid, inplace=True, drop=False)
 
     return referenceMatches1D
 
@@ -290,20 +296,19 @@ def buildSamplesDataFrame(df, targetSpectraPids, totScoreCalc, referenceMatching
     create a dataframe filtered by the sample property from the main PeakMatches1D
     """
     df.__class__ = PeakMatches1D
-    sampleMatches1D = SamplesMatches1D()
-    # sampleMatches1D[mv.Target_Pid] = _getPidsFromObjects(targetSpectra)
-    sampleMatches1D[mv.Target_Pid] = targetSpectraPids
-    sampleMatches1D.set_index(mv.Target_Pid, inplace=True, drop=False)
+    mainDict = defaultdict(list)
     for spPid in targetSpectraPids:
         spDf = _getDFforSpectrumPid(df, spPid, mv.Target_Pid)
-        sampleMatches1DRow = sampleMatches1D.getRowByIndex(spPid)
-        _updateSampleDFfromMainDF(targetSpectrumPid=spPid,
+        dd = _getUpdatedSampleDict(targetSpectrumPid=spPid,
                                 spectrumDf=spDf,
-                                sampleMatches1DRow=sampleMatches1DRow,
                                 totScoreCalc=totScoreCalc,
                                 referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
                                 project=project)
-
+        mainDict = mergeDefaultDicts(mainDict, dd)
+    sampleMatches1D = pd.DataFrame(mainDict)
+    sampleMatches1D.__class__ = SamplesMatches1D
+    if not sampleMatches1D.empty:
+        sampleMatches1D.set_index(mv.Target_Pid, inplace=True, drop=False)
 
     if scaleDeltaScores:
         sampleMatches1D[mv.SpectrumHit_Score] = _normaliseArray(sampleMatches1D[mv.SpectrumHit_Score].values)
@@ -463,6 +468,35 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
         if targetSpectrum.sample:
             sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
         sampleMatches1DRow[mv.Spectral_Similarity] = spectrumDf[mv.Spectral_Similarity].values[-1]
+
+def _getUpdatedSampleDict(targetSpectrumPid, spectrumDf, totScoreCalc='sum', referenceMatchingScoreCalcMode='mean', project=None):
+    dd = defaultdict(list)
+    spectrumHit_Score =  _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakScore],totScoreCalc)
+    spectrumHit_DisplacementScore = _applyTotScoreCalcMode(spectrumDf[mv.SpectrumHit_PeakDisplacementScore],totScoreCalc)
+    spectrumHit_MatchScore = _applyTotScoreCalcMode(spectrumDf[mv.Reference_PeakMatchScore],referenceMatchingScoreCalcMode)
+    substance_Count = _getSubstanceCountPerSample(spectrumDf, targetSpectrumPid)
+    targetSpectrumName = targetSpectrumPid.split('SP:')[-1]
+    controlPids = spectrumDf[mv.Control_Pid].dropna().unique()
+    displacerPids = spectrumDf[mv.Displacer_Pid].dropna().unique()
+    spectral_Similarity = spectrumDf[mv.Spectral_Similarity].values[-1]
+
+    dd[mv.Target_Pid].append(targetSpectrumPid)
+    dd[mv.SpectrumHit_Score].append(spectrumHit_Score)
+    dd[mv.SpectrumHit_DisplacementScore].append(spectrumHit_DisplacementScore)
+    dd[mv.SpectrumHit_MatchScore].append(spectrumHit_MatchScore)
+    dd[mv.Substance_Count].append(substance_Count)
+    dd[mv.SpectrumHit_Name].append(targetSpectrumName)
+
+    if len(controlPids)>0:
+        dd[mv.Control_Pid].append(controlPids[0])
+    if len(displacerPids)>0:
+        dd[mv.Displacer_Pid].append(displacerPids[0])
+    if project is not None:
+        targetSpectrum = project.getByPid(targetSpectrumPid)
+        if targetSpectrum.sample:
+            dd[mv.Sample_Name].append(targetSpectrum.sample.name)
+        dd[mv.Spectral_Similarity].append(spectral_Similarity)
+    return dd
 
 def _addPeakToPeakMatches1D(df, newPeakPid, project, columnPrefix):
     if isinstance(df, PeakMatches1D):
@@ -698,6 +732,34 @@ def _tempRefBuild(referenceSubstancePid, df, referenceMatches1D, referenceDeltaS
                                  referenceDeltaScoreCalcMode=referenceDeltaScoreCalcMode,
                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
                                  referenceRelativeSNRCalcMode=referenceRelativeSNRCalcMode)
+
+
+def _getReferenceDataDict(referenceSubstancePid, df, referenceDeltaScoreCalcMode,
+                  referenceMatchingScoreCalcMode, referenceRelativeSNRCalcMode):
+
+        dd = defaultdict(list)
+        referenceDf = _getDFforReference(df, referenceSubstancePid, mv.Reference_SubstancePid)
+
+        substanceName = _getNameFromPid(referenceSubstancePid)
+        referenceName = substanceName
+        dd[mv.Reference_Pid].append(referenceSubstancePid)
+        dd[mv.Reference_SubstancePid].append(referenceSubstancePid)
+        dd[mv.Reference_SubstanceName].append(substanceName)
+        dd[mv.Reference_Name].append(referenceName)
+        # apply calculation Functions
+        dd[mv.Reference_Score].append(_applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakScore],  referenceDeltaScoreCalcMode))
+        dd[mv.Reference_DisplacementScore].append(_applyTotScoreCalcMode(referenceDf[mv.SpectrumHit_PeakDisplacementScore], referenceDeltaScoreCalcMode))
+        dd[mv.Reference_MatchScore].append(_applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchScore], referenceMatchingScoreCalcMode))
+        dd[mv.Reference_MatchingError].append(_applyTotScoreCalcMode(referenceDf[mv.Reference_PeakMatchError],  referenceMatchingScoreCalcMode))
+        dd[mv.Control_Relative_SNR].append(_calculateRelativeSNR(referenceDf, columnsHeaders=[mv.Control_PeakSNR], calculationMode=referenceRelativeSNRCalcMode))
+
+        # add other properties
+        headers = [mv.Reference_Comment, mv.Reference_Flag_Colour, mv.Reference_Flag_Label, mv.Control_Pid, mv.Target_Pid,
+                   mv.Displacer_Pid, mv.SpectrumHit_Name, mv.Sample_Name]
+        for header in headers:
+            if len(referenceDf[header].values) > 0:
+                dd[header].append(referenceDf[header].values[0])
+        return dd
 
 def calculate1DspectralSimilarity(spectrumA, spectrumB, limits=None ):
     """

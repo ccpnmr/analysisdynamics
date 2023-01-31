@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-01-31 16:05:15 +0000 (Tue, January 31, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -462,10 +462,7 @@ def _updateSampleDFfromMainDF(targetSpectrumPid, spectrumDf, sampleMatches1DRow,
         targetSpectrum = project.getByPid(targetSpectrumPid)
         if targetSpectrum.sample:
             sampleMatches1DRow[mv.Sample_Name] = targetSpectrum.sample.name
-        if controlSpectrumPid:
-            targetSpectrum = project.getByPid(targetSpectrumPid)
-            controlSpectrum = project.getByPid(controlSpectrumPid)
-            sampleMatches1DRow[mv.Spectral_Similarity] = calculate1DspectralSimilarity(targetSpectrum, controlSpectrum)
+        sampleMatches1DRow[mv.Spectral_Similarity] = spectrumDf[mv.Spectral_Similarity].values[-1]
 
 def _addPeakToPeakMatches1D(df, newPeakPid, project, columnPrefix):
     if isinstance(df, PeakMatches1D):
@@ -702,15 +699,21 @@ def _tempRefBuild(referenceSubstancePid, df, referenceMatches1D, referenceDeltaS
                                  referenceMatchingScoreCalcMode=referenceMatchingScoreCalcMode,
                                  referenceRelativeSNRCalcMode=referenceRelativeSNRCalcMode)
 
-def calculate1DspectralSimilarity(spectrumA, spectrumB):
+def calculate1DspectralSimilarity(spectrumA, spectrumB, limits=None ):
     """
     :param spectrumA:
     :param spectrumB:
     :return:  Float | 0-1 | lineshape similarity  between  spectrumA, spectrumB.
               Score 1: identical spectra, Score 0: no similarity
     """
+    from ccpn.core.lib.peakUtils import _1DregionsFromLimits
     from ccpn.AnalysisScreen.lib.experimentAnalysis.r2CalcutationMethods import correlateProfiles
-    similarity, *rest = correlateProfiles(spectrumA.intensities, spectrumB.intensities)
+    xA, yA =  spectrumA.positions, spectrumA.intensities
+    xB, yB = spectrumB.positions, spectrumB.intensities
+    if limits is not None:
+        xA,yA  =  _1DregionsFromLimits(spectrumA.positions, spectrumA.intensities, limits)
+        xB, yB = _1DregionsFromLimits(spectrumB.positions, spectrumB.intensities, limits)
+    similarity, *rest = correlateProfiles(yA, yB)
     return similarity
 
 def _getSubstanceCountPerSample(df, pid):

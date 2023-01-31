@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-01-31 16:05:15 +0000 (Tue, January 31, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -235,7 +235,6 @@ class HitsAnalysisGuiModule(CcpnModule):
                     self.hitAnalysis._clearSettingsChangedQueue()
 
     def _addNewMatches(self, peaks=None):
-
         selectedMatchingPeaks = self.matchingTable.getSelectedMatchingPeaks()
         if len(selectedMatchingPeaks) > 0:
             selectedMatchingPeaks = selectedMatchingPeaks[0]
@@ -244,6 +243,11 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def _removeMatches(self, *args):
         self.matchingTable.removeSelectedRows()
+
+    def _calculateSpectralSimilaritiesCallback(self):
+        limits = None # can be added as an option as some point!
+        df = self.hitAnalysis.calculateSpectralSimilarities()
+        self.data = df
 
     def _exportRawData(self, path='~/table.xlsx'):
         from ccpn.ui.gui.widgets.GuiTable import exportTableDialog
@@ -643,6 +647,12 @@ class HitsAnalysisGuiModule(CcpnModule):
                                                        objectNames=objectNames,
                                                        direction='v', grid=(row, 1))
         self.relativeSNROptions.set(self.hitAnalysis.relativeSNRatioEngine, silent=True)
+        row += 1
+        HLine(pw, grid=(row, 0), gridSpan=(1, 3), height=15)  # colour=getColours()[DIVIDER],
+        row += 1
+        self.calculateSpectralSimLabel = Label(pw, 'Spectral Similarities', grid=(row, 0))
+        self.calculateSpectralSimButton = Button(pw, 'Calculate',
+                                           callback=self._calculateSpectralSimilaritiesCallback, grid=(row, 1))
 
     def _setMatchingScoreWidgets(self, pw):
 

@@ -1,12 +1,13 @@
 
 import pandas as pd
-
+from tqdm import tqdm
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames as mdf
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis as pa
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier as cl
 from ccpn.ui.gui.lib.NoUIModuleBase import _DataModuleBase, SettingsChanged
+from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 
 class HitsAnalysis(_DataModuleBase):
     '''
@@ -150,6 +151,22 @@ class HitsAnalysis(_DataModuleBase):
     def updateDeltaShifts(self):
         """ update the deltaShifts on self.data for reference-target and target-control positions"""
         self.data = hLib.recalculateDeltaShiftScores(self.data)
+
+    def calculateSpectralSimilarities(self, limits=None):
+        df = self.samplesData
+        mainData = self.data
+        targetPids = df[mv.Target_Pid]
+        controlPids = df[mv.Control_Pid]
+        with notificationEchoBlocking():
+            for controlPid, targetPid in tqdm(zip(controlPids, targetPids)):
+                controlSpectrum = self.project.getByPid(controlPid)
+                targetSpectrum = self.project.getByPid(targetPid)
+                sim = hLib.calculate1DspectralSimilarity(targetSpectrum, controlSpectrum, limits)
+               # write on DF
+                ixs = mainData[mainData[mv.Target_Pid] == targetPid].index
+                mainData.loc[ixs, mv.Spectral_Similarity] = sim
+        self.data = mainData
+        return mainData
 
     def filterBy(self, dataFrame, conditions: dict, sortBy: dict, maxRow:int=None):
         """

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 17:48:23 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-02-01 11:43:41 +0000 (Wed, February 01, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -213,7 +213,6 @@ class HitsAnalysisGuiModule(CcpnModule):
 
     def updateAll(self, saveToDataTable=True, updateDeltaShift=True, updateDeltaScores=True, updateDisplacementScores=True, *args, **kwargs):
         """ Update all widgets in the module. Also called by notifiers"""
-        getLogger().debug('UPDATING, HA module')
         with progressManager(self, f'{self.className} is updating its data. Please wait...'):
             if self.data is not None:
                 if self.data.empty:

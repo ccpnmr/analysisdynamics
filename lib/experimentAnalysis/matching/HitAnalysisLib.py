@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 17:38:37 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-02-01 10:22:38 +0000 (Wed, February 01, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -1056,15 +1056,26 @@ def _writeMatchesDictToFrame(matches, substancesDict=None, matchingClassifier=No
         referencePeak, controlPeak, targetPeak, displacerPeak = match
         i = _getUniqueID()
         for peak, prefix in zip(match, [mv.Reference_, mv.Control_, mv.Target_, mv.Displacer_]):
-            dd[ prefix + mv.Peak + mv.Pid].append(peak.pid)
-            dd[ prefix + mv.Peak + mv.Height].append(peak.height)
-            dd[ prefix + mv.Peak + mv.Position].append(peak.position[0])
-            dd[ prefix + mv.Peak + mv.LW].append(peak.lineWidths[0])
-            dd[ prefix + mv.Peak + mv.Volume].append(peak.volume)
-            dd[ prefix + mv.Peak + mv.SNR].append(peak.signalToNoiseRatio)
-            dd[ prefix + mv.Pid].append(peak.peakList.spectrum.pid)
-            dd[ prefix + mv.PeakList + mv.Pid].append(peak.peakList.pid)
-            dd[ prefix + mv.Colour].append(peak.peakList.spectrum.sliceColour)
+            if peak is None:
+                dd[prefix + mv.Peak + mv.Pid].append(None)
+                dd[prefix + mv.Peak + mv.Height].append(None)
+                dd[prefix + mv.Peak + mv.Position].append(None)
+                dd[prefix + mv.Peak + mv.LW].append(None)
+                dd[prefix + mv.Peak + mv.Volume].append(None)
+                dd[prefix + mv.Peak + mv.SNR].append(None)
+                dd[prefix + mv.Pid].append(None)
+                dd[prefix + mv.PeakList + mv.Pid].append(None)
+                dd[prefix + mv.Colour].append(None)
+            else:
+                dd[ prefix + mv.Peak + mv.Pid].append(peak.pid)
+                dd[ prefix + mv.Peak + mv.Height].append(peak.height)
+                dd[ prefix + mv.Peak + mv.Position].append(peak.position[0])
+                dd[ prefix + mv.Peak + mv.LW].append(peak.lineWidths[0])
+                dd[ prefix + mv.Peak + mv.Volume].append(peak.volume)
+                dd[ prefix + mv.Peak + mv.SNR].append(peak.signalToNoiseRatio)
+                dd[ prefix + mv.Pid].append(peak.peakList.spectrum.pid)
+                dd[ prefix + mv.PeakList + mv.Pid].append(peak.peakList.pid)
+                dd[ prefix + mv.Colour].append(peak.peakList.spectrum.sliceColour)
 
         substance = _getSubstanceFromPk(referencePeak, mv.Reference_, substancesDict)
         if substance is not None:
@@ -1194,9 +1205,8 @@ def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpec
         return peakMatches1D
 
 
-def _getMatchedReferenceAndTargetPeaks(peakMatches1D, referencePeaks, controlPeaks, targetPeaks, displacerPeaks,
-                                       matchingClassifier, matchingEngine=NearestMatch,
-                                       excludeBelowFigureOfMerit=0.5, substancesDict=None):
+def _getMatchedReferenceAndTargetPeaks( referencePeaks, controlPeaks, targetPeaks, displacerPeaks,
+                                       matchingClassifier, matchingEngine=NearestMatch):
     refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=matchingEngine)
     matchedReferencePeaks = []
     matchedTargetPeaks = []

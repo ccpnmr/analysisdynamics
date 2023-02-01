@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-02-01 10:22:38 +0000 (Wed, February 01, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -197,11 +197,11 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
             displacerPeaks = [None]*len(controlPeaks)
         ## do the actual match and fill dataframe
         groupPeaks = [referencePeaks, controlPeaks, targetPeaks, displacerPeaks]
-        matchedReferencePeaks, matchedTargetPeaks, dd = hLib._getMatchedReferenceAndTargetPeaks(peakMatches1D,
+        matchedReferencePeaks, matchedTargetPeaks, dd = hLib._getMatchedReferenceAndTargetPeaks(
                                                                 *groupPeaks,
                                                                 matchingClassifier,
                                                                 matchingEngine=matchingEngine,
-                                                                excludeBelowFigureOfMerit=excludeBelowFigureOfMerit)
+                                                                )
         dDict = hLib.mergeDefaultDicts(dDict, dd)
         ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
         unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]

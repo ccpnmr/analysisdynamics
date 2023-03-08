@@ -1,19 +1,19 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (http://www.ccpn.ac.uk) 2014 - 2021"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
-__licence__ = ("CCPN licence. See http://www.ccpn.ac.uk/v3-software/downloads/license")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
-                 "J.Biomol.Nmr (2016), 66, 111-124, http://doi.org/10.1007/s10858-016-0060-y")
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2021-06-04 19:38:32 +0100 (Fri, June 04, 2021) $"
-__version__ = "$Revision: 3.0.4 $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2023-03-08 12:50:47 +0000 (Wed, March 08, 2023) $"
+__version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -39,6 +39,8 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import DoubleSpinbox
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.FileDialog import ExcelFileDialog
 from ccpn.ui.gui.widgets.Icon import Icon
+from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
+from ccpn.ui.gui.widgets.Column import Column
 
 ######## core imports
 import random
@@ -92,6 +94,8 @@ class MatchesTrainingModule(CcpnModule):
         self._createMainWidgets()
         self._createSettingsWidgets()
         self._file = None
+        self.referencePeak = None
+        self.targetPeak = None
 
     @property
     def data(self):
@@ -110,9 +114,9 @@ class MatchesTrainingModule(CcpnModule):
 
     def _updateDataTable(self):
         table = self.trainingTable
-        table.setData(self.data)
-        self.trainingTable.selectLastRow()
-        self.tableSelectionCallback(None)
+        print('DATA ',self.data)
+        table.setDataFrame(self.data)
+        # self.tableSelectionCallback(None)
 
     def _changeLabelCallback(self, *args):
         selIX = self.matchingLabel.getIndex()
@@ -129,8 +133,12 @@ class MatchesTrainingModule(CcpnModule):
         self.matchingLabel.setIndex(int(float(selIX)))  # needs to set this again here
 
     def tableSelectionCallback(self, data):
-        rdf = self.trainingTable.getSelectedRowAsDataFrame()
-        labelObj = rdf.get(smf.Label_ID_Header)
+
+        selectedRows = self.trainingTable.getSelectedObjects() or []
+        if len(selectedRows) == 0:
+            return
+        selectedRow = selectedRows[-1]
+        labelObj =selectedRow[smf.Label_ID_Header]
         if labelObj is not None:
             labelID = labelObj.values[-1]
             try:
@@ -151,15 +159,19 @@ class MatchesTrainingModule(CcpnModule):
             self.data = data
             self.trainingTable.selectLastRow()
 
+    def addToData(self):
+        self._addFeaturesFromPeaks(self.referencePeak, self.targetPeak)
+
     def _selectCurrentPeakCallback(self, data):
         self._clearIcons()
         referencePeak, targetPeak = None, None
         referenceSG, targetSG = self.referenceSGPulldown.getObject(), self.targetSGPulldown.getObject()
-        if not all([targetSG, referenceSG]):
-            MessageDialog.showWarning('Error', 'Select SpectrumGroups: reference and target SGs')
-            return
+
+        if len(self.current.peaks) == 0:
+            return  # ignore for now
+
         if self.activeCheckBox.get():
-            if len(self.current.peaks) == 2:
+
                 for peak in self.current.peaks:
                     if peak.peakList.spectrum in targetSG.spectra:
                         targetPeak = peak
@@ -167,11 +179,11 @@ class MatchesTrainingModule(CcpnModule):
                     if peak.peakList.spectrum in referenceSG.spectra:
                         referencePeak = peak
                         self.referencePeakLabel2.set(referencePeak.pid)
-            if len(self.current.peaks) > 2:
-                MessageDialog.showWarning('Error', 'Select only two peaks: reference and target peak')
-                return  # ignore for now
+
         if referencePeak and targetPeak:
-            self._addFeaturesFromPeaks(referencePeak, targetPeak)
+            self.referencePeak = referencePeak
+            self.targetPeak = targetPeak
+            self._addFeaturesFromPeaks(self.referencePeak, self.targetPeak)
         else:
             self.targetPeakLabel2.set('')
             self.referencePeakLabel2.set('')
@@ -303,22 +315,38 @@ class MatchesTrainingModule(CcpnModule):
         self.matchingLabel = RadioButtons(self.rightFrame, self.screenMatchFeatures.labels,
                                           callback=self._changeLabelCallback, direction='v', grid=(row, 1))
         self.matchingLabel.deselectAll()
-
         row += 1
         self.confirmButtons = ButtonList(self.rightFrame,
-                                         texts=['Delete', 'Save', 'Export', 'Load'],
+                                         texts=['Delete', 'Add to data'],
                                          callbacks=[self._deleteCurrentRow,
+                                                    self.addToData],
+                                         direction='h', grid=(row, 0),
+                                         gridSpan=(1, 2))
+
+        row += 1
+        self.exportButtons = ButtonList(self.rightFrame,
+                                         texts=['Save', 'Export', 'Load'],
+                                         callbacks=[
                                                     self.save,
                                                     self.exportDataFrameToExcel,
                                                     self.loadDataFrameFromExcel],
-                                         direction='h', grid=(row, 0))
+                                         direction='h', grid=(row, 0),
+                                         gridSpan=(1,2))
         #table
-        self.trainingTable = GuiTable(self.leftFrame,
+        self.trainingTable = CustomDataFrameTable(self.leftFrame,
                                       mainWindow=self.mainWindow,
                                       actionCallback=None,
                                       selectionCallback=self.tableSelectionCallback,
                                       enableExport=False, enableDelete=False, enableSearch=False,
                                       grid=(0, 0))
+
+        columns = [
+            Column(headerText='index', getValue='#', rawDataHeading='#'),
+            Column(headerText='Label', getValue='Label_ID', rawDataHeading='Label_ID'),
+
+        ]
+
+        self.trainingTable._columnDefs.setColumns(columns)
 
     def _populateSG(self, pulldown, index=0):
         if self.project:
@@ -347,7 +375,7 @@ class MatchesTrainingModule(CcpnModule):
 
 
 if __name__ == '__main__':
-    def testData():
+    def _testData():
         data = np.random.rand(1000, 7).tolist()
         df = pd.DataFrame(data, columns=smf._dataFrame.columns)
         return df
@@ -361,7 +389,7 @@ if __name__ == '__main__':
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
     m = MatchesTrainingModule(mainWindow=None)
-    m.data = testData()
+    m.data = _testData()
 
     moduleArea.addModule(m)
     win.setCentralWidget(moduleArea)
@@ -369,7 +397,7 @@ if __name__ == '__main__':
     win.show()
     app.start()
 
-    ## opening from console
+    # ## opening from console
     # from ccpn.AnalysisScreen.gui.modules.MatchesTraining import MatchesTrainingModule
     # m = MatchesTrainingModule(mainWindow)
     # mainWindow.moduleArea.addModule(m)

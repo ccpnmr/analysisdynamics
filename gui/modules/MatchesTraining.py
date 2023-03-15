@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-08 12:50:47 +0000 (Wed, March 08, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-15 16:58:52 +0000 (Wed, March 15, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -23,7 +23,7 @@ __date__ = "$Date: 2020-09-07 10:28:42 +0000 (Mon, September 07, 2020) $"
 # Start of code
 #=========================================================================================
 
-
+import ccpn.core
 ######## gui/ui imports
 from PyQt5 import QtCore, QtGui, QtWidgets
 from ccpn.ui.gui.modules.CcpnModule import CcpnModule
@@ -120,19 +120,20 @@ class MatchesTrainingModule(CcpnModule):
 
     def _changeLabelCallback(self, *args):
         selIX = self.matchingLabel.getIndex()
-        df = self.trainingTable.getSelectedRowAsDataFrame()
-        currentSelectedRowIX = self.trainingTable.currentRow()
+        rows = self.trainingTable.getSelectedObjects()
+        if len(rows)>0:
+            df = rows[-1]
         if df is not None and not df.empty:
-            rowIx = df[IX].values[-1]
+            rowIx = df[IX]
             data = self.data
             indexOnData = data[data[IX] == int(float(rowIx))].index
             data.loc[indexOnData, smf.Label_ID_Header] = int(selIX)
             self.data = data
-        self.trainingTable.selectIndex(currentSelectedRowIX, doCallback=False)
+
         self.trainingTable.scrollToSelectedIndex()
         self.matchingLabel.setIndex(int(float(selIX)))  # needs to set this again here
 
-    def tableSelectionCallback(self, data):
+    def tableSelectionCallback(self, *args, **kwargs):
 
         selectedRows = self.trainingTable.getSelectedObjects() or []
         if len(selectedRows) == 0:
@@ -140,7 +141,7 @@ class MatchesTrainingModule(CcpnModule):
         selectedRow = selectedRows[-1]
         labelObj =selectedRow[smf.Label_ID_Header]
         if labelObj is not None:
-            labelID = labelObj.values[-1]
+            labelID = labelObj
             try:
                 if labelID is not None or labelID != 'None':
                     self.matchingLabel.setIndex(int(float(labelID)))
@@ -151,9 +152,11 @@ class MatchesTrainingModule(CcpnModule):
                 self.matchingLabel.set(unlikely)
 
     def _deleteCurrentRow(self):
-        df = self.trainingTable.getSelectedRowAsDataFrame()
+        rows = self.trainingTable.getSelectedObjects()
+        if len(rows)>0:
+            df = rows[-1]
         if df is not None and not df.empty:
-            rowIx = df[IX].values[-1]
+            rowIx = df[IX]
             data = self.data
             data = data[data[IX] != int(float(rowIx))]
             self.data = data
@@ -195,6 +198,9 @@ class MatchesTrainingModule(CcpnModule):
         tarOvT = self.targOverlapTol.get()
         newRow = self.screenMatchFeatures.getFeaturesData(referencePeak, targetPeak, refOvT, tarOvT)
         newRow = self.screenMatchFeatures._guessLabelID(newRow)
+        newRow['ref_pid'] = referencePeak.pid
+        newRow['tar_pid'] = targetPeak.pid
+
         df = self.data
         df = df.append(newRow, ignore_index=True)
         self.data = df
@@ -340,11 +346,12 @@ class MatchesTrainingModule(CcpnModule):
                                       enableExport=False, enableDelete=False, enableSearch=False,
                                       grid=(0, 0))
 
-        columns = [
-            Column(headerText='index', getValue='#', rawDataHeading='#'),
-            Column(headerText='Label', getValue='Label_ID', rawDataHeading='Label_ID'),
-
-        ]
+        columns =    [
+            Column(headerText='Sub', getValue='sub_pid', rawDataHeading='sub_pid'),
+            Column(headerText='Ref', getValue='ref_pid', rawDataHeading='ref_pid'),
+            Column(headerText='Tar', getValue='tar_pid', rawDataHeading='tar_pid'),
+                         ]
+        columns += [Column(headerText=name, getValue=name, rawDataHeading=name, columnWidth=50) for name in smf._dataFrame.columns]
 
         self.trainingTable._columnDefs.setColumns(columns)
 
@@ -373,29 +380,33 @@ class MatchesTrainingModule(CcpnModule):
         self.trainingTable._close()
         super()._closeModule()
 
+from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
 
-if __name__ == '__main__':
-    def _testData():
-        data = np.random.rand(1000, 7).tolist()
-        df = pd.DataFrame(data, columns=smf._dataFrame.columns)
-        return df
+moduleArea = mainWindow.moduleArea
+m = MatchesTrainingModule(mainWindow)
+moduleArea.addModule(m)
 
-
-    from ccpn.ui.gui.widgets.Application import TestApplication
-    from ccpn.ui.gui.widgets.CcpnModuleArea import CcpnModuleArea
-
-
-    app = TestApplication()
-    win = QtWidgets.QMainWindow()
-    moduleArea = CcpnModuleArea(mainWindow=None, )
-    m = MatchesTrainingModule(mainWindow=None)
-    m.data = _testData()
-
-    moduleArea.addModule(m)
-    win.setCentralWidget(moduleArea)
-    win.resize(1300, 300)
-    win.show()
-    app.start()
+# if __name__ == '__main__':
+#     def _testData():
+#         data = np.random.rand(1000, 7).tolist()
+#         df = pd.DataFrame(data, columns=smf._dataFrame.columns)
+#         return df
+#
+#
+#     from ccpn.ui.gui.widgets.Application import TestApplication
+#
+#
+#     app = TestApplication()
+#     win = QtWidgets.QMainWindow()
+#     moduleArea = CcpnModuleArea(mainWindow=None, )
+#     m = MatchesTrainingModule(mainWindow=None)
+#     m.data = _testData()
+#
+#     moduleArea.addModule(m)
+#     win.setCentralWidget(moduleArea)
+#     win.resize(1300, 300)
+#     win.show()
+#     app.start()
 
     # ## opening from console
     # from ccpn.AnalysisScreen.gui.modules.MatchesTraining import MatchesTrainingModule

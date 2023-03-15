@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-15 16:58:52 +0000 (Wed, March 15, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -99,7 +99,7 @@ class MatchingPeaksError(object):
         withinLimitsBools = np.all(np.abs(deltas) <= np.array(searchingRegion), axis=1)
         return np.sum(withinLimitsBools)
 
-    def _getOtherMaxima(self, peakA, peakB):
+    def _getOtherMaxima(self, peakA, peakB, onlyHigher=True):
         """Get unpicked maxima in the peakA.spectrum
          using as limits peakA and peakB positions.
          Only 1D for now """
@@ -118,7 +118,14 @@ class MatchingPeaksError(object):
                                    positiveThreshold=sp.noiseLevel,
                                    negativeThreshold=sp.negativeNoiseLevel,
                                    findNegative=peakA.height < 0)
-
+        if onlyHigher:
+            highers = []
+            allFound = maxVR + minVR
+            for i in allFound:
+                pos, height = i
+                if abs(height)>peakA.height or abs(height)>peakB.height:
+                    highers.append(i)
+            return highers
         return  maxVR + minVR
 
     def _areCompatibleSpectra(self, sp1, sp2):

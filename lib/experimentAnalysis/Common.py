@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-31 14:39:48 +0000 (Tue, January 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-16 10:23:44 +0000 (Thu, March 16, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -55,7 +55,7 @@ class SubstanceNames(dict):
         super(SubstanceNames, self).__init__()
 
         project = getProject()
-        ll = filter(None, map(lambda x: (x.name,x), project.substances))
+        ll = filter(None, map(lambda x: (x.name, x if x else None), project.substances))
         self.update(**dict(ll))
 
 @singleton
@@ -80,7 +80,9 @@ class SpectrumSubstances(dict):
 
         project = getProject()
         ll = filter(None, map(lambda sp: (sp, sp.referenceSubstances), project.spectra))
-        self.update(**dict(ll))
+        ll = list(ll)
+        dd = dict(ll)
+        self.update(dd)
 
 @singleton
 class SampleReferenceSingletons(dict):
@@ -94,7 +96,7 @@ class SampleReferenceSingletons(dict):
         suSpectra = SubstanceSpectra()
         dd = {}
         for sa in project.samples:
-            ll = list(filter(None, map(lambda x: suSpectra.get(x.substance.pid), sa.sampleComponents)))
+            ll = list(filter(None, map(lambda x: suSpectra.get(x.substance.pid) if x.substance else None , sa.sampleComponents)))
             dd[sa.pid] = ll
         self.update(**dd)
 

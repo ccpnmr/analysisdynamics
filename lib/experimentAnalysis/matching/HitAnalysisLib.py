@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-02-01 10:22:38 +0000 (Wed, February 01, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-17 12:47:46 +0000 (Fri, March 17, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -614,6 +614,7 @@ def getDFforSubstancePids(df, pids):
     :param pids: lists of str
     :return: a dataframe containing info relative to a reference from the main df (containing all screening data)
     """
+    pids = [pid for pid in pids if pid is not None]
     return _getDFforValues(df, pids, mv.Reference_SubstancePid)
 
 def _removeRowsByValues(df, values, headerName):
@@ -1077,7 +1078,7 @@ def _writeMatchesDictToFrame(matches, substancesDict=None, matchingClassifier=No
                 dd[ prefix + mv.PeakList + mv.Pid].append(peak.peakList.pid)
                 dd[ prefix + mv.Colour].append(peak.peakList.spectrum.sliceColour)
 
-        substance = _getSubstanceFromPk(referencePeak, mv.Reference_, substancesDict)
+        substance = _getSubstanceFromPk(referencePeak, prefix=mv.Reference_, substancesDict=substancesDict)
         if substance is not None:
             dd[mv.Reference_SubstancePid].append(substance.pid)
             dd[mv.Reference_SubstanceName].append(substance.name)

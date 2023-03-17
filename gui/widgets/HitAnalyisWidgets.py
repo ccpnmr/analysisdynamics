@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-11 12:50:55 +0000 (Wed, January 11, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-17 12:47:46 +0000 (Fri, March 17, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -1093,7 +1093,9 @@ class _SampleTable(CustomDataFrameTable):
                 sortingBy = hitAnalysis._substanceFilter.getSorting()
                 maxRows = None # take all...  self._filterMaxRows
                 substancesData = hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy,maxRow=maxRows)
-            matchingDataFrame = hLib.getDFforSubstancePids(mainData, substancesData[mv.Reference_SubstancePid].values)
+            reference_SubstancePids = substancesData[mv.Reference_SubstancePid]
+            reference_SubstancePids.dropna(inplace=True)
+            matchingDataFrame = hLib.getDFforSubstancePids(mainData, reference_SubstancePids.values)
             matchingTable.dataFrame = matchingDataFrame
             parent.hitScatterPlot.dataFrame = substancesData
             parent.hitScatterPlot.updatePlot()

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-15 16:58:52 +0000 (Wed, March 15, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-21 12:48:57 +0000 (Tue, March 21, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -43,10 +43,13 @@ OtherICValue = 'OtherICValue'
 
 class MatchingPeaksError(object):
 
-    def __init__(self, peaks, intraLimits=None):
+    def __init__(self, peaks, intraLimits=None, signalToNoiseThreshold=1,
+                 excludedPeaksFromSignalToNoiseCalculation=None):
 
         self.peaks = [p for p in peaks if isinstance(p, Peak) and p is not None]
         self.intraLimits = intraLimits
+        self.excludedPeaksFromSignalToNoiseCalculation = excludedPeaksFromSignalToNoiseCalculation or  []
+        self.signalToNoiseThreshold = signalToNoiseThreshold
         self._limitsByIsotopeCode = { # used if  intraLimits are not given
                                                     '1H'    : 0.02,
                                                     '19F'   : 0.02,
@@ -102,8 +105,15 @@ class MatchingPeaksError(object):
     def _getOtherMaxima(self, peakA, peakB, onlyHigher=True):
         """Get unpicked maxima in the peakA.spectrum
          using as limits peakA and peakB positions.
+         # to be consider as new maxima peaks need to:
+            - be higher intensity than  peakA, peakB (optional arg, default True)
+            - be at different position (+/- limits) than  peakA, peakB
+            - between  peakA and  peakB positions
+
          Only 1D for now """
+
         sp = peakA.spectrum
+        rounding = 4
         if not self._areCompatibleSpectra(sp, peakB.spectrum):
             getLogger().warning('Spectra not compatible (AxisCodes mismatch)')
             return 0
@@ -118,15 +128,26 @@ class MatchingPeaksError(object):
                                    positiveThreshold=sp.noiseLevel,
                                    negativeThreshold=sp.negativeNoiseLevel,
                                    findNegative=peakA.height < 0)
+        knownPositions =  [
+                                        round(peakA.position[0], rounding),
+                                        round(peakB.position[0], rounding)
+                                        ]
+        # filter known
+        allFound = maxVR + minVR
+        for maximum in allFound:
+            pos, intens = maximum
+            if round(pos, rounding) in knownPositions:
+                allFound.remove(maximum)
+                print(maximum, 'Removed')
         if onlyHigher:
             highers = []
-            allFound = maxVR + minVR
             for i in allFound:
                 pos, height = i
                 if abs(height)>peakA.height or abs(height)>peakB.height:
                     highers.append(i)
             return highers
-        return  maxVR + minVR
+
+        return allFound
 
     def _areCompatibleSpectra(self, sp1, sp2):
         return sp1.axisCodes == sp2.axisCodes
@@ -140,6 +161,15 @@ class MatchingPeaksError(object):
         for combo in  self._combinations:
             seen.extend(self._getOtherMaxima(*combo))
         return float(len(set(seen)))
+
+    def getLowSignal2Noise(self):
+        count = 0
+        for peak in self.peaks:
+            if peak not in self.excludedPeaksFromSignalToNoiseCalculation:
+                sn = peak.signalToNoiseRatio
+                if sn <= self.signalToNoiseThreshold:
+                    count += 1
+        return count
 
     def getIntraOverlaps(self):
         # intra-overlaps count. Peaks within a distance in the same peaklist

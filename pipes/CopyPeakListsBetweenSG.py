@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-02-01 11:43:41 +0000 (Wed, February 01, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-21 12:48:57 +0000 (Tue, March 21, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -33,6 +33,7 @@ from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
+from tqdm import tqdm
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum, \
     recalculatePeaksHeightAtPosition, updatePeaksFigureOfMerits, snap1DPeaksByGroup
@@ -179,8 +180,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                     getLogger().warning('%s: Spectra count missmatched between SpectrumGroups. Copy aborted ' %PipeName)
                     return spectra
                 shifts = []
-                for controlSpectrum, targetSpectrum in zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra):
-                    print(f'COPYING Peaks from:  {controlSpectrum} == to ==> {targetSpectrum}')
+                for controlSpectrum, targetSpectrum in tqdm(zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra)):
                     controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
                     if createNewPL:
                         targetPeakList=None # if None a new peakList will be created

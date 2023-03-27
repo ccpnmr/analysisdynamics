@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-21 12:48:57 +0000 (Tue, March 21, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-27 15:07:27 +0100 (Mon, March 27, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -90,16 +90,22 @@ class MatchingPeaksError(object):
         return abs(matchingArray-matchedArray)
 
     @staticmethod
-    def _getPeaksCountWithLimits(origPeak, destPeak, searchingRegion):
+    def _getPeaksCountWithLimits(origPeak, destPeak, searchingRegion,  figureOfMeritThreshold=1):
         origSpectrum = origPeak.spectrum
         if origSpectrum.dimensionCount >1:
-            _all = np.array([np.array(p.getByAxisCodes('position', origSpectrum.axisCodes)) for p in origPeak.peakList.peaks])
+            _all = np.array([np.array(p.getByAxisCodes('position', origSpectrum.axisCodes)) for p in origPeak.peakList.peaks if p != origPeak if p.figureOfMerit >=figureOfMeritThreshold])
             pos = np.array(destPeak.getByAxisCodes('position', destPeak.spectrum.axisCodes))
         else: # getByAxisCodes is very time-expensive and not necessary for 1D!
-            _all = np.array([np.array(p.position) for p in origPeak.peakList.peaks])
+            _all = np.array([np.array(p.position) for p in origPeak.peakList.peaks if p != origPeak  if p.figureOfMerit >=figureOfMeritThreshold])
             pos = np.array(destPeak.position)
-        deltas = np.abs(_all) - np.abs(pos)
-        withinLimitsBools = np.all(np.abs(deltas) <= np.array(searchingRegion), axis=1)
+
+        try:
+            deltas = np.abs(_all) - np.abs(pos)
+
+            withinLimitsBools = np.all(np.abs(deltas) <= np.array(searchingRegion), axis=1)
+        except Exception as err:
+            withinLimitsBools = []
+            print(origPeak, destPeak, searchingRegion,  pos, deltas, np.abs(deltas) <= np.array(searchingRegion))
         return np.sum(withinLimitsBools)
 
     def _getOtherMaxima(self, peakA, peakB, onlyHigher=True):
@@ -113,7 +119,7 @@ class MatchingPeaksError(object):
          Only 1D for now """
 
         sp = peakA.spectrum
-        rounding = 4
+        proximityTollerance = 1.e-3
         if not self._areCompatibleSpectra(sp, peakB.spectrum):
             getLogger().warning('Spectra not compatible (AxisCodes mismatch)')
             return 0
@@ -129,16 +135,15 @@ class MatchingPeaksError(object):
                                    negativeThreshold=sp.negativeNoiseLevel,
                                    findNegative=peakA.height < 0)
         knownPositions =  [
-                                        round(peakA.position[0], rounding),
-                                        round(peakB.position[0], rounding)
+                                        peakA.position[0],
+                                        peakB.position[0]
                                         ]
         # filter known
         allFound = maxVR + minVR
         for maximum in allFound:
             pos, intens = maximum
-            if round(pos, rounding) in knownPositions:
+            if any(np.isclose(pos, knownPositions, proximityTollerance)): #it's so close that can be considered the same peak
                 allFound.remove(maximum)
-                print(maximum, 'Removed')
         if onlyHigher:
             highers = []
             for i in allFound:
@@ -171,7 +176,7 @@ class MatchingPeaksError(object):
                     count += 1
         return count
 
-    def getIntraOverlaps(self):
+    def getIntraOverlaps(self ,  figureOfMeritThreshold=1):
         # intra-overlaps count. Peaks within a distance in the same peaklist
         # Ordered as overlapped in matchingPeak, matchedPeak, others peaklists
         # TODO expand  peaks if the matchingPeak.referenceSpectra is part of  a mixture
@@ -180,17 +185,30 @@ class MatchingPeaksError(object):
             intraLimits = self.intraLimits
             if intraLimits is None:
                 intraLimits = self._getLimitsByAxisCodes(p.spectrum)
-            _c = self._getPeaksCountWithLimits(p, p, intraLimits)
+            _c = self._getPeaksCountWithLimits(p, p, intraLimits,  figureOfMeritThreshold= figureOfMeritThreshold)
             intraOverlaps.append(_c)
-        return np.sum(intraOverlaps) - len(self.peaks)
+        return np.sum(intraOverlaps)
 
-    def getInterOverlaps(self):
+    def getInterOverlaps(self, figureOfMeritThreshold=1):
         totalOverlpapped = []
         for combo in self._combinations:
-            deltaMatchedPeaks = np.mean(self._getDeltaMatchedPeaks(*combo))
-            count = self._getPeaksCountWithLimits(*combo, searchingRegion=deltaMatchedPeaks)
+            origPeak, destPeak = combo
+            posA = abs(origPeak.position[0])
+            posB = abs(destPeak.position[0])
+            limits = [posA, posB]
+            smaller, larger = min(limits), max(limits)
+
+            x1 = np.array([np.array(p.position[0]) for p in origPeak.peakList.peaks if p != origPeak  if p.figureOfMerit >=figureOfMeritThreshold])
+            x2 = np.array( [np.array(p.position[0]) for p in destPeak.peakList.peaks if p != destPeak if p.figureOfMerit >= figureOfMeritThreshold])
+            x1 = np.abs(x1)
+            x2 = np.abs(x2)
+            x = np.concatenate([x1, x2])
+            x = np.unique(x)
+            withinLimitsBools = np.where((x < larger) & (x > smaller))
+            count = x[withinLimitsBools]
+            count  = len(count)
             totalOverlpapped.append(count)
-        return np.sum(totalOverlpapped) - len(self._combinations)
+        return np.sum(totalOverlpapped)
 
     def getPeakDeltas(self):
         deltas = []

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-17 12:47:46 +0000 (Fri, March 17, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-27 15:07:26 +0100 (Mon, March 27, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -22,31 +22,14 @@ __date__ = "$Date: 2017-05-28 10:28:42 +0000 (Sun, May 28, 2017) $"
 #=========================================================================================
 # Start of code
 #=========================================================================================
+
+
 import numpy as np
-
-
-# def _getReferencesFromSampleOld(sample):
-#     """
-#     For a given spectrum recorded for a sample made by a mixture of multiple substances,
-#     Gets reference spectra recorded for each substance in the mixture.
-#
-#     Links:
-#         spectrum -> sample -> sample.sampleComponents
-#             sampleComponent -> substance
-#                 substance -> referenceSpectra
-#
-#     """
-#     spectra = []
-#     if sample is not None:
-#         spectra = sample.getSampleComponentsSpectra()
-#     return spectra
-
-
 from collections import defaultdict
 from ccpn.util.decorators import singleton
 from ccpn.framework.Application import getApplication, getProject
 
-@singleton
+# @singleton
 class SubstanceNames(dict):
     """
     Class to contain substances and their names
@@ -60,7 +43,7 @@ class SubstanceNames(dict):
         dd = dict(ll)
         self.update(dd)
 
-@singleton
+# @singleton
 class SubstanceSpectra(dict):
     """
     Class to contain substances and their referenceSpectra
@@ -74,7 +57,7 @@ class SubstanceSpectra(dict):
         dd = dict(ll)
         self.update(dd)
 
-@singleton
+# @singleton
 class SpectrumSubstances(dict):
     """
     Class to contain substances and their referenceSpectra
@@ -88,7 +71,7 @@ class SpectrumSubstances(dict):
         dd = dict(ll)
         self.update(dd)
 
-@singleton
+# @singleton
 class SampleReferenceSingletons(dict):
     """
     Class to contain samples and the referenceSpectra linked to their samplecomponents

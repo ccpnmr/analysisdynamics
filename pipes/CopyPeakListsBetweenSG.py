@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-21 12:48:57 +0000 (Tue, March 21, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-28 13:51:56 +0100 (Tue, March 28, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -35,8 +35,9 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 #### NON GUI IMPORTS
 from tqdm import tqdm
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.core.lib.peakUtils import snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum, \
-    recalculatePeaksHeightAtPosition, updatePeaksFigureOfMerits, snap1DPeaksByGroup
+from ccpn.core.lib.peakUtils import recalculatePeaksHeightAtPosition, updatePeaksFigureOfMerits
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaksByGroup, \
+    snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum
 from ccpn.util.Logging import getLogger
 
 ########################################################################################################################

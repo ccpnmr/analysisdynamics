@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-27 15:07:27 +0100 (Mon, March 27, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-28 13:51:56 +0100 (Tue, March 28, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -30,7 +30,8 @@ import pandas as pd
 import abc
 from collections import OrderedDict as od
 from tqdm import tqdm
-from ccpn.core.lib.peakUtils import _1DregionsFromLimits, _getAdjacentPeakPositions1D, find_nearest
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import _1DregionsFromLimits, \
+    find_nearest, _getAdjacentPeakPositions1D
 from ccpn.core.lib.PeakPickers.PeakPicker1D import _find1DMaxima
 from ccpn.core.Peak import Peak
 import itertools

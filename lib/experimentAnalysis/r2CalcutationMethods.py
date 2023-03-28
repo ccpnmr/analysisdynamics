@@ -121,7 +121,7 @@ def calculateFit(x,y, label = ''):
 
 
 def _compare1DPeaksLineShape(referencePeak, targetPeak, limitRefPeak=0.01, limTargetPeak=0.01, engine='spearmanr'):
-    from ccpn.core.lib.peakUtils import _1Dregions
+    from ccpn.core.lib.PeakPickers.PeakSnapping1D import _1Dregions
     similarity = 0
     xReference, yReference = referencePeak.peakList.spectrum.positions, referencePeak.peakList.spectrum.intensities
     xTarget, yTarget = targetPeak.peakList.spectrum.positions, targetPeak.peakList.spectrum.intensities

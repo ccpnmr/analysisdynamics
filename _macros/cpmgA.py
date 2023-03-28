@@ -1,3 +1,5 @@
+import ccpn.core.lib.PeakPickers.PeakSnapping1D
+
 
 ###
 # TESTING
@@ -64,7 +66,7 @@ def _testingCpmgAnalysis():
                             #     pl = sp.newPeakList()
                             # else:
                             pl = sp.peakLists[-1]
-                            b, x, y = inte._1Dregions
+                            b, x, y = ccpn.core.lib.PeakPickers.PeakSnapping1D._1Dregions
                             height = np.max(y).astype(float)
                             bools = y == height
                             position = x[bools]
@@ -87,7 +89,7 @@ def _testingCpmgAnalysis():
                 for i in current.integrals:
                     sp  = i.integralList.spectrum
                     pl = sp.newPeakList()
-                    b, x, y = i._1Dregions
+                    b, x, y = ccpn.core.lib.PeakPickers.PeakSnapping1D._1Dregions
                     position = np.mean(x).astype(float)
                     height  =  np.max(y).astype(float)
                     p = pl.newPeak(ppmPositions=[position,], height=float(height))
@@ -125,7 +127,7 @@ def _testingCpmgAnalysis():
                 newIntegral = il.newIntegral(value=None, limits=[[minI, maxI], ])
                 newIntegral.baseline = np.nextafter(0, 1)
                 pl = sp.peakLists[-1]
-                b, x, y = newIntegral._1Dregions
+                b, x, y = ccpn.core.lib.PeakPickers.PeakSnapping1D._1Dregions
                 try:
                     height = np.max(y).astype(float)
                 except:

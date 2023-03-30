@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-28 13:51:56 +0100 (Tue, March 28, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-30 13:42:31 +0100 (Thu, March 30, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -44,13 +44,12 @@ OtherICValue = 'OtherICValue'
 
 class MatchingPeaksError(object):
 
-    def __init__(self, peaks, intraLimits=None, signalToNoiseThreshold=1,
-                 excludedPeaksFromSignalToNoiseCalculation=None):
+    def __init__(self, peaks, intraLimits=None,
+                 excludedGroupsFromSignalToNoiseCalculation=None):
 
         self.peaks = [p for p in peaks if isinstance(p, Peak) and p is not None]
         self.intraLimits = intraLimits
-        self.excludedPeaksFromSignalToNoiseCalculation = excludedPeaksFromSignalToNoiseCalculation or  []
-        self.signalToNoiseThreshold = signalToNoiseThreshold
+        self.excludedGroupsFromSignalToNoiseCalculation = excludedGroupsFromSignalToNoiseCalculation or []
         self._limitsByIsotopeCode = { # used if  intraLimits are not given
                                                     '1H'    : 0.02,
                                                     '19F'   : 0.02,
@@ -169,13 +168,16 @@ class MatchingPeaksError(object):
         return float(len(set(seen)))
 
     def getLowSignal2Noise(self):
-        count = 0
+        excludedGroups = self.excludedGroupsFromSignalToNoiseCalculation
+        excludedSpectra = []
+        for sg in excludedGroups:
+            excludedSpectra.extend(list(sg.spectra))
+        values  = []
         for peak in self.peaks:
-            if peak not in self.excludedPeaksFromSignalToNoiseCalculation:
+            if peak.spectrum not in excludedSpectra:
                 sn = peak.signalToNoiseRatio
-                if sn <= self.signalToNoiseThreshold:
-                    count += 1
-        return count
+                values.append(sn)
+        return values
 
     def getIntraOverlaps(self ,  figureOfMeritThreshold=1):
         # intra-overlaps count. Peaks within a distance in the same peaklist

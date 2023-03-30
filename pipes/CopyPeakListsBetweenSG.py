@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-28 13:51:56 +0100 (Tue, March 28, 2023) $"
+__dateModified__ = "$dateModified: 2023-03-30 15:17:24 +0100 (Thu, March 30, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -49,16 +49,24 @@ PipeName = 'Copy PeakLists'
 ReferenceSpectrumGroup = 'Origin_SpectrumGroup'
 TargetSpectrumGroup = 'Destination_SpectrumGroup'
 SnapNewPeak = 'Snap_Peaks'
-SnapNegPeak = 'Snap_To_Neg_Peaks'
+SnapNegPeak = 'Snap_To_Negative_Peaks'
 RefitPeak = 'Refit_Peaks'
-Tolerance = 'Max_snap_distance_(ppm)'
+InitialTolerance = 'Initial_snap_distance_(ppm)'
+MaxTolerance = 'Max_snap_distance_(ppm)'
+ToleranceSteps = 'Snap_distance_increase(ppm)'
 ToleranceFoM = 'Skip_Below_Merit'
 UpdateFoM = 'Update_Merit'
-OptimiseReferencing = 'Optimise_ReferencingPoints'
 UsePeakList = 'Destination_PeakList'
-PeakHeight = 'Peak_Position-Height'
-Original, AtPosition, Snapped = 'All_Original', 'Recalculate_Height_At_Original_Position', 'Snap_To_Best_Fit'
-HeightOptions = [Original, AtPosition, Snapped]
+PeakProperties = 'Peak_Properties'
+Limits = 'Limits'
+StaticLimits = 'Static'
+DynamicLimits = 'Dynamic'
+LimitOptions = [StaticLimits, DynamicLimits]
+
+Original = 'Same_as_Origin'
+AtPosition = 'Recalculate_Height_Only'
+Snapped = 'Snap_To_Extremum'
+HeightOptions = [Snapped, AtPosition, Original]
 Last = 'Last'
 New = 'New'
 PlistOptions = [Last, New]
@@ -66,7 +74,9 @@ SGVarNames = [ReferenceSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
 DefaultRefit = True
-DefaultTolerance = 0.1 #ppm
+DefaultTolerance = 0.2 #ppm
+DefaultMaximumTolerance = 0.5 #ppm
+DefaultStepTolerance = 0.1 #ppm
 DefaultToleranceFoM = 0.5 #ppm
 DefaultOptimiseReferencing = True
 DefaultSnapToNegative = False
@@ -97,33 +107,35 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
         self.copyToPeaksLabel = Label(self.pipeFrame, UsePeakList, grid=(row, 0))
         setattr(self, UsePeakList, RadioButtons(self.pipeFrame,
                                                     texts=PlistOptions, selectedInd=0,
-                                                    direction='v',
+                                                    direction='h',
                                                     callback=None, grid=(row, 1)))
         row += 1
-        self.peakHeightLabel = Label(self.pipeFrame, PeakHeight, grid=(row, 0))
-        setattr(self, PeakHeight, RadioButtons(self.pipeFrame,
-                                                    texts=HeightOptions, selectedInd=2,
-                                                    direction='v',
-                                                    callback=None, grid=(row, 1)))
+        self.peakHeightLabel = Label(self.pipeFrame, PeakProperties, grid=(row, 0))
+        setattr(self, PeakProperties, RadioButtons(self.pipeFrame,
+                                                   texts=HeightOptions, selectedInd=0,
+                                                   direction='h',
+                                                   callback=None, grid=(row, 1)))
 
         row += 1
-        self.tolleranceLabel = Label(self.pipeFrame, text=Tolerance, grid=(row, 0))
-        setattr(self, Tolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTolerance, min=0,
+        self.tolleranceLabel = Label(self.pipeFrame, text=InitialTolerance, grid=(row, 0))
+        setattr(self, InitialTolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTolerance, min=0.001,
                                                 step=0.01, decimals=3, grid=(row, 1)))
+
         row += 1
-        self.optimiseReferencingLabel = Label(self.pipeFrame, OptimiseReferencing, grid=(row, 0))
-        setattr(self, OptimiseReferencing, CheckBox(self.pipeFrame, checked=DefaultOptimiseReferencing,
-                                                    callback=None, grid=(row, 1)))
+        self.maxTolleranceLabel = Label(self.pipeFrame, text=MaxTolerance, grid=(row, 0))
+        setattr(self, MaxTolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultMaximumTolerance, min=0.001,
+                                                step=0.1, decimals=3, grid=(row, 1)))
+
+        row += 1
+        self.stepTolleranceLabel = Label(self.pipeFrame, text=ToleranceSteps, grid=(row, 0))
+        setattr(self, ToleranceSteps, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultStepTolerance, min=0.001,
+                                                step=0.1, decimals=3, grid=(row, 1)))
 
         row += 1
         self.tolleranceFoMLabel = Label(self.pipeFrame, text=ToleranceFoM, grid=(row, 0))
         setattr(self, ToleranceFoM, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultToleranceFoM, min=0,
                                                             step=0.1, decimals=3, grid=(row, 1)))
-        row += 1
-        self.updateFoMLabel = Label(self.pipeFrame, UpdateFoM, grid=(row, 0))
-        tt = 'Update Figure of Merit to 0 for peaks below Noise Threshold'
-        setattr(self, UpdateFoM, CheckBox(self.pipeFrame, checked=DefaultUpdateFigureOfMerit, tipText=tt,
-                                                    callback=None, grid=(row, 1)))
+
         row += 1
         self.snapToNeg = Label(self.pipeFrame, SnapNegPeak, grid=(row, 0))
         setattr(self, SnapNegPeak, CheckBox(self.pipeFrame, checked=DefaultSnapToNegative,
@@ -153,12 +165,12 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         ReferenceSpectrumGroup: 'ReferenceSpectrumGroup.pid', #this will be replaced by the SG pid in the gui
         TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
         UsePeakList: Last,
-        Tolerance : DefaultTolerance,
+        InitialTolerance : DefaultTolerance,
+        MaxTolerance: DefaultMaximumTolerance,
+        ToleranceSteps: DefaultStepTolerance,
         ToleranceFoM : DefaultToleranceFoM,
-        OptimiseReferencing : DefaultOptimiseReferencing,
-        PeakHeight : Snapped,
+        PeakProperties : Snapped,
         SnapNegPeak: DefaultSnapToNegative,
-        UpdateFoM: DefaultUpdateFigureOfMerit
     }
     def runPipe(self, spectra):
         '''
@@ -169,50 +181,45 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
         createNewPL = True if self._kwargs[UsePeakList] == New else False
-        snap = self._kwargs[PeakHeight] == Snapped
-        original = self._kwargs[PeakHeight] == Original
-        keepPos = self._kwargs[PeakHeight] == AtPosition
+        snap = self._kwargs[PeakProperties] == Snapped
+        original = self._kwargs[PeakProperties] == Original
+        keepPos = self._kwargs[PeakProperties] == AtPosition
         snapToNeg = self._kwargs[SnapNegPeak]
-        updateFoM = self._kwargs[UpdateFoM]
 
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
                 if not len(controlSpectrumGroup.spectra) == len(targetSpectrumGroup.spectra):
                     getLogger().warning('%s: Spectra count missmatched between SpectrumGroups. Copy aborted ' %PipeName)
                     return spectra
-                shifts = []
+
                 for controlSpectrum, targetSpectrum in tqdm(zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra)):
                     controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
                     if createNewPL:
                         targetPeakList=None # if None a new peakList will be created
                     else:
                         targetPeakList = targetSpectrum.peakLists[-1]
+                        self.project.deleteObjects(*targetPeakList.peaks)
+
                     targetPeakList = controlPeakList.copyTo(targetSpectrum, targetPeakList=targetPeakList)
                     if targetSpectrum.noiseLevel is None:
                         targetSpectrum.noiseLevel = targetSpectrum.estimateNoise()
                     if targetSpectrum.negativeNoiseLevel is None:
                         targetSpectrum.negativeNoiseLevel = -targetSpectrum.estimateNoise()
 
-                    tolerance = self._kwargs[Tolerance]
+                    tolerance = self._kwargs[InitialTolerance]
+                    maxTolerance = self._kwargs[MaxTolerance]
+                    toleranceStep = self._kwargs[ToleranceSteps]
                     toleranceFoM = self._kwargs[ToleranceFoM]
                     if targetSpectrum.dimensionCount == 1:
-                        optimise = self._kwargs[OptimiseReferencing]
                         if snap:
-                            if optimise:
-                                shift = snap1DPeaksAndRereferenceSpectrum(targetPeakList.peaks, tolerance,
-                                                                          figOfMeritLimit=toleranceFoM, doNeg=snapToNeg)
-                                shifts.append(shift)
-                            else:
+                                snap1DPeaksByGroup(targetPeakList.peaks,
+                                                   ppmLimit=tolerance, figOfMeritLimit=toleranceFoM,
+                                                   doNeg=snapToNeg, unsnappedLimit=maxTolerance, increaseLimitStep=toleranceStep)
 
-                                snap1DPeaksByGroup(list(targetPeakList.peaks),
-                                                   tolerance,
-                                                   figOfMeritLimit=toleranceFoM,
-                                                   doNeg=snapToNeg)
                         if original:
                             continue #do nothing
                         if keepPos:
                             recalculatePeaksHeightAtPosition(targetPeakList.peaks)
-
 
                     else:
                         peaks = targetPeakList.peaks, self.application
@@ -228,8 +235,6 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                             if keepPos:
                                 recalculatePeaksHeightAtPosition(targetPeakList.peaks)
 
-                    if updateFoM:
-                        updatePeaksFigureOfMerits(targetPeakList.peaks)
                 return spectra
 
             else:

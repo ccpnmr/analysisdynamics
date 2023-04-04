@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-30 15:17:24 +0100 (Thu, March 30, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-04 17:14:15 +0100 (Tue, April 04, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -35,10 +35,10 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 #### NON GUI IMPORTS
 from tqdm import tqdm
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
-from ccpn.core.lib.peakUtils import recalculatePeaksHeightAtPosition, updatePeaksFigureOfMerits
-from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaksByGroup, \
-    snap1DPeaksToExtrema, snap1DPeaksAndRereferenceSpectrum
+from ccpn.core.lib.peakUtils import recalculatePeaksHeightAtPosition
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaksByGroup
 from ccpn.util.Logging import getLogger
+from ccpn.core.lib.SpectrumLib import estimateNoiseLevel1D, _1DRawDataDict
 
 ########################################################################################################################
 ###   Attributes:
@@ -74,7 +74,7 @@ SGVarNames = [ReferenceSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
 DefaultRefit = True
-DefaultTolerance = 0.2 #ppm
+DefaultTolerance = 0.1  #ppm
 DefaultMaximumTolerance = 0.5 #ppm
 DefaultStepTolerance = 0.1 #ppm
 DefaultToleranceFoM = 0.5 #ppm
@@ -189,9 +189,10 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
                 if not len(controlSpectrumGroup.spectra) == len(targetSpectrumGroup.spectra):
-                    getLogger().warning('%s: Spectra count missmatched between SpectrumGroups. Copy aborted ' %PipeName)
-                    return spectra
+                    raise ValueError('%s: Spectra count missmatched between SpectrumGroups. Copy aborted ' %PipeName)
+                    # return spectra #Should not continue
 
+                rawDataDict = _1DRawDataDict()
                 for controlSpectrum, targetSpectrum in tqdm(zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra)):
                     controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
                     if createNewPL:
@@ -214,7 +215,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         if snap:
                                 snap1DPeaksByGroup(targetPeakList.peaks,
                                                    ppmLimit=tolerance, figOfMeritLimit=toleranceFoM,
-                                                   doNeg=snapToNeg, unsnappedLimit=maxTolerance, increaseLimitStep=toleranceStep)
+                                                   doNeg=snapToNeg, unsnappedLimit=maxTolerance, increaseLimitStep=toleranceStep, rawDataDict=rawDataDict)
 
                         if original:
                             continue #do nothing

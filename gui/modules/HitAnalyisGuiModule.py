@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-02-01 11:43:41 +0000 (Wed, February 01, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-05 17:06:31 +0100 (Wed, April 05, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -691,6 +691,9 @@ class HitsAnalysisGuiModule(CcpnModule):
         self.selectSpectrumGroupsLabel = Label(pw, 'SpectrumGroups for DataTable', grid=(row, 0))
         self.selectSpectrumGroupsButton = Button(pw, 'Edit...', callback=self._showEditSpGroups, grid=(row, 1))
         row += 1
+        self.recalculateMatchingScoreLabel = Label(pw, 'recalculate Matching Scores', grid=(row, 0))
+        self.recalculateMatchingScoreButton = Button(pw, 'Calculate', callback=self._recalculateMatchingScore, grid=(row, 1))
+        row += 1
 
     def _setFilterGuiWidgets(self, pw):
 
@@ -856,6 +859,10 @@ class HitsAnalysisGuiModule(CcpnModule):
                 self._dataTablePulldown.select(self._dataTable)
             else:
                 self._dataTablePulldown.select(EmptySpace)
+
+    def _recalculateMatchingScore(self):
+        newData = self.hitAnalysis._recalculateMatchingScoresData()
+        self.data = newData
 
     def _showEditSpGroups(self):
 

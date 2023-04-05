@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-02-01 10:22:38 +0000 (Wed, February 01, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-05 17:06:32 +0100 (Wed, April 05, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -138,6 +138,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     :param kwargs:
     :return:
     """
+    project = referencesSpectrumGroup.project
     peakMatches1D = mdf.PeakMatches1D()
 
     matchingClassifier = hLib._getMatchingScoreClassifier(trainingClassifierType=trainingClassifierType)
@@ -169,7 +170,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
-            # Deal with a mismatch, although can lead to ambiguity.
+            # Deal with a mismatch, although it can lead to ambiguity.
             getLogger().error('%s: Peak count mismatched between peakLists: %s,%s. '
                                 'Make sure the two peakLists have the same number of comparable peaks. Skipped.'
                 % (PipeName, controlPeakList.pid, targetPeakList.pid))
@@ -233,16 +234,14 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                                                        np.nan, ## set to nan if condition
                                                        peakMatches1D[mv.SpectrumHit_PeakScore]) ## else keep current
 
-    # add Matching scores
-    smf = ScreenMatchFeatures()
+
     peakMatches1D._applyID()
     peakMatches1D.set_index(mv._ID, drop=False, inplace=True)
-    peakMatches1D.drop(columns=[mv.Reference_PeakMatchScore], inplace=True) #need to drop before concat the new scores
-    scoreDf = smf._calculateScoreForDataFrame(peakMatches1D, matchingClassifier)
-    peakMatches1D = pd.concat([peakMatches1D, scoreDf], axis=1)
-    peakMatches1D.__class__ = mdf.PeakMatches1D
     peakMatches1D[mv._IsPlaceHolder] = False
-
+    # add Matching scores
+    conditionData = hLib._getMatchingConditionsData()
+    getLogger().info('Recalculating Matching Scores...')
+    peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=None)
     return peakMatches1D
 
 

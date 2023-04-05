@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-04 17:14:15 +0100 (Tue, April 04, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-05 17:06:32 +0100 (Wed, April 05, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -23,6 +23,7 @@ __date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
 # Start of code
 #=========================================================================================
 
+from collections import defaultdict
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib import _findClosestShifts
 import numpy as np
@@ -30,27 +31,33 @@ import pandas as pd
 import abc
 from collections import OrderedDict as od
 from tqdm import tqdm
-from ccpn.core.lib.PeakPickers.PeakSnapping1D import _1DregionsFromLimits, \
-    find_nearest, _getAdjacentPeakPositions1D
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import _1DregionsFromLimits
 from ccpn.core.lib.PeakPickers.PeakPicker1D import _find1DMaxima
 from ccpn.core.Peak import Peak
 import itertools
 from ccpn.util.Logging import getLogger
-from ccpn.core.lib.SpectrumLib import estimateNoiseLevel1D, _1DRawDataDict
+import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
+from ccpn.core.lib.SpectrumLib import  _1DRawDataDict
+from ccpn.util.Path import aPath
 
 
 OTHERLIMIT = 1 # tolerance for a searching region of overlap in ppm limit for unkwnow isotopeCodes
 OtherICValue = 'OtherICValue'
-
+MeanDeltaPositions = 'MeanDeltaPositions'
+IntraOverlaps = 'IntraOverlaps'
+InterOverlaps = 'InterOverlaps'
+unpickedPeaks = 'UnpickedPeaks'
+SignalToNoiseThreshold = 'SignalToNoiseThreshold'
+Label = 'label'
+ID = 'ID'
 
 class MatchingPeaksError(object):
 
     def __init__(self, peaks, intraLimits=None,
-                 excludedGroupsFromSignalToNoiseCalculation=None, rawDataDict=None):
+                 rawDataDict=None):
 
         self.peaks = [p for p in peaks if isinstance(p, Peak) and p is not None]
         self.intraLimits = intraLimits
-        self.excludedGroupsFromSignalToNoiseCalculation = excludedGroupsFromSignalToNoiseCalculation or []
         self._limitsByIsotopeCode = { # used if  intraLimits are not given
                                                     '1H'    : 0.02,
                                                     '19F'   : 0.02,
@@ -59,7 +66,6 @@ class MatchingPeaksError(object):
                                                     OtherICValue:OTHERLIMIT,
                                                     }
 
-        self._spectra = [p.spectrum for p in self.peaks]
         self._combinations = list(itertools.combinations(self.peaks, 2))
         self._1DRawDataDict =  rawDataDict or _1DRawDataDict()
 
@@ -69,6 +75,23 @@ class MatchingPeaksError(object):
         spectrumPid, peakListPid, peakPid, pos, height, peakSNR, peakFoM,
         """
         return
+
+    @staticmethod
+    def _makeConditionForID(df, theId, inf=1e20):
+        dff = df[df[ID] == theId]
+        columns = [MeanDeltaPositions, IntraOverlaps, InterOverlaps, unpickedPeaks, SignalToNoiseThreshold]
+        condDf = dff[columns]
+        conds = []
+        for i, row in condDf.iterrows():
+            condX = []
+            for header, values in row.items():
+                values = values.replace('x', header)
+                values = values.replace('inf', str(inf))
+                condX.append(values)
+            cond = ' & '.join(condX)
+            conds.append(cond)
+        return conds
+
     def setLimitsByIsotopeCode(self, limits:dict):
         self._limitsByIsotopeCode.update(limits)
 
@@ -109,11 +132,10 @@ class MatchingPeaksError(object):
 
         try:
             deltas = np.abs(_all) - np.abs(pos)
-
             withinLimitsBools = np.all(np.abs(deltas) <= np.array(searchingRegion), axis=1)
         except Exception as err:
             withinLimitsBools = []
-            print(origPeak, destPeak, searchingRegion,  pos, deltas, np.abs(deltas) <= np.array(searchingRegion))
+            getLogger().warning(f'Error in counting peaks within limits {err}. {origPeak, destPeak, searchingRegion,  pos}')
         return np.sum(withinLimitsBools)
 
     def _getOtherMaxima(self, peakA, peakB, onlyHigher=True):
@@ -178,18 +200,6 @@ class MatchingPeaksError(object):
             seen.extend(self._getOtherMaxima(*combo))
         return float(len(set(seen)))
 
-    def getLowSignal2Noise(self):
-        excludedGroups = self.excludedGroupsFromSignalToNoiseCalculation
-        excludedSpectra = []
-        for sg in excludedGroups:
-            excludedSpectra.extend(list(sg.spectra))
-        values  = []
-        for peak in self.peaks:
-            if peak.spectrum not in excludedSpectra:
-                sn = peak.signalToNoiseRatio
-                values.append(sn)
-        return values
-
     def getIntraOverlaps(self ,  figureOfMeritThreshold=1):
         # intra-overlaps count. Peaks within a distance in the same peaklist
         # Ordered as overlapped in matchingPeak, matchedPeak, others peaklists
@@ -250,6 +260,71 @@ class MatchingPeaksError(object):
                                 )
         return e
 
+
+def _calculateMatchingScoresFromConditionData(project, matchingData, conditionData, intraLimits=[0.005], rawDataDict=None, rowIds=None):
+    ids = []
+    if not rawDataDict:
+        rawDataDict = _1DRawDataDict()
+
+    condDict = defaultdict(list)
+    conditionData.set_index(ID, inplace=True, drop=False)
+    for ix, row in conditionData.iterrows():
+        conds = MatchingPeaksError._makeConditionForID(conditionData, ix, inf=1e20)
+        condDict[ix].append(conds)
+
+    for ix, row in tqdm(matchingData.iterrows()):
+        if row[mv.Reference_Flag_Label] == mv.EXCLUDED:
+            ids.append(None)
+            continue
+        if rowIds is not None:
+            for rowId in rowIds:
+                # TODO filter only to a specific row instead of recalculating all
+                pass
+
+        pidHeaders = [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]
+        pids = [row[header] for header in pidHeaders]
+        peaks = project.getByPids(pids)
+
+        mp = MatchingPeaksError(peaks, intraLimits=intraLimits,  rawDataDict=rawDataDict)
+        deltas = mp.getPeakDeltas()
+        meanDeltas = np.mean(deltas)
+        intra = mp.getIntraOverlaps()
+        inter = mp.getInterOverlaps()
+        unpicked = mp.getUnpickedCount()
+        controlSNratio = row[mv.Control_PeakSNR]
+        # txt = f'Deltas: {meanDeltas} -- intra: {intra} -- inter: {inter} -- unpicked: {unpicked} -- lowSNratio: {controlSNratio}'
+        # print(txt)
+        resultBools = defaultdict(list)
+        for _id, conds in condDict.items():
+            for cond in conds[-1]:
+                cond = cond.replace(MeanDeltaPositions, str(meanDeltas))
+                cond = cond.replace(IntraOverlaps, str(intra))
+                cond = cond.replace(InterOverlaps, str(inter))
+                cond = cond.replace(unpickedPeaks, str(unpicked))
+                cond = cond.replace(SignalToNoiseThreshold, str(controlSNratio))
+                try:
+                    result = eval(cond)
+                    # print('cond => ',_id, result, ' ==> ', cond)
+                    resultBools[_id].append(result)
+                except Exception as err:
+                    getLogger().warning(f'Error calculating matching Score. {err}. Failed ID: {_id}, Condition:  {cond}')
+        condsMet = []
+        for ii, bools in resultBools.items():
+            if any(bools):
+                condsMet.append(ii)
+
+        if len(condsMet)>0:
+            bestId = np.max(condsMet)
+            ids.append(bestId)
+        else:
+            ids.append(None)
+    matchingData[mv.Reference_PeakMatchScore] = ids
+    return matchingData
+
+
+#############################
+## _original Classifier, not currently used.
+#############################
 
 class ClassifierFeatures(abc.ABC):
 

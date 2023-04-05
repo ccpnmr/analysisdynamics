@@ -51,6 +51,9 @@ class HitsAnalysis(_DataModuleBase):
         self._matchingScoreEngine = cl.RandomForest
         self._trainingMatchingClassifierExpType = mv.F
         self._trainingMatchingClassifierFilePath = None
+        self._matchingConditionFilePath = hLib.getDefaultMatchingConditionFilePath()
+        self._matchingConditionData = hLib._getMatchingConditionsData(experimentTypeName=self._trainingMatchingClassifierExpType)
+        self._matchingIntraLimits = [0.005]
         ##### Matching classifier
         self._matchingClassifier = None
         self._setupMatchingClassifier(self._matchingScoreEngine)
@@ -234,6 +237,17 @@ class HitsAnalysis(_DataModuleBase):
                 trainingPath = hLib.getDefaultTrainingMatchingClassifierFilePath(self._trainingMatchingClassifierExpType)
         if trainingPath is not None:
             self._trainingMatchingClassifierFilePath = trainingPath
+
+    def _recalculateMatchingScoresData(self):
+        from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import _calculateMatchingScoresFromConditionData
+        data = _calculateMatchingScoresFromConditionData(self.project,
+                                                         self.data,
+                                                         self._matchingConditionData,
+                                                         intraLimits=self._matchingIntraLimits,
+                                                         rawDataDict=None,
+                                                         rowIds=None)
+        self.data = data
+        return data
 
     def scoreMatchingPeaks(self, referencePeak, targetPeak, *args):
         """

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-28 13:51:56 +0100 (Tue, March 28, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-05 17:06:32 +0100 (Wed, April 05, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -419,6 +419,38 @@ def getDefaultTrainingMatchingClassifierFilePath(experimentTypeName='19F'):
         return testTrainingFile
     else:
         return ''
+
+def getDefaultMatchingConditionFilePath(experimentTypeName='19F', prefix='MatchingConditions'):
+    """
+    Find the matching Condition file
+    :param experimentType: str. one of: 1H, 19F
+    :return: a filePath for the xlsx file
+    """
+    filesPath = aPath(trainingSets.__file__)
+    directory = str(filesPath.parent)
+    availableFileNames = [i for i in os.listdir(directory) if prefix in i and experimentTypeName in i]
+    if len(availableFileNames)>0:
+        findFirst = availableFileNames[0]
+        found = path.join(directory, findFirst)
+        return found
+    else:
+        return ''
+
+def _getMatchingConditionsData(experimentTypeName='19F', matchingConditionFilePath=None):
+    file = matchingConditionFilePath or getDefaultMatchingConditionFilePath(experimentTypeName=experimentTypeName)
+    if file is not None:
+        df = pd.read_excel(file)
+        return df
+
+def _recalculateMatchingScoresData(project, matchingData, conditionData, intraLimits=[0.005], rawDataDict=None):
+    from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import _calculateMatchingScoresFromConditionData
+    data = _calculateMatchingScoresFromConditionData(project,
+                                                     matchingData=matchingData,
+                                                     conditionData = conditionData,
+                                                     intraLimits=intraLimits,
+                                                     rawDataDict=rawDataDict)
+
+    return data
 
 def calculateClosestTargetPeaks(df, limit):
     ndf = df.drop_duplicates(subset=mv.Target_PeakPid)
@@ -956,6 +988,7 @@ def _getMatchingScoreClassifier(testTrainingFile=None, theClassifier=DecisionTre
         getLogger().warn('Error in setting the matching classifier %s' %err)
     return mc
 
+
 def _guessOverlapsParameters(xs, factor=2):
     """
     Used for calculating the initial parameter for the matching classifier.
@@ -1049,7 +1082,7 @@ def mergeDefaultDicts(d,d1):
             d[k] = d1[k]
     return d
 
-def _writeMatchesDictToFrame(matches, substancesDict=None, matchingClassifier=None):
+def _writeMatchesDictToFrame(matches, substancesDict=None):
     if not substancesDict:
         substancesDict = SubstanceNames()
     dd = defaultdict(list)
@@ -1105,18 +1138,6 @@ def _writeMatchesDictToFrame(matches, substancesDict=None, matchingClassifier=No
         dd[ mv.Reference_Similarity].append(None)
         dd[ mv._ID].append(i)
 
-
-        # if matchingClassifier:
-        #     try:
-        #         # This can be done all in one go as in AnalysisScreen.lib.experimentAnalysis.matching.Classifier._calculateScoreForDataFrame
-        #         prediction, score = _getConfidenceScoreForPeaks(matchingClassifier, referencePeak, targetPeak, refOvT=0.005,
-        #                                                         tarOvT=0.005)
-        #         dd[mv.Reference_PeakMatchScore].append(prediction)
-        #     except Exception as err:
-        #         dd[mv.Reference_PeakMatchScore].append(None)
-        #         getLogger().warn(f'Error calculating matching scores. {err}')
-
-        #  add the confidenceScore
     return dd
 
 
@@ -1219,7 +1240,7 @@ def _getMatchedReferenceAndTargetPeaks( referencePeaks, controlPeaks, targetPeak
                 matches.append( (referencePeak, controlPeak, targetPeak, displacerPeak))
                 matchedReferencePeaks.append(referencePeak)
                 matchedTargetPeaks.append(matchedTargetPeak)
-    dd = _writeMatchesDictToFrame(matches=matches, substancesDict=None, matchingClassifier=matchingClassifier)
+    dd = _writeMatchesDictToFrame(matches=matches, substancesDict=None)
     return matchedReferencePeaks, matchedTargetPeaks, dd
 
 def _getSGDict(referencesSpectrumGroup=None, controlSpectrumGroup=None,

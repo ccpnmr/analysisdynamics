@@ -29,6 +29,18 @@ def randomDictMixtures(name, compounds, nMixtures):
       mixturesDict.update({key:value})
   return mixturesDict
 
+def randomDictMixturesByCompoundCount_old(name, compounds, nCompoundsPerMixture):
+  mixturesDict = {}
+  compounds = list(compounds)
+  compounds = random.sample(compounds, len(compounds))
+  chunks = list(divideChunks(compounds, nCompoundsPerMixture))
+  sorted(chunks, key=len, reverse=True) #keep the shortest last
+  for i, chunk in enumerate(chunks):
+      key = str(name)+str(i+1)
+      mixturesDict.update({key:chunk})
+  return mixturesDict
+
+
 def randomDictMixturesByCompoundCount(name, compounds, nCompoundsPerMixture):
   mixturesDict = {}
   compounds = list(compounds)
@@ -83,20 +95,22 @@ def scoreMixture_(mixture, minDist):
   return score
 
 
-def scoreMixture(mixture, minDist):
+def scoreMixture(mixture, minDist, scalingFactor=1):
   score = 0
   for compoundA in mixture:
     for compoundB  in mixture:
       if compoundA[0] is not compoundB[0]:
-        score += scoreCompound(compoundA[1], compoundB[1], minDist=minDist)
+        score += scoreCompound(compoundA[1], compoundB[1], minDist=minDist, scalingFactor=scalingFactor)
   return score
 
 
-def calculateTotalScore(mixturesDict, peaksDistance=0.01):
+def calculateTotalScore(mixturesDict, peaksDistance=0.01, extraPropertyMinDistance=1,):
   score = 0
   if mixturesDict is  None: return 0
   for mixture in mixturesDict:
-    score += scoreMixture(mixturesDict[mixture], peaksDistance)
+    extraScore, extraOverlapCount = _calculateExtraPropertyScore(mixturesDict[mixture], extraPropertyMinDistance)
+    extraOverlapCount += 1 # to don't have 0
+    score += scoreMixture(mixturesDict[mixture], peaksDistance, scalingFactor=extraOverlapCount)
   return score
 
 
@@ -120,7 +134,7 @@ def getOverlappedCount(mixtureCompounds, minDist=0.01):
     totalOverlapped  = 0
     overlaps = []
     for compound in mixtureCompounds:
-      compoundName, compoundPeakList = compound
+      compoundName, compoundPeakList, extra = compound
       compoundsToCompare = [c[1] for c in mixtureCompounds if c[0] != compoundName]
       overlaped = calculateOverlapCount(compoundPeakList, compoundsToCompare, minDist)
       if overlaped is None:
@@ -245,7 +259,9 @@ def annealling(mixtures, coolingMethod='Linear', startTemp=1000, finalTemp=0.01,
     bestScore = min(scores)
     # getLogger().info('--> bestScore anniling:',bestScore)
   bestMixtures = findBestMixtures(mixturesSteps)
-  return  bestMixtures
+  if not bestMixtures:
+    return mixtures
+  return bestMixtures
 
 def iterateAnnealing(mixtures, startTemp=1000, finalTemp=0.01, maxSteps=1000, tempK=200, coolingMethod='linear',
                      nIterations=1, minDistance=0.01, minTotalScore = None):
@@ -274,7 +290,7 @@ def iterateAnnealing(mixtures, startTemp=1000, finalTemp=0.01, maxSteps=1000, te
       return copyNewMixtures
     j = 0
     while currScore >= startingScore or j <= nIterations:
-      getLogger().info('Iteration...:',j)
+      getLogger().info(f'Iteration... {j}/{nIterations}')
       if j == nIterations:
         getLogger().info('Reached max n of iterations...', j)
         break
@@ -286,12 +302,17 @@ def iterateAnnealing(mixtures, startTemp=1000, finalTemp=0.01, maxSteps=1000, te
         getLogger().info('Iteration: %s . Current score: %s. Starting Score: %s ' %(j, currScore, startingScore))
         bestIteration.update({currScore: newMixtures})
         startingScore = currScore
+      if currScore == 0:
+        getLogger().info('Iteration: %s . Current score of 0: %s. Starting Score: %s ' % (j, currScore, startingScore))
+        bestIteration.update({currScore: newMixtures})
+        getLogger().info("currScore ", currScore, newMixtures, bestIteration)
+        break # cannot get better than this!
       j += 1
     getLogger().info('currScore %s, minTotalScore: %s, j: %s, nIterations:%s '%(currScore, minTotalScore, j, nIterations))
 
   df = pd.DataFrame(totalScores)
   dt = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S").replace(' ','_')
-  # df.to_excel('/Users/luca/Desktop/PhD/data/UCB/results/mixtures/allScores__'+dt+'.xlsx')
+  df.to_csv('/Users/luca/Documents/NMR-Data/UCB/mixtures/mixtureScores_'+dt+'.csv')
   if len(bestIteration)>0:
     getLogger().info("Annealing Finished")
     bestMixtures = findBestMixtures(bestIteration)
@@ -324,6 +345,55 @@ def greedyMixtures(compounds, maxSize, minDistance, maxPeaksOverlapped=None):
       mixtureCount += 1
   return [mixture for mixture in mixtures if len(mixture)>0]
 
+
+
+from itertools import product
+
+
+def _permuteDifference(arr):
+    """
+    calculates all the differences between all combinations
+    terms in the input array. output[i,j] = arr[i] - arr[j]
+    for every combination if ij.
+
+    Parameters
+    ----------
+    arr numpy.array
+        a 1d input array
+
+    Returns
+    -------
+    numpy.array
+        a 2d array
+
+    Examples
+    --------
+    arr = [10, 11, 12]
+
+    diffs = [[ 0 -1 -2]
+            [ 1  0 -1]
+            [ 2  1  0]]
+    """
+    opts = np.array(list(product(arr, arr)))
+    d = (opts[:, 0] - opts[:, 1]).reshape(len(arr), -1)
+    return d
+
+def _calculateExtraPropertyScore(mixture, minDistance, scalingFactor=1):
+  mixture = np.array(mixture, dtype=object)
+  m = mixture.T
+  x = m[2]
+  compoundCount =  len(x)
+  x[x == None] = 0
+  diff = _permuteDifference(x)
+  overlapCount = 0
+  for a in diff:
+    if len(a)>0:
+      a = np.min(np.abs(a[np.nonzero(a)]))
+      if a <= minDistance:
+        overlapCount += 1
+
+  score = _getScore(overlapCount, compoundCount, scalingFactor)
+  return score, overlapCount
 
 
 ############

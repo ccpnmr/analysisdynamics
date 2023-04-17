@@ -1,7 +1,7 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2022"
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
 __credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
                "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2022-11-22 15:57:35 +0000 (Tue, November 22, 2022) $"
-__version__ = "$Revision: 3.1.0 $"
+__dateModified__ = "$dateModified: 2023-04-17 11:54:44 +0100 (Mon, April 17, 2023) $"
+__version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -76,6 +76,7 @@ PlateIdentifier = 'plateIdentifier'
 ComponentsCount = 'componentsCount'
 OverlapsCount = 'overlapsCount'
 OverlapScore = 'overlapScore'
+ExtraPropertyOverlapScore = 'ExtraPropertyOverlapScore'
 
 class MixtureAnalysis(CcpnModule):
     """Creates a module to analyse the mixtures"""
@@ -192,6 +193,7 @@ class MixtureAnalysis(CcpnModule):
                    Column('Components Count', 'componentsCount',  format='%.0f' ),
                    Column('Overlaps Count', 'overlapsCount',  format='%.0f'),
                    Column('Overlap Score', 'overlapScore'),
+                   Column('MW Overlap count', 'ExtraPropertyOverlapScore'),
                    ]
 
         df = self.getSamplesAsDataFrame()
@@ -269,6 +271,7 @@ class MixtureAnalysis(CcpnModule):
                 df.loc[ix, f'{ComponentsCount}'] = int(len(sample.sampleComponents))
                 df.loc[ix, f'{OverlapsCount}'] = int(sample.spectralOverlapCount)
                 df.loc[ix, f'{OverlapScore}'] = sample.spectralOverlapScore
+                df.loc[ix, f'{ExtraPropertyOverlapScore}'] = sample.substancePropertyOverlapCount
         return df
 
     def _navigateToPeak(self, peak):
@@ -708,7 +711,7 @@ class MixtureAnalysis(CcpnModule):
     def temporarySampleComponentsScore(self, mixtureCompounds, minDist):
         self.componentsScores = []
         for compound in mixtureCompounds:
-            compoundName, compoundPeakList = compound
+            compoundName, compoundPeakList, *extra = compound
             compoundsToCompare = [c[1] for c in mixtureCompounds if c[0] != compoundName]
             overlaped = calculateOverlapCount(compoundPeakList, compoundsToCompare, minDist)
 

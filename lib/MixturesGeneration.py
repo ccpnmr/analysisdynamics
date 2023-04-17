@@ -1,6 +1,9 @@
 import math
+
+import pandas as pd
+
 from ccpn.AnalysisScreen.lib.SimulatedAnnealing import randomDictMixtures, iterateAnnealing, \
-    getOverlappedCount, scoreMixture, calculateOverlapCount, randomDictMixturesByCompoundCount
+    getOverlappedCount, scoreMixture, calculateOverlapCount, randomDictMixturesByCompoundCount, _calculateExtraPropertyScore
 from ccpn.util.Logging import getLogger
 from ccpn.core.Spectrum import Spectrum
 from ccpn.ui.gui.widgets.MessageDialog import _stoppableProgressBar
@@ -59,30 +62,61 @@ def _deleteMixtures(project, currentMixtures):
     if len(currentMixtures)>0:
         project.deleteObjects(*currentMixtures)
 
-def _getCompounds(spectra):
-    compounds = []
+# def _getCompounds(spectra):
+#     compounds = []
+#     peakLists = []
+#     for spectrum in spectra:
+#         if isinstance(spectrum, Spectrum):
+#             if len(spectrum.peakLists) > 0:
+#                 peakLists.append(spectrum.peakLists[0])
+#
+#     for peakList in peakLists:
+#         if peakList is not None:
+#             spectrum = peakList.spectrum
+#             if len(spectrum.referenceSubstances)>0:
+#                 substance = spectrum.referenceSubstances[-1]
+#                 name = substance.name
+#             else:
+#                 name = spectrum.name
+#             compound = [name, [peak.position[0] for peak in peakList.peaks]]
+#             compounds.append(compound)
+#     return compounds
+
+
+def _getCompounds(spectra, peakListIndex=-1,  extraSubstanceProperty='molecularMass'):
+
     peakLists = []
     for spectrum in spectra:
         if isinstance(spectrum, Spectrum):
             if len(spectrum.peakLists) > 0:
-                peakLists.append(spectrum.peakLists[0])
+                peakLists.append(spectrum.peakLists[peakListIndex])
 
+    compounds = []
     for peakList in peakLists:
         if peakList is not None:
             spectrum = peakList.spectrum
+            name = None
+            extraProperty = None
             if len(spectrum.referenceSubstances)>0:
                 substance = spectrum.referenceSubstances[-1]
-                name = substance.name
+                if substance is not None:
+                    name = substance.name
+                    extraProperty = getattr(substance, extraSubstanceProperty, None)
+
             else:
                 name = spectrum.name
-            compound = [name, [peak.position[0] for peak in peakList.peaks]]
+                extraProperty = None
+
+            compound = [name, [peak.position[0] for peak in peakList.peaks], extraProperty]
             compounds.append(compound)
     return compounds
 
-def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistance, minTotalScore=None, sampleName_prefix='Mixture'):
+def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistance, minTotalScore=None, sampleName_prefix='Mixture',  extraSubstanceProperty='molecularMass',
+                      extraSubstancePropertyThreshold=1):
 
     s = time.time()
-    compounds = _getCompounds(spectra)
+    # compounds = _getCompounds(spectra)
+    compounds = _getCompounds(spectra, extraSubstanceProperty=extraSubstanceProperty)
     startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations = list(methodParam.values())
     samples = []
 
@@ -94,11 +128,17 @@ def _generateMixtures(project, spectra, method, methodParam, mode, n, minDistanc
     if method == 'Simulated Annealing':
         mixtures = iterateAnnealing(randomMixtures, startTemp, finalTemp, maxSteps, k, coolingMethod, nIterations, minDistance, minTotalScore)
         samples = _createSamples(project, mixtures, minDistance)
+        # datatable = _createDataTable(project, mixtures, minDistance, extraSubstancePropertyThreshold)
 
     e = time.time()
     getLogger().info(f'Mixture generation. Done in {(e-s)*1000}s')
     return samples
 
+
+# def _createDataTable(project, mixtures, minDistance,extraSubstancePropertyThreshold):
+#     df = pd.DataFrame()
+#     with undoBlockWithoutSideBar():
+#         for mixtureName, mixtureCompounds in _stoppableProgressBar(mixtures.items()):
 
 
 def _getMixturesNumber(lenght, mode, n):
@@ -122,6 +162,8 @@ def _createSamples(project, mixtures, minDistance):
 def _setMixtureScores(mixtureCompounds, sample, minDist=0.01):
     sample.spectralOverlapScore = round(scoreMixture(mixtureCompounds, minDist), 3)
     sample.spectralOverlapCount = getOverlappedCount(mixtureCompounds, minDist)
+    s, o =  _calculateExtraPropertyScore(mixtureCompounds, 1)
+    sample.substancePropertyOverlapCount = o
 
 def _getMixtureFromSample(sample):
     mixtureName = str(sample.name)
@@ -158,7 +200,7 @@ def _pickPeaks(spectra, filter, factor, filterMode, ignoredRegions, noiseThresho
 def _setSampleComponentScores(sample, mixtureCompounds,  minDist=0.01):
     totalScore = 0
     for compound in mixtureCompounds:
-        compoundName, compoundPeakList = compound
+        compoundName, compoundPeakList, *extra = compound
         newSampleComponent = sample._fetchSampleComponent(str(compoundName))
         compoundsToCompare = [c[1] for c in mixtureCompounds if c[0] != compoundName]
         overlaped = calculateOverlapCount(compoundPeakList, compoundsToCompare, minDist)

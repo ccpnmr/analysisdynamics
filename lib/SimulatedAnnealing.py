@@ -108,10 +108,10 @@ def calculateTotalScore(mixturesDict, peaksDistance=0.01, extraPropertyMinDistan
   score = 0
   if mixturesDict is  None: return 0
   for mixture in mixturesDict:
-    extraOverlapCount = _calculateExtraPropertyOverlap(mixturesDict[mixture], extraPropertyMinDistance)
-    extraOverlapCount += 1 # to don't have 0
-    score += scoreMixture(mixturesDict[mixture], peaksDistance, scalingFactor=extraOverlapCount)
-    score += extraOverlapCount
+    # extraOverlapCount = _calculateExtraPropertyOverlap(mixturesDict[mixture], extraPropertyMinDistance)
+    # extraOverlapCount += 1 # to don't have 0
+    score += scoreMixture(mixturesDict[mixture], peaksDistance)
+    score += score
   return score
 
 

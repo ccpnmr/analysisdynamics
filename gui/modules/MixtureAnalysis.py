@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 12:14:48 +0100 (Tue, April 18, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 12:19:39 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -196,7 +196,7 @@ class MixtureAnalysis(CcpnModule):
                    Column('Components Count', 'componentsCount',  format='%.0f' ),
                    Column('Overlaps Count', 'overlapsCount',  format='%.0f'),
                    Column('Overlap Score', 'overlapScore'),
-                   Column('MW Overlap count', 'ExtraPropertyOverlapScore'),
+                   # Column('MW Overlap count', 'ExtraPropertyOverlapScore'),
                    ]
 
         df = self.getSamplesAsDataFrame()
@@ -274,7 +274,7 @@ class MixtureAnalysis(CcpnModule):
                 df.loc[ix, f'{ComponentsCount}'] = int(len(sample.sampleComponents))
                 df.loc[ix, f'{OverlapsCount}'] = int(sample.spectralOverlapCount)
                 df.loc[ix, f'{OverlapScore}'] = sample.spectralOverlapScore
-                df.loc[ix, f'{ExtraPropertyOverlapScore}'] = sample.substancePropertyOverlapCount
+                # df.loc[ix, f'{ExtraPropertyOverlapScore}'] = sample.substancePropertyOverlapCount
         return df
 
     def _navigateToPeak(self, peak):

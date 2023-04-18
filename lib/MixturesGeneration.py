@@ -162,8 +162,8 @@ def _createSamples(project, mixtures, minDistance):
 def _setMixtureScores(mixtureCompounds, sample, minDist=0.01):
     sample.spectralOverlapScore = round(scoreMixture(mixtureCompounds, minDist), 3)
     sample.spectralOverlapCount = getOverlappedCount(mixtureCompounds, minDist)
-    o =  _calculateExtraPropertyOverlap(mixtureCompounds, 1)
-    sample.substancePropertyOverlapCount = o
+    # o =  _calculateExtraPropertyOverlap(mixtureCompounds, 1)
+    # sample.substancePropertyOverlapCount = o
 
 def _getMixtureFromSample(sample):
     mixtureName = str(sample.name)

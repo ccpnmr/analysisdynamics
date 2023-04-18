@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 13:32:01 +0100 (Tue, April 18, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 18:16:19 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -160,6 +160,8 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
 
     scalingFactors = []
     dDict =  defaultdict(list)
+    unmatchedTargetControlPeaks = []
+    unmatchedReferencePeaks = []
     for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(
                                                                                 referencesSpectra,
                                                                                 controlSpectrumGroup.spectra,
@@ -205,20 +207,11 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                                                                 )
         dDict = hLib.mergeDefaultDicts(dDict, dd)
         ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
-        unmatchedReferencePeaks = [p for p in referencePeaks if p not in matchedReferencePeaks]
-        for refPeak in unmatchedReferencePeaks:
-            # pdRow = peakMatches1D.getRowTemplate()
-            # if refPeak.figureOfMerit >0:
-            i = hLib._getUniqueID()
-            hLib._fillCommonPeakProperies_(peakMatches1D, i, mv.Reference_, refPeak)
+        unmatchedReferencePeaks += [p for p in referencePeaks if p not in matchedReferencePeaks]
         ## add unmatched Target-Control peaks on dataset, even if are not assigned to any peak. (Requested)
-        unmatchedTargetPeaks = []
-        unmatchedControlPeaks = []
         for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
             if targetPeak not in (list(set(matchedTargetPeaks))):
-                unmatchedTargetPeaks.append(targetPeak)
-                unmatchedControlPeaks.append(controlPeak)
-                hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+                unmatchedTargetControlPeaks.append((controlPeak, targetPeak))
 
     df = pd.DataFrame(dDict)
     peakMatches1D[df.columns] = df.values
@@ -234,6 +227,13 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                                                        np.nan, ## set to nan if condition
                                                        peakMatches1D[mv.SpectrumHit_PeakScore]) ## else keep current
 
+    ## add the unmacthed
+    for peaks in unmatchedTargetControlPeaks:
+        controlPeak, targetPeak = peaks
+        hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+    for refPeak in unmatchedReferencePeaks:
+        i = hLib._getUniqueID()
+        hLib._fillCommonPeakProperies_(peakMatches1D, i, mv.Reference_, refPeak)
 
     peakMatches1D._applyID()
     peakMatches1D.set_index(mv._ID, drop=False, inplace=True)

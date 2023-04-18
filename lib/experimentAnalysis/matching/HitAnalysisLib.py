@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 13:00:48 +0100 (Tue, April 18, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 18:16:19 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -1027,15 +1027,15 @@ def _fillCommonPeakProperies(pdRow, prefix, peak, fetchSuPidFromPkAnnotation=Tru
 
 def _fillCommonPeakProperies_(df, rowId, prefix, peak, fetchSuPidFromPkAnnotation=True):
 
-    df[rowId, prefix + mv.Peak + mv.Pid] = peak.pid
-    df[rowId, prefix + mv.Peak + mv.Height] = peak.height
-    df[rowId, prefix + mv.Peak + mv.Position] = peak.position[0]
-    df[rowId, prefix + mv.Peak + mv.LW] = peak.lineWidths[0]
-    df[rowId, prefix + mv.Peak + mv.Volume] = peak.volume
-    df[rowId, prefix + mv.Peak + mv.SNR] = peak.signalToNoiseRatio
-    df[rowId, prefix + mv.Pid] = peak.peakList.spectrum.pid
-    df[rowId, prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
-    df[rowId, prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
+    df.loc[rowId, prefix + mv.Peak + mv.Pid] = peak.pid
+    df.loc[rowId, prefix + mv.Peak + mv.Height] = peak.height
+    df.loc[rowId, prefix + mv.Peak + mv.Position] = peak.position[0]
+    df.loc[rowId, prefix + mv.Peak + mv.LW] = peak.lineWidths[0]
+    df.loc[rowId, prefix + mv.Peak + mv.Volume] = peak.volume
+    df.loc[rowId, prefix + mv.Peak + mv.SNR] = peak.signalToNoiseRatio
+    df.loc[rowId, prefix + mv.Pid] = peak.peakList.spectrum.pid
+    df.loc[rowId, prefix + mv.PeakList+mv.Pid] = peak.peakList.pid
+    df.loc[rowId, prefix + mv.Colour] = peak.peakList.spectrum.sliceColour
     substance = _getSubstanceFromPk(peak, prefix, fetchSuPidFromPkAnnotation=fetchSuPidFromPkAnnotation)
     if substance is not None:
         df.loc[rowId, mv.Reference_SubstancePid] = substance.pid
@@ -1184,12 +1184,13 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     for peak, prefix in zip([controlPeak, targetPeak], [mv.Control_, mv.Target_]):
         _fillCommonPeakProperies_(df, i , prefix, peak)
     targetSpectrum = targetPeak.peakList.spectrum
-    df[i, mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
-    df[i, mv.ExperimentType_Name] = targetSpectrum.experimentType
-    if targetSpectrum.sample: df[i, mv.Sample_Name] = targetSpectrum.sample.name
-    df[i, mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
-    df[i, mv.Reference_PeakIsConfirmed] = False
-    df[i, mv.Reference_Flag_Label] = mv.EXCLUDED
+    df.loc[i, mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
+    df.loc[i, mv.ExperimentType_Name] = targetSpectrum.experimentType
+    if targetSpectrum.sample:
+        df.loc[i, mv.Sample_Name] = targetSpectrum.sample.name
+    df.loc[i, mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
+    df.loc[i, mv.Reference_PeakIsConfirmed] = False
+    df.loc[i, mv.Reference_Flag_Label] = mv.EXCLUDED
 
 def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpectra, displacerSpectra, sampleReferenceSingletons):
 

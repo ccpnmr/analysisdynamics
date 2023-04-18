@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 16:09:13 +0100 (Tue, April 18, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 16:42:12 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -332,11 +332,6 @@ class _HitScatterPlot(ScatterPlot):
                                 (mv._SuMS_, _ItemBC(
                                     selectorName=mv._SuMS,
                                     headerValueName=mv.Reference_MatchScore,
-                                    headerHexColour=mv.Reference_Flag_Colour,
-                                )),
-                                (mv._SuME_, _ItemBC(
-                                    selectorName=mv._SuME,
-                                    headerValueName=mv.Reference_MatchingError,
                                     headerHexColour=mv.Reference_Flag_Colour,
                                 )),
                                 (mv._RelSNR_, _ItemBC(

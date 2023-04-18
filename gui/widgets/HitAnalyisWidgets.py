@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-03-17 12:47:46 +0000 (Fri, March 17, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 13:00:47 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -1508,6 +1508,7 @@ class _MatchEditingPopup(CcpnDialog):
             if self.current.peaks:
                 data = guiModule.hitAnalysis.addNewMatches(self.current.peaks)
                 self.data = data
+        guiModule.updateAll()
         self.accept()
 
 class _HASpectrumGroupsPopup(CcpnDialog):

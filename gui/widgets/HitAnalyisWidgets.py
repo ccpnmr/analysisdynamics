@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 15:02:05 +0100 (Tue, April 18, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 16:09:13 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -374,10 +374,16 @@ class _HitScatterPlot(ScatterPlot):
         substanceTable = self.moduleParent.substanceTable
         matchingTable = self.moduleParent.matchingTable
         if mode == Samples:
-            matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
+            if len(pids) < 20:
+                matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=True)
+            else:
+                matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
             # self.selectByPids(pids)
         else:
-            substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
+            if len(pids) < 20:
+                substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=True)
+            else:
+                substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
 
 
     def _changeROILineColour(self, value):

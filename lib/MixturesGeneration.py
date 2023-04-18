@@ -3,7 +3,7 @@ import math
 import pandas as pd
 
 from ccpn.AnalysisScreen.lib.SimulatedAnnealing import randomDictMixtures, iterateAnnealing, \
-    getOverlappedCount, scoreMixture, calculateOverlapCount, randomDictMixturesByCompoundCount, _calculateExtraPropertyScore
+    getOverlappedCount, scoreMixture, calculateOverlapCount, randomDictMixturesByCompoundCount, _calculateExtraPropertyOverlap
 from ccpn.util.Logging import getLogger
 from ccpn.core.Spectrum import Spectrum
 from ccpn.ui.gui.widgets.MessageDialog import _stoppableProgressBar
@@ -162,7 +162,7 @@ def _createSamples(project, mixtures, minDistance):
 def _setMixtureScores(mixtureCompounds, sample, minDist=0.01):
     sample.spectralOverlapScore = round(scoreMixture(mixtureCompounds, minDist), 3)
     sample.spectralOverlapCount = getOverlappedCount(mixtureCompounds, minDist)
-    s, o =  _calculateExtraPropertyScore(mixtureCompounds, 1)
+    o =  _calculateExtraPropertyOverlap(mixtureCompounds, 1)
     sample.substancePropertyOverlapCount = o
 
 def _getMixtureFromSample(sample):

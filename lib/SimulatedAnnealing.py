@@ -108,9 +108,10 @@ def calculateTotalScore(mixturesDict, peaksDistance=0.01, extraPropertyMinDistan
   score = 0
   if mixturesDict is  None: return 0
   for mixture in mixturesDict:
-    extraScore, extraOverlapCount = _calculateExtraPropertyScore(mixturesDict[mixture], extraPropertyMinDistance)
+    extraOverlapCount = _calculateExtraPropertyOverlap(mixturesDict[mixture], extraPropertyMinDistance)
     extraOverlapCount += 1 # to don't have 0
     score += scoreMixture(mixturesDict[mixture], peaksDistance, scalingFactor=extraOverlapCount)
+    score += extraOverlapCount
   return score
 
 
@@ -378,23 +379,15 @@ def _permuteDifference(arr):
     d = (opts[:, 0] - opts[:, 1]).reshape(len(arr), -1)
     return d
 
-def _calculateExtraPropertyScore(mixture, minDistance, scalingFactor=1):
-  mixture = np.array(mixture, dtype=object)
-  m = mixture.T
-  x = m[2]
-  compoundCount =  len(x)
-  x[x == None] = 0
-  diff = _permuteDifference(x)
-  overlapCount = 0
-  for a in diff:
-    if len(a)>0:
-      a = np.min(np.abs(a[np.nonzero(a)]))
-      if a <= minDistance:
-        overlapCount += 1
-
-  score = _getScore(overlapCount, compoundCount, scalingFactor)
-  return score, overlapCount
-
+def _calculateExtraPropertyOverlap(mixture, minFactor):
+  count = 0
+  for i in mixture:
+    for j in mixture:
+      if i[0] != j[0]:
+        dd = abs(i[2] - j[2])
+        if dd <= minFactor:
+         count+= 1
+  return count
 
 ############
 

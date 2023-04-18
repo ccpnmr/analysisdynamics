@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-05 17:06:32 +0100 (Wed, April 05, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 13:32:01 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -130,6 +130,8 @@ class MatchingPeaksError(object):
             _all = np.array([np.array(p._temporaryPosition) for p in origPeak.peakList.peaks if p != origPeak  if p.figureOfMerit >=figureOfMeritThreshold])
             pos = np.array(destPeak._temporaryPosition)
 
+        if len(_all) == 0:
+            return 0
         try:
             deltas = np.abs(_all) - np.abs(pos)
             withinLimitsBools = np.all(np.abs(deltas) <= np.array(searchingRegion), axis=1)

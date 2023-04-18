@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-17 11:54:44 +0100 (Mon, April 17, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 12:14:48 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -36,14 +36,14 @@ from ccpn.ui.gui.widgets.Button import Button
 from ccpn.ui.gui.widgets.CompoundView import CompoundView
 from ccpn.ui.gui.widgets.ListWidget import ListWidget
 from ccpn.ui.gui.widgets.Menu import Menu
-from ccpn.ui.gui.widgets.OLD_ObjectTable import  ObjectTable, OLD_Column
+from ccpn.ui.gui.widgets.ScrollArea import  ScrollArea
 from ccpn.ui.gui.lib.GuiStrip1d import GuiStrip1d
 from ccpn.util.Logging import getLogger
 from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
 from ccpn.ui.gui.widgets.Column import Column
 import  ccpn.AnalysisScreen.lib.MixturesExporter as MixtureExporter
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
-from ccpn.ui.gui.widgets.Frame import Frame
+from ccpn.ui.gui.widgets.Frame import Frame,ScrollableFrame
 from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.LineEdit import LineEdit
 from ccpn.ui.gui.widgets.Icon import Icon
@@ -144,7 +144,10 @@ class MixtureAnalysis(CcpnModule):
         self.tabMoleculeView = Frame(None, setLayout=False)
         self.tabMoleculeViewLayout = QtWidgets.QHBoxLayout()
         self.tabMoleculeView.setLayout(self.tabMoleculeViewLayout)
-        self.tabWidget.addTab(self.tabMoleculeView, 'Components structure')
+        self.scrollArea = ScrollArea(self, setLayout=True)
+        self.scrollArea.setWidgetResizable(True)
+        self.scrollArea.setWidget(self.tabMoleculeView)
+        self.tabWidget.addTab(self.scrollArea, 'Components structure')
         self._tableComponentPeaks()
 
         ######## ========  Create 3thTab with Components Info ====== ########

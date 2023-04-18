@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 13:00:47 +0100 (Tue, April 18, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-18 15:02:05 +0100 (Tue, April 18, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -1121,9 +1121,9 @@ class _SampleTable(CustomDataFrameTable):
         if len(sampleNames)>0:
             toSelect = sampleNames.values
 
-            self.selectRowsByValues(values=toSelect, headerName=mv.Sample_Name, doCallback=doCallback)
+            self.selectRowsByValues(values=toSelect, headerName=mv._SaName, doCallback=doCallback)
             matchesTable = self.moduleParent.matchingTable
-            matchesTable.selectRowsByValues(values=pids, headerName=matchesTable._pidHeader, doCallback=doCallback)
+            matchesTable.selectRowsByValues(values=pids, headerName=mv.Reference_SubstancePid, doCallback=doCallback)
 
     def _displaySpectraOnSelection(self, referenceSpectra=None):
         if self.project:

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-05 17:06:31 +0100 (Wed, April 05, 2023) $"
+__dateModified__ = "$dateModified: 2023-04-19 14:27:46 +0100 (Wed, April 19, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -1471,7 +1471,10 @@ class _NotifierHandler():
         if guiModule.viewMode == SampleViewMode:
             saTable = guiModule.sampleTable
             saTable._selectSamplesForSubstances(substances)
-
+        if guiModule.viewMode == MatchesViewMode:
+            matchesTable = guiModule.matchingTable
+            pids = [su.pid for su in substances]
+            matchesTable.selectRowsByValues(values=pids, headerName=mv.Reference_SubstancePid, doCallback=True)
 
 def main():
     from ccpn.ui.gui.widgets.Application import TestApplication

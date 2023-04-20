@@ -311,9 +311,9 @@ def iterateAnnealing(mixtures, startTemp=1000, finalTemp=0.01, maxSteps=1000, te
       j += 1
     getLogger().info('currScore %s, minTotalScore: %s, j: %s, nIterations:%s '%(currScore, minTotalScore, j, nIterations))
 
-  df = pd.DataFrame(totalScores)
-  dt = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S").replace(' ','_')
-  df.to_csv('/Users/luca/Documents/NMR-Data/UCB/mixtures/mixtureScores_'+dt+'.csv')
+  # df = pd.DataFrame(totalScores)
+  # dt = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S").replace(' ','_')
+  # df.to_csv('/Users/luca/Documents/NMR-Data/UCB/mixtures/mixtureScores_'+dt+'.csv')
   if len(bestIteration)>0:
     getLogger().info("Annealing Finished")
     bestMixtures = findBestMixtures(bestIteration)

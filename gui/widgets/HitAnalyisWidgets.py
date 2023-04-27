@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 16:42:12 +0100 (Tue, April 18, 2023) $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2023-04-27 15:58:55 +0100 (Thu, April 27, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -82,6 +82,7 @@ from ccpn.ui.gui.widgets.PulldownListsForObjects import SpectrumGroupPulldown
 from ccpn.ui.gui.widgets.CompoundWidgets import EntryCompoundWidget, CheckBoxCompoundWidget
 from ccpn.ui.gui.widgets.ScatterPlotWidget import ScatterPlot, _ItemBC, ScatterSymbolsDict
 
+
 ###################################################################################
 ############  Custom Widgets used in the main HitAnalysis GUIModule ###############
 ###################################################################################
@@ -90,7 +91,7 @@ DefaultThreshould = 5.0
 _SelectPeaksToAdd = 'Select any peaks to add to list.'
 _SelectMatchesToAdd = 'Select any matching row to add to list.'
 _DragAndDropOnto = 'Drag&Drop onto left to replace a peak.'
-OtherPlots= 'Other Plots'
+OtherPlots = 'Other Plots'
 References = 'References'
 Substances = 'Substances'
 Samples = 'Samples'
@@ -105,18 +106,16 @@ NewFromSelected = 'New from Selected'
 c = rgbaRatioToHex(*gs.getColours()[gs.CCPNGLWIDGET_LABELLING])
 GridPen = pg.functions.mkPen(c, width=1, style=QtCore.Qt.SolidLine)
 GridFont = Font('Helvetica', 12, bold=False)
-Colours =  {v: k for k, v in spectrumColours.items()}
+Colours = {v: k for k, v in spectrumColours.items()}
 
-WarnBeforeOpeningSelectedItemCount = 30 # pop-up warning if more than this is selected
+WarnBeforeOpeningSelectedItemCount = 30  # pop-up warning if more than this is selected
 
 ########## TEXTS ############
 
 FlagMenuTitle = 'Flag Selected items'
 AddPeaksWarning = "Add new Match", "Set current peaks first. " \
                                    "\nAdd peaks to current by selecting peaks from PeakTable(s) or SpectrumDisplay(s)"
-FlagMenuToolTip='Set a flag to selected object(s)'
-
-
+FlagMenuToolTip = 'Set a flag to selected object(s)'
 
 RelativeNoiseTipText = """Use one of these options to calculate the relative Signal to Noise ratio for a reference.
                           \nThe value will be determined by all available spectra and peaks matched to a reference.""",
@@ -138,11 +137,11 @@ def _addFlagsToContextMenu(obj, flagMenu):
             flagMenu.addItem(label, icon=Icon(color=colour), callback=obj._flagMenuCallback)
         flagMenu.addItem(mv.REMOVEFLAG, callback=partial(obj._flagMenuCallback, True))
 
-def _openLinkedSpectraOnNewDisplay(table):
 
+def _openLinkedSpectraOnNewDisplay(table):
     allSpectra = table._getSpectraFromSelection()
     spectra = list(OrderedSet(flattenLists(list(allSpectra.values()))))
-    if len(spectra)>0:
+    if len(spectra) > 0:
         spectrumDisplay = table.moduleParent._openNewSpectrumDisplay(spectra[0])
         table.moduleParent._displaySpectra(spectra, spectrumDisplays=[spectrumDisplay])
 
@@ -155,12 +154,14 @@ def _resizeColumnWidths(table):
         columnsWidths.update({i: table._columnsDefs[i].get(WIDTH)})
     table._setColumnWidths(columnsWidths)
 
+
 def _getHiddenColumns(table):
-    hidden =[]
+    hidden = []
     for i in table._columnsDefs:
         if table._columnsDefs[i].get(HIDDEN):
             hidden.append(i)
     return hidden
+
 
 def _showSelectedSpectra(table, referencesSpectra=None):
     """
@@ -174,7 +175,7 @@ def _showSelectedSpectra(table, referencesSpectra=None):
         spectraDict = table._getSpectraFromSelection(selectedObjects=selectedItems)
         orderedSpectra = list(OrderedSet(flattenLists(list(spectraDict.values()))))
         if referencesSpectra is not None:
-            orderedSpectra = list(OrderedSet(referencesSpectra+orderedSpectra))
+            orderedSpectra = list(OrderedSet(referencesSpectra + orderedSpectra))
         if showMultiSelectedSpectra:
             isToDisplay = True
             if len(selectedItems) > WarnBeforeOpeningSelectedItemCount:  # just avoid entering in a time-consuming operation
@@ -184,17 +185,19 @@ def _showSelectedSpectra(table, referencesSpectra=None):
         else:
             table.moduleParent._displaySpectra(orderedSpectra)
 
+
 class _ExtraPlots(Widget):
     """
     """
+
     def __init__(self, parent, moduleParent, **kwds):
         """
         """
-        Widget.__init__(self, parent, setLayout = True, **kwds)
+        Widget.__init__(self, parent, setLayout=True, **kwds)
         self.moduleParent = moduleParent
-        self.leftFrame = Frame(self, setLayout=True, grid=(0,0))
-        self.rightFrame = Frame(self, setLayout=True, grid=(0,1))
-        self.otherPlotsLabel = Label(self.leftFrame, 'Density plots', grid=(0,0))
+        self.leftFrame = Frame(self, setLayout=True, grid=(0, 0))
+        self.rightFrame = Frame(self, setLayout=True, grid=(0, 1))
+        self.otherPlotsLabel = Label(self.leftFrame, 'Density plots', grid=(0, 0))
         self.otherPlotsButtonList = ButtonList(self.leftFrame,
                                                texts=['Total Binding Scores',
                                                       'Reference vs Target Delta shifts',
@@ -202,18 +205,18 @@ class _ExtraPlots(Widget):
                                                       'Total Binding Score vs Chemical Shifts',
                                                       'Custom...'],
                                                tipTexts=['Plot the Total Binding Scores using Boxes and Whiskers',
-                                                      'Plot the Reference vs Target Delta shifts using a Distribution plot',
-                                                      'Plot the Control vs Target Delta shifts using a Distribution plot',
-                                                      'Plot the Total Binding Score vs Chemical Shifts using a KDE plot',
-                                                      'Define a custom plot'],
+                                                         'Plot the Reference vs Target Delta shifts using a Distribution plot',
+                                                         'Plot the Control vs Target Delta shifts using a Distribution plot',
+                                                         'Plot the Total Binding Score vs Chemical Shifts using a KDE plot',
+                                                         'Define a custom plot'],
                                                callbacks=[self._showTotalScoresBoxPlot,
-                                                      self._showRefTargDeltaShiftsDistPlot,
-                                                      self._showContTarDeltaShiftsDistPlot,
-                                                      self._showCSBindScoreKDEPlot,
-                                                      None],
-                                               direction = 'v',
+                                                          self._showRefTargDeltaShiftsDistPlot,
+                                                          self._showContTarDeltaShiftsDistPlot,
+                                                          self._showCSBindScoreKDEPlot,
+                                                          None],
+                                               direction='v',
                                                setMinimumWidth=False,
-                                               grid=(1,0)
+                                               grid=(1, 0)
                                                )
         self.otherPlotsButtonList.buttons[-1].setEnabled(False)
         self.otherPlotsButtonList.setStyleSheet("Text-align:left")
@@ -231,16 +234,16 @@ class _ExtraPlots(Widget):
         if self.moduleParent.project:
             if substances is None:
                 substances = self.moduleParent.substanceTable._getSelectedSubstances()
-            if len(substances)>0:
+            if len(substances) > 0:
                 self._deleteMoleculeViewers()
                 for i, substance in enumerate(substances):
-                        smiles = substance.smiles
-                        if smiles is not None:
-                            w = Widget(self.compoundFrame, grid=(i+1, 0) , setLayout=True)
-                            l = Label(w, text=substance.name, grid=(0, 0))
-                            c = CompoundView(w, smiles=smiles, preferences=self.moduleParent.preferences, grid=(1, 0))
-                            # c.setMaximumWidth(180)
-                            c.resetView()
+                    smiles = substance.smiles
+                    if smiles is not None:
+                        w = Widget(self.compoundFrame, grid=(i + 1, 0), setLayout=True)
+                        l = Label(w, text=substance.name, grid=(0, 0))
+                        c = CompoundView(w, smiles=smiles, preferences=self.moduleParent.preferences, grid=(1, 0))
+                        # c.setMaximumWidth(180)
+                        c.resetView()
 
     def _deleteMoleculeViewers(self):
         """ """
@@ -279,7 +282,7 @@ class _ExtraPlots(Widget):
         plotter.plotDistribution(deltas)
         plotter.show(windowTitle='Delta shifts univariate distribution plot',
                      xAxisTitle=' Reference | Target Delta shifts (ppm)',
-                     yAxisTitle= 'Density', size=(500, 500))
+                     yAxisTitle='Density', size=(500, 500))
 
     def _showContTarDeltaShiftsDistPlot(self):
         """
@@ -291,7 +294,7 @@ class _ExtraPlots(Widget):
         plotter.plotDistribution(deltas)
         plotter.show(windowTitle='Delta shifts univariate distribution plot',
                      xAxisTitle=' Control | Target Delta shifts (ppm)',
-                     yAxisTitle= 'Density', size=(500, 500))
+                     yAxisTitle='Density', size=(500, 500))
 
     def _showCSBindScoreKDEPlot(self):
         """
@@ -303,43 +306,43 @@ class _ExtraPlots(Widget):
         plotter = PlotterWidget()
         plotter.plotKDE(x=shifts, y=scores)
         plotter.show(windowTitle='Total Binding Score | Chemical Shifts, Kernel Density Estimate (KDE) plot ',
-                     xAxisTitle= 'Chemical Shifts (Distribution)',
-                     yAxisTitle= 'Total Binding Score (Distribution)', size=(500, 500))
+                     xAxisTitle='Chemical Shifts (Distribution)',
+                     yAxisTitle='Total Binding Score (Distribution)', size=(500, 500))
 
 
 class _HitScatterPlot(ScatterPlot):
     def __init__(self, moduleParent, application, dataFrame, **kwds):
-        super().__init__( application=application, dataFrame=dataFrame, **kwds)
+        super().__init__(application=application, dataFrame=dataFrame, **kwds)
 
         self.moduleParent = moduleParent
         self.axesDefinitions = od([
-                                (mv.Hash, _ItemBC(
-                                    selectorName=mv.Hash,
-                                    headerValueName=mv.Serial,
-                                    headerPidName=mv.Reference_SubstancePid,
-                                    headerHexColour = mv.Reference_Flag_Colour,
-                                )),
-                                (mv._SuBS_, _ItemBC(
-                                    selectorName=mv._SuBS,
-                                    headerValueName=mv.Reference_Score,
-                                    headerHexColour=mv.Reference_Flag_Colour,
-                                )),
-                                (mv._SuDS_, _ItemBC(
-                                    selectorName=mv._SuDS,
-                                    headerValueName=mv.Reference_DisplacementScore,
-                                    headerHexColour=mv.Reference_Flag_Colour,
-                                )),
-                                (mv._SuMS_, _ItemBC(
-                                    selectorName=mv._SuMS,
-                                    headerValueName=mv.Reference_MatchScore,
-                                    headerHexColour=mv.Reference_Flag_Colour,
-                                )),
-                                (mv._RelSNR_, _ItemBC(
-                                    selectorName=mv._RelSNR,
-                                    headerValueName=mv.Control_Relative_SNR,
-                                    headerHexColour=mv.Reference_Flag_Colour,
-                                )),
-                                ])
+            (mv.Hash, _ItemBC(
+                    selectorName=mv.Hash,
+                    headerValueName=mv.Serial,
+                    headerPidName=mv.Reference_SubstancePid,
+                    headerHexColour=mv.Reference_Flag_Colour,
+                    )),
+            (mv._SuBS_, _ItemBC(
+                    selectorName=mv._SuBS,
+                    headerValueName=mv.Reference_Score,
+                    headerHexColour=mv.Reference_Flag_Colour,
+                    )),
+            (mv._SuDS_, _ItemBC(
+                    selectorName=mv._SuDS,
+                    headerValueName=mv.Reference_DisplacementScore,
+                    headerHexColour=mv.Reference_Flag_Colour,
+                    )),
+            (mv._SuMS_, _ItemBC(
+                    selectorName=mv._SuMS,
+                    headerValueName=mv.Reference_MatchScore,
+                    headerHexColour=mv.Reference_Flag_Colour,
+                    )),
+            (mv._RelSNR_, _ItemBC(
+                    selectorName=mv._RelSNR,
+                    headerValueName=mv.Control_Relative_SNR,
+                    headerHexColour=mv.Reference_Flag_Colour,
+                    )),
+            ])
         self.setAxesDefinitions(self.axesDefinitions, updateWidgets=True)
         self._pidHeader = mv.Reference_SubstancePid
         self.dataSelectedSignal.connect(self._onDataSelected)
@@ -370,16 +373,15 @@ class _HitScatterPlot(ScatterPlot):
         matchingTable = self.moduleParent.matchingTable
         if mode == Samples:
             if len(pids) < 20:
-                matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=True)
+                matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader, doCallback=True)
             else:
-                matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
+                matchingTable.selectRowsByValues(values=pids, headerName=self._pidHeader, doCallback=False)
             # self.selectByPids(pids)
         else:
             if len(pids) < 20:
-                substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=True)
+                substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader, doCallback=True)
             else:
-                substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader , doCallback=False)
-
+                substanceTable.selectRowsByValues(values=pids, headerName=self._pidHeader, doCallback=False)
 
     def _changeROILineColour(self, value):
         """
@@ -427,9 +429,9 @@ class _HitScatterPlot(ScatterPlot):
         items += self._getFlagMenuItems()
         items += self._getExportMenuItems()
         items += [cm._SCMitem(name=NewFromSelected,
-                        typeItem=cm.ItemTypes.get(cm.ITEM), icon=None,
-                        toolTip='Create a new Screening dataset from selected objects',
-                        callback=self._extractToNewDS)]
+                              typeItem=cm.ItemTypes.get(cm.ITEM), icon=None,
+                              toolTip='Create a new Screening dataset from selected objects',
+                              callback=self._extractToNewDS)]
         return items
 
     def _getFlagMenuItems(self):
@@ -437,12 +439,12 @@ class _HitScatterPlot(ScatterPlot):
         Creates default Export context menu items.
         """
         items = [
-                cm._SCMitem(name=FlagMenuTitle,
+            cm._SCMitem(name=FlagMenuTitle,
                         typeItem=cm.ItemTypes.get(cm.MENU),
                         toolTip=FlagMenuToolTip,
                         stripMethodName='flagMenu',
                         callback=None),
-                ]
+            ]
         items = [itm for itm in items if itm is not None]
         return items
 
@@ -459,18 +461,15 @@ class _HitScatterPlot(ScatterPlot):
             newDataTable = hLib.newDSFromSubstancesPids(parentDataTable=_dataTable, df=df, pids=pids, name=name, sgDict=sgDf)
             self.moduleParent._updateDataSetPulldown(selectObj=newDataTable)
 
-
-
     def _addSubMenus(self, mainMenu):
         """
         add subMenus
         """
         _addFlagsToContextMenu(self, self.flagMenu)
 
-
     def _flagMenuCallback(self, cleanFlag=False, *args):
 
-        if len(self.selectedData)>0:
+        if len(self.selectedData) > 0:
             pids = self._getPidsFromSeries(self.selectedData)
             flag = self.sender().text()
             if cleanFlag:
@@ -518,6 +517,7 @@ XMAX = 'xMax'
 YMIN = 'yMin'
 YMAX = 'yMax'
 
+
 class _ROILimits(Widget):
     """
     Widgets to set the ROI limits
@@ -525,22 +525,22 @@ class _ROILimits(Widget):
     xLs = [XMIN, XMAX]
     yLs = [YMIN, YMAX]
 
-    def __init__(self, parent, moduleParent, roiValues=[0,0,0,0], **kwds):
+    def __init__(self, parent, moduleParent, roiValues=[0, 0, 0, 0], **kwds):
         """
         """
-        Widget.__init__(self, parent, setLayout = True, **kwds)
+        Widget.__init__(self, parent, setLayout=True, **kwds)
         self.moduleParent = moduleParent
         self.plot = self.moduleParent.hitScatterPlot
         self.roiItem = self.plot.roiItem
         self.roiDefault = roiValues
         self.limitWidgets = []
-        grids = [(h,v) for h in range(2) for v in range(2)]
-        for l, grid in zip(self.xLs+self.yLs, grids):
+        grids = [(h, v) for h in range(2) for v in range(2)]
+        for l, grid in zip(self.xLs + self.yLs, grids):
             w = ScientificSpinBoxCompoundWidget(self, labelText=l, decimals=4, grid=grid)
             w.scientificSpinBox.valueChanged.connect(self._callback)
             self.limitWidgets += [w.scientificSpinBox]
-        grid = [grids[-1][0]+1, 1]
-        self.defaultButton = ButtonList(self,texts=['Reset'], callbacks=[self._setDefaultCallback], grid=grid)
+        grid = [grids[-1][0] + 1, 1]
+        self.defaultButton = ButtonList(self, texts=['Reset'], callbacks=[self._setDefaultCallback], grid=grid)
 
     def get(self):
         """
@@ -553,7 +553,7 @@ class _ROILimits(Widget):
         :param limits: list of 4 values [xMin, xMax, yMin, yMax]
         :return: set the values to the ROI on plot
         """
-        if len(limits) != 4 : return
+        if len(limits) != 4: return
         self.roiItem.setLimits(*limits)
 
     def set(self, limits):
@@ -579,19 +579,20 @@ class _ROILimits(Widget):
     def _setDefaultCallback(self):
         self.setRoi(self.roiDefault)
 
+
 class _ListWidgetPair(Widget):
 
     def __init__(self, parent, moduleParent, **kwds):
         """
         """
-        Widget.__init__(self, parent, setLayout = True, **kwds)
+        Widget.__init__(self, parent, setLayout=True, **kwds)
         self.moduleParent = moduleParent
-        self.leftLabel = Label(self, 'Matching peaks', grid= (0, 0))
+        self.leftLabel = Label(self, 'Matching peaks', grid=(0, 0))
         self.rightLabel = Label(self, 'Current peaks', grid=(0, 1))
         self.leftList = ListWidget(self, multiSelect=True, acceptDrops=True, sortOnDrop=False,
-                                   allowDuplicates=False, callback=self._leftSelection, grid=(1, 0),)
+                                   allowDuplicates=False, callback=self._leftSelection, grid=(1, 0), )
         self.rightList = ListWidget(self, multiSelect=False, contextMenu=True, acceptDrops=False, sortOnDrop=False,
-                                    grid=(1, 1),)
+                                    grid=(1, 1), )
 
         # set the drop source
         self.leftList.dropSource = self.rightList
@@ -606,14 +607,14 @@ class _ListWidgetPair(Widget):
     def _addPeaksToList(self, listWidget, peaks, headerMsg=None):
         listWidget.clear()
         if headerMsg:
-            self._addHeader(listWidget,_DragAndDropOnto)
+            self._addHeader(listWidget, _DragAndDropOnto)
 
         d = defaultdict(list)
         groups = []
         for peak in peaks:
             if peak is not None:
                 sgs = peak.peakList.spectrum.spectrumGroups
-                if len(sgs)>0:
+                if len(sgs) > 0:
                     groups.append((sgs[0].name, peak.pid))
         for k, v in groups:
             d[k].append(v)
@@ -633,29 +634,29 @@ class _ListWidgetPair(Widget):
         cancel = 'Cancel'
         onleftTexts = self.leftList.getTexts()
         droppedPeakPid = None
-        if len(data)>0:
+        if len(data) > 0:
             source = data[0].get('source')
             if isinstance(source, ListWidget):
                 rls = self.rightList.getSelectedTexts()
-                if len(rls)>0:
+                if len(rls) > 0:
                     droppedPeakPid = rls[-1]
                     # droppedPeak = self.moduleParent.project.getByPid(rtext)
         self.leftList._removeDuplicate()
-        prefix = MessageDialog.showMulti(title='Dropping %s'%droppedPeakPid,
-                                          message='Drop in the category: ',
-                                          texts=[mv.Reference, mv.Control, mv.Target, mv.Displacer, cancel])
+        prefix = MessageDialog.showMulti(title='Dropping %s' % droppedPeakPid,
+                                         message='Drop in the category: ',
+                                         texts=[mv.Reference, mv.Control, mv.Target, mv.Displacer, cancel])
 
         if prefix == cancel:
             return
 
         selectedMatchingSeries = self.moduleParent.matchingTable.getSelectedObjects()
         if selectedMatchingSeries:
-            if len(selectedMatchingSeries)>0:
+            if len(selectedMatchingSeries) > 0:
                 selectedRow = selectedMatchingSeries[0]
                 _ID = selectedRow[mv._ID]
 
                 newData = hLib.replacePeak(df=self.moduleParent.data, index=_ID, newPeakPid=droppedPeakPid,
-                                           project=self.moduleParent.project, columnPrefix=prefix+mv._)
+                                           project=self.moduleParent.project, columnPrefix=prefix + mv._)
 
                 self.moduleParent.data = newData
                 self.moduleParent.updateAll()
@@ -689,9 +690,9 @@ class _ListWidgetPair(Widget):
                 for index in _ids:
                     row = _mainData.getRowByIndex(index)
                     columns = od([(mv.Reference_, mv.Reference_PeakPid),
-                               (mv.Target_, mv.Target_PeakPid),
-                               (mv.Control_, mv.Control_PeakPid),
-                               (mv.Displacer_, mv.Displacer_PeakPid)])
+                                  (mv.Target_, mv.Target_PeakPid),
+                                  (mv.Control_, mv.Control_PeakPid),
+                                  (mv.Displacer_, mv.Displacer_PeakPid)])
                     for prefix, columnName in columns.items():
                         if row[columnName] == pid:
                             newData = hLib.replacePeak(df=self.moduleParent.data, index=index, newPeakPid=None,
@@ -702,7 +703,7 @@ class _ListWidgetPair(Widget):
         self.moduleParent.updateAll()
 
     def _leftSelection(self):
-        pids =  self.leftList.getSelectedTexts()
+        pids = self.leftList.getSelectedTexts()
         peaks = [self.moduleParent.project.getByPid(x) for x in pids]
         if self.current:
             self.current.peaks = peaks
@@ -717,21 +718,24 @@ class _ListWidgetPair(Widget):
         self._addHeader(self.rightList, _SelectPeaksToAdd)
         self._addHeader(self.leftList, _SelectMatchesToAdd)
 
+
 def _oneLiner(theString):
     """ Remove returns from string. E.g. the one in column Headers"""
     return theString.replace("\n", " ")
+
 
 def _makeTT(columName, tipText):
     """Make a TipText by joining Column name and tipText to same string """
     return f'{_oneLiner(columName)}\n{tipText}'
 
-NAME    = 'name'
-GETTER  = 'getter'
-SETTER  = 'setter'
+
+NAME = 'name'
+GETTER = 'getter'
+SETTER = 'setter'
 TIPTEXT = 'tipText'
-FORMAT  = 'format'
-WIDTH   = 'width'
-HIDDEN  = 'hidden'
+FORMAT = 'format'
+WIDTH = 'width'
+HIDDEN = 'hidden'
 
 
 class _SubstanceTable(CustomDataFrameTable):
@@ -744,10 +748,10 @@ class _SubstanceTable(CustomDataFrameTable):
     OBJECT = 'object'
     TABLE = 'table'
 
-    def __init__(self, parent,  moduleParent, **kwds):
+    def __init__(self, parent, moduleParent, **kwds):
 
         self._columns = self._getColumns()
-        super().__init__(parent, columns=self._columns,  wordWrap=True, **kwds)
+        super().__init__(parent, columns=self._columns, wordWrap=True, **kwds)
         self.moduleParent = moduleParent
         self._dataFrame = None
         self.dataFrameObject = None
@@ -767,18 +771,18 @@ class _SubstanceTable(CustomDataFrameTable):
             Column(mv._SuName, mv.Reference_SubstanceName, tipText=_makeTT(mv._SuName, ''), columnWidth=100),
             Column(mv._SaName, mv.Sample_Name, tipText=_makeTT(mv._SaName, ''), columnWidth=70),
             Column(mv._SuBS, mv.Reference_Score, tipText=_makeTT(mv._SuBS, mv._rsTT), columnWidth=100, format=mv._SCORE_FORM),
-            Column(mv._SuDS, mv.Reference_DisplacementScore, tipText=_makeTT(mv._SuDS,mv._sdstt), columnWidth=65, format=mv._SCORE_FORM),
+            Column(mv._SuDS, mv.Reference_DisplacementScore, tipText=_makeTT(mv._SuDS, mv._sdstt), columnWidth=65, format=mv._SCORE_FORM),
             Column(mv._SuMS, mv.Reference_MatchScore, tipText=_makeTT(mv._SuMS, mv._cmstt), columnWidth=50, format=mv._SCORE_FORM),
-            Column(mv._SuME, mv.Reference_MatchingError, tipText=_makeTT(mv._SuME, 'Cumulative matching error'), columnWidth=50, format= '%0.4f'),
-            Column(mv._RelSNR, mv.Control_Relative_SNR,  tipText=_makeTT(mv._RelSNR, 'Cumulative Signal to Noise ratio for Control Peaks'), columnWidth=50,   format='%0.2f'),
-            Column(mv.Flag, mv.Reference_Flag_Label,  tipText=_makeTT(mv.Flag, mv._fitt), columnWidth=50),
+            Column(mv._SuME, mv.Reference_MatchingError, tipText=_makeTT(mv._SuME, 'Cumulative matching error'), columnWidth=50, format='%0.4f'),
+            Column(mv._RelSNR, mv.Control_Relative_SNR, tipText=_makeTT(mv._RelSNR, 'Cumulative Signal to Noise ratio for Control Peaks'), columnWidth=50, format='%0.2f'),
+            Column(mv.Flag, mv.Reference_Flag_Label, tipText=_makeTT(mv.Flag, mv._fitt), columnWidth=50),
             Column(mv.Reference_SubstancePid, mv.Reference_SubstancePid, ipText=_makeTT(mv.Reference_SubstancePid, ''), columnWidth=50),
             Column(mv._TaName, mv.SpectrumHit_Name, ipText=_makeTT(mv._TaName, ''), columnWidth=50, isHidden=True),
             Column(mv.Reference_Pid, mv.Reference_Pid, ipText=_makeTT(mv.Reference_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Control_Pid, mv.Control_Pid, ipText=_makeTT(mv.Control_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Target_Pid, mv.Target_Pid, ipText=_makeTT(mv.Target_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Displacer_Pid, mv.Displacer_Pid, ipText=_makeTT(mv.Displacer_Pid, ''), columnWidth=50, isHidden=True),
-        ]
+            ]
         return columns
 
     def clearSelection(self):
@@ -792,11 +796,11 @@ class _SubstanceTable(CustomDataFrameTable):
         if self.current:
             self.current.peaks = []
         parent = self.moduleParent
-        selectedSeries = self.getSelectedObjects()  or []
+        selectedSeries = self.getSelectedObjects() or []
         _mainData = parent.data
         pids = [sel[mv.Reference_SubstancePid] for sel in selectedSeries]
         matchingDataFrame = parent.getMatchesDataForPids(pids)
-        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame,) #don't include placeholder on GUI
+        matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame, )  #don't include placeholder on GUI
         matchingTable = parent.matchingTable
         matchingTable.dataFrame = matchingDataFrame
         matchingTable.selectFirstRow()
@@ -831,11 +835,11 @@ class _SubstanceTable(CustomDataFrameTable):
             controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
             targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
             displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
-            referenceSubstances =_getObjectsByPids(self.project, referenceSuPids)
-            spectra[mv.Reference]   = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra)>0]
-            spectra[mv.Control]     = _getObjectsByPids(self.project, controlPids)
-            spectra[mv.Target]      = _getObjectsByPids(self.project, targetPids)
-            spectra[mv.Displacer]   = _getObjectsByPids(self.project, displacerPids)
+            referenceSubstances = _getObjectsByPids(self.project, referenceSuPids)
+            spectra[mv.Reference] = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra) > 0]
+            spectra[mv.Control] = _getObjectsByPids(self.project, controlPids)
+            spectra[mv.Target] = _getObjectsByPids(self.project, targetPids)
+            spectra[mv.Displacer] = _getObjectsByPids(self.project, displacerPids)
         return spectra
 
     def _getSelectedReferenceSubstancePids(self):
@@ -846,7 +850,7 @@ class _SubstanceTable(CustomDataFrameTable):
 
     def _getSelectedSubstances(self):
         pids = self._getSelectedReferenceSubstancePids()
-        objs =_getObjectsByPids(self.project, pids)
+        objs = _getObjectsByPids(self.project, pids)
         return objs
 
     def _selectSubstances(self, substances, ignoreCurrent=False):
@@ -856,13 +860,13 @@ class _SubstanceTable(CustomDataFrameTable):
             if list(self.current.substances) == list(selectedSubstances):
                 return
         for substance in substances:
-            if isinstance(substance, str): #should be instance PID
+            if isinstance(substance, str):  #should be instance PID
                 pids.append(substance)
             if isinstance(substance, Substance):
                 pids.append(substance.pid)
         self.selectRowsByValues(values=pids,
-                                               headerName=self._selectionHeader,
-                                               doCallback=False)
+                                headerName=self._selectionHeader,
+                                doCallback=False)
         self.selectionCallback()  # Do callback only once
 
     def actionCallback(self, *args, **kwargs):
@@ -876,7 +880,7 @@ class _SubstanceTable(CustomDataFrameTable):
         referenceSuPid = row[mv.Reference_SubstancePid]
         df = hLib.setReferenceSubstanceConfirmed(self.moduleParent.data, referenceSuPid, state)
         self.moduleParent.data = df
-        self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False,)
+        self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False, )
 
     def _addunMatchedPeaks(self):
         df = self.moduleParent.data
@@ -913,7 +917,6 @@ class _SubstanceTable(CustomDataFrameTable):
     def _rebuild(self):
         self.build(self._dataFrame)
 
-
     def addTableMenuOptions(self, menu):
         super().addTableMenuOptions(menu)
 
@@ -926,7 +929,7 @@ class _SubstanceTable(CustomDataFrameTable):
             # move flags to the top of the list
             menu.insertMenu(_topSeparator, self.flagMenu)
             sa = menu.addAction('Open linked spectra on new display',
-                                          partial(_openLinkedSpectraOnNewDisplay, self))
+                                partial(_openLinkedSpectraOnNewDisplay, self))
             menu.insertAction(_topMenuItem, sa)
             menu.insertSeparator(_topMenuItem)
             ra = menu.addAction('Export Raw Data', self._exportRawData)
@@ -946,7 +949,7 @@ class _SubstanceTable(CustomDataFrameTable):
 
     def _flagMenuCallback(self, cleanFlag=False, *args):
         selected = self.getSelectedObjects()
-        if len(selected)>0:
+        if len(selected) > 0:
             pids = self._getSelectedReferenceSubstancePids()
             flag = self.sender().text()
 
@@ -972,10 +975,10 @@ class _SampleTable(CustomDataFrameTable):
     OBJECT = 'object'
     TABLE = 'table'
 
-    def __init__(self, parent,  moduleParent, **kwds):
+    def __init__(self, parent, moduleParent, **kwds):
 
         self._columns = self._getColumns()
-        super().__init__(parent, columns=self._columns,  wordWrap=True, **kwds)
+        super().__init__(parent, columns=self._columns, wordWrap=True, **kwds)
         self.moduleParent = moduleParent
 
         self.setSizePolicy(QtWidgets.QSizePolicy.MinimumExpanding, QtWidgets.QSizePolicy.Expanding)
@@ -994,13 +997,13 @@ class _SampleTable(CustomDataFrameTable):
             Column(mv._SaSS, mv.Spectral_Similarity, tipText=_makeTT(mv._SaSS, mv._sstt), columnWidth=70),
             Column(mv._SaBS, mv.SpectrumHit_Score, tipText=_makeTT(mv._SaBS, ''), columnWidth=70),
             Column(mv._SaDS, mv.SpectrumHit_DisplacementScore, tipText=_makeTT(mv._SaDS, ''), columnWidth=70),
-            Column(mv._SaME, mv.SpectrumHit_MatchError, tipText=_makeTT(mv._SaME, ''), columnWidth=70, format= '%0.4f'),
+            Column(mv._SaME, mv.SpectrumHit_MatchError, tipText=_makeTT(mv._SaME, ''), columnWidth=70, format='%0.4f'),
             Column(mv._SaSC, mv.Substance_Count, tipText=_makeTT(mv._SaSC, mv._ttSaSC), columnWidth=60, format='%0.4f'),
             Column(mv._TaName, mv.Substance_Count, tipText=_makeTT(mv._TaName, ''), columnWidth=50, isHidden=True),
             Column(mv.Control_Pid, mv.Control_Pid, tipText=_makeTT(mv.Control_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Target_Pid, mv.Target_Pid, tipText=_makeTT(mv.Target_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Displacer_Pid, mv.Displacer_Pid, tipText=_makeTT(mv.Displacer_Pid, ''), columnWidth=50, isHidden=True),
-             ]
+            ]
 
         return columns
 
@@ -1039,17 +1042,18 @@ class _SampleTable(CustomDataFrameTable):
             mv.Displacer: [],
             mv.Reference: [],
             }
-        selectedSeries = selectedObjects or self.getSelectedObjects()  or []
+        selectedSeries = selectedObjects or self.getSelectedObjects() or []
         controlPids = [sel[mv.Control_Pid] for sel in selectedSeries]
         targetPids = [sel[mv.Target_Pid] for sel in selectedSeries]
         displacersPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
-        targets =_getObjectsByPids(self.project, targetPids)
+        targets = _getObjectsByPids(self.project, targetPids)
         references = [_getReferencesFromSample(spectrum.sample) for spectrum in targets if spectrum is not None]
         spectra[mv.Reference] = makeIterableList(references)
         spectra[mv.Control] = _getObjectsByPids(self.project, controlPids)
         spectra[mv.Target] = _getObjectsByPids(self.project, targetPids)
         spectra[mv.Displacer] = _getObjectsByPids(self.project, displacersPids)
         return spectra
+
     #
 
     def _getMatchingDataForSelection(self, mainData, *args):
@@ -1060,7 +1064,7 @@ class _SampleTable(CustomDataFrameTable):
             matchingData = hLib._getDFforSpectrumPid(mainData, pid, mv.Target_Pid)
             if matchingData is not None:
                 dfs.append(matchingData)
-        if len(dfs)>0:
+        if len(dfs) > 0:
             matchingDataFrame = pd.concat(dfs)
             return matchingDataFrame
 
@@ -1077,7 +1081,7 @@ class _SampleTable(CustomDataFrameTable):
         matchingDataFrame = self._getMatchingDataForSelection(mainData)
 
         if matchingDataFrame is not None:
-            matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame) #don't include placeholder on GUI
+            matchingDataFrame = hLib._removePlaceHolders(matchingDataFrame)  #don't include placeholder on GUI
             targetPids = matchingDataFrame[mv.Target_Pid]
             matchingTable = parent.matchingTable
             referencesPids = matchingDataFrame[mv.Reference_Pid].dropna().unique()
@@ -1088,12 +1092,12 @@ class _SampleTable(CustomDataFrameTable):
             referencesSubstancesPids = matchingDataFrame[mv.Reference_SubstancePid].dropna().unique()
             substancesData = hLib.buildSubstancesDataFrame(matchingDataFrame, referencesSubstancesPids)
             # now apply the filters and update tables if needed
-            applyFilter = (mv.Substance in hitAnalysis._activeFilters and  hitAnalysis._applyFilters)
+            applyFilter = (mv.Substance in hitAnalysis._activeFilters and hitAnalysis._applyFilters)
             if applyFilter:
                 hitFilters = hitAnalysis._substanceFilter.getConditions()
                 sortingBy = hitAnalysis._substanceFilter.getSorting()
-                maxRows = None # take all...  self._filterMaxRows
-                substancesData = hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy,maxRow=maxRows)
+                maxRows = None  # take all...  self._filterMaxRows
+                substancesData = hitAnalysis.filterBy(substancesData, hitFilters, sortBy=sortingBy, maxRow=maxRows)
             reference_SubstancePids = substancesData[mv.Reference_SubstancePid]
             reference_SubstancePids.dropna(inplace=True)
             matchingDataFrame = hLib.getDFforSubstancePids(mainData, reference_SubstancePids.values)
@@ -1103,7 +1107,7 @@ class _SampleTable(CustomDataFrameTable):
             matchingTable.selectFirstRow()
             parent._lastTablesSelections.update({LastSelectedTargets: targetPids})
 
-    def _selectSamplesForSubstances(self, substances, doCallback=True,):
+    def _selectSamplesForSubstances(self, substances, doCallback=True, ):
         """
         find the sample where the substance belong based on the module.data,
         select the sample in the table  and select the first substance on the matching table.
@@ -1119,7 +1123,7 @@ class _SampleTable(CustomDataFrameTable):
         df = self.moduleParent.data
         filtered = hLib._getDFforValues(df, pids, mv.Reference_SubstancePid)
         sampleNames = filtered[mv.Sample_Name]
-        if len(sampleNames)>0:
+        if len(sampleNames) > 0:
             toSelect = sampleNames.values
 
             self.selectRowsByValues(values=toSelect, headerName=mv._SaName, doCallback=doCallback)
@@ -1155,7 +1159,6 @@ class _SampleTable(CustomDataFrameTable):
         self.dataFrame = pd.DataFrame()
         self.moduleParent.matchingTable.clean()
 
-
     def _setContextMenu(self, *args, **kwargs):
         """Subclass guiTable to add new items to context menu.
         \Keep *args, **kwargs for back-compatibility
@@ -1171,14 +1174,14 @@ class _SampleTable(CustomDataFrameTable):
             self.tableMenu.insertAction(_topMenuItem, sa)
             _topSeparator = self.tableMenu.insertSeparator(_topMenuItem)
 
-
     def deleteObjFromTable(self):
 
         matchingDataFrame = self._getMatchingDataForSelection(self)
-        if len(matchingDataFrame)>0:
+        if len(matchingDataFrame) > 0:
             saNames = matchingDataFrame[mv.Sample_Name].values
             df = hLib._removeRowsByValues(self.moduleParent.data, saNames, mv.Sample_Name)
             self.moduleParent.data = df
+
 
 class _SingleMatchPeakTable(CustomDataFrameTable):
     """
@@ -1190,10 +1193,10 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
     OBJECT = 'object'
     TABLE = 'table'
 
-    def __init__(self, parent,  moduleParent, **kwds):
+    def __init__(self, parent, moduleParent, **kwds):
 
         self._columns = self._getColumns()
-        super().__init__(parent, columns=self._columns,  wordWrap=True, **kwds)
+        super().__init__(parent, columns=self._columns, wordWrap=True, **kwds)
         self.moduleParent = moduleParent
         self._dataFrame = None
 
@@ -1211,7 +1214,7 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         """ Make the columns """
 
         _columnsDefs = {
-        }
+            }
 
         _peakPropertiesDefs = {}
 
@@ -1223,22 +1226,22 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
             Column(mv._PMS, mv.Reference_PeakMatchScore, tipText=_makeTT(mv._PMS, ''), columnWidth=60),
             Column(mv._PME, mv.Reference_PeakMatchError, tipText=_makeTT(mv._PME, ''), columnWidth=70, format='%0.4f'),
             Column(mv._CtrSNR, mv.Control_PeakSNR, tipText=_makeTT(mv._CtrSNR, ''), columnWidth=60, format='%0.2f', ),
-            Column(mv._PML, mv.Reference_Flag_Label,   tipText=_makeTT(mv._PML, 'Label identifier for the match'), columnWidth=65, ),
+            Column(mv._PML, mv.Reference_Flag_Label, tipText=_makeTT(mv._PML, 'Label identifier for the match'), columnWidth=65, ),
             Column(mv._RTDeltaShift, mv.Reference_PeakDeltaShift, tipText=_makeTT(mv._RTDeltaShift, ''), columnWidth=60, format='%0.3f', ),
-            Column(mv._AbsRTDeltaShift, mv.Reference_PeakAbsDeltaShift, tipText=_makeTT(mv._AbsRTDeltaShift, ''), columnWidth=60,  format='%0.3f', ),
-            Column(mv._AbsCTDeltaShift, mv.SpectrumHit_PeakAbsDeltaShift,  tipText=_makeTT(mv._AbsCTDeltaShift, ''),columnWidth=60, format='%0.3f', ),
-            Column(mv._RefPeakPosition, mv.Reference_PeakPosition,tipText=_makeTT(mv._RefPeakPosition, ''), columnWidth=60, format='%0.3f', ),
+            Column(mv._AbsRTDeltaShift, mv.Reference_PeakAbsDeltaShift, tipText=_makeTT(mv._AbsRTDeltaShift, ''), columnWidth=60, format='%0.3f', ),
+            Column(mv._AbsCTDeltaShift, mv.SpectrumHit_PeakAbsDeltaShift, tipText=_makeTT(mv._AbsCTDeltaShift, ''), columnWidth=60, format='%0.3f', ),
+            Column(mv._RefPeakPosition, mv.Reference_PeakPosition, tipText=_makeTT(mv._RefPeakPosition, ''), columnWidth=60, format='%0.3f', ),
             Column(mv._ControlPeakHeight, mv.Control_PeakHeight, tipText=_makeTT(mv._ControlPeakHeight, ''), columnWidth=60, format='%0.3f', isHidden=True),
-            Column(mv._TargetPeakHeight, mv.Target_PeakHeight, tipText=_makeTT(mv._TargetPeakHeight, ''),columnWidth=60, format='%0.3f', isHidden=True),
-            Column(mv._DisplacerPeakHeight, mv.Displacer_PeakHeight, tipText=_makeTT(mv._DisplacerPeakHeight, ''),columnWidth=60, format='%0.3f', isHidden=True),
+            Column(mv._TargetPeakHeight, mv.Target_PeakHeight, tipText=_makeTT(mv._TargetPeakHeight, ''), columnWidth=60, format='%0.3f', isHidden=True),
+            Column(mv._DisplacerPeakHeight, mv.Displacer_PeakHeight, tipText=_makeTT(mv._DisplacerPeakHeight, ''), columnWidth=60, format='%0.3f', isHidden=True),
             Column(mv.Reference_SubstancePid, mv.Reference_SubstancePid, tipText=_makeTT(mv.Reference_SubstancePid, ''), columnWidth=50, isHidden=True),
-            Column(mv.Reference_Pid, mv.Reference_Pid, tipText=_makeTT(mv.Reference_Pid, ''),columnWidth=50, isHidden=True),
+            Column(mv.Reference_Pid, mv.Reference_Pid, tipText=_makeTT(mv.Reference_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Control_Pid, mv.Control_Pid, tipText=_makeTT(mv.Control_Pid, ''), columnWidth=50, isHidden=True),
-            Column(mv.Target_Pid, mv.Target_Pid, tipText=_makeTT(mv.Target_Pid, ''),columnWidth=50, isHidden=True),
+            Column(mv.Target_Pid, mv.Target_Pid, tipText=_makeTT(mv.Target_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Displacer_Pid, mv.Displacer_Pid, tipText=_makeTT(mv.Displacer_Pid, ''), columnWidth=50, isHidden=True),
             Column(mv.Comment, mv.Reference_Comment, tipText=_makeTT(mv.Comment, ''), columnWidth=50, isHidden=False),
             Column(mv._ID, mv._ID, tipText=_makeTT(mv._ID, ''), columnWidth=50, isHidden=True),
-        ]
+            ]
 
         return columns
 
@@ -1265,6 +1268,7 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
 
     def isValidValue(self, value):
         import math
+
         if value is None:
             return False
         if isinstance(value, float):
@@ -1289,7 +1293,6 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         flag = flagDict.get(keyChr)
         if flag:
             self._setFlagOnPullDown(flag, doCallback=True)
-
 
     def getSelectedMatchingPeaks(self):
         """ Return a list of lists. Each list is a group of matching peaks. """
@@ -1337,7 +1340,7 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         _mainData = self.moduleParent.data
 
         _ids = self.getSelectedMatchingProperty(columnHeader=mv._ID)
-        if len(_ids)>0:
+        if len(_ids) > 0:
             index = _ids[-1]
             row = _mainData.getRowByIndex(index)
             if row is None:
@@ -1353,15 +1356,15 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
             self._setCommentOnPullDown(row[mv.Reference_Comment])
             mode = self.moduleParent.viewMode
             if mode == Samples:
-                substancePid =  row[mv.Reference_SubstancePid]
+                substancePid = row[mv.Reference_SubstancePid]
                 self.moduleParent.hitScatterPlot.selectByPids([substancePid])
             if mode == MatchesOnly:
                 _showSelectedSpectra(self)
             peaks = [p for p in peaks if isinstance(p, Peak)]
-            if len(peaks)>0:
+            if len(peaks) > 0:
                 self._showPeaksOnStrips(peaks)
                 if self.moduleParent.addMarOnSelectionCheckBox.get():
-                    self._addMarkAtPeakPosition(peaks[0]) #o should be the ref peak
+                    self._addMarkAtPeakPosition(peaks[0])  #o should be the ref peak
             # allow only one selection for the moment
             # is it selecting from sample or reference tables:
             if mode == Samples:
@@ -1387,13 +1390,13 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
             displacerPids = [sel[mv.Displacer_Pid] for sel in selectedSeries]
             referenceSubstances = _getObjectsByPids(self.project, referenceSuPids)
             referencePids = [sel[mv.Reference_Pid] for sel in selectedSeries]
-            referenceSuSpectra = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra)>0]
+            referenceSuSpectra = [su.referenceSpectra[-1] for su in referenceSubstances if len(su.referenceSpectra) > 0]
             if not referenceSuSpectra:
                 referenceSuSpectra = _getObjectsByPids(self.project, referencePids)
-            spectra[mv.Reference]     = referenceSuSpectra
-            spectra[mv.Control]     = _getObjectsByPids(self.project, controlPids)
-            spectra[mv.Target]      = _getObjectsByPids(self.project, targetPids)
-            spectra[mv.Displacer]   = _getObjectsByPids(self.project, displacerPids)
+            spectra[mv.Reference] = referenceSuSpectra
+            spectra[mv.Control] = _getObjectsByPids(self.project, controlPids)
+            spectra[mv.Target] = _getObjectsByPids(self.project, targetPids)
+            spectra[mv.Displacer] = _getObjectsByPids(self.project, displacerPids)
         return spectra
 
     def _addMarkAtPeakPosition(self, peak):
@@ -1402,12 +1405,12 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         with notificationEchoBlocking():
             if isinstance(peak, Peak):
                 c = peak.peakList.spectrum.sliceColour
-                self._lastMark = self.moduleParent.project.newMark(colour=c,
-                                                               positions=peak.position,
-                                                               axisCodes=peak.axisCodes,
-                                                               style='simple',
-                                                               units=(),
-                                                               labels=(peak.peakList.spectrum.name,))
+                self._lastMark = self.moduleParent.mainWindow.newMark(colour=c,
+                                                                      positions=peak.position,
+                                                                      axisCodes=peak.axisCodes,
+                                                                      style='simple',
+                                                                      units=(),
+                                                                      labels=(peak.peakList.spectrum.name,))
 
     def _showPeaksOnStrips(self, peaks):
         strips = self.moduleParent._getStrips()
@@ -1416,7 +1419,7 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
                 try:
                     self.moduleParent._showPeaksOnStrip(strip, peaks)
                 except Exception as err:
-                    getLogger().warn('Impossible to navigate to peak positions. Error: %s '%err)
+                    getLogger().warn('Impossible to navigate to peak positions. Error: %s ' % err)
 
     def clean(self):
         self.dataFrame = pd.DataFrame()
@@ -1456,44 +1459,42 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         _ids = self.getSelectedIDs()
         _mainData = self.moduleParent.data
         _mainData.set_index(_mainData[mv._ID], inplace=True, drop=False)
-        _mainData = _mainData.drop(index = _ids)
+        _mainData = _mainData.drop(index=_ids)
         self.moduleParent.data = _mainData
         self.moduleParent.updateAll(updateDeltaShift=False, updateDeltaScores=False)
-
 
     # def _setContextMenu(self):
     #     """Subclass guiTable to add new items to context menu
     #     """
     #     super()._setContextMenu()
 
-
     def deleteObjFromTable(self):
         self.removeSelectedRows()
+
 
 class _MatchEditingPopup(CcpnDialog):
 
     def __init__(self, parent, moduleParent, selectedMatchingPeaks=[], title='Match Editing', **kwds):
         CcpnDialog.__init__(self, parent, setLayout=True, windowTitle=title, **kwds)
 
-
         self.moduleParent = moduleParent
         self.mainWindow = moduleParent.mainWindow
         self.current = moduleParent.current
         self.project = moduleParent.project
-        self._spectrumGroups = {mv.Reference_:None, mv.Control_:None, mv.Target_:None}
+        self._spectrumGroups = {mv.Reference_: None, mv.Control_: None, mv.Target_: None}
         self.selectedMatchingPeaks = selectedMatchingPeaks
         self._addWidgets()
         self._popupatePeaks(self.selectedMatchingPeaks, self.current.peaks)
 
     def _addWidgets(self):
 
-        self.listWidgetPair = _ListWidgetPair(self, moduleParent=self.moduleParent, grid=(0, 0), gridSpan=(1,2))
+        self.listWidgetPair = _ListWidgetPair(self, moduleParent=self.moduleParent, grid=(0, 0), gridSpan=(1, 2))
         self.calculateButtons = ButtonList(self,
                                            texts=['Cancel', 'Ok'],
                                            callbacks=[self.reject, self._ok],
                                            tipTexts=[None, None],
                                            direction='h', hAlign='c',
-                                           grid=(1,1))
+                                           grid=(1, 1))
 
     def _popupatePeaks(self, selectedMatchingPeaks, currentPeaks):
 
@@ -1512,28 +1513,26 @@ class _MatchEditingPopup(CcpnDialog):
         guiModule.updateAll()
         self.accept()
 
+
 class _HASpectrumGroupsPopup(CcpnDialog):
 
     def __init__(self, parent, moduleParent, title='HA SpectrumGroups Setup', **kwds):
         CcpnDialog.__init__(self, parent, setLayout=False, windowTitle=title, **kwds)
 
-        if moduleParent: #just for testing gui
+        if moduleParent:  #just for testing gui
             self.moduleParent = moduleParent
             self.mainWindow = moduleParent.mainWindow
             self.project = moduleParent.project
-        self._spectrumGroups = {mv.Reference_:None, mv.Control_:None, mv.Target_:None}
+        self._spectrumGroups = {mv.Reference_: None, mv.Control_: None, mv.Target_: None}
         self._addWidgets()
 
     def _addWidgets(self):
-
-
         self.calculateButtons = ButtonList(self,
                                            texts=['Cancel', 'Ok'],
                                            callbacks=[self.reject, self._ok],
                                            tipTexts=[None, None],
                                            direction='h', hAlign='c',
-                                           grid=(0,0))
-
+                                           grid=(0, 0))
 
     def _ok(self):
         self.accept()
@@ -1543,12 +1542,13 @@ class SGselectionPulldownWidget(Widget):
     """
     return a dictionary of selected spectrumGroups. Keys > spectrumGroupsLabels
     """
-    def __init__(self, parent, spectrumGroupsData, isEditMode = False,
-                 mainWindow=None, setLayout=True, maxWidths=(250,170), **kwds):
+
+    def __init__(self, parent, spectrumGroupsData, isEditMode=False,
+                 mainWindow=None, setLayout=True, maxWidths=(250, 170), **kwds):
         super().__init__(parent=parent, setLayout=setLayout, **kwds)
         self._parent = parent
         self._mainWindow = mainWindow
-        self.spectrumGroupsData = spectrumGroupsData # dataset containing the spectrum group pids
+        self.spectrumGroupsData = spectrumGroupsData  # dataset containing the spectrum group pids
         self.spectrumGroupsLabels = self.spectrumGroupsData.keys()
         self._spectrumGroupsWidgets = {px: None for px in self.spectrumGroupsLabels}
         i = 0
@@ -1574,18 +1574,16 @@ class SGselectionPulldownWidget(Widget):
         for p, w in self._spectrumGroupsWidgets.items():
             obj = w.getSelectedObject()
             if obj is not None:
-                dd.update({p:obj.pid})
+                dd.update({p: obj.pid})
             else:
-                dd.update({p:''})
+                dd.update({p: ''})
         return dd
 
     def _setFromSpectrumGroupsData(self):
-        for k, wid in self._spectrumGroupsWidgets.items( ):
+        for k, wid in self._spectrumGroupsWidgets.items():
             s = self.spectrumGroupsData.get(k)
             if s is not None:
                 wid.pulldownList.select(s)
-
-
 
     def _guessSelection(self, widget, prefix):
         toSelect = None
@@ -1612,24 +1610,24 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
             self.mainWindow = moduleParent.mainWindow
         self.spectrumGroupsData = spectrumGroupsDict
         self._kwargs = {}
-        FixedSizes = (200,170)
+        FixedSizes = (200, 170)
         i = 0
 
         self.dsName = dsName
         self.dsName = EntryCompoundWidget(self.mainWidget, labelText='Dataset Name', entryText=dsName,
-                                          editable=dsNameEditable, compoundKwds={},grid=(i,0))
+                                          editable=dsNameEditable, compoundKwds={}, grid=(i, 0))
         self.dsName.setFixedWidths(FixedSizes)
         i += 1
 
         self.sgPulldownW = SGselectionPulldownWidget(self.mainWidget, spectrumGroupsData=self.spectrumGroupsData,
                                                      isEditMode=isEditMode,
                                                      mainWindow=self.mainWindow,
-                                                     maxWidths=FixedSizes, grid=(i,0))
+                                                     maxWidths=FixedSizes, grid=(i, 0))
         i += 1
         self.addPlaceholders = CheckBoxCompoundWidget(self.mainWidget, labelText='Pre-populate Tables',
-                                             checked=True,
-                                             compoundKwds={'tipText':PlaceHolderTipText},
-                                             tipText=PlaceHolderTipText, grid=(i, 0))
+                                                      checked=True,
+                                                      compoundKwds={'tipText': PlaceHolderTipText},
+                                                      tipText=PlaceHolderTipText, grid=(i, 0))
         self.addPlaceholders.setFixedWidths(FixedSizes)
         self.addPlaceholders.setEnabled(False)
         i += 1
@@ -1642,12 +1640,12 @@ class _SetupNewHAPopup(CcpnDialogMainWidget):
         self.getButton(self.OKBUTTON).setEnabled(True)
 
     def _ok(self):
-
-        self._kwargs = {DSName:self.dsName.getText(), mv.AddPlaceholders:self.addPlaceholders.get()}
+        self._kwargs = {DSName: self.dsName.getText(), mv.AddPlaceholders: self.addPlaceholders.get()}
         sgs = self.sgPulldownW.get()
         self._kwargs.update(**sgs)
         self.accept()
         return self._kwargs
+
 
 def _setWarningColour(widget, clearWarning=False):
     """ Set a border colour around a widget"""
@@ -1655,11 +1653,12 @@ def _setWarningColour(widget, clearWarning=False):
     warningBorder = f'border: 2px solid red; '
     if not styleSheet:
         styleSheet = '{}'
-    if clearWarning: # set  default
+    if clearWarning:  # set  default
         styleSheet = styleSheet.replace(warningBorder, '')
     else:
-        styleSheet = styleSheet.replace('}', warningBorder+'}' )
+        styleSheet = styleSheet.replace('}', warningBorder + '}')
     widget.setStyleSheet(styleSheet)
+
 
 class FilteringWidget(Widget):
     """
@@ -1667,11 +1666,11 @@ class FilteringWidget(Widget):
     """
 
     def __init__(self, parent, name, conditionDict,
-                 mainWindow=None, setLayout=True, callback=None,  **kwds):
+                 mainWindow=None, setLayout=True, callback=None, **kwds):
         super().__init__(parent=parent, setLayout=setLayout, **kwds)
         self._parent = parent
         self._mainWindow = mainWindow
-        self._callback = callback # All  widgets respond to the same callback/event finished
+        self._callback = callback  # All  widgets respond to the same callback/event finished
 
         col = 0
         self.setObjectName(name)
@@ -1686,7 +1685,7 @@ class FilteringWidget(Widget):
                                              toolTips=conditiontipTexts,
                                              headerText=' ', headerEnabled=True,
                                              callback=self._defaultCallback, grid=(0, col))
-        col +=1
+        col += 1
         self.conditionValue1 = LineEdit(self, grid=(0, col))
         self.conditionValue1.editingFinished.connect(self._defaultCallback)
         self._defaultPalette = self.conditionValue1.palette()
@@ -1701,29 +1700,27 @@ class FilteringWidget(Widget):
         self.conditionValue2.editingFinished.connect(self._defaultCallback)
         col += 1
         self.conditionWidgets = ((self.conditionSymbol1, self.conditionValue1),
-                                (self.conditionSymbol2, self.conditionValue2),)
+                                 (self.conditionSymbol2, self.conditionValue2),)
         self.setConditions(conditionDict)
         self._validateEntries()
-
-
 
     def _isValidNumber(self, value):
         regex = r"^[+-]?((\d+(\.\d+)?)|(\.\d+))$"
         matches = list(re.finditer(regex, value))
-        return len(list(matches))>0
+        return len(list(matches)) > 0
 
     def _validateEntries(self):
         """ Check if symbols and values are in sync or add red border. """
         for _conditionWidgets in self.conditionWidgets:
             symbolWiget, valueWidget = _conditionWidgets
             _setWarningColour(symbolWiget, clearWarning=True)
-            _setWarningColour(valueWidget,  clearWarning=True)
+            _setWarningColour(valueWidget, clearWarning=True)
             valueCount = len(valueWidget.get())
-            if symbolWiget.get() not in mv.ConditionSymbolsDict.keys() and valueCount>0:
+            if symbolWiget.get() not in mv.ConditionSymbolsDict.keys() and valueCount > 0:
                 _setWarningColour(symbolWiget)
-            if symbolWiget.get() in mv.ConditionSymbolsDict.keys() and valueCount==0:
+            if symbolWiget.get() in mv.ConditionSymbolsDict.keys() and valueCount == 0:
                 _setWarningColour(valueWidget)
-            if valueCount>0:
+            if valueCount > 0:
                 if not self._isValidNumber(valueWidget.get()):
                     _setWarningColour(valueWidget)
 
@@ -1741,9 +1738,9 @@ class FilteringWidget(Widget):
         with self.blockWidgetSignals():
             for name, conds in conditionDict.items():
                 self.setObjectName(name)
-                if len(conds) == 1: #add an empty one to zip as a pair
-                    conds += (('',''),)
-                for _conditionWidgets , condition in zip(self.conditionWidgets, conds):
+                if len(conds) == 1:  #add an empty one to zip as a pair
+                    conds += (('', ''),)
+                for _conditionWidgets, condition in zip(self.conditionWidgets, conds):
                     symbol, value = condition
                     symbolWiget, valueWidget = _conditionWidgets
                     if symbol in mv.ConditionSymbolsDict.keys():
@@ -1759,10 +1756,9 @@ class FilteringWidget(Widget):
             symbolWiget, valueWidget = _conditionWidgets
             symbol = symbolWiget.get()
             value = valueWidget.get()
-            if symbol in mv.ConditionSymbolsDict.keys() and len(value)>0:
+            if symbol in mv.ConditionSymbolsDict.keys() and len(value) > 0:
                 vals += ((symbol, value),)
-        return {self.objectName():vals}
-
+        return {self.objectName(): vals}
 
 
 class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
@@ -1782,10 +1778,9 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         self._callback = callback
         self.setConditions()
 
-
     @property
     def ReverseMappingNames(self):
-        return {j:i for i,j in self.MappingNames.items()}
+        return {j: i for i, j in self.MappingNames.items()}
 
     def setConditions(self):
         pw = self._layout
@@ -1802,13 +1797,13 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         flagSyms = [''] + list(mv.RevStrCondSymDict.keys())
         self.flagFilterWidgetPair = Widget(pw, setLayout=True, grid=(row, 1))
         self.filterFlagsSymbolPulldown = PulldownList(self.flagFilterWidgetPair, texts=flagSyms,
-                                                 callback=self._flagFilterCallback,
+                                                      callback=self._flagFilterCallback,
                                                       objectName=f'flag_cond_sym_{self.Name}',
                                                       grid=(0, 0))
         self.filterFlagsPulldown = PulldownList(self.flagFilterWidgetPair, texts=allowedFlags,
-                                                 index=0,
+                                                index=0,
                                                 objectName=f'flag_cond_value_{self.Name}',
-                                                 callback=self._flagFilterCallback, grid=(0, 1))
+                                                callback=self._flagFilterCallback, grid=(0, 1))
         row += 1
 
         self.filterSortByLabel = Label(pw, 'Sort By', grid=(row, 0))
@@ -1843,7 +1838,7 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         vv = self.filterSortByPulldown.get()
         name = self.ReverseMappingNames.get(vv)
         ascending = self.filterSortAscendingCheckBox.get()
-        return {name:ascending}
+        return {name: ascending}
 
     def setSortingValue(self, value, ascending):
         """
@@ -1867,14 +1862,14 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         self.sorting = sorting
         self.conditions = conditions
         ## setup  the general conditions
-        for k,v in self.conditionsWidgets.items():
+        for k, v in self.conditionsWidgets.items():
             if k in conditions:
                 values = conditions.get(k)
                 v.setConditions({k: values})
         ## setup the flags
         flagConds = conditions.get(mv.Reference_Flag_Label, [])
         for flagCond in flagConds:
-            if len(flagCond==2):
+            if len(flagCond == 2):
                 sym, value = flagCond
                 self.filterFlagsSymbolPulldown.select(sym)
                 self.filterFlagsPulldown.select(value)
@@ -1883,7 +1878,7 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         ## setup  the sorting conditions
         for sk, sv in sorting.items():
             self.setSortingValue(sk, ascending=sv)
-            break #only 1 sorting enabled for reducing user setting options
+            break  #only 1 sorting enabled for reducing user setting options
 
     def _validateFlagFilter(self):
         valid = True
@@ -1894,7 +1889,7 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
         symbol = mv.RevStrCondSymDict.get(symbolText, )
         value = self.filterFlagsPulldown.get()
         if symbol is None and value in mv.HitFlags:
-            _setWarningColour(self.filterFlagsSymbolPulldown )
+            _setWarningColour(self.filterFlagsSymbolPulldown)
             valid = False
         if symbol is not None and value not in mv.HitFlags:
             _setWarningColour(self.filterFlagsPulldown)
@@ -1910,10 +1905,10 @@ class FilteringGroupWidgetABC(Widget, hLib.FilteringDefinitionsABC):
     def _getFlagConditions(self):
         #first check is a valid entry:
         symbolText = self.filterFlagsSymbolPulldown.get()
-        symbol = mv.RevStrCondSymDict.get(symbolText,'')
+        symbol = mv.RevStrCondSymDict.get(symbolText, '')
         value = self.filterFlagsPulldown.get()
         isValid = self._validateFlagFilter()
-        condition = {mv.Reference_Flag_Label:(())}
+        condition = {mv.Reference_Flag_Label: (())}
         if isValid:
             condition = {mv.Reference_Flag_Label: ((symbol, value),)}
         return condition
@@ -1953,7 +1948,6 @@ class SamplesFilteringGroupWidget(FilteringGroupWidgetABC, hLib.SamplesFiltering
     Samples class for creating the filtering widgets
     """
     Name = 'Samples'
-
 
 
 if __name__ == '__main__':

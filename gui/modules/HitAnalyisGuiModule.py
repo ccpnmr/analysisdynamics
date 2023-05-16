@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-19 14:27:46 +0100 (Wed, April 19, 2023) $"
+__dateModified__ = "$dateModified: 2023-05-16 16:21:29 +0100 (Tue, May 16, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -235,7 +235,7 @@ class HitsAnalysisGuiModule(CcpnModule):
                     if viewMode == _haWidgets.Substances:
                         self._buildSubstancesTable()
 
-                    self._displayTableByMode(viewMode, rebuild=False)
+                    self._displayTableByMode(viewMode, rebuild=True)
                     # self.updateHitScatterPlot()
                     self._setIconUpdatesDone()
                     self._peaksChangedQueue = set()

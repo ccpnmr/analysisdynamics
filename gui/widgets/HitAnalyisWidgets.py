@@ -11,8 +11,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
-__dateModified__ = "$dateModified: 2023-04-27 15:58:55 +0100 (Thu, April 27, 2023) $"
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2023-05-16 16:21:29 +0100 (Tue, May 16, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -773,7 +773,6 @@ class _SubstanceTable(CustomDataFrameTable):
             Column(mv._SuBS, mv.Reference_Score, tipText=_makeTT(mv._SuBS, mv._rsTT), columnWidth=100, format=mv._SCORE_FORM),
             Column(mv._SuDS, mv.Reference_DisplacementScore, tipText=_makeTT(mv._SuDS, mv._sdstt), columnWidth=65, format=mv._SCORE_FORM),
             Column(mv._SuMS, mv.Reference_MatchScore, tipText=_makeTT(mv._SuMS, mv._cmstt), columnWidth=50, format=mv._SCORE_FORM),
-            Column(mv._SuME, mv.Reference_MatchingError, tipText=_makeTT(mv._SuME, 'Cumulative matching error'), columnWidth=50, format='%0.4f'),
             Column(mv._RelSNR, mv.Control_Relative_SNR, tipText=_makeTT(mv._RelSNR, 'Cumulative Signal to Noise ratio for Control Peaks'), columnWidth=50, format='%0.2f'),
             Column(mv.Flag, mv.Reference_Flag_Label, tipText=_makeTT(mv.Flag, mv._fitt), columnWidth=50),
             Column(mv.Reference_SubstancePid, mv.Reference_SubstancePid, ipText=_makeTT(mv.Reference_SubstancePid, ''), columnWidth=50),
@@ -997,7 +996,6 @@ class _SampleTable(CustomDataFrameTable):
             Column(mv._SaSS, mv.Spectral_Similarity, tipText=_makeTT(mv._SaSS, mv._sstt), columnWidth=70),
             Column(mv._SaBS, mv.SpectrumHit_Score, tipText=_makeTT(mv._SaBS, ''), columnWidth=70),
             Column(mv._SaDS, mv.SpectrumHit_DisplacementScore, tipText=_makeTT(mv._SaDS, ''), columnWidth=70),
-            Column(mv._SaME, mv.SpectrumHit_MatchError, tipText=_makeTT(mv._SaME, ''), columnWidth=70, format='%0.4f'),
             Column(mv._SaSC, mv.Substance_Count, tipText=_makeTT(mv._SaSC, mv._ttSaSC), columnWidth=60, format='%0.4f'),
             Column(mv._TaName, mv.Substance_Count, tipText=_makeTT(mv._TaName, ''), columnWidth=50, isHidden=True),
             Column(mv.Control_Pid, mv.Control_Pid, tipText=_makeTT(mv.Control_Pid, ''), columnWidth=50, isHidden=True),
@@ -1224,7 +1222,6 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
             Column(mv._PBS, mv.SpectrumHit_PeakScore, tipText=_makeTT(mv._PBS, mv._pbstt), columnWidth=100, format=mv._SCORE_FORM),
             Column(mv._PDS, mv.SpectrumHit_PeakDisplacementScore, tipText=_makeTT(mv._PDS, ''), columnWidth=80, format=mv._SCORE_FORM),
             Column(mv._PMS, mv.Reference_PeakMatchScore, tipText=_makeTT(mv._PMS, ''), columnWidth=60),
-            Column(mv._PME, mv.Reference_PeakMatchError, tipText=_makeTT(mv._PME, ''), columnWidth=70, format='%0.4f'),
             Column(mv._CtrSNR, mv.Control_PeakSNR, tipText=_makeTT(mv._CtrSNR, ''), columnWidth=60, format='%0.2f', ),
             Column(mv._PML, mv.Reference_Flag_Label, tipText=_makeTT(mv._PML, 'Label identifier for the match'), columnWidth=65, ),
             Column(mv._RTDeltaShift, mv.Reference_PeakDeltaShift, tipText=_makeTT(mv._RTDeltaShift, ''), columnWidth=60, format='%0.3f', ),

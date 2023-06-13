@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-05-16 16:21:29 +0100 (Tue, May 16, 2023) $"
+__dateModified__ = "$dateModified: 2023-06-13 12:12:58 +0100 (Tue, June 13, 2023) $"
 __version__ = "$Revision: 3.1.1 $"
 #=========================================================================================
 # Created
@@ -1397,17 +1397,22 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
         return spectra
 
     def _addMarkAtPeakPosition(self, peak):
+
         if self._lastMark and not self._lastMark.isDeleted:
             self._lastMark.delete()
         with notificationEchoBlocking():
             if isinstance(peak, Peak):
                 c = peak.peakList.spectrum.sliceColour
-                self._lastMark = self.moduleParent.mainWindow.newMark(colour=c,
+                strips = self.moduleParent._getStrips()
+                for strip in strips:
+                    if strip:
+                        self._lastMark = strip.newMark(colour=c,
                                                                       positions=peak.position,
                                                                       axisCodes=peak.axisCodes,
                                                                       style='simple',
                                                                       units=(),
                                                                       labels=(peak.peakList.spectrum.name,))
+                        break
 
     def _showPeaksOnStrips(self, peaks):
         strips = self.moduleParent._getStrips()

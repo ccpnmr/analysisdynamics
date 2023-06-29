@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-01-11 12:50:55 +0000 (Wed, January 11, 2023) $"
-__version__ = "$Revision: 3.1.1 $"
+__dateModified__ = "$dateModified: 2023-06-29 12:02:28 +0100 (Thu, June 29, 2023) $"
+__version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -63,7 +63,7 @@ class CompareScreens(CcpnModule):
     className = 'CompareScreens'
     _internalColumns=[] #Why this
 
-    def __init__(self, mainWindow, name='Compare Screes (Alpha)', **kwds):
+    def __init__(self, mainWindow, name='Compare Screens (Alpha)', **kwds):
         super(CompareScreens, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None

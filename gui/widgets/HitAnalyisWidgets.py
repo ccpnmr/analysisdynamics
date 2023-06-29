@@ -11,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-06-13 12:12:58 +0100 (Tue, June 13, 2023) $"
-__version__ = "$Revision: 3.1.1 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2023-06-29 17:45:26 +0100 (Thu, June 29, 2023) $"
+__version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -1406,12 +1406,12 @@ class _SingleMatchPeakTable(CustomDataFrameTable):
                 strips = self.moduleParent._getStrips()
                 for strip in strips:
                     if strip:
-                        self._lastMark = strip.newMark(colour=c,
-                                                                      positions=peak.position,
-                                                                      axisCodes=peak.axisCodes,
-                                                                      style='simple',
-                                                                      units=(),
-                                                                      labels=(peak.peakList.spectrum.name,))
+                        self._lastMark = strip.mainWindow.newMark(colour=c,
+                                                                  positions=peak.position,
+                                                                  axisCodes=peak.axisCodes,
+                                                                  style='simple',
+                                                                  units=(),
+                                                                  labels=(peak.peakList.spectrum.name,))
                         break
 
     def _showPeaksOnStrips(self, peaks):

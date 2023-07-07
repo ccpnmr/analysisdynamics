@@ -11,9 +11,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 12:19:39 +0100 (Tue, April 18, 2023) $"
-__version__ = "$Revision: 3.1.1 $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2023-07-07 12:06:49 +0100 (Fri, July 07, 2023) $"
+__version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -137,7 +137,7 @@ class MixtureAnalysis(CcpnModule):
         self.tabPeaksMoleculeLayout = QtWidgets.QGridLayout()
         self.tabPeaksMolecule.setLayout(self.tabPeaksMoleculeLayout)
         self.tabWidget.addTab(self.tabPeaksMolecule, 'Components peaks')
-        self.toolBarComponents = QtGui.QToolBar()
+        self.toolBarComponents = QtWidgets.QToolBar()
         self.tabPeaksMoleculeLayout.addWidget(self.toolBarComponents, 0, 0, 1, 0)
 
         ######## ========  Create 2ndTab with multiple Molecule view ====== ########

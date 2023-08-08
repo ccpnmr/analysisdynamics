@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 18:16:19 +0100 (Tue, April 18, 2023) $"
-__version__ = "$Revision: 3.1.1 $"
+__dateModified__ = "$dateModified: 2023-08-08 18:54:13 +0100 (Tue, August 08, 2023) $"
+__version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -48,6 +48,7 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.Classifier import Match
 from ccpn.core.Substance import _getSubstanceByName
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import SubstanceNames
 from collections import defaultdict
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import _getBins
 
 def _setDataFrameType(cls):
     """
@@ -1233,7 +1234,7 @@ def _addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectra, targetSpec
 
 
 def _getMatchedReferenceAndTargetPeaks( referencePeaks, controlPeaks, targetPeaks, displacerPeaks,
-                                       matchingClassifier, matchingEngine=NearestMatch):
+                                       matchingClassifier=None, matchingEngine=NearestMatch):
     refTargMatches = match1Dpeaks(referencePeaks, targetPeaks, engine=matchingEngine)
     matchedReferencePeaks = []
     matchedTargetPeaks = []
@@ -1589,6 +1590,72 @@ def _getSubstancesMockData(maxSubstances=10, maxPeaksPerSU=10):
     return suData
 
 
+def _createMatchingDF(sourcePeakLists, matchingPeakLists,
+                   matchingEngine=NearestMatch, trainingClassifierType=mv.F,  rawDataDict=None):
+    """
+    _internal. Used to align two spectra based on the best matches between  pairs of peaks 
+    Given an equal length of two peakLists, create a  screening matching dataSet.
+    """
+    project = sourcePeakLists[0].project
+    peakMatches1D =  PeakMatches1D()
+
+    dDict =  defaultdict(list)
+    unmatchedTargetControlPeaks = []
+    unmatchedPeaks = []
+    for controlPeakList, targetPeakList in zip(sourcePeakLists, matchingPeakLists):
+        if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
+            # Deal with a mismatch, although it can lead to ambiguity.
+            getLogger().error('%s: Peak count mismatched between peakLists: %s,%s. '  'Make sure the two peakLists have the same number of comparable peaks. Skipped.')
+            continue
+        controlPeaks = controlPeakList.peaks
+        targetPeaks = targetPeakList.peaks
+        ## do the actual match and fill dataframe
+        groupPeaks = [controlPeaks, targetPeaks, controlPeaks, targetPeaks]
+        matchedReferencePeaks, matchedTargetPeaks, dd = _getMatchedReferenceAndTargetPeaks(*groupPeaks, matchingEngine=matchingEngine)
+        dDict = mergeDefaultDicts(dDict, dd)
+        ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
+        unmatchedPeaks += [p for p in controlPeaks if p not in matchedReferencePeaks]
+        ## add unmatched Target-Control peaks on dataset, even if are not assigned to any peak. (Requested)
+        for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
+            if targetPeak not in (list(set(matchedTargetPeaks))):
+                unmatchedTargetControlPeaks.append((controlPeak, targetPeak))
+    df = pd.DataFrame(dDict)
+    peakMatches1D[df.columns] = df.values
+    ## add the unmacthed
+    for peaks in unmatchedTargetControlPeaks:
+        controlPeak, targetPeak = peaks
+        _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+    for refPeak in unmatchedPeaks:
+        i = _getUniqueID()
+        _fillCommonPeakProperies_(peakMatches1D, i, mv.Reference_, refPeak)
+    peakMatches1D._applyID()
+    peakMatches1D.set_index(mv._ID, drop=False, inplace=True)
+    peakMatches1D[mv._IsPlaceHolder] = False
+    # add Matching scores
+    conditionData = _getMatchingConditionsData(experimentTypeName=trainingClassifierType)
+    peakMatches1D = _recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
+    return peakMatches1D
+
+
+def _getReferencingShiftFromMatches(sourceSpectrumPL, matchingSpectrumPL, thresholdScore=4,  rawDataDict=None):
+
+    df = _createMatchingDF(sourcePeakLists=[sourceSpectrumPL], matchingPeakLists=[matchingSpectrumPL],  rawDataDict=rawDataDict )
+    df = df[df[mv.Reference_PeakPid].notna()]
+
+    # filter the top scores
+    df = df[df[mv.Reference_PeakMatchScore] >= thresholdScore]
+    # getDeltas
+    deltas = df[mv.Control_PeakPosition].astype(float) - df[mv.Reference_PeakPosition].astype(float)
+    deltas = [d for d in deltas if d]  # remove zero, nones. 0  are most likely unsnapped peaks, rather than a perfect match
+    y = np.array(deltas)
+    shift = 0
+    if len(y)>0:
+        try:
+            statistics, edges, binNumbers, fittedCurve, mostCommonBinNumber, highestValues, fittedCurveExtremum = _getBins(y)
+            shift = np.mean(highestValues)
+        except Exception as err:
+            getLogger().warning(f'Cannot find a shift value for {sourceSpectrumPL}, {matchingSpectrumPL}. Error: {err}')
+    return shift
 
 class FilteringDefinitionsABC(object):
     """

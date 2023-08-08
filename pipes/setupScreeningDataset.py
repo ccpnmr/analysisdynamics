@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 18:16:19 +0100 (Tue, April 18, 2023) $"
-__version__ = "$Revision: 3.1.1 $"
+__dateModified__ = "$dateModified: 2023-08-08 18:54:13 +0100 (Tue, August 08, 2023) $"
+__version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -49,14 +49,9 @@ from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms impo
     MatchingAlgorithmsNames, MatchingAlgorithmsDict
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
-from ccpn.util.Common import makeIterableList, _getObjectsByPids, _getPidsFromObjects
-from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import SubstanceNames
-from ccpn.core.Spectrum import Spectrum
-from ccpn.framework.Application import getProject
 from collections import defaultdict
 from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import SampleReferenceSingletons
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.ConfidenceScoreDataBuilder import ScreenMatchFeatures
+
 ########################################################################################################################
 ###   Attributes:
 ###   Used in setting the dictionary keys on _kwargs either in GuiPipe and Pipe
@@ -117,16 +112,14 @@ DefaultAutoScaleControlSpectra = False
 ##########################################      ALGORITHM       ########################################################
 ########################################################################################################################
 
-## see more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
-# from ccpn.util.decorators import profile
-# @profile('/Users/luca/Documents/V3-testings/profiling/')
+
 def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
                    addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,
-                   autoScale=False,
+                   autoScale=False, rawDataDict=None,
                    **kwargs):
     """
-
+    See more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
     :param referencesSpectrumGroup:
     :param controlSpectrumGroup:
     :param targetSpectrumGroup:
@@ -136,7 +129,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     :param trainingClassifierType:
     :param excludeBelowFigureOfMerit don't match peaks if their figure of merit is below this threshold
     :param kwargs:
-    :return:
+    :return: dataframe
     """
     project = controlSpectrumGroup.project
     peakMatches1D = mdf.PeakMatches1D()
@@ -241,7 +234,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     # add Matching scores
     conditionData = hLib._getMatchingConditionsData()
     getLogger().info('Recalculating Matching Scores...')
-    peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=None)
+    peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
     return peakMatches1D
 
 
@@ -342,6 +335,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         runName =  self._kwargs[RunName]
         trainingClassifierType = self._kwargs[TrainingClassifierExpType]
         autoScale = self._kwargs[AutoScaleControlSpectra]
+        rawDataDict = self.pipeline._rawDataDict
 
         if runName is None or runName == '':
             runName = self.pipeline.pipelineName + '_' +  datetime.datetime.now().strftime("%y-%m-%d-%H-%M")
@@ -351,7 +345,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 peakMatches1D = _createMatchDF(*groups, matchingEngine=matchingEngine,
                                                useSUreferenceSpectra=refsFromSU,
                                                trainingClassifierType=trainingClassifierType,
-                                               autoScale=autoScale
+                                               autoScale=autoScale, rawDataDict=rawDataDict
                                                )
                 sgDict = hLib._getSGDict(*groups)
                 dataTable =  hLib._newDTfromDF(peakMatches1D, self.project, runName, sgDict=sgDict)

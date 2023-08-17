@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-08 18:54:13 +0100 (Tue, August 08, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-17 19:48:55 +0100 (Thu, August 17, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -33,7 +33,6 @@ from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
-from tqdm import tqdm
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.core.lib.peakUtils import recalculatePeaksHeightAtPosition
 from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaksByGroup

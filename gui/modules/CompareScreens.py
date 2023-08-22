@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-07-19 14:33:26 +0100 (Wed, July 19, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-22 10:51:24 +0100 (Tue, August 22, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -34,7 +34,7 @@ from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.Column import Column
 from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
-
+import numpy as np
 
 ######## core imports
 import pandas as pd
@@ -109,6 +109,13 @@ class CompareScreens(CcpnModule):
         table = self._table
         controlDataFrame = self._controlDataFrame
         targetDataFrame = self._targetDataFrame
+        # ## remove scores for Matches if flagged EXCLUDED
+        # controlDataFrame[mv.SpectrumHit_PeakScore] = np.where(controlDataFrame[mv.Reference_Flag_Label] == mv.EXCLUDED,
+        #                                                    np.nan,  ## set to nan if condition
+        #                                                    controlDataFrame[mv.SpectrumHit_PeakScore])  ## else keep current
+        # targetDataFrame[mv.SpectrumHit_PeakScore] = np.where(targetDataFrame[mv.Reference_Flag_Label] == mv.EXCLUDED,
+        #                                                    np.nan,  ## set to nan if condition
+        #                                                    targetDataFrame[mv.SpectrumHit_PeakScore])  ## else keep current
         headerSuffixes = ['_'+mv.Control, '_'+mv.Target]
         self.mergeOnHeaderNames = [mv.Reference_SubstanceName]
 

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-22 10:51:24 +0100 (Tue, August 22, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-25 17:25:43 +0100 (Fri, August 25, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -35,6 +35,7 @@ from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.Column import Column
 from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
 import numpy as np
+from ccpn.framework.lib.experimentAnalysis.fitFunctionsLib import calculateUncertaintiesError, peakErrorBySNRs
 
 ######## core imports
 import pandas as pd
@@ -54,17 +55,56 @@ RatioControlColumn = 'RatioControl'
 RatioTargetColumn = 'RatioTarget'
 QBindColumn = 'QBind'
 
+C = '_c'
+T = '_t'
+C0 = '_c0'
+CX = '_cX'
+T0 = '_t0'
+TX = '_tX'
+CH0 = f'{mv.Control_PeakHeight}{C0}'
+CHX = f'{mv.Control_PeakHeight}{CX}'
+CN0 = f'{mv.Control_}{mv.SN}{C0}'
+CNX = f'{mv.Control_}{mv.SN}{CX}'
+CP0 = f'{mv.Control_PeakPosition}{C0}'
+CPX = f'{mv.Control_PeakPosition}{CX}'
+CPID0 = f'{mv.Control_PeakPid}{C0}'
+CPIDX = f'{mv.Control_PeakPid}{CX}'
+CFLAG = f'{mv.Reference_Flag_Label}{C}'
+CANN = f'{mv.Annotation}{C}'
+CSUB = f'{mv.Reference_SubstanceName}{C}'
+CSUBPID = f'{mv.Reference_SubstancePid}{C}'
+CSA = f'{mv.Sample_Name}{C}'
+
+CR = f'{mv.Control_}ratio'
+CRE = f'{mv.Control_}RatioError'
+
+#### Target defs
+TPID0 = f'{mv.Target_PeakPid}{T0}'
+TPIDX = f'{mv.Target_PeakPid}{TX}'
+TH0 = f'{mv.Target_PeakHeight}{T0}'
+THX = f'{mv.Target_PeakHeight}{TX}'
+TN0 = f'{mv.Target_}{mv.SN}{T0}'
+TNX = f'{mv.Target_}{mv.SN}{TX}'
+TP0 = f'{mv.Target_PeakPosition}{T0}'
+TPX = f'{mv.Target_PeakPosition}{TX}'
+TFLAG = f'{mv.Reference_Flag_Label}{T}'
+TR = f'{mv.Target_}ratio'
+TRE = f'{mv.Target_}RatioError'
+
+# Scores
+SCORE = 'score'
+SCOREERROR = 'ScoreError'
 
 
-class CompareScreens(CcpnModule):
+class QBindAnalysis(CcpnModule):
     includeSettingsWidget = True
     maxSettingsState = 2
     settingsPosition = 'left'
-    className = 'CompareScreens'
-    _internalColumns=[] #Why this
+    className = 'QBindAnalysis'
+    _internalColumns = [] # Why this
 
-    def __init__(self, mainWindow, name='Compare Screens (Alpha)', **kwds):
-        super(CompareScreens, self)
+    def __init__(self, mainWindow, name='QBind Analysis', **kwds):
+        super(QBindAnalysis, self)
         CcpnModule.__init__(self, mainWindow=mainWindow, name=name)
         self.project = None
         self.mainWindow = None
@@ -100,6 +140,114 @@ class CompareScreens(CcpnModule):
         self._table.dataFrame = dataFrame
         self.setDataFrame = dataFrame
 
+    def _addAnnotation(self, df, columnName):
+        for ix, row in df.iterrows():
+            obj = self.project.getByPid(row[columnName])
+            if obj is None:
+                continue
+            df.loc[ix, mv.Annotation] = obj.annotation
+        return df
+
+    def _calculateRatiosAndErrors(self, mergedDf):
+        for ix, row in mergedDf.iterrows():
+            c0= row[CH0]
+            cx = row[CHX]
+            t0 = row[TH0]
+            tx = row[THX]
+            cN0= row[CN0]
+            cNx = row[CNX]
+            tN0 = row[TN0]
+            tNx = row[TNX]
+            ## Scores
+            cr = cx/c0
+            tr = tx/t0
+            qbind = tr/cr
+            cre = peakErrorBySNRs([cN0, cNx], factor=cr)
+            tre = peakErrorBySNRs([tN0, tNx], factor=tr)
+            qbindError = calculateUncertaintiesError(cr, tr, cre, tre)
+            mergedDf.loc[ix, CR] = cr
+            mergedDf.loc[ix, TR] = tr
+            mergedDf.loc[ix, CRE] = cre
+            mergedDf.loc[ix, TRE] = tre
+            mergedDf.loc[ix, SCORE] = qbind
+            mergedDf.loc[ix, SCOREERROR] = qbindError
+
+        return mergedDf
+
+
+    def _getExcludedMatchesID(self, df,):
+        excludedIDs = df[df[mv.Reference_Flag_Label] == mv.EXCLUDED][mv._ID]
+        return excludedIDs.values
+
+    def _mergeDataFrames(self):
+        """ Merge two dataFrame by the referencePeakPid. Could be implemented to use a matchingID or other uniqueIdentifiers.
+        Note merging by substanceName could cause troubles. do not use that.
+        """
+        controlDataFrame = pd.DataFrame()
+        targetDataFrame = pd.DataFrame()
+        self._addAnnotation(self._controlDataFrame, mv.Reference_PeakPid)
+        self._addAnnotation(self._targetDataFrame, mv.Reference_PeakPid)
+
+        controlDataFrame[mv.Reference_PeakPid] = self._controlDataFrame[mv.Reference_PeakPid]
+        controlDataFrame[CPID0] = self._controlDataFrame[mv.Control_PeakPid]
+        controlDataFrame[CPIDX] = self._controlDataFrame[mv.Target_PeakPid]
+        controlDataFrame[CH0] = self._controlDataFrame[mv.Control_PeakHeight]
+        controlDataFrame[CHX] = self._controlDataFrame[mv.Target_PeakHeight]
+        controlDataFrame[CP0] = self._controlDataFrame[mv.Control_PeakPosition]
+        controlDataFrame[CPX] = self._controlDataFrame[mv.Target_PeakPosition]
+        controlDataFrame[CN0] = self._controlDataFrame[mv.Control_PeakSNR]
+        controlDataFrame[CNX] = self._controlDataFrame[mv.Target_PeakSNR]
+        controlDataFrame[CFLAG] = self._controlDataFrame[mv.Reference_Flag_Label]
+        controlDataFrame[CANN] = self._controlDataFrame[mv.Annotation]
+        controlDataFrame[CSUB] = self._controlDataFrame[mv.Reference_SubstanceName]
+        controlDataFrame[CSUBPID] = self._controlDataFrame[mv.Reference_SubstancePid]
+        controlDataFrame[CSA] = self._controlDataFrame[mv.Sample_Name]
+        controlDataFrame.set_index(mv.Reference_PeakPid, inplace=True, drop=True) # set index is needed for the merging
+        ### Target
+        targetDataFrame[TPID0] = self._targetDataFrame[mv.Control_PeakPid]
+        targetDataFrame[TPIDX] = self._targetDataFrame[mv.Target_PeakPid]
+        targetDataFrame[TH0] = self._targetDataFrame[mv.Control_PeakHeight]
+        targetDataFrame[THX] = self._targetDataFrame[mv.Target_PeakHeight]
+        targetDataFrame[TP0] = self._targetDataFrame[mv.Control_PeakPosition]
+        targetDataFrame[TPX] = self._targetDataFrame[mv.Target_PeakPosition]
+        targetDataFrame[TN0] = self._targetDataFrame[mv.Control_PeakSNR]
+        targetDataFrame[TNX] = self._targetDataFrame[mv.Target_PeakSNR]
+        targetDataFrame[TFLAG] = self._targetDataFrame[mv.Reference_Flag_Label]
+        targetDataFrame[mv.Reference_PeakPid] = self._targetDataFrame[mv.Reference_PeakPid]
+        targetDataFrame.set_index(mv.Reference_PeakPid, inplace=True, drop=True)  # set index needed for the merging
+        mergedFrame = controlDataFrame.join(targetDataFrame)
+        return mergedFrame
+
+    def _setGuiTable(self):
+        columns = [
+                Column(headerText='Substance Name', getValue=CSUB, rawDataHeading=CSUB),
+                Column(headerText='Reference Annotation', getValue=CANN, rawDataHeading=CANN),
+                Column(headerText='Sample', getValue=CSA, rawDataHeading=CSA),
+                Column(headerText='Flag', getValue=CFLAG, rawDataHeading=CFLAG),
+                Column(headerText=SCORE, getValue=SCORE, rawDataHeading=SCORE),
+                Column(headerText=SCOREERROR, getValue=SCOREERROR, rawDataHeading=SCOREERROR),
+                Column(headerText='CH0', getValue=CH0, rawDataHeading=CH0),
+                Column(headerText='CHX', getValue=CHX, rawDataHeading=CHX),
+                Column(headerText='CN0', getValue=CN0, rawDataHeading=CN0),
+                Column(headerText='CNX', getValue=CNX, rawDataHeading=CNX),
+                Column(headerText='CP0', getValue=CP0, rawDataHeading=CP0),
+                Column(headerText='CPX', getValue=CPX, rawDataHeading=CPX),
+                Column(headerText='TH0', getValue=TH0, rawDataHeading=TH0),
+                Column(headerText='THX', getValue=THX, rawDataHeading=THX),
+                Column(headerText='TN0', getValue=TN0, rawDataHeading=TN0),
+                Column(headerText='TNX', getValue=TNX, rawDataHeading=TNX),
+                Column(headerText='TP0', getValue=TP0, rawDataHeading=TP0),
+                Column(headerText='TPX', getValue=TPX, rawDataHeading=TPX),
+                Column(headerText='CPID0', getValue=CPID0, rawDataHeading=CPID0),
+                Column(headerText='CPIDX', getValue=CPIDX, rawDataHeading=CPIDX),
+                Column(headerText='TPID0', getValue=TPID0, rawDataHeading=TPID0),
+                Column(headerText='TPIDX', getValue=TPIDX, rawDataHeading=TPIDX),
+                Column(headerText='REFPID', getValue=mv.Reference_PeakPid, rawDataHeading=mv.Reference_PeakPid),
+                Column(headerText='REFSUBPID', getValue=mv.Reference_SubstancePid, rawDataHeading=mv.Reference_SubstancePid),
+                ]
+
+        self._table._columnDefs.setColumns(columns)
+
     def updateAll(self):
         """
         Update the table on the module
@@ -107,95 +255,10 @@ class CompareScreens(CcpnModule):
         """
 
         table = self._table
-        controlDataFrame = self._controlDataFrame
-        targetDataFrame = self._targetDataFrame
-        # ## remove scores for Matches if flagged EXCLUDED
-        # controlDataFrame[mv.SpectrumHit_PeakScore] = np.where(controlDataFrame[mv.Reference_Flag_Label] == mv.EXCLUDED,
-        #                                                    np.nan,  ## set to nan if condition
-        #                                                    controlDataFrame[mv.SpectrumHit_PeakScore])  ## else keep current
-        # targetDataFrame[mv.SpectrumHit_PeakScore] = np.where(targetDataFrame[mv.Reference_Flag_Label] == mv.EXCLUDED,
-        #                                                    np.nan,  ## set to nan if condition
-        #                                                    targetDataFrame[mv.SpectrumHit_PeakScore])  ## else keep current
-        headerSuffixes = ['_'+mv.Control, '_'+mv.Target]
-        self.mergeOnHeaderNames = [mv.Reference_SubstanceName]
-
-        # filter dataFrame to keep only the columns of interest
-        # Peak Position
-        # Control and Target Heights (will have 4)
-        # Binding score
-        controlDataFrame = controlDataFrame[[mv.Reference_SubstanceName,
-
-                                             mv.Reference_SubstancePid,
-                                             mv.Control_PeakPosition,
-                                             mv.Control_PeakHeight,
-                                             mv.Target_PeakHeight,
-                                             mv.SpectrumHit_PeakScore
-                                             ]]
-        targetDataFrame = targetDataFrame[[ mv.Reference_SubstanceName,
-
-                                            mv.Reference_SubstancePid,
-                                            mv.Target_PeakPosition,
-                                            mv.Control_PeakHeight,
-                                            mv.Target_PeakHeight,
-                                            mv.SpectrumHit_PeakScore
-                                            ]]
-        dfs = [controlDataFrame, targetDataFrame]
-        mergedFrame = hLib._mergeDataFrames(dfs, mergeOnHeaderNames=self.mergeOnHeaderNames, headerSuffixes=headerSuffixes, )
-        mergedFrame[mv.Comment] = ['']*len(mergedFrame)
-        # drop duplicated rows.
-        mergedFrame = mergedFrame.drop(columns = [mv.Reference_SubstancePid+'_'+mv.Control])
-        # mergedFrame = mergedFrame.drop(columns=[mv.Sample_Name + '_' + mv.Control])
-        # Apply function
-
-        if self.tableEngineRadioButtons.getSelectedText() == 'AbsRelativeDifference_Ratio':
-            func =  self.calculateQBindAbsoluteRelativeDifference
-
-        else:
-            func = self.calculateQBindRatio
-        mergedFrame = hLib._applyFuncToDf(mergedFrame, func, QBindColumn,
-                                          headers=[mv.Control_PeakHeight+'_' + mv.Control,
-                                                   mv.Target_PeakHeight + '_' + mv.Control,
-                                                   mv.Control_PeakHeight + '_' + mv.Target,
-                                                   mv.Target_PeakHeight + '_' + mv.Target])
-        func2 = self.calculateRelativeChange
-        mergedFrame = hLib._applyFuncToDf(mergedFrame, self.calculateRelativeChange, RatioControlColumn,
-                                          headers=[
-                                              mv.Control_PeakHeight + '_' + mv.Control,
-                                              mv.Target_PeakHeight + '_' + mv.Control
-
-                                              ])
-
-        mergedFrame = hLib._applyFuncToDf(mergedFrame, self.calculateRelativeChange, RatioTargetColumn,
-                                          headers=[
-                                              mv.Control_PeakHeight + '_' + mv.Target,
-                                              mv.Target_PeakHeight + '_' + mv.Target
-
-                                                   ])
-        # create the table
-        table = self._table
-        columns = [
-            Column(headerText=mv._SuName, getValue=mv.Reference_SubstanceName, rawDataHeading=mv.Reference_SubstanceName),
-            Column(headerText='Position', getValue=mv.Target_PeakPosition + '_' + mv.Target, rawDataHeading=mv.Target_PeakPosition + '_' + mv.Target, format='%0.3f'),
-            Column(headerText=QBindColumn, getValue=QBindColumn, rawDataHeading=QBindColumn, format='%0.3f'),
-            Column(headerText=RatioControlColumn, getValue=RatioControlColumn, rawDataHeading=RatioControlColumn, format='%0.3f'),
-            Column(headerText=RatioTargetColumn, getValue=RatioTargetColumn, rawDataHeading=RatioTargetColumn, format='%0.3f'),
-            Column(headerText='Ct0_height', getValue=mv.Control_PeakHeight + '_' + mv.Control,
-                        rawDataHeading=mv.Control_PeakHeight + '_' + mv.Control,
-                        format='%0.3f'),
-            Column(headerText='Ctx_height', getValue=mv.Target_PeakHeight + '_' + mv.Control,
-                        rawDataHeading=mv.Target_PeakHeight + '_' + mv.Control,
-                        format='%0.3f'),
-            Column(headerText='Tt0_height', getValue=mv.Control_PeakHeight + '_' + mv.Target,
-                        rawDataHeading=mv.Control_PeakHeight + '_' + mv.Target,
-                        format='%0.3f'),
-            Column(headerText='TtX_height', getValue=mv.Target_PeakHeight + '_' + mv.Target,
-                        rawDataHeading=mv.Target_PeakHeight + '_' + mv.Target,
-                        format='%0.3f'),
-            ]
-
-        table._columnDefs.setColumns(columns)
-        table.setDataFrame(mergedFrame)
+        mergedFrame = self._mergeDataFrames()
+        mergedFrame = self._calculateRatiosAndErrors(mergedFrame)
         self.data = mergedFrame
+        table.setDataFrame(mergedFrame)
 
 
     def _getSampleName(self, row, subName):
@@ -266,6 +329,7 @@ class CompareScreens(CcpnModule):
                                       enableSearch=True,
                                       selectionCallback=self._selectionOnTable,
                                       grid=(row, 0))
+        self._setGuiTable()
 
     def _createSettingsWidgets(self):
         self.settingsWidget.setContentsMargins(5, 5, 5, 5)
@@ -363,7 +427,7 @@ class CompareScreens(CcpnModule):
         if len(selectedRows) == 0:
             return
         selectedRow =  selectedRows[-1]
-        substanceName = selectedRow[mv.Reference_SubstanceName]
+        substanceName = selectedRow[self._selectionHeader]
         su = self.project.getByPid(f'SU:{substanceName}.')
         if su:
             self.current.substance = su

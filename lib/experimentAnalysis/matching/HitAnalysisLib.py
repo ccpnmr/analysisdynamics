@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-29 09:49:35 +0100 (Tue, August 29, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-29 12:57:10 +0100 (Tue, August 29, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -1134,7 +1134,7 @@ def _writeMatchesDictToFrame(matches, substancesDict=None):
             peakScore = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
         except Exception as err:
             peakScore = None
-            getLogger().warning(f'Cannot calculate peak Score. {err}')
+            getLogger().warning(f'Cannot calculate peak Score for {controlPeak} and {targetPeak}. Heights: {controlPeak.height} and {targetPeak.height}. {err}')
         dd[ mv.SpectrumHit_PeakScore].append(peakScore)
         reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
         dd[ mv.Reference_PeakDeltaShift].append(reftarDeltaShift)

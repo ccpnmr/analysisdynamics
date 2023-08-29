@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-25 17:25:43 +0100 (Fri, August 25, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-29 17:30:35 +0100 (Tue, August 29, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -36,6 +36,9 @@ from ccpn.ui.gui.widgets.Column import Column
 from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
 import numpy as np
 from ccpn.framework.lib.experimentAnalysis.fitFunctionsLib import calculateUncertaintiesError, peakErrorBySNRs
+from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget, ScientificSpinBoxCompoundWidget
+from ccpn.AnalysisScreen.gui.modules.HitAnalyisGuiModule import _show1DPeaksOnStrip
+from ccpn.util.Logging import getLogger
 
 ######## core imports
 import pandas as pd
@@ -43,7 +46,8 @@ from functools import partial
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
-
+from ccpn.core.lib.ContextManagers import notificationEchoBlocking
+from ccpn.core.Spectrum import Spectrum
 
 SampleMergeMode = _haWidgets.Samples
 SubstanceMergeMode = _haWidgets.Substances
@@ -150,6 +154,7 @@ class QBindAnalysis(CcpnModule):
 
     def _calculateRatiosAndErrors(self, mergedDf):
         for ix, row in mergedDf.iterrows():
+
             c0= row[CH0]
             cx = row[CHX]
             t0 = row[TH0]
@@ -159,12 +164,21 @@ class QBindAnalysis(CcpnModule):
             tN0 = row[TN0]
             tNx = row[TNX]
             ## Scores
-            cr = cx/c0
-            tr = tx/t0
-            qbind = tr/cr
-            cre = peakErrorBySNRs([cN0, cNx], factor=cr)
-            tre = peakErrorBySNRs([tN0, tNx], factor=tr)
-            qbindError = calculateUncertaintiesError(cr, tr, cre, tre)
+            try:
+                cr = cx/c0
+                tr = tx/t0
+                qbind = tr/cr
+                cre = peakErrorBySNRs([cN0, cNx], factor=cr)
+                tre = peakErrorBySNRs([tN0, tNx], factor=tr)
+                qbindError = calculateUncertaintiesError(cr, tr, cre, tre)
+            except Exception as err:
+                cr = None
+                tr = None
+                qbind = None
+                cre = None
+                tre = None
+                qbindError = None
+                getLogger().warning(f'Impossible to calculate scores for row index: {ix}. {err}')
             mergedDf.loc[ix, CR] = cr
             mergedDf.loc[ix, TR] = tr
             mergedDf.loc[ix, CRE] = cre
@@ -226,24 +240,24 @@ class QBindAnalysis(CcpnModule):
                 Column(headerText='Flag', getValue=CFLAG, rawDataHeading=CFLAG),
                 Column(headerText=SCORE, getValue=SCORE, rawDataHeading=SCORE),
                 Column(headerText=SCOREERROR, getValue=SCOREERROR, rawDataHeading=SCOREERROR),
-                Column(headerText='CH0', getValue=CH0, rawDataHeading=CH0),
-                Column(headerText='CHX', getValue=CHX, rawDataHeading=CHX),
-                Column(headerText='CN0', getValue=CN0, rawDataHeading=CN0),
-                Column(headerText='CNX', getValue=CNX, rawDataHeading=CNX),
-                Column(headerText='CP0', getValue=CP0, rawDataHeading=CP0),
-                Column(headerText='CPX', getValue=CPX, rawDataHeading=CPX),
-                Column(headerText='TH0', getValue=TH0, rawDataHeading=TH0),
-                Column(headerText='THX', getValue=THX, rawDataHeading=THX),
-                Column(headerText='TN0', getValue=TN0, rawDataHeading=TN0),
-                Column(headerText='TNX', getValue=TNX, rawDataHeading=TNX),
-                Column(headerText='TP0', getValue=TP0, rawDataHeading=TP0),
-                Column(headerText='TPX', getValue=TPX, rawDataHeading=TPX),
-                Column(headerText='CPID0', getValue=CPID0, rawDataHeading=CPID0),
-                Column(headerText='CPIDX', getValue=CPIDX, rawDataHeading=CPIDX),
-                Column(headerText='TPID0', getValue=TPID0, rawDataHeading=TPID0),
-                Column(headerText='TPIDX', getValue=TPIDX, rawDataHeading=TPIDX),
-                Column(headerText='REFPID', getValue=mv.Reference_PeakPid, rawDataHeading=mv.Reference_PeakPid),
-                Column(headerText='REFSUBPID', getValue=mv.Reference_SubstancePid, rawDataHeading=mv.Reference_SubstancePid),
+                Column(headerText='CH0', getValue=CH0, rawDataHeading=CH0, isHidden = True, isInternal = False, ),
+                Column(headerText='CHX', getValue=CHX, rawDataHeading=CHX, isHidden = True, isInternal = False, ),
+                Column(headerText='CN0', getValue=CN0, rawDataHeading=CN0, isHidden = True, isInternal = False, ),
+                Column(headerText='CNX', getValue=CNX, rawDataHeading=CNX, isHidden = True, isInternal = False, ),
+                Column(headerText='CP0', getValue=CP0, rawDataHeading=CP0, isHidden = True, isInternal = False, ),
+                Column(headerText='CPX', getValue=CPX, rawDataHeading=CPX, isHidden = True, isInternal = False, ),
+                Column(headerText='TH0', getValue=TH0, rawDataHeading=TH0, isHidden = True, isInternal = False, ),
+                Column(headerText='THX', getValue=THX, rawDataHeading=THX, isHidden = True, isInternal = False, ),
+                Column(headerText='TN0', getValue=TN0, rawDataHeading=TN0, isHidden = True, isInternal = False, ),
+                Column(headerText='TNX', getValue=TNX, rawDataHeading=TNX, isHidden = True, isInternal = False, ),
+                Column(headerText='TP0', getValue=TP0, rawDataHeading=TP0, isHidden = True, isInternal = False, ),
+                Column(headerText='TPX', getValue=TPX, rawDataHeading=TPX, isHidden = True, isInternal = False, ),
+                Column(headerText='CPID0', getValue=CPID0, rawDataHeading=CPID0, isHidden = True, isInternal = False, ),
+                Column(headerText='CPIDX', getValue=CPIDX, rawDataHeading=CPIDX, isHidden = True, isInternal = False, ),
+                Column(headerText='TPID0', getValue=TPID0, rawDataHeading=TPID0, isHidden = True, isInternal = False, ),
+                Column(headerText='TPIDX', getValue=TPIDX, rawDataHeading=TPIDX, isHidden = True, isInternal = False, ),
+                Column(headerText='REFPID', getValue=mv.Reference_PeakPid, rawDataHeading=mv.Reference_PeakPid, isHidden = True, isInternal = False, ),
+                Column(headerText='REFSUBPID', getValue=mv.Reference_SubstancePid, rawDataHeading=mv.Reference_SubstancePid, isHidden = True, isInternal = False, ),
                 ]
 
         self._table._columnDefs.setColumns(columns)
@@ -345,31 +359,45 @@ class QBindAnalysis(CcpnModule):
         self.targetDataSetPulldown = PulldownList(parent=self.settingsWidget,
                                            callback=partial(self._setDataFromPulldown, mv.Target),
                                            grid=(row, 1))
+        row += 1
+
+        cL = Label(self.settingsWidget, 'Control Spectrum display(s)', grid=(row, 0))
+        self.controlDisplaysWidget = ListCompoundWidget(self.settingsWidget,
+                                                 grid=(row, 1), vAlign='top', hAlign='left',
+                                                 vPolicy='minimum', orientation='top',
+                                                 labelText='',  # don't use this label, offsets the layout
+                                                 tipText='Show Control spectra in this displays(s)',
+                                                 texts=[],
+                                                 defaults=[]
+                                                 )
+        self.controlDisplaysWidget.setMaximumHeight(80)
+        self._fillDisplayWidget(self.controlDisplaysWidget)
 
         row += 1
-        self.compareLabel = Label(self.settingsWidget, 'Compare Scores:', grid=(row, 0))
-        self.tableModeRadioButtons = RadioButtons(parent=self.settingsWidget,
-                                                  texts=['BindingScore',
-                                                         'DisplacementScore'
-                                                         ],
-                                                  selectedInd=0,
-                                                  callback=None,
-                                                  objectName='compareMode',
-                                                  grid=(row, 1))
-        self.tableModeRadioButtons.setEnabled(False)
+        tL = Label(self.settingsWidget, 'Target Spectrum display(s)', grid=(row, 0))
+        self.targetDisplaysWidget = ListCompoundWidget(self.settingsWidget,
+                                                 grid=(row, 1), vAlign='top', hAlign='left',
+                                                 vPolicy='minimum', orientation='top',
+                                                 labelText='',  # don't use this label, offsets the layout
+                                                 tipText='Show +Target spectra in this displays(s)',
+                                                 texts=[],
+                                                 defaults=[]
+                                                 )
+        self.targetDisplaysWidget.setMaximumHeight(80)
+        self._fillDisplayWidget(self.targetDisplaysWidget)
 
         row += 1
         self.engineLabel = Label(self.settingsWidget, 'Binding Score:', grid=(row, 0))
         self.tableEngineRadioButtons = RadioButtons(parent=self.settingsWidget,
                                                   texts=['QBind_Ratio',
-                                                         'AbsRelativeDifference_Ratio',
                                                          ],
                                                     direction='v',
                                                   selectedInd=0,
                                                   callback=None,
                                                   objectName='compareMode',
                                                   grid=(row, 1))
-        # self.tableModeRadioButtons.setEnabled(False)
+        self.tableEngineRadioButtons.setEnabled(False)
+
         row += 1
         self.refreshLabel = Label(self.settingsWidget, 'Refresh Scores:', grid=(row, 0))
         self.updateButton = Button(parent=self.settingsWidget,
@@ -385,9 +413,12 @@ class QBindAnalysis(CcpnModule):
         self._updateDataSetPulldown(self.controlDataSetPulldown, groupType=mv.Control)
         self._updateDataSetPulldown(self.targetDataSetPulldown, groupType=mv.Target)
 
+
+    def _fillDisplayWidget(self, widget):
+        ll = ['> select-to-add <'] + [display.pid for display in self.mainWindow.spectrumDisplays]
+        widget.pulldownList.setData(texts=ll)
+
     def _updateDataSetPulldown(self, pulldown, groupType, datasets=None, selectObj=None, doCallback=True):
-
-
         if not datasets:
             datasets = hLib._getScreeningDatatables(self.project)
         if not selectObj:
@@ -423,17 +454,88 @@ class QBindAnalysis(CcpnModule):
                 self._targetDataFrame = dataFrame
 
     def _selectionOnTable(self, *args):
+
         selectedRows = self._table.getSelectedObjects() or []
         if len(selectedRows) == 0:
             return
         selectedRow =  selectedRows[-1]
-        substanceName = selectedRow[self._selectionHeader]
-        su = self.project.getByPid(f'SU:{substanceName}.')
-        if su:
-            self.current.substance = su
+        cp0 = selectedRow[CPID0]
+        cpx = selectedRow[CPIDX]
+        tp0 = selectedRow[TPID0]
+        tpx = selectedRow[TPIDX]
+
+        cpk0 = self.project.getByPid(cp0)
+        cpkx = self.project.getByPid(cpx)
+        tpk0 = self.project.getByPid(tp0)
+        tpkx = self.project.getByPid(tpx)
+        csp0 = None
+        ccspx = None
+        tsp0 = None
+        tcspx = None
+
+        if cpk0 is not None:
+            csp0 = cpk0.spectrum
+        if cpkx is not None:
+            ccspx = cpkx.spectrum
+
+        if tpk0 is not None:
+            tsp0 = tpk0.spectrum
+        if tpkx is not None:
+            tcspx = tpkx.spectrum
+
+        currentPeaks = []
+        self.current.peaks = currentPeaks # reset
+        if csp0 and ccspx:
+            controlSpectrumDisplays = self._getDisplays(self.controlDisplaysWidget)
+            self._displaySpectra(spectra=[csp0, ccspx], spectrumDisplays=controlSpectrumDisplays,)
+            for display in controlSpectrumDisplays:
+                _show1DPeaksOnStrip(strip =display.strips[0], peaks= [cpk0, cpkx])
+                currentPeaks += [cpk0, cpkx]
+
+        if tsp0 and tcspx:
+            targetSpectrumDisplays = self._getDisplays(self.targetDisplaysWidget)
+            self._displaySpectra(spectra=[tsp0, tcspx], spectrumDisplays=targetSpectrumDisplays,)
+            for display in targetSpectrumDisplays:
+                _show1DPeaksOnStrip(strip =display.strips[0], peaks= [tpk0, tpkx])
+                currentPeaks +=  [tpk0, tpkx]
+        self.current.peaks = currentPeaks
 
     def _actionOnTable(self, *args):
         pass
+
+    def _getDisplays(self, compoundWidget):
+        displays = []
+        gids = compoundWidget.getTexts()
+        for gid in gids:
+            display = self.application.getByGid(gid)
+            displays.append(display)
+        return list(set(displays))
+
+    def _displaySpectra(self, spectra, spectrumDisplays=[], toggledOffSpectra=[]):
+        """
+        :param spectra: list of spectra
+        :param spectrumDisplays: optional, a list of display where to show the spectra
+        :param toggledOffSpectra: optional  a list of spectra to display but keep toggled off
+        :return: None
+        """
+        displays = spectrumDisplays
+        # we need to keep the display open all the time. otherwise clear will close the current display module depending on the preferences
+        closeSpectrumDisplayOnLastSpectrum = self.application.preferences.appearance.closeSpectrumDisplayOnLastSpectrum
+        self.application.preferences.appearance.closeSpectrumDisplayOnLastSpectrum = False
+        with notificationEchoBlocking():
+            for display in displays:
+                if display and not display.isDeleted:
+                    display.clearSpectra()
+                    if not display.isDeleted:
+                        if len(display.strips) > 0:
+                            for sp in spectra:
+                                if isinstance(sp, Spectrum):
+                                    display.displaySpectrum(sp)
+                                    if sp in toggledOffSpectra:
+                                        display.setVisibleSpectrum(sp, False)
+        #  restore preferences
+        self.application.preferences.appearance.closeSpectrumDisplayOnLastSpectrum = closeSpectrumDisplayOnLastSpectrum
+
 
     def _closeModule(self):
         self._table._close()
@@ -449,7 +551,7 @@ if __name__ == '__main__':
     app = TestApplication()
     win = QtWidgets.QMainWindow()
     moduleArea = CcpnModuleArea(mainWindow=None, )
-    m = CompareScreens(mainWindow=None)
+    m = QBindAnalysis(mainWindow=None)
     data = hLib._getMockPeakMatches1D(maxSubstances=20, maxPeaksPerSU=1)
     data2 = hLib._getMockPeakMatches1D(maxSubstances=20, maxPeaksPerSU=1)
     m._dataFrames = [data, data2]

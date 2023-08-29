@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-29 12:57:10 +0100 (Tue, August 29, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-29 15:55:55 +0100 (Tue, August 29, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -1194,7 +1194,12 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     df.loc[i, mv.ExperimentType_Name] = targetSpectrum.experimentType
     if targetSpectrum.sample:
         df.loc[i, mv.Sample_Name] = targetSpectrum.sample.name
-    df.loc[i, mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
+    try:
+        peakScore = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
+    except Exception as err:
+        peakScore = None
+        getLogger().warning(f'Cannot calculate peak Score for {controlPeak} and {targetPeak}. Heights: {controlPeak.height} and {targetPeak.height}. {err}')
+    df.loc[i, mv.SpectrumHit_PeakScore] = peakScore
     df.loc[i, mv.Reference_PeakIsConfirmed] = False
     df.loc[i, mv.Reference_Flag_Label] = mv.EXCLUDED
 

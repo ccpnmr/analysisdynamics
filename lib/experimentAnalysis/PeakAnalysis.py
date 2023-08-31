@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-29 15:55:54 +0100 (Tue, August 29, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-31 20:06:47 +0100 (Thu, August 31, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -63,8 +63,7 @@ class SimpleRatio(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        if v2 == 0:
-            return None
+
         return v1/v2
 
 
@@ -83,8 +82,6 @@ class AbsoluteRelativeChange(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        if v2 == 0:
-            return None
         return abs(abs(v2)-abs(v1))/abs(v2)
 
 class RelativeChange(_SignalChange):
@@ -102,8 +99,6 @@ class RelativeChange(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        if v2 == 0:
-            return None
         return (v2-v1)/v2
 
 class AbsoluteRelativeDifference(_SignalChange):
@@ -125,8 +120,6 @@ class AbsoluteRelativeDifference(_SignalChange):
     def calculate(v1, v2, *args):
         n = abs(v2 - v1)
         d = (abs(v1 + v2)) / 2
-        if d == 0:
-            return None
         return n / d
 
 class STDEfficiency(_SignalChange):
@@ -145,8 +138,6 @@ class STDEfficiency(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        if v1 == 0:
-            return None
         return (abs(v1 - v2)) / abs(v1)
 
 class WLOGSYFactor(_SignalChange):
@@ -165,8 +156,6 @@ class WLOGSYFactor(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        if v2 == 0:
-            return None
         return (abs(v1 - v2)) / abs(v2)
 
 
@@ -187,8 +176,6 @@ class DisplacementFraction(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, v3, *args):
-        if v2 == 0:
-            return
         return ((v3/v2)-(v1/v2)) / (1-(v1/v2))
 
 class QBind(_SignalChange):
@@ -213,12 +200,8 @@ class QBind(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, v3, v4, *args):
-        if v1 or v3 == 0:
-            return
-        d = v2/v1
-        if d == 0:
-            return
         return (v4/v3)/(v2/v1)
+
 
 class Ttest(_SignalChange):
 

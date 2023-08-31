@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-29 15:55:55 +0100 (Tue, August 29, 2023) $"
+__dateModified__ = "$dateModified: 2023-08-31 20:06:47 +0100 (Thu, August 31, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -1130,12 +1130,8 @@ def _writeMatchesDictToFrame(matches, substancesDict=None):
             dd[ mv.Sample_Name].append(targetSpectrum.sample.name)
         else:
             dd[mv.Sample_Name].append(None)
-        try:
-            peakScore = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
-        except Exception as err:
-            peakScore = None
-            getLogger().warning(f'Cannot calculate peak Score for {controlPeak} and {targetPeak}. Heights: {controlPeak.height} and {targetPeak.height}. {err}')
-        dd[ mv.SpectrumHit_PeakScore].append(peakScore)
+        peakScore = _getScoreForHeights(controlPeak, targetPeak)
+        dd[mv.SpectrumHit_PeakScore].append(peakScore)
         reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
         dd[ mv.Reference_PeakDeltaShift].append(reftarDeltaShift)
         dd[ mv.Reference_PeakAbsDeltaShift].append(abs(reftarDeltaShift))
@@ -1150,6 +1146,22 @@ def _writeMatchesDictToFrame(matches, substancesDict=None):
 
     return dd
 
+def _getScoreForHeights(controlPeak, targetPeak, engine=pa.RelativeChange):
+    score = None
+    controlHeight = controlPeak.height
+    targetHeight = targetPeak.height
+    if controlHeight == 0 or controlHeight is None:
+        return None
+    if targetHeight == 0 or targetHeight is None:
+        return None
+    if not hasattr(engine, 'calculate'):
+        return None
+    func = getattr(engine, 'calculate')
+    try:
+        score = func(controlHeight, targetHeight)
+    except Exception as err:
+        getLogger().warning(f'Error calculating score for {controlPeak} and {targetPeak}. {err}')
+    return score
 
 def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, displacerPeak,
                        matchingClassifier=None, refTarDeltaShiftTolerance=0.5):
@@ -1158,8 +1170,9 @@ def _fillPeakMatches1D(peakMatches1D, referencePeak, controlPeak, targetPeak, di
     targetSpectrum = targetPeak.peakList.spectrum
     pdRow[mv.SpectrumHit_Name] = targetSpectrum.name  # spectrumHit Info are derived from targetSpectrum
     pdRow[mv.ExperimentType_Name] = targetSpectrum.experimentType
-    if targetSpectrum.sample: pdRow[mv.Sample_Name] = targetSpectrum.sample.name
-    pdRow[mv.SpectrumHit_PeakScore] = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
+    if targetSpectrum.sample:
+        pdRow[mv.Sample_Name] = targetSpectrum.sample.name
+    pdRow[mv.SpectrumHit_PeakScore] = _getScoreForHeights(controlPeak, targetPeak)
     reftarDeltaShift = referencePeak.position[0] - targetPeak.position[0]
     pdRow[mv.Reference_PeakDeltaShift] = reftarDeltaShift
     pdRow[mv.Reference_PeakAbsDeltaShift] = abs(reftarDeltaShift)
@@ -1194,12 +1207,7 @@ def _fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak):
     df.loc[i, mv.ExperimentType_Name] = targetSpectrum.experimentType
     if targetSpectrum.sample:
         df.loc[i, mv.Sample_Name] = targetSpectrum.sample.name
-    try:
-        peakScore = pa.RelativeChange.calculate(controlPeak.height, targetPeak.height)
-    except Exception as err:
-        peakScore = None
-        getLogger().warning(f'Cannot calculate peak Score for {controlPeak} and {targetPeak}. Heights: {controlPeak.height} and {targetPeak.height}. {err}')
-    df.loc[i, mv.SpectrumHit_PeakScore] = peakScore
+    df.loc[i, mv.SpectrumHit_PeakScore] = _getScoreForHeights(controlPeak, targetPeak)
     df.loc[i, mv.Reference_PeakIsConfirmed] = False
     df.loc[i, mv.Reference_Flag_Label] = mv.EXCLUDED
 

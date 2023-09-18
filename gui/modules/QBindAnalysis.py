@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-29 17:30:35 +0100 (Tue, August 29, 2023) $"
+__dateModified__ = "$dateModified: 2023-09-18 11:25:32 +0100 (Mon, September 18, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -489,15 +489,17 @@ class QBindAnalysis(CcpnModule):
             controlSpectrumDisplays = self._getDisplays(self.controlDisplaysWidget)
             self._displaySpectra(spectra=[csp0, ccspx], spectrumDisplays=controlSpectrumDisplays,)
             for display in controlSpectrumDisplays:
-                _show1DPeaksOnStrip(strip =display.strips[0], peaks= [cpk0, cpkx])
-                currentPeaks += [cpk0, cpkx]
+                if display is not None:
+                    _show1DPeaksOnStrip(strip =display.strips[0], peaks= [cpk0, cpkx])
+                    currentPeaks += [cpk0, cpkx]
 
         if tsp0 and tcspx:
             targetSpectrumDisplays = self._getDisplays(self.targetDisplaysWidget)
             self._displaySpectra(spectra=[tsp0, tcspx], spectrumDisplays=targetSpectrumDisplays,)
             for display in targetSpectrumDisplays:
-                _show1DPeaksOnStrip(strip =display.strips[0], peaks= [tpk0, tpkx])
-                currentPeaks +=  [tpk0, tpkx]
+                if display is not None:
+                    _show1DPeaksOnStrip(strip =display.strips[0], peaks= [tpk0, tpkx])
+                    currentPeaks +=  [tpk0, tpkx]
         self.current.peaks = currentPeaks
 
     def _actionOnTable(self, *args):

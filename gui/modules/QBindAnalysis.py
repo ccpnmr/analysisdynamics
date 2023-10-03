@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-09-18 11:25:32 +0100 (Mon, September 18, 2023) $"
+__dateModified__ = "$dateModified: 2023-10-03 16:55:37 +0100 (Tue, October 03, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -48,6 +48,7 @@ import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
 from ccpn.core.Spectrum import Spectrum
+from ccpn.core.Substance import _getSubstanceByName
 
 SampleMergeMode = _haWidgets.Samples
 SubstanceMergeMode = _haWidgets.Substances
@@ -81,6 +82,8 @@ CSA = f'{mv.Sample_Name}{C}'
 
 CR = f'{mv.Control_}ratio'
 CRE = f'{mv.Control_}RatioError'
+
+SMILES = 'smiles'
 
 #### Target defs
 TPID0 = f'{mv.Target_PeakPid}{T0}'
@@ -188,6 +191,14 @@ class QBindAnalysis(CcpnModule):
 
         return mergedDf
 
+    def _addSmiles(self, dataframe):
+        for i, row in dataframe.iterrows():
+            substancePid = row[CSUBPID]
+            substance = self.project.getByPid(substancePid)
+            if substance is not None:
+                smiles = substance.smiles
+                dataframe.loc[i, SMILES] = smiles
+        return dataframe
 
     def _getExcludedMatchesID(self, df,):
         excludedIDs = df[df[mv.Reference_Flag_Label] == mv.EXCLUDED][mv._ID]
@@ -252,6 +263,7 @@ class QBindAnalysis(CcpnModule):
                 Column(headerText='TNX', getValue=TNX, rawDataHeading=TNX, isHidden = True, isInternal = False, ),
                 Column(headerText='TP0', getValue=TP0, rawDataHeading=TP0, isHidden = True, isInternal = False, ),
                 Column(headerText='TPX', getValue=TPX, rawDataHeading=TPX, isHidden = True, isInternal = False, ),
+                Column(headerText='SMILES', getValue=SMILES, rawDataHeading=SMILES, isHidden=True, isInternal=False, ),
                 Column(headerText='CPID0', getValue=CPID0, rawDataHeading=CPID0, isHidden = True, isInternal = False, ),
                 Column(headerText='CPIDX', getValue=CPIDX, rawDataHeading=CPIDX, isHidden = True, isInternal = False, ),
                 Column(headerText='TPID0', getValue=TPID0, rawDataHeading=TPID0, isHidden = True, isInternal = False, ),
@@ -271,64 +283,9 @@ class QBindAnalysis(CcpnModule):
         table = self._table
         mergedFrame = self._mergeDataFrames()
         mergedFrame = self._calculateRatiosAndErrors(mergedFrame)
+        mergedFrame = self._addSmiles(mergedFrame)
         self.data = mergedFrame
         table.setDataFrame(mergedFrame)
-
-
-    def _getSampleName(self, row, subName):
-        """Quick way to ge
-        """
-        suName = row[subName]
-        saName = ''
-        su = self.project.getSubstance(f'{suName}.')
-        if su:
-            try:
-                sa = su.sampleComponents[0].sample
-                saName = sa.name
-            except:
-                print('Sample not found for substance: ',suName)
-        return saName
-
-    def calculateQBindRatio(self, controlValueT0,controlValueTx, targetValueT0, targetValueTx,):
-        """
-        Quick test for calculating the QBinds. Defined as in PeakAnalysis QRatio.
-        :return:
-        """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import QBind
-        qbind = QBind.calculate(controlValueT0, controlValueTx, targetValueT0, targetValueTx,)
-        return qbind
-
-    def calculateRelativeChange(self, t0, tx):
-        """
-        Quick test for calculating the QBinds as relative change
-        :return:
-        """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import RelativeChange
-
-        qbind = RelativeChange.calculate(tx, t0)
-        return qbind
-
-    def calculateQBindAbsoluteRelativeDifference(self, controlValueT0,controlValueTx, targetValueT0, targetValueTx,):
-        """
-        Quick test for calculating the QBinds as relative change
-        :return:
-        """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import AbsoluteRelativeDifference
-        control = AbsoluteRelativeDifference.calculate(controlValueTx,controlValueT0)
-        target = AbsoluteRelativeDifference.calculate(targetValueTx,targetValueT0)
-        qbind = AbsoluteRelativeDifference.calculate(target, control)
-        return qbind
-
-    def calculateQBindRelativeDifference(self, controlValueT0,controlValueTx, targetValueT0, targetValueTx,):
-        """
-        Quick test for calculating the QBinds as relative change
-        :return:
-        """
-        from ccpn.AnalysisScreen.lib.experimentAnalysis.PeakAnalysis import SimpleRatio, AbsoluteRelativeDifference
-        control = AbsoluteRelativeDifference.calculate(controlValueTx,controlValueT0)
-        target = AbsoluteRelativeDifference.calculate(targetValueTx,targetValueT0)
-        qbind = SimpleRatio.calculate(target, control)
-        return qbind
 
     def _createMainWidgets(self):
         self.mainWidget.setContentsMargins(5, 5, 5, 5)
@@ -342,6 +299,7 @@ class QBindAnalysis(CcpnModule):
                                       enableDelete=False,
                                       enableSearch=True,
                                       selectionCallback=self._selectionOnTable,
+                                     actionCallback=self._selectionOnTable,
                                       grid=(row, 0))
         self._setGuiTable()
 

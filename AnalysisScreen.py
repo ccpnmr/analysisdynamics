@@ -15,7 +15,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-25 17:25:43 +0100 (Fri, August 25, 2023) $"
+__dateModified__ = "$dateModified: 2023-10-31 17:38:48 +0000 (Tue, October 31, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -56,6 +56,8 @@ class Screen(Assign):
                     [
                         ("Generate Mixtures...", self.showMixtureGenerationPopup, [('shortcut', 'gm')]),
                         ("Mixtures Analysis", self.showMixtureAnalysis, [('shortcut', 'mi')]),
+                        (),
+                        ("Pre-Screening Inspection...", self.showPreScreeningInspectionPopup, []),
                         ("Screening Pipeline", self.showScreeningPipeline, [('shortcut', 'pi')]),
                         ("Hit Analysis", self.showHitAnalysisModule, [('shortcut', 'ha')]),
                         ("QBindAnalysis", self.showQBindAnalysisModule, [('shortcut', 'qb')]),
@@ -73,6 +75,12 @@ class Screen(Assign):
 
         popup = MixtureGenerationPopup(parent=self.ui.mainWindow, mainWindow=self.ui.mainWindow)
         popup.exec_()
+
+    def showPreScreeningInspectionPopup(self):
+        from ccpn.AnalysisScreen.gui.popups.PreScreeningInspectionPopup import PreScreeningInspectionPopup
+        popup = PreScreeningInspectionPopup(parent=self.ui.mainWindow, mainWindow=self.ui.mainWindow)
+        popup.show()
+        popup.raise_()
 
     @logCommand('application.')
     def showMixtureAnalysis(self, position='bottom', relativeTo=None):

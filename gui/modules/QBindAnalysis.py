@@ -34,9 +34,8 @@ from ccpn.ui.gui.widgets.PulldownList import PulldownList
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.Column import Column
 from ccpn.ui.gui.widgets.table.CustomPandasTable import CustomDataFrameTable
-import numpy as np
-from ccpn.framework.lib.experimentAnalysis.fitFunctionsLib import calculateUncertaintiesError, peakErrorBySNRs
-from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget, ScientificSpinBoxCompoundWidget
+from ccpn.framework.lib.experimentAnalysis.fittingModels.fitFunctionsLib import calculateUncertaintiesError, peakErrorBySNRs
+from ccpn.ui.gui.widgets.CompoundWidgets import ListCompoundWidget
 from ccpn.AnalysisScreen.gui.modules.HitAnalyisGuiModule import _show1DPeaksOnStrip
 from ccpn.util.Logging import getLogger
 

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-10-31 17:38:48 +0000 (Tue, October 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-11-13 13:33:11 +0000 (Mon, November 13, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -24,7 +24,7 @@ __date__ = "$Date: 2017-04-07 10:28:42 +0000 (Fri, April 07, 2017) $"
 #=========================================================================================
 
 from ccpn import core
-
+import matplotlib.pyplot as plt
 from PyQt5 import QtGui, QtWidgets, QtCore
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.ButtonList import ButtonList
@@ -116,14 +116,14 @@ class PreScreeningInspectionPopup(CcpnDialogMainWidget):
         self._topframe = Frame(self.mainWidget, showBorder=True, grid=(row, 0), setLayout=True, gridSpan=(1,2))
 
         frow = 0
-        self.referenceLabel = Label(self._topframe, 'Reference-Control',
+        self.referenceLabel = Label(self._topframe, 'Reference-Control Variance',
                                     textColour=None, textSize=None, bold=True, italic=True,
                                     grid=(frow, 0))
 
         frow+=1
         self.referenceResultLabel = Label(self._topframe, '', grid=(frow, 0))
         frow+=1
-        self.controlLabel = Label(self._topframe, 'Control-Target',
+        self.controlLabel = Label(self._topframe, 'Control-Target Variance',
                                   textColour=None, textSize=None, bold=True, italic=True,
                                   grid=(frow, 0))
         frow+=1
@@ -166,6 +166,10 @@ class PreScreeningInspectionPopup(CcpnDialogMainWidget):
         df = _calculatePreScreeningReport(rsg.spectra, csg.spectra, tsg.spectra)
         self.resultDataFrame = df
         self._writeReportToLabels()
+        plt.close('all')
+        fig = _getInspectionResultFigure(df)
+        plt.show()
+
 
     def _writeReportToLabels(self):
         if self.resultDataFrame is None:
@@ -180,15 +184,15 @@ class PreScreeningInspectionPopup(CcpnDialogMainWidget):
         ctrResultMsg = cResult.get(mv.Ratio)[1]
         ctdistResultMsg = cResult.get(mv.Delta)[1]
         msgRef = f''' 
-        Similarities: {rcsResultMsg} Differences 
-        Ratios: {rcrResultMsg} Differences
-        Distances: {rcdistResultMsg} Shifting
+        Similarities: {rcsResultMsg} 
+        Ratios: {rcrResultMsg}
+        Distances: {rcdistResultMsg}
         '''
         ## Control
         msgCtrl = f'''
-        Similarities: {ctsResultMsg} Differences
-        Ratios: {ctrResultMsg} Differences
-        Distances: {ctdistResultMsg} Shifting
+        Similarities: {ctsResultMsg}
+        Ratios: {ctrResultMsg}
+        Distances: {ctdistResultMsg}
         '''
         self.referenceResultLabel.setText(msgRef)
         self.controlResultLabel.setText(msgCtrl)

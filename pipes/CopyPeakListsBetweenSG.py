@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-10-16 14:45:42 +0100 (Mon, October 16, 2023) $"
+__dateModified__ = "$dateModified: 2023-11-15 11:58:47 +0000 (Wed, November 15, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -235,10 +235,6 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
 
         for i, (controlSpectrum, targetSpectrum) in enumerate(zip(controlSpectrumGroup.spectra, targetSpectrumGroup.spectra)):
             getLogger().info(f'Copying Peaks from {controlSpectrum.pid} to {targetSpectrum.pid}. Operation {i+1}/{totControlSpectra}')
-            if targetSpectrum.noiseLevel is None:
-                targetSpectrum.noiseLevel = targetSpectrum.estimateNoise()
-            if targetSpectrum.negativeNoiseLevel is None:
-                targetSpectrum.negativeNoiseLevel = -targetSpectrum.estimateNoise()
 
             if createNewPL:
                 targetPeakList=None # if None a new peakList will be created

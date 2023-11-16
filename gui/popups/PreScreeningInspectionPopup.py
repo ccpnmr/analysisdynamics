@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-11-13 13:33:11 +0000 (Mon, November 13, 2023) $"
+__dateModified__ = "$dateModified: 2023-11-16 17:26:11 +0000 (Thu, November 16, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -31,6 +31,7 @@ from ccpn.ui.gui.widgets.ButtonList import ButtonList
 from ccpn.ui.gui.widgets.Label import Label
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets.Button import Button
+from ccpn.ui.gui.widgets.CheckBox import CheckBox
 from ccpn.ui.gui.widgets.Frame import Frame
 from ccpn.ui.gui.widgets.MessageDialog import showWarning, showInfo
 from ccpn.ui.gui.widgets.PulldownListsForObjects import SpectrumGroupPulldown
@@ -112,6 +113,9 @@ class PreScreeningInspectionPopup(CcpnDialogMainWidget):
         self.calculateLabel = Label(self.mainWidget, 'Start Inspection', grid=(row, 0))
         self.calculateButton = Button(self.mainWidget, text='Run', callback=self._calculateResults, grid=(row, 1))
         self.calculateButton.setFixedWidth(200)
+        row += 1
+        self.interactiveLabel = Label(self.mainWidget, 'Open Interactive Plots', grid=(row, 0))
+        self.interactiveCheckBox = CheckBox(self.mainWidget, text='', checked=True, grid=(row, 1))
         row +=1
         self._topframe = Frame(self.mainWidget, showBorder=True, grid=(row, 0), setLayout=True, gridSpan=(1,2))
 
@@ -159,6 +163,7 @@ class PreScreeningInspectionPopup(CcpnDialogMainWidget):
         rsg = self.project.getByPid(rsgPid)
         csg = self.project.getByPid(csgPid)
         tsg = self.project.getByPid(tsgPid)
+        isInteractive = self.interactiveCheckBox.get()
         if None in [rsg, csg, tsg]:
             showWarning('Missing Input', 'Ensure you selected all required SpectrumGroups')
             return
@@ -166,9 +171,10 @@ class PreScreeningInspectionPopup(CcpnDialogMainWidget):
         df = _calculatePreScreeningReport(rsg.spectra, csg.spectra, tsg.spectra)
         self.resultDataFrame = df
         self._writeReportToLabels()
-        plt.close('all')
-        fig = _getInspectionResultFigure(df)
-        plt.show()
+        if isInteractive:
+            plt.close('all')
+            fig = _getInspectionResultFigure(df)
+            plt.show()
 
 
     def _writeReportToLabels(self):
@@ -185,14 +191,14 @@ class PreScreeningInspectionPopup(CcpnDialogMainWidget):
         ctdistResultMsg = cResult.get(mv.Delta)[1]
         msgRef = f''' 
         Similarities: {rcsResultMsg} 
-        Ratios: {rcrResultMsg}
-        Distances: {rcdistResultMsg}
+        Ratios:        {rcrResultMsg}
+        Distances:  {rcdistResultMsg}
         '''
         ## Control
         msgCtrl = f'''
         Similarities: {ctsResultMsg}
-        Ratios: {ctrResultMsg}
-        Distances: {ctdistResultMsg}
+        Ratios:        {ctrResultMsg}
+        Distances:   {ctdistResultMsg}
         '''
         self.referenceResultLabel.setText(msgRef)
         self.controlResultLabel.setText(msgCtrl)

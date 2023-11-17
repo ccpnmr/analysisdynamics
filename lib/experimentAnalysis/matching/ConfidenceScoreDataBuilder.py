@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-04-18 13:32:01 +0100 (Tue, April 18, 2023) $"
-__version__ = "$Revision: 3.1.1 $"
+__dateModified__ = "$dateModified: 2023-11-17 11:14:29 +0000 (Fri, November 17, 2023) $"
+__version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -166,8 +166,8 @@ class MatchingPeaksError(object):
         xRf, yRf = _1DregionsFromLimits(x,y, [peakA._temporaryPosition[0], peakB._temporaryPosition[0]])
 
         maxVR, minVR = _find1DMaxima(yRf, xRf,
-                                   positiveThreshold=sp.noiseLevel,
-                                   negativeThreshold=sp.negativeNoiseLevel,
+                                   positiveThreshold=sp.positiveContourBase,
+                                   negativeThreshold=sp.negativeContourBase,
                                    findNegative=peakA.height < 0)
         knownPositions =  [
                                         peakA._temporaryPosition[0],

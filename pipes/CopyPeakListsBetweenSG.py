@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-11-15 11:58:47 +0000 (Wed, November 15, 2023) $"
+__dateModified__ = "$dateModified: 2023-11-22 18:46:44 +0000 (Wed, November 22, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -35,7 +35,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 #### NON GUI IMPORTS
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.core.lib.peakUtils import recalculatePeaksHeightAtPosition
-from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaksByGroup
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaks
 from ccpn.util.Logging import getLogger
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 
@@ -200,12 +200,9 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         if keepPos:
             recalculatePeaksHeightAtPosition(peaks)
         else:
-            snap1DPeaksByGroup(peaks,
+            snap1DPeaks(peaks,
                                ppmLimit=tolerance,
                                figOfMeritLimit=toleranceFoM,
-                               doNeg=snapToNeg,
-                               unsnappedLimit=maxTolerance,
-                               increaseLimitStep=toleranceStep,
                                rawDataDict=rawDataDict)
 
 

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-08 18:54:13 +0100 (Tue, August 08, 2023) $"
+__dateModified__ = "$dateModified: 2023-11-23 11:28:23 +0000 (Thu, November 23, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -232,9 +232,9 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     peakMatches1D.set_index(mv._ID, drop=False, inplace=True)
     peakMatches1D[mv._IsPlaceHolder] = False
     # add Matching scores
-    conditionData = hLib._getMatchingConditionsData()
-    getLogger().info('Recalculating Matching Scores...')
-    peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
+    # conditionData = hLib._getMatchingConditionsData()
+    # getLogger().info('Recalculating Matching Scores...')
+    # peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
     return peakMatches1D
 
 

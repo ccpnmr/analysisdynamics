@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-11-22 18:46:44 +0000 (Wed, November 22, 2023) $"
+__dateModified__ = "$dateModified: 2023-11-28 16:09:07 +0000 (Tue, November 28, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -33,9 +33,10 @@ from ccpn.ui.gui.widgets.RadioButtons import RadioButtons
 from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
+import numpy as np
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.core.lib.peakUtils import recalculatePeaksHeightAtPosition
-from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaks
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaks, _getSnappingPeakLimits
 from ccpn.util.Logging import getLogger
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 
@@ -190,7 +191,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                     searchBoxDoFit=self.application.preferences.general.searchBoxDoFit,
                     fitMethod=self.application.preferences.general.peakFittingMethod)
 
-    def _snap1Dpeaks(self,  peaks, keepPos=False):
+    def _snap1Dpeaks(self,  peaks, limits=None, keepPos=False):
         tolerance = self._kwargs[InitialTolerance]
         maxTolerance = self._kwargs[MaxTolerance]
         toleranceStep = self._kwargs[ToleranceSteps]
@@ -203,7 +204,8 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
             snap1DPeaks(peaks,
                                ppmLimit=tolerance,
                                figOfMeritLimit=toleranceFoM,
-                               rawDataDict=rawDataDict)
+                               rawDataDict=rawDataDict,
+                                limits=limits)
 
 
     def runPipe(self, spectra):
@@ -219,6 +221,8 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         keepPos = self._kwargs[PeakProperties] == AtPosition
         rereferenceSpectra =  self._kwargs[RereferenceSpectra]
         self._reRunAfterReferencing = False
+        tolerance = self._kwargs[InitialTolerance]
+        maxTolerance = self._kwargs[MaxTolerance]
 
         if self.project is None:
             return spectra
@@ -241,11 +245,20 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                 self.project.deleteObjects(*targetPeakList.peaks)
 
             controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
-            targetPeakList = controlPeakList.copyTo(targetSpectrum, targetPeakList=targetPeakList)
+            # targetPeakList = controlPeakList.copyTo(targetSpectrum, targetPeakList=targetPeakList)
+            otherPeaksPointPosition = np.array([p.pointPositions[0] for p in controlPeakList.peaks])
+
+            newPeaks = []
+            limits = {}
+            for peak in controlPeakList.peaks:
+                limit = _getSnappingPeakLimits(peak, otherPeaksPointPosition, defaultLimit = tolerance, maxLimit = maxTolerance)
+                newPeak = peak.copyTo(targetPeakList)
+                limits[newPeak] = limit
+                newPeaks.append(newPeak)
 
             if targetSpectrum.dimensionCount == 1:
                 if not original:
-                    self._snap1Dpeaks(peaks = targetPeakList.peaks, keepPos=keepPos)
+                    self._snap1Dpeaks(peaks = newPeaks, keepPos=keepPos, limits=limits)
             else:
                 if not original:
                     self._snap_nDPeaks(peaks = targetPeakList.peaks,  keepPos=keepPos)
@@ -253,7 +266,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
             # re-referenceSpectrum  from matches . then, delete peaks. re-copy and resnap.
             if rereferenceSpectra:
 
-                shift = hLib._getReferencingShiftFromMatches(controlPeakList, targetPeakList, thresholdScore=4,  rawDataDict=self.pipeline._rawDataDict)
+                shift = hLib._getReferencingShiftFromMatches(controlPeakList, targetPeakList, thresholdScore=3,  rawDataDict=self.pipeline._rawDataDict)
                 targetSpectrum.referenceShiftValues = [shift]
                 targetSpectrum.referenceValues = [targetSpectrum.referenceValues[0] - shift]
                 self.project.deleteObjects(*targetPeakList.peaks)

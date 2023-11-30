@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-11-17 11:14:29 +0000 (Fri, November 17, 2023) $"
+__dateModified__ = "$dateModified: 2023-11-30 09:52:06 +0000 (Thu, November 30, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -116,8 +116,8 @@ class MatchingPeaksError(object):
         return value
 
     def _getDeltaMatchedPeaks(self, peakA, peakB):
-        matchingArray = np.array(peakA._temporaryPosition)
-        matchedArray = np.array(peakB._temporaryPosition)
+        matchingArray = np.array(peakA.position)
+        matchedArray = np.array(peakB.position)
         return abs(matchingArray-matchedArray)
 
     @staticmethod
@@ -127,8 +127,8 @@ class MatchingPeaksError(object):
             _all = np.array([np.array(p.getByAxisCodes('position', origSpectrum.axisCodes)) for p in origPeak.peakList.peaks if p != origPeak if p.figureOfMerit >=figureOfMeritThreshold])
             pos = np.array(destPeak.getByAxisCodes('position', destPeak.spectrum.axisCodes))
         else: # getByAxisCodes is very time-expensive and not necessary for 1D!
-            _all = np.array([np.array(p._temporaryPosition) for p in origPeak.peakList.peaks if p != origPeak  if p.figureOfMerit >=figureOfMeritThreshold])
-            pos = np.array(destPeak._temporaryPosition)
+            _all = np.array([np.array(p.position) for p in origPeak.peakList.peaks if p != origPeak  if p.figureOfMerit >=figureOfMeritThreshold])
+            pos = np.array(destPeak.position)
 
         if len(_all) == 0:
             return 0
@@ -163,15 +163,15 @@ class MatchingPeaksError(object):
             getLogger().warning(f'Raw data for {sp.pid}  not found')
             return 0
         x,y = self._1DRawDataDict.get(sp, ([],[]))
-        xRf, yRf = _1DregionsFromLimits(x,y, [peakA._temporaryPosition[0], peakB._temporaryPosition[0]])
+        xRf, yRf = _1DregionsFromLimits(x,y, [peakA.position[0], peakB.position[0]])
 
         maxVR, minVR = _find1DMaxima(yRf, xRf,
                                    positiveThreshold=sp.positiveContourBase,
                                    negativeThreshold=sp.negativeContourBase,
                                    findNegative=peakA.height < 0)
         knownPositions =  [
-                                        peakA._temporaryPosition[0],
-                                        peakB._temporaryPosition[0]
+                                        peakA.position[0],
+                                        peakB.position[0]
                                         ]
         # filter known
         allFound = maxVR + minVR
@@ -219,13 +219,13 @@ class MatchingPeaksError(object):
         totalOverlpapped = []
         for combo in self._combinations:
             origPeak, destPeak = combo
-            posA = abs(origPeak._temporaryPosition[0])
-            posB = abs(destPeak._temporaryPosition[0])
+            posA = abs(origPeak.position[0])
+            posB = abs(destPeak.position[0])
             limits = [posA, posB]
             smaller, larger = min(limits), max(limits)
 
-            x1 = np.array([np.array(p._temporaryPosition[0]) for p in origPeak.peakList.peaks if p != origPeak  if p.figureOfMerit >=figureOfMeritThreshold])
-            x2 = np.array( [np.array(p._temporaryPosition[0]) for p in destPeak.peakList.peaks if p != destPeak if p.figureOfMerit >= figureOfMeritThreshold])
+            x1 = np.array([np.array(p.position[0]) for p in origPeak.peakList.peaks if p != origPeak  if p.figureOfMerit >=figureOfMeritThreshold])
+            x2 = np.array( [np.array(p.position[0]) for p in destPeak.peakList.peaks if p != destPeak if p.figureOfMerit >= figureOfMeritThreshold])
             x1 = np.abs(x1)
             x2 = np.abs(x2)
             x = np.concatenate([x1, x2])
@@ -436,18 +436,18 @@ class ScreenMatchFeatures(ClassifierFeatures):
         targetSpectrum = targetPeak.peakList.spectrum
         references = sampleReferenceSingletons.get(targetSpectrum.sample.pid, [])
         referencesPeaks = [p for reference in references for p in reference.peakLists[-1].peaks] # all peaks in all references for the mixture # could be cached
-        referencesPeakPositions = np.array([p._temporaryPosition[0] for p in referencesPeaks])
+        referencesPeakPositions = np.array([p.position[0] for p in referencesPeaks])
         targetPeaks = targetPeak.peakList.peaks
-        targetPeakPositions = np.array([p._temporaryPosition[0] for p in targetPeaks])
+        targetPeakPositions = np.array([p.position[0] for p in targetPeaks])
         #calculations
-        absDeltaReferenceTargetPeak = abs(referencePeak._temporaryPosition[0] - targetPeak._temporaryPosition[0])
-        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak._temporaryPosition[0], absDeltaReferenceTargetPeak+referenceOverlapsTolerance)
-        referencePeaksWithinLimitOtherSide = _findClosestShifts(referencesPeakPositions, referencePeak._temporaryPosition[0],
+        absDeltaReferenceTargetPeak = abs(referencePeak.position[0] - targetPeak.position[0])
+        referencePeaksWithinLimit = _findClosestShifts(referencesPeakPositions, referencePeak.position[0], absDeltaReferenceTargetPeak+referenceOverlapsTolerance)
+        referencePeaksWithinLimitOtherSide = _findClosestShifts(referencesPeakPositions, referencePeak.position[0],
                                                        -absDeltaReferenceTargetPeak-referenceOverlapsTolerance)
         referencePeaksWithinLimit = np.concatenate([referencePeaksWithinLimit, referencePeaksWithinLimitOtherSide])
         otherCloserRefPeaksToTarget = np.sum(referencePeaksWithinLimit<absDeltaReferenceTargetPeak)-1
         referencePeaksWithinLimitCount = len(referencePeaksWithinLimit)-1
-        targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak._temporaryPosition[0], targetOverlapsTolerance)) - 1
+        targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak.position[0], targetOverlapsTolerance)) - 1
         referencePeak_SNR = referencePeak.signalToNoiseRatio
         targetPeak_SNR = targetPeak.signalToNoiseRatio # do not use target. all of this to be refactored
 

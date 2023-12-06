@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-11-28 16:09:07 +0000 (Tue, November 28, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-06 09:36:47 +0000 (Wed, December 06, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -251,7 +251,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
             newPeaks = []
             limits = {}
             for peak in controlPeakList.peaks:
-                limit = _getSnappingPeakLimits(peak, otherPeaksPointPosition, defaultLimit = tolerance, maxLimit = maxTolerance)
+                limit = _getSnappingPeakLimits(peak, otherPeaksPointPosition, defaultLimitPpm = tolerance, maxLimitPpm = maxTolerance)
                 newPeak = peak.copyTo(targetPeakList)
                 limits[newPeak] = limit
                 newPeaks.append(newPeak)

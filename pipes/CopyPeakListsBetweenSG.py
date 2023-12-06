@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-06 09:36:47 +0000 (Wed, December 06, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-06 17:44:29 +0000 (Wed, December 06, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -75,8 +75,8 @@ SGVarNames = [ReferenceSpectrumGroup, TargetSpectrumGroup]
 defaultPeakListIndice = -1
 DefaultSnap = True
 DefaultRefit = True
-DefaultTolerance = 0.1  #ppm
-DefaultMaximumTolerance = 0.5 #ppm
+DefaultTolerance = 0.300  #ppm
+DefaultMaximumTolerance = 1 #ppm
 DefaultStepTolerance = 0.1 #ppm
 DefaultToleranceFoM = 0.5 #ppm
 DefaultOptimiseReferencing = True
@@ -117,21 +117,10 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
                                                    texts=HeightOptions, selectedInd=0,
                                                    direction='h',
                                                    callback=None, grid=(row, 1)))
-
         row += 1
         self.tolleranceLabel = Label(self.pipeFrame, text=InitialTolerance, grid=(row, 0))
         setattr(self, InitialTolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTolerance, min=0.001,
                                                 step=0.01, decimals=3, grid=(row, 1)))
-
-        row += 1
-        self.maxTolleranceLabel = Label(self.pipeFrame, text=MaxTolerance, grid=(row, 0))
-        setattr(self, MaxTolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultMaximumTolerance, min=0.001,
-                                                step=0.1, decimals=3, grid=(row, 1)))
-
-        row += 1
-        self.stepTolleranceLabel = Label(self.pipeFrame, text=ToleranceSteps, grid=(row, 0))
-        setattr(self, ToleranceSteps, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultStepTolerance, min=0.001,
-                                                step=0.1, decimals=3, grid=(row, 1)))
 
         row += 1
         self.tolleranceFoMLabel = Label(self.pipeFrame, text=ToleranceFoM, grid=(row, 0))
@@ -172,8 +161,6 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         TargetSpectrumGroup: 'TargetSpectrumGroup.pid',
         UsePeakList: Last,
         InitialTolerance : DefaultTolerance,
-        MaxTolerance: DefaultMaximumTolerance,
-        ToleranceSteps: DefaultStepTolerance,
         ToleranceFoM : DefaultToleranceFoM,
         PeakProperties : Snapped,
         SnapNegPeak: DefaultSnapToNegative,
@@ -191,12 +178,8 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                     searchBoxDoFit=self.application.preferences.general.searchBoxDoFit,
                     fitMethod=self.application.preferences.general.peakFittingMethod)
 
-    def _snap1Dpeaks(self,  peaks, limits=None, keepPos=False):
-        tolerance = self._kwargs[InitialTolerance]
-        maxTolerance = self._kwargs[MaxTolerance]
-        toleranceStep = self._kwargs[ToleranceSteps]
-        toleranceFoM = self._kwargs[ToleranceFoM]
-        snapToNeg = self._kwargs[SnapNegPeak]
+    def _snap1Dpeaks(self,  peaks, tolerance, toleranceFoM, keepPos=False):
+
         rawDataDict = self.pipeline._rawDataDict
         if keepPos:
             recalculatePeaksHeightAtPosition(peaks)
@@ -205,7 +188,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                                ppmLimit=tolerance,
                                figOfMeritLimit=toleranceFoM,
                                rawDataDict=rawDataDict,
-                                limits=limits)
+                                )
 
 
     def runPipe(self, spectra):
@@ -222,7 +205,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         rereferenceSpectra =  self._kwargs[RereferenceSpectra]
         self._reRunAfterReferencing = False
         tolerance = self._kwargs[InitialTolerance]
-        maxTolerance = self._kwargs[MaxTolerance]
+        toleranceFoM = self._kwargs[ToleranceFoM]
 
         if self.project is None:
             return spectra
@@ -249,23 +232,19 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
             otherPeaksPointPosition = np.array([p.pointPositions[0] for p in controlPeakList.peaks])
 
             newPeaks = []
-            limits = {}
             for peak in controlPeakList.peaks:
-                limit = _getSnappingPeakLimits(peak, otherPeaksPointPosition, defaultLimitPpm = tolerance, maxLimitPpm = maxTolerance)
                 newPeak = peak.copyTo(targetPeakList)
-                limits[newPeak] = limit
                 newPeaks.append(newPeak)
 
             if targetSpectrum.dimensionCount == 1:
                 if not original:
-                    self._snap1Dpeaks(peaks = newPeaks, keepPos=keepPos, limits=limits)
+                    self._snap1Dpeaks(peaks=newPeaks, tolerance=tolerance, toleranceFoM=toleranceFoM, keepPos=keepPos)
             else:
                 if not original:
                     self._snap_nDPeaks(peaks = targetPeakList.peaks,  keepPos=keepPos)
 
             # re-referenceSpectrum  from matches . then, delete peaks. re-copy and resnap.
             if rereferenceSpectra:
-
                 shift = hLib._getReferencingShiftFromMatches(controlPeakList, targetPeakList, thresholdScore=3,  rawDataDict=self.pipeline._rawDataDict)
                 targetSpectrum.referenceShiftValues = [shift]
                 targetSpectrum.referenceValues = [targetSpectrum.referenceValues[0] - shift]

@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-06 17:44:29 +0000 (Wed, December 06, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-08 15:35:45 +0000 (Fri, December 08, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -34,6 +34,7 @@ from ccpn.ui.gui.widgets.DoubleSpinbox import ScientificDoubleSpinBox
 
 #### NON GUI IMPORTS
 import numpy as np
+from ccpn.util.Common import percentage
 from ccpn.framework.lib.pipeline.PipeBase import SpectraPipe, PIPE_SCREEN
 from ccpn.core.lib.peakUtils import recalculatePeaksHeightAtPosition
 from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaks, _getSnappingPeakLimits
@@ -229,29 +230,37 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
 
             controlPeakList = controlSpectrum.peakLists[defaultPeakListIndice]
             # targetPeakList = controlPeakList.copyTo(targetSpectrum, targetPeakList=targetPeakList)
-            otherPeaksPointPosition = np.array([p.pointPositions[0] for p in controlPeakList.peaks])
 
             newPeaks = []
+            if len(controlPeakList.peaks) == 0:
+                getLogger().info(f'No Peaks found in {controlPeakList.pid}. Skipping...')
+                continue
             for peak in controlPeakList.peaks:
                 newPeak = peak.copyTo(targetPeakList)
                 newPeaks.append(newPeak)
 
             if targetSpectrum.dimensionCount == 1:
+                peaks = list(newPeaks)
                 if not original:
-                    self._snap1Dpeaks(peaks=newPeaks, tolerance=tolerance, toleranceFoM=toleranceFoM, keepPos=keepPos)
+                    if rereferenceSpectra:
+                        # do a first snap with only a subset of peaks. (Faster)
+                        peaks.sort(key=lambda x: x.height, reverse=True)
+                        count = int(percentage(25, len(peaks)))
+                        subsetPeaks = peaks[:count]
+                        self._snap1Dpeaks(peaks=subsetPeaks, tolerance=tolerance, toleranceFoM=toleranceFoM, keepPos=keepPos)
+                        # re-referenceSpectrum  from matches . then, delete peaks. re-copy and resnap.
+                        shift = hLib._getReferencingShiftFromMatches(controlPeakList, targetPeakList, thresholdScore=4, rawDataDict=self.pipeline._rawDataDict)
+                        targetSpectrum.referenceShiftValues = [shift]
+                        targetSpectrum.referenceValues = [targetSpectrum.referenceValues[0] - shift]
+                        self.project.deleteObjects(*targetPeakList.peaks)
+                        self._reRunAfterReferencing = True
+                        self._kwargs[RereferenceSpectra] = False
+                    else:
+                        self._snap1Dpeaks(peaks=peaks, tolerance=tolerance, toleranceFoM=toleranceFoM, keepPos=keepPos)
+
             else:
                 if not original:
                     self._snap_nDPeaks(peaks = targetPeakList.peaks,  keepPos=keepPos)
-
-            # re-referenceSpectrum  from matches . then, delete peaks. re-copy and resnap.
-            if rereferenceSpectra:
-                shift = hLib._getReferencingShiftFromMatches(controlPeakList, targetPeakList, thresholdScore=3,  rawDataDict=self.pipeline._rawDataDict)
-                targetSpectrum.referenceShiftValues = [shift]
-                targetSpectrum.referenceValues = [targetSpectrum.referenceValues[0] - shift]
-                self.project.deleteObjects(*targetPeakList.peaks)
-                self._reRunAfterReferencing = True
-                self._kwargs[RereferenceSpectra] = False
-
 
         self.pipeline._set1DRawDataDict(force=True)  # we need to refresh the rawData as we shift the values
         if self._reRunAfterReferencing:

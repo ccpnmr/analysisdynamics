@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-31 20:06:47 +0100 (Thu, August 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-08 15:35:45 +0000 (Fri, December 08, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -1261,7 +1261,7 @@ def _getMatchedReferenceAndTargetPeaks( referencePeaks, controlPeaks, targetPeak
         referencePeak, matchedTargetPeak = refTargMatchedPair
         for i, (controlPeak, targetPeak, displacerPeak) in enumerate(zip(controlPeaks, targetPeaks, displacerPeaks)):
             if matchedTargetPeak == targetPeak:
-                matches.append( (referencePeak, controlPeak, targetPeak, displacerPeak))
+                matches.append((referencePeak, controlPeak, targetPeak, displacerPeak))
                 matchedReferencePeaks.append(referencePeak)
                 matchedTargetPeaks.append(matchedTargetPeak)
     dd = _writeMatchesDictToFrame(matches=matches, substancesDict=None)

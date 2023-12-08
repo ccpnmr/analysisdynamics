@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-11-30 09:52:06 +0000 (Thu, November 30, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-08 15:35:45 +0000 (Fri, December 08, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -449,7 +449,7 @@ class ScreenMatchFeatures(ClassifierFeatures):
         referencePeaksWithinLimitCount = len(referencePeaksWithinLimit)-1
         targetPeaksWithinLimitCount= len(_findClosestShifts(targetPeakPositions, targetPeak.position[0], targetOverlapsTolerance)) - 1
         referencePeak_SNR = referencePeak.signalToNoiseRatio
-        targetPeak_SNR = targetPeak.signalToNoiseRatio # do not use target. all of this to be refactored
+        # targetPeak_SNR = targetPeak.signalToNoiseRatio # do not use target. all of this to be refactored
 
         data = [[absDeltaReferenceTargetPeak,
                 otherCloserRefPeaksToTarget,

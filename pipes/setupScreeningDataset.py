@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-11-28 16:09:07 +0000 (Tue, November 28, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-08 15:35:45 +0000 (Fri, December 08, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -113,8 +113,18 @@ DefaultAutoScaleControlSpectra = False
 ########################################################################################################################
 
 
-from ccpn.util.decorators import profile
-@profile('/Users/luca/Documents/V3-testings/profiling/')
+def _updateTheNoiseSDBase(spectra, rawDataDict):
+    for spectrum in spectra:
+        if spectrum is None:
+            continue
+        if spectrum not in rawDataDict:
+            x,y = np.array(spectrum.positions), np.array(spectrum.intensities)
+        else:
+            x,y = rawDataDict.get(spectrum)
+        spectrum._noiseSD = float(np.median(y) + 1 * np.std(y))
+
+# from ccpn.util.decorators import profile
+# @profile('/Users/luca/Documents/V3-testings/profiling/')
 def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
                    addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,
@@ -157,13 +167,16 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     dDict =  defaultdict(list)
     unmatchedTargetControlPeaks = []
     unmatchedReferencePeaks = []
+
     for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(
                                                                                 referencesSpectra,
                                                                                 controlSpectrumGroup.spectra,
                                                                                 targetSpectrumGroup.spectra,
                                                                                 displacerSpectra),
                                                                                 total=len(targetSpectrumGroup.spectra)):
-
+        #get the noiseLevel
+        _spectra = referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum
+        _updateTheNoiseSDBase(_spectra, rawDataDict)
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
@@ -234,9 +247,9 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     peakMatches1D.set_index(mv._ID, drop=False, inplace=True)
     peakMatches1D[mv._IsPlaceHolder] = False
     # add Matching scores
-    # conditionData = hLib._getMatchingConditionsData()
-    # getLogger().info('Recalculating Matching Scores...')
-    # peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
+    conditionData = hLib._getMatchingConditionsData()
+    getLogger().info('Recalculating Matching Scores...')
+    peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
     return peakMatches1D
 
 

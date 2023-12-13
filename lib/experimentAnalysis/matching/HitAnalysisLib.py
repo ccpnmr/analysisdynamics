@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-08 15:35:45 +0000 (Fri, December 08, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-13 17:04:09 +0000 (Wed, December 13, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -1670,7 +1670,7 @@ def _getReferencingShiftFromMatches(sourceSpectrumPL, matchingSpectrumPL, thresh
     if len(y)>0:
         try:
             statistics, edges, binNumbers, fittedCurve, mostCommonBinNumber, highestValues, fittedCurveExtremum = _getBins(y)
-            shift = np.mean(highestValues)
+            shift = np.median(highestValues)
         except Exception as err:
             getLogger().warning(f'Cannot find a shift value for {sourceSpectrumPL}, {matchingSpectrumPL}. Error: {err}')
     return shift

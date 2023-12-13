@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-08 15:35:45 +0000 (Fri, December 08, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-13 17:04:09 +0000 (Wed, December 13, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -113,15 +113,7 @@ DefaultAutoScaleControlSpectra = False
 ########################################################################################################################
 
 
-def _updateTheNoiseSDBase(spectra, rawDataDict):
-    for spectrum in spectra:
-        if spectrum is None:
-            continue
-        if spectrum not in rawDataDict:
-            x,y = np.array(spectrum.positions), np.array(spectrum.intensities)
-        else:
-            x,y = rawDataDict.get(spectrum)
-        spectrum._noiseSD = float(np.median(y) + 1 * np.std(y))
+
 
 # from ccpn.util.decorators import profile
 # @profile('/Users/luca/Documents/V3-testings/profiling/')
@@ -175,8 +167,7 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
                                                                                 displacerSpectra),
                                                                                 total=len(targetSpectrumGroup.spectra)):
         #get the noiseLevel
-        _spectra = referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum
-        _updateTheNoiseSDBase(_spectra, rawDataDict)
+
         controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
         targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
         if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
@@ -339,6 +330,7 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         # tbd: in theory this pipe should return a df or dataset
         """
         getLogger().info(pformat(self._kwargs, compact=True))
+        self.pipeline._set1DRawDataDict()  # we need to refresh the rawData as we shift the values
         referencesSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
@@ -351,6 +343,13 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
         trainingClassifierType = self._kwargs[TrainingClassifierExpType]
         autoScale = self._kwargs[AutoScaleControlSpectra]
         rawDataDict = self.pipeline._rawDataDict
+
+        groups = [referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup]
+        _spectra = []
+        for sg in groups:
+            if sg is not None:
+                _spectra.extend(sg.spectra)
+        self.pipeline._updateTheNoiseSDBase(_spectra, rawDataDict)
 
         if runName is None or runName == '':
             runName = self.pipeline.pipelineName + '_' +  datetime.datetime.now().strftime("%y-%m-%d-%H-%M")

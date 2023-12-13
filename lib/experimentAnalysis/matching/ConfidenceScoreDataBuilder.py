@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-08 15:35:45 +0000 (Fri, December 08, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-13 17:04:09 +0000 (Wed, December 13, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -32,7 +32,7 @@ import abc
 from collections import OrderedDict as od
 from tqdm import tqdm
 from ccpn.core.lib.PeakPickers.PeakSnapping1D import _1DregionsFromLimits
-from ccpn.core.lib.PeakPickers.PeakPicker1D import _find1DMaxima
+from ccpn.core.lib.PeakPickers.PeakPicker1D import _find1DMaxima, _find1DPositiveMaxima
 from ccpn.core.Peak import Peak
 import itertools
 from ccpn.util.Logging import getLogger
@@ -165,10 +165,7 @@ class MatchingPeaksError(object):
         x,y = self._1DRawDataDict.get(sp, ([],[]))
         xRf, yRf = _1DregionsFromLimits(x,y, [peakA.position[0], peakB.position[0]])
 
-        maxVR, minVR = _find1DMaxima(yRf, xRf,
-                                   positiveThreshold=sp.positiveContourBase,
-                                   negativeThreshold=sp.negativeContourBase,
-                                   findNegative=peakA.height < 0)
+        maxVR, minVR = _find1DPositiveMaxima(yRf, xRf,)
         knownPositions =  [
                                         peakA.position[0],
                                         peakB.position[0]
@@ -239,7 +236,7 @@ class MatchingPeaksError(object):
     def getPeakDeltas(self):
         deltas = []
         for combo in self._combinations:
-            deltaMatchedPeaks = np.mean(self._getDeltaMatchedPeaks(*combo))
+            deltaMatchedPeaks = np.nanmean(self._getDeltaMatchedPeaks(*combo))
             deltas.append(deltaMatchedPeaks)
         return deltas
 
@@ -248,7 +245,7 @@ class MatchingPeaksError(object):
         totalOverlapsCount = np.sum([intra,
                                      inter*overlapFactor,
                                      unpicked*overlapFactor])
-        delta = abs(np.mean(deltas))
+        delta = abs(np.nanmean(deltas))
         delta = MatchingPeaksError._getNonZero(delta)
         return  delta * totalOverlapsCount
 
@@ -274,7 +271,7 @@ def _calculateMatchingScoresFromConditionData(project, matchingData, conditionDa
         conds = MatchingPeaksError._makeConditionForID(conditionData, ix, inf=1e20)
         condDict[ix].append(conds)
 
-    for ix, row in tqdm(matchingData.iterrows()):
+    for ix, row in matchingData.iterrows():
         if row[mv.Reference_Flag_Label] == mv.EXCLUDED:
             ids.append(None)
             continue
@@ -289,7 +286,7 @@ def _calculateMatchingScoresFromConditionData(project, matchingData, conditionDa
 
         mp = MatchingPeaksError(peaks, intraLimits=intraLimits,  rawDataDict=rawDataDict)
         deltas = mp.getPeakDeltas()
-        meanDeltas = np.mean(deltas)
+        meanDeltas = np.nanmean(deltas)
         intra = mp.getIntraOverlaps()
         inter = mp.getInterOverlaps()
         unpicked = mp.getUnpickedCount()

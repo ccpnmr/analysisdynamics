@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-08-31 20:06:47 +0100 (Thu, August 31, 2023) $"
+__dateModified__ = "$dateModified: 2023-12-13 19:13:43 +0000 (Wed, December 13, 2023) $"
 __version__ = "$Revision: 3.2.0 $"
 #=========================================================================================
 # Created
@@ -74,7 +74,7 @@ class AbsoluteRelativeChange(_SignalChange):
     .. [1] https://en.wikipedia.org/wiki/Relative_change_and_difference
 
     """
-    Description = '||V2|-|V1||/|V2|'
+    Description = '|V2|-|V1|/|V2|'
     MethodName = 'AbsoluteRelativeChange'
     Info = 'V1 : +Target. Ligand signal in the presence of the target. \n' \
            'V2 : -Target. Ligand signal in the absence  of the target (Control). \n' \
@@ -82,7 +82,7 @@ class AbsoluteRelativeChange(_SignalChange):
 
     @staticmethod
     def calculate(v1, v2, *args):
-        return abs(abs(v2)-abs(v1))/abs(v2)
+        return (abs(v2)-abs(v1))/abs(v2)
 
 class RelativeChange(_SignalChange):
     """

@@ -1,9 +1,9 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
-__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
-               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2024"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Morgan Hayward, Victoria A Higman, Luca Mureddu",
+               "Eliza Płoskoń, Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-13 17:04:09 +0000 (Wed, December 13, 2023) $"
-__version__ = "$Revision: 3.2.0 $"
+__dateModified__ = "$dateModified: 2024-01-09 14:19:13 +0000 (Tue, January 09, 2024) $"
+__version__ = "$Revision: 3.2.1 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -41,7 +41,8 @@ from ccpn.core.lib.PeakPickers.PeakSnapping1D import snap1DPeaks, _getClosestHei
 from ccpn.util.Logging import getLogger
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 from collections import defaultdict
-
+from ccpn.core.lib.PeakPickers.PeakPicker1D import _find1DPositiveMaxima, _getPositionsHeights, _find1DMaximaIndexes
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import _1DregionsFromLimits, _getClosestHeight,  _getBins
 
 ########################################################################################################################
 ###   Attributes:
@@ -49,8 +50,6 @@ from collections import defaultdict
 ########################################################################################################################
 
 PipeName = 'Copy PeakLists'
-ORIGINSPECTRUMGROUP = 'Origin_SpectrumGroup'
-DestinationSpectrumGroups = 'Destination_SpectrumGroups'
 ReferenceSpectrumGroup = 'Reference_SpectrumGroup'
 ControlSpectrumGroup = 'Control_SpectrumGroup'
 DisplacerSpectrumGroup = 'Displacer_SpectrumGroup'
@@ -58,7 +57,7 @@ TargetSpectrumGroup = 'Target_SpectrumGroup'
 SGVarNames = [ReferenceSpectrumGroup, ControlSpectrumGroup, TargetSpectrumGroup, DisplacerSpectrumGroup]
 SnapNewPeak = 'Snap_Peaks'
 SnapNegPeak = 'Snap_To_Negative_Peaks'
-RereferenceSpectra = 'Re-reference_Spectra'
+LocalAlignments = 'Local Alignments'
 RefitPeak = 'Refit_Peaks'
 InitialTolerance = 'Initial_snap_distance_(ppm)'
 MaxTolerance = 'Max_snap_distance_(ppm)'
@@ -68,9 +67,6 @@ UpdateFoM = 'Update_Merit'
 UsePeakList = 'Destination_PeakList'
 PeakProperties = 'Peak_Properties'
 Limits = 'Limits'
-StaticLimits = 'Static'
-DynamicLimits = 'Dynamic'
-LimitOptions = [StaticLimits, DynamicLimits]
 Original = 'Same_as_Origin'
 AtPosition = 'Recalculate_Height_Only'
 Snapped = 'Snap_To_Extremum'
@@ -87,13 +83,144 @@ DefaultStepTolerance = 0.1 #ppm
 DefaultToleranceFoM = 0.5 #ppm
 DefaultOptimiseReferencing = True
 DefaultSnapToNegative = False
-DefaultRereferenceSpectra = False
+DefaultLocalAlignments = True
 DefaultUpdateFigureOfMerit = False
 
 ########################################################################################################################
 ##########################################      ALGORITHM       ########################################################
 ########################################################################################################################
 
+def dtw(x, y):
+    cost_matrix = np.zeros((len(x), len(y)))
+
+    for i in range(len(x)):
+        for j in range(len(y)):
+            cost_matrix[i, j] = (x[i] - y[j]) ** 2
+
+    accumulated_cost = np.zeros_like(cost_matrix)
+    accumulated_cost[0, 0] = cost_matrix[0, 0]
+
+    for i in range(1, len(x)):
+        accumulated_cost[i, 0] = cost_matrix[i, 0] + accumulated_cost[i - 1, 0]
+
+    for j in range(1, len(y)):
+        accumulated_cost[0, j] = cost_matrix[0, j] + accumulated_cost[0, j - 1]
+
+    for i in range(1, len(x)):
+        for j in range(1, len(y)):
+            accumulated_cost[i, j] = cost_matrix[i, j] + min(
+                accumulated_cost[i - 1, j],        # insertion
+                accumulated_cost[i, j - 1],        # deletion
+                accumulated_cost[i - 1, j - 1]     # match
+            )
+
+    i, j = len(x) - 1, len(y) - 1
+    path = [(i, j)]
+
+    while i > 0 or j > 0:
+        if i == 0:
+            cell = (0, j - 1)
+        elif j == 0:
+            cell = (i - 1, 0)
+        else:
+            neighbors = [(i - 1, j), (i, j - 1), (i - 1, j - 1)]
+            costs = [accumulated_cost[n] for n in neighbors]
+            cell = neighbors[np.argmin(costs)]
+
+        path.insert(0, cell)
+        i, j = cell
+
+    return path
+
+def _getSegmentsForPoints(points, thresholdFactor=2.0):
+    """
+    given an array of points, break the array in segments if the distance between two consecutive points is much larger than a threshold.
+     Threshold given by the  minimum delta times a dlta factor
+    :return: tuple of
+        -) list of limits between the segments
+        -) limits pairs, list of tuple of two
+        -) the original points divided in list of list as the found segments.
+    example:
+        pnts = [ 10, 12,  51.1, 52.6,  121, 122.3,  135.7, 137.1, 138.6, 152, 153]
+        limits, limitPairs, segments = _getSegmentsForPoints(points, thresholdFactor=2)
+        results:
+        segments ==> [[10, 12], [51.1, 52.6], [121, 122.3], [135.7, 137.1, 138.6], [152, 153]]
+        limitPairs ==> [(8.0, 31.55), (31.55, 86.8), (86.8, 129.0), (129.0, 145.3), (145.3, 155.0)]
+        limits ==> [8.0, 31.55, 86.8, 129.0, 145.3, 155.0]
+    """
+    deltas = np.diff(points)
+    deltas = np.abs(deltas)
+    me = np.median(deltas)
+    limits, limitPairs, segments =  [], [], []
+    if len(deltas) == 0:
+        return  limits, limitPairs, segments
+    threshold = np.nanmin(deltas) * thresholdFactor
+    # threshold = np.min(deltas) + np.min(deltas)/2
+    currentSegment = [points[0]]
+    for i in range(len(deltas)):
+        if abs(deltas[i]) > threshold:
+            segments.append(currentSegment)
+            currentSegment = [points[i + 1]]
+            # Get the distance between two segments
+            halfDistance = np.mean([points[i], points[i + 1]])
+            limits.append(halfDistance)
+        else:
+            currentSegment.append(points[i + 1])
+    segments.append(currentSegment)
+    left = points[0] - me
+    right = points[-1] + me
+    limits = [left] + limits + [right]
+    limitsArray =  np.array(limits)
+    limitPairs = [(limitsArray[i], limitsArray[i + 1]) for i in range(len(limitsArray) - 1)]
+    return limits, limitPairs, segments
+
+def _peaksWithinLimits(peaks, minLim, maxLim):
+    points = np.array([obj.pointPositions[0] for obj in peaks])
+    peaks = np.array(peaks)
+    indices = np.where(np.logical_and(points >= minLim, points <= maxLim))[0]
+    filteredPeaks = peaks[indices]
+    return filteredPeaks
+
+def _localAlignFromPeaks(newDestinationPeaks, points, originSpectrum, x1, y1, x2, y2, maxDeltaAllowed):
+    #   divide peaks in segments. So we can determine and  apply a shift prior to the snapping
+    points = sorted(points)
+    limits, limitPairs, segments = _getSegmentsForPoints(points, thresholdFactor=2)
+    if len(limitPairs) == 0:
+        return
+    for i, pair in enumerate(limitPairs):
+        leftLimit = pair[0]
+        rightLimit = pair[1]
+        ppmLeft = originSpectrum.point2ppm(leftLimit, originSpectrum.axisCodes[0])
+        ppmRight = originSpectrum.point2ppm(rightLimit, originSpectrum.axisCodes[0])
+        x1f, y1f = _1DregionsFromLimits(x1, y1, limits=[ppmLeft, ppmRight])
+        x2f, y2f = _1DregionsFromLimits(x2, y2, limits=[ppmLeft, ppmRight])
+
+        # get Deltas
+        mh1 = float(np.median(y1f) + 2 * np.std(y1f))
+        mh2 = float(np.median(y2f) + 2 * np.std(y2f))
+        positions1, heights1 = _getPositionsHeights(x1f, y1f, mh1)
+        positions2, heights2 = _getPositionsHeights(x2f, y2f, mh2)
+        deltaShift = 0
+        lenPositions1 = len(positions1)
+        lenPositions2= len(positions2)
+        if lenPositions1 == 0 or lenPositions2 == 0:
+            deltaShift = 0
+        else:
+
+            path = dtw(positions1, positions2)
+            deltas = np.array([positions2[j] - positions1[i] for i, j in path])
+            maxDelta = maxDeltaAllowed
+            minDelta = -maxDelta  #ppm
+            mask = (deltas >= minDelta) & (deltas <= maxDelta)
+            deltas = deltas[mask]
+            if len(deltas) >0 :
+                deltaShift = np.nanmedian(deltas)
+
+
+        localPeaks = _peaksWithinLimits(newDestinationPeaks, leftLimit, rightLimit)
+        for newPeak in localPeaks:
+            position = newPeak.position[0]
+            newPeak.position = [position + deltaShift]
 
 ########################################################################################################################
 ##########################################     GUI PIPE    #############################################################
@@ -133,14 +260,10 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
         setattr(self, ToleranceFoM, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultToleranceFoM, min=0,
                                                             step=0.1, decimals=3, grid=(row, 1)))
 
-        # row += 1
-        # self.snapToNeg = Label(self.pipeFrame, SnapNegPeak, grid=(row, 0))
-        # setattr(self, SnapNegPeak, CheckBox(self.pipeFrame, checked=DefaultSnapToNegative,
-        #                                             callback=None, grid=(row, 1)))
         row += 1
-        self.rereferenceSpectra = Label(self.pipeFrame, RereferenceSpectra, grid=(row, 0))
-        setattr(self, RereferenceSpectra, CheckBox(self.pipeFrame, checked=DefaultRereferenceSpectra, checkable=False, # temporarly disabled
-                                                    callback=None, grid=(row, 1)))
+        self.rereferenceSpectra = Label(self.pipeFrame, LocalAlignments, grid=(row, 0))
+        setattr(self, LocalAlignments, CheckBox(self.pipeFrame, checked=DefaultLocalAlignments,
+                                                callback=None, grid=(row, 1)))
         self._updateWidgets()
 
     def _updateWidgets(self):
@@ -172,41 +295,29 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         ToleranceFoM        : DefaultToleranceFoM,
         PeakProperties      : Snapped,
         SnapNegPeak         : DefaultSnapToNegative,
-        RereferenceSpectra  : DefaultRereferenceSpectra
-    }
+        LocalAlignments:       DefaultLocalAlignments,
+        MaxTolerance: DefaultMaximumTolerance,
 
-    def _snap_nDPeaks(self, peaks, keepPos=False):
-        if keepPos:
-            recalculatePeaksHeightAtPosition(peaks)
-        else:
-            for peak in peaks:
-                peak.snapToExtremum(halfBoxSearchWidth=4, halfBoxFitWidth=4,
-                    minDropFactor=self.application.preferences.general.peakDropFactor,
-                    searchBoxMode=self.application.preferences.general.searchBoxMode,
-                    searchBoxDoFit=self.application.preferences.general.searchBoxDoFit,
-                    fitMethod=self.application.preferences.general.peakFittingMethod)
+        }
 
-    def _getDeltasFromSnapping(self, originPeakList, destinationPeakList, tolerance, toleranceFoM):
 
-        rawDataDict = self.pipeline._rawDataDict
-        destinationPeaks = list(destinationPeakList.peaks)
-        if len(destinationPeaks) == 0:
-            return 0
-        snap1DPeaks(destinationPeaks,ppmLimit=tolerance, figOfMeritLimit=toleranceFoM, rawDataDict=rawDataDict,)
-        shift = hLib._getReferencingShiftFromMatches(originPeakList, destinationPeakList, thresholdScore=1, rawDataDict=self.pipeline._rawDataDict)
-        return shift
 
-    def runPipe(self, spectra, rerun=False):
+
+    def runPipe(self, spectra):
         '''
         :param spectra: inputData
         :return: spectra
         '''
         self.pipeline._set1DRawDataDict()  # we need to refresh the rawData as we shift the values
+        rawDataDict = self.pipeline._rawDataDict
+        maxDeltaAllowed = 1# ppm
         referenceSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
         targetSpectrumGroup = self._getSpectrumGroup(self._kwargs[TargetSpectrumGroup])
         displacerSpectrumGroup = self._getSpectrumGroup(self._kwargs[DisplacerSpectrumGroup])
         groups = [controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup]
+        doLocalAlignments =  self._kwargs[LocalAlignments]
+
         _spectra = []
         destinationSpectrumGroups = []
         for sg in groups:
@@ -214,11 +325,10 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                 destinationSpectrumGroups.append(sg)
                 _spectra.extend(sg.spectra)
 
-        self.pipeline._updateTheNoiseSDBase(_spectra,  self.pipeline._rawDataDict)
+        self.pipeline._updateTheNoiseSDBase(_spectra,  rawDataDict)
         createNewPL = True if self._kwargs[UsePeakList] == New else False
         keepAllProperties = self._kwargs[PeakProperties] == Original
         keepPos = self._kwargs[PeakProperties] == AtPosition
-        rereferenceSpectra =  self._kwargs[RereferenceSpectra]
         tolerance = DefaultTolerance
         toleranceFoM = self._kwargs[ToleranceFoM]
 
@@ -228,50 +338,9 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         if referenceSpectrumGroup is None or len(destinationSpectrumGroups) is None:
             return spectra
 
-        originSpectrumGroupSpectraLen = len(referenceSpectrumGroup.spectra)
-        totSpectraCount = np.sum([len(sg.spectra) for sg in destinationSpectrumGroups])
-
-        shifts = {}
-        if rereferenceSpectra:
-            # get The shifts
-            getLogger().info(f'Getting Re-referencing values')
-
-            targetSpectrumGroup = destinationSpectrumGroups[0]
-            for i, (referenceSpectrum, targetSpectrum) in enumerate(zip(referenceSpectrumGroup.spectra, targetSpectrumGroup.spectra)):
-                originPeakList = referenceSpectrum.peakLists[defaultPeakListIndice]
-                _tempDestinationPeakList = targetSpectrum.newPeakList()
-
-                for pk in originPeakList.peaks:
-                    # if pk.figureOfMerit >= toleranceFoM:
-                        newpk = pk.copyTo(_tempDestinationPeakList)
-                shift = self._getDeltasFromSnapping(originPeakList, _tempDestinationPeakList, tolerance, toleranceFoM, )
-                _tempDestinationPeakList.delete() # is not needed anymore
-                shifts[originPeakList] = shift
-
         _groups = [referenceSpectrumGroup] + destinationSpectrumGroups
-        # apply the shifts
-        for k in range(len(_groups) - 1):
-            getLogger().info(f'Applying re-referencing values to spectra')
-
-            originSpectrumGroup = _groups[k]
-            destinationSpectrumGroup = _groups[k+1]
-            for i, originSpectrum in enumerate(originSpectrumGroup.spectra):
-                referenceSpectrum = referenceSpectrumGroup.spectra[i]
-                referencePeakList = referenceSpectrum.peakLists[defaultPeakListIndice]
-                shift = shifts.get(referencePeakList, 0)
-                destinationSpectra = destinationSpectrumGroup.spectra
-                if originSpectrumGroupSpectraLen != len(destinationSpectra):
-                    getLogger().warning(f'Pipeline: {self.pipeName} - Spectra count mismatched between SpectrumGroups. Copy aborted in {destinationSpectrumGroup.pid}')
-                    continue
-                destinationSpectrum = destinationSpectra[i]
-                # apply the shift if any
-                destinationSpectrum.referenceValues = [destinationSpectrum.referenceValues[0] - shift]
         # Copy peaks from A to B, B to C, C to D, etc.
-        self.pipeline._set1DRawDataDict(force=True)  # we need to refresh the rawData as we shift the values
-        rawDataDict = self.pipeline._rawDataDict
-        # after re-referencing - do the copy and snap
         _groups = [referenceSpectrumGroup] + destinationSpectrumGroups
-        # Copy values from A to B, B to C, C to D, etc.
         getLogger().info(f'Copying peaks started...')
         copiedPeaks = defaultdict(list)
         for k in range(len(_groups) - 1):
@@ -281,9 +350,10 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                 referenceSpectrum = referenceSpectrumGroup.spectra[i]
                 referencePeakList = referenceSpectrum.peakLists[defaultPeakListIndice]
                 originPeakList = originSpectrum.peakLists[defaultPeakListIndice]
-
                 destinationSpectra = destinationSpectrumGroup.spectra
                 destinationSpectrum = destinationSpectra[i]
+                x1, y1 = originSpectrum.positions, originSpectrum.intensities
+                x2, y2 = destinationSpectrum.positions, destinationSpectrum.intensities
                 getLogger().info(f'Copying Peaks from {originSpectrum.pid} to {destinationSpectrum.pid}. ')
                 if createNewPL:
                     destinationPeakList = destinationSpectrum.newPeakList()  # if None a new peakList will be created
@@ -291,13 +361,21 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                     destinationPeakList = destinationSpectrum.peakLists[-1]
                     self.project.deleteObjects(*destinationPeakList.peaks)
 
-                for referencePeak, originPeak in zip(referencePeakList.peaks, originPeakList.peaks): #they must be the same length, as we just copied!
+                originPeaks = originPeakList.peaks
+                # first, lets copy in bulk
+                newDestinationPeaks = []
+                for referencePeak, originPeak in zip(referencePeakList.peaks, originPeakList.peaks):  #they must be the same length, as we just copied!
                     newDestinationPeak = originPeak.copyTo(destinationPeakList)
                     copiedPeaks[referencePeak].append(newDestinationPeak)
+                    newDestinationPeaks.append(newDestinationPeak)
+
+                # apply local shifts to groups of peaks
+                if doLocalAlignments:
+                    points = np.array([pk.pointPositions[0] for pk in originPeaks])
+                    if len(points)>0:
+                        _localAlignFromPeaks(newDestinationPeaks, points, originSpectrum, x1, y1, x2, y2, maxDeltaAllowed)
 
                 # finally we snap the peaks to new maxima.
-                # Snap
-
                 if keepAllProperties:
                     continue
                 elif keepPos:
@@ -309,21 +387,25 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                                 figOfMeritLimit=toleranceFoM,
                                 rawDataDict=rawDataDict, )
 
+        self._correctPeakPositionsAfterSnap(copiedPeaks, controlSpectrumGroup, rawDataDict)
+        return spectra
+
+    def _correctPeakPositionsAfterSnap(self, copiedPeaks, controlSpectrumGroup, rawDataDict):
         ## we need to go each peakGroup and check if some peaks were snapped and other not
         # check all deltas ref-cont-targ
         # if ctr-targ-disp delta is too far from std. recalculate peak at control height-  give height error 1
-        allDeltas  = []
+        allDeltas = []
         for originPeak, groupPeaks in copiedPeaks.items():
             positions = [pk.position for pk in groupPeaks]
             positions = np.array(positions)
             positions = positions.flatten()
             deltas = np.diff(positions)
-            if len(deltas)>0:
+            if len(deltas) > 0:
                 allDeltas.append(abs(deltas[0]))
         meDelta = np.mean(allDeltas)
         stdDelta = np.std(allDeltas)
-        minDelta = meDelta+stdDelta
-        maxDelta = meDelta+3*stdDelta
+        minDelta = meDelta + stdDelta
+        maxDelta = meDelta + 3 * stdDelta
         for originPeak, groupPeaks in copiedPeaks.items():
             positions = [pk.position for pk in groupPeaks]
             positions = np.array(positions)
@@ -332,14 +414,14 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
             if len(deltas) > 0:
                 _delta = abs(deltas[0])
                 if _delta >= minDelta:
-                    #this is bad
+                    ## this is a wrong snap so put the peak back at the original reference position and get the height at position
                     controlPeak = None
                     for pk in groupPeaks:
                         if pk.spectrum in controlSpectrumGroup.spectra:
                             controlPeak = pk
                             break
                     if controlPeak:
-                        if controlPeak.signalToNoiseRatio <= 2.5 or _delta >= maxDelta: # decided after manual inspections
+                        if controlPeak.signalToNoiseRatio <= 2.5 or _delta >= maxDelta:  # decided after manual inspections
                             for pk in groupPeaks:
                                 spectrum = pk.spectrum
                                 if spectrum not in rawDataDict:
@@ -350,8 +432,5 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                                 height = float(_getClosestHeight(x, y, pk.position, pk.height))
                                 pk.height = height
                                 pk.heightError = 1
-
-        return spectra
-
 
 CopyPeakListsBetweenSGroupsPipe.register()  # Registers the pipe in the pipeline

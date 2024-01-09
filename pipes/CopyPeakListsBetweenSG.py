@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2024-01-09 14:19:13 +0000 (Tue, January 09, 2024) $"
-__version__ = "$Revision: 3.2.1 $"
+__dateModified__ = "$dateModified: 2024-01-09 17:11:01 +0000 (Tue, January 09, 2024) $"
+__version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -57,7 +57,7 @@ TargetSpectrumGroup = 'Target_SpectrumGroup'
 SGVarNames = [ReferenceSpectrumGroup, ControlSpectrumGroup, TargetSpectrumGroup, DisplacerSpectrumGroup]
 SnapNewPeak = 'Snap_Peaks'
 SnapNegPeak = 'Snap_To_Negative_Peaks'
-LocalAlignments = 'Local Alignments'
+LocalAlignments = 'Optimise With Local Alignments'
 RefitPeak = 'Refit_Peaks'
 InitialTolerance = 'Initial_snap_distance_(ppm)'
 MaxTolerance = 'Max_snap_distance_(ppm)'
@@ -187,6 +187,8 @@ def _localAlignFromPeaks(newDestinationPeaks, points, originSpectrum, x1, y1, x2
     limits, limitPairs, segments = _getSegmentsForPoints(points, thresholdFactor=2)
     if len(limitPairs) == 0:
         return
+    mh1 = float(np.median(y1) + 3 * np.std(y1))
+    mh2 = float(np.median(y2) + 3 * np.std(y2))
     for i, pair in enumerate(limitPairs):
         leftLimit = pair[0]
         rightLimit = pair[1]
@@ -196,25 +198,31 @@ def _localAlignFromPeaks(newDestinationPeaks, points, originSpectrum, x1, y1, x2
         x2f, y2f = _1DregionsFromLimits(x2, y2, limits=[ppmLeft, ppmRight])
 
         # get Deltas
-        mh1 = float(np.median(y1f) + 2 * np.std(y1f))
-        mh2 = float(np.median(y2f) + 2 * np.std(y2f))
+
         positions1, heights1 = _getPositionsHeights(x1f, y1f, mh1)
         positions2, heights2 = _getPositionsHeights(x2f, y2f, mh2)
         deltaShift = 0
         lenPositions1 = len(positions1)
-        lenPositions2= len(positions2)
+        lenPositions2 = len(positions2)
+
         if lenPositions1 == 0 or lenPositions2 == 0:
             deltaShift = 0
         else:
-
             path = dtw(positions1, positions2)
             deltas = np.array([positions2[j] - positions1[i] for i, j in path])
-            maxDelta = maxDeltaAllowed
+            maxDelta = 1
             minDelta = -maxDelta  #ppm
             mask = (deltas >= minDelta) & (deltas <= maxDelta)
             deltas = deltas[mask]
-            if len(deltas) >0 :
-                deltaShift = np.nanmedian(deltas)
+            absDeltas = np.abs(deltas)
+            if len(deltas) == 0:
+                deltaShift = 0
+            else:
+                if lenPositions1 != lenPositions2: # This case is tough, we have different lenghts of  input which creates false positives in the alignment.
+                    minDeltaShift = np.argmin(absDeltas)
+                    deltaShift = deltas[minDeltaShift]
+                else:
+                    deltaShift = np.nanmedian(deltas)
 
 
         localPeaks = _peaksWithinLimits(newDestinationPeaks, leftLimit, rightLimit)
@@ -297,10 +305,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         SnapNegPeak         : DefaultSnapToNegative,
         LocalAlignments:       DefaultLocalAlignments,
         MaxTolerance: DefaultMaximumTolerance,
-
         }
-
-
 
 
     def runPipe(self, spectra):
@@ -371,7 +376,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
 
                 # apply local shifts to groups of peaks
                 if doLocalAlignments:
-                    points = np.array([pk.pointPositions[0] for pk in originPeaks])
+                    points = np.array([pk.pointPositions[0] for pk in originPeaks if pk.figureOfMerit >= toleranceFoM])
                     if len(points)>0:
                         _localAlignFromPeaks(newDestinationPeaks, points, originSpectrum, x1, y1, x2, y2, maxDeltaAllowed)
 

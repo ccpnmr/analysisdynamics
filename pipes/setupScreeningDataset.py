@@ -1,9 +1,9 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
-__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
-               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2024"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Morgan Hayward, Victoria A Higman, Luca Mureddu",
+               "Eliza Płoskoń, Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-13 17:04:09 +0000 (Wed, December 13, 2023) $"
-__version__ = "$Revision: 3.2.0 $"
+__dateModified__ = "$dateModified: 2024-01-16 17:48:54 +0000 (Tue, January 16, 2024) $"
+__version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -117,10 +117,10 @@ DefaultAutoScaleControlSpectra = False
 
 # from ccpn.util.decorators import profile
 # @profile('/Users/luca/Documents/V3-testings/profiling/')
-def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
+def _createMatchDF(pipe, referencesSpectrumGroup, controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup=None,
                    matchingEngine=NearestMatch, useSUreferenceSpectra=False, trainingClassifierType=mv.F,
                    addUnmatchedReferences=True, addUnmatchedToReference=True, excludeBelowFigureOfMerit=0,
-                   autoScale=False, rawDataDict=None,
+                   autoScale=False, rawDataDict=None,   pipeIndex=0,
                    **kwargs):
     """
     See more at AnalysisScreen.lib.experimentAnalysis.matching.MatchesObjects
@@ -159,88 +159,98 @@ def _createMatchDF(referencesSpectrumGroup, controlSpectrumGroup, targetSpectrum
     dDict =  defaultdict(list)
     unmatchedTargetControlPeaks = []
     unmatchedReferencePeaks = []
+    totalSteps = len(targetSpectrumGroup.spectra) + 1#final step after the loop
+    with tqdm(total=totalSteps, desc="Processing", unit="step", leave=False) as progress:
+        for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in zip(
+                                                                                    referencesSpectra,
+                                                                                    controlSpectrumGroup.spectra,
+                                                                                    targetSpectrumGroup.spectra,
+                                                                                    displacerSpectra) :
+            #get the noiseLevel
+            if not pipe.pipeline.isRunning:
+                raise RuntimeError('Pipeline stopped by the user')
 
-    for referenceSpectrum, controlSpectrum, targetSpectrum, displacerSpectrum in tqdm(zip(
-                                                                                referencesSpectra,
-                                                                                controlSpectrumGroup.spectra,
-                                                                                targetSpectrumGroup.spectra,
-                                                                                displacerSpectra),
-                                                                                total=len(targetSpectrumGroup.spectra)):
-        #get the noiseLevel
+            controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
+            targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
+            if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
+                # Deal with a mismatch, although it can lead to ambiguity.
+                getLogger().error('%s: Peak count mismatched between peakLists: %s,%s. '
+                                    'Make sure the two peakLists have the same number of comparable peaks. Skipped.'
+                    % (PipeName, controlPeakList.pid, targetPeakList.pid))
+                continue
+            if useSUreferenceSpectra:
+                sampleReferenceSingletons = SampleReferenceSingletons()
+                references = sampleReferenceSingletons.get(targetSpectrum.sample.pid)
+            else:
+                references = [referenceSpectrum]
+            if len(references) == 0:
+                getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))
 
-        controlPeakList = controlSpectrum.peakLists[DefaultPeakListIndice]
-        targetPeakList = targetSpectrum.peakLists[DefaultPeakListIndice]
-        if not len(controlPeakList.peaks) == len(targetPeakList.peaks):
-            # Deal with a mismatch, although it can lead to ambiguity.
-            getLogger().error('%s: Peak count mismatched between peakLists: %s,%s. '
-                                'Make sure the two peakLists have the same number of comparable peaks. Skipped.'
-                % (PipeName, controlPeakList.pid, targetPeakList.pid))
-            continue
+            ## do the scaling first if requested.
+            if autoScale:
+                scalingFactor = getAutoScalingFactor1D(controlSpectrum, targetSpectrum)
+                targetSpectrum.scale *= scalingFactor
+                scalingFactors.append(scalingFactor)
+
+            referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]
+            targetPeaks = targetSpectrum.peakLists[DefaultPeakListIndice].peaks
+            controlPeaks = controlSpectrum.peakLists[DefaultPeakListIndice].peaks
+            if displacerSpectrum:
+                displacerPeaks = displacerSpectrum.peakLists[DefaultPeakListIndice].peaks
+            else:
+                displacerPeaks = [None]*len(controlPeaks)
+            ## do the actual match and fill dataframe
+            groupPeaks = [referencePeaks, controlPeaks, targetPeaks, displacerPeaks]
+            matchedReferencePeaks, matchedTargetPeaks, dd = hLib._getMatchedReferenceAndTargetPeaks(
+                                                                    *groupPeaks,
+                                                                    matchingClassifier,
+                                                                    matchingEngine=matchingEngine,
+                                                                    )
+            dDict = hLib.mergeDefaultDicts(dDict, dd)
+            ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
+            unmatchedReferencePeaks += [p for p in referencePeaks if p not in matchedReferencePeaks]
+            ## add unmatched Target-Control peaks on dataset, even if are not assigned to any peak. (Requested)
+            for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
+                if targetPeak not in (list(set(matchedTargetPeaks))):
+                    unmatchedTargetControlPeaks.append((controlPeak, targetPeak))
+
+            progress.update(1)  # Update the progress bar
+            percentage = round(progress.n / progress.total * 100, 2)
+            dd = {'pipe': pipe, 'pipeIndex': pipeIndex, 'percentage': percentage}
+            pipe._progressSignal.emit(dd)
+
+        df = pd.DataFrame(dDict)
+        peakMatches1D[df.columns] = df.values
+        ## now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
         if useSUreferenceSpectra:
             sampleReferenceSingletons = SampleReferenceSingletons()
-            references = sampleReferenceSingletons.get(targetSpectrum.sample.pid)
-        else:
-            references = [referenceSpectrum]
-        if len(references) == 0:
-            getLogger().warning('No references found for %s. Nothing to match' % str(targetSpectrum.pid))
+            getLogger().info('Searching for unmatched reference spectra/substances')
+            hLib._addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectrumGroup.spectra,
+                                                    targetSpectrumGroup.spectra, displacerSpectra,  sampleReferenceSingletons=sampleReferenceSingletons)
 
-        ## do the scaling first if requested.
-        if autoScale:
-            scalingFactor = getAutoScalingFactor1D(controlSpectrum, targetSpectrum)
-            targetSpectrum.scale *= scalingFactor
-            scalingFactors.append(scalingFactor)
+        ## remove scores for Matches if flagged EXCLUDED
+        peakMatches1D[mv.SpectrumHit_PeakScore] = np.where(peakMatches1D[mv.Reference_Flag_Label] == mv.EXCLUDED,
+                                                           np.nan, ## set to nan if condition
+                                                           peakMatches1D[mv.SpectrumHit_PeakScore]) ## else keep current
 
-        referencePeaks = [peak for reference in references for peak in reference.peakLists[DefaultPeakListIndice].peaks]
-        targetPeaks = targetSpectrum.peakLists[DefaultPeakListIndice].peaks
-        controlPeaks = controlSpectrum.peakLists[DefaultPeakListIndice].peaks
-        if displacerSpectrum:
-            displacerPeaks = displacerSpectrum.peakLists[DefaultPeakListIndice].peaks
-        else:
-            displacerPeaks = [None]*len(controlPeaks)
-        ## do the actual match and fill dataframe
-        groupPeaks = [referencePeaks, controlPeaks, targetPeaks, displacerPeaks]
-        matchedReferencePeaks, matchedTargetPeaks, dd = hLib._getMatchedReferenceAndTargetPeaks(
-                                                                *groupPeaks,
-                                                                matchingClassifier,
-                                                                matchingEngine=matchingEngine,
-                                                                )
-        dDict = hLib.mergeDefaultDicts(dDict, dd)
-        ## add unmatched References peaks on dataset but only if Figure of Merit is > 0
-        unmatchedReferencePeaks += [p for p in referencePeaks if p not in matchedReferencePeaks]
-        ## add unmatched Target-Control peaks on dataset, even if are not assigned to any peak. (Requested)
-        for controlPeak, targetPeak in zip(controlPeaks, targetPeaks):
-            if targetPeak not in (list(set(matchedTargetPeaks))):
-                unmatchedTargetControlPeaks.append((controlPeak, targetPeak))
+        ## add the unmacthed
+        for peaks in unmatchedTargetControlPeaks:
+            controlPeak, targetPeak = peaks
+            hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
+        for refPeak in unmatchedReferencePeaks:
+            i = hLib._getUniqueID()
+            hLib._fillCommonPeakProperies_(peakMatches1D, i, mv.Reference_, refPeak)
 
-    df = pd.DataFrame(dDict)
-    peakMatches1D[df.columns] = df.values
-    ## now check and add missing substances in the dataset. For example because the reference spectra did not have peaks.
-    if useSUreferenceSpectra:
-        sampleReferenceSingletons = SampleReferenceSingletons()
-        getLogger().info('Searching for unmatched reference spectra/substances')
-        hLib._addUnmatchedSubstancesToDataFrame(peakMatches1D, controlSpectrumGroup.spectra,
-                                                targetSpectrumGroup.spectra, displacerSpectra,  sampleReferenceSingletons=sampleReferenceSingletons)
-
-    ## remove scores for Matches if flagged EXCLUDED
-    peakMatches1D[mv.SpectrumHit_PeakScore] = np.where(peakMatches1D[mv.Reference_Flag_Label] == mv.EXCLUDED,
-                                                       np.nan, ## set to nan if condition
-                                                       peakMatches1D[mv.SpectrumHit_PeakScore]) ## else keep current
-
-    ## add the unmacthed
-    for peaks in unmatchedTargetControlPeaks:
-        controlPeak, targetPeak = peaks
-        hLib._fillPartiallyPeakMatches1D(peakMatches1D, controlPeak, targetPeak)
-    for refPeak in unmatchedReferencePeaks:
-        i = hLib._getUniqueID()
-        hLib._fillCommonPeakProperies_(peakMatches1D, i, mv.Reference_, refPeak)
-
-    peakMatches1D._applyID()
-    peakMatches1D.set_index(mv._ID, drop=False, inplace=True)
-    peakMatches1D[mv._IsPlaceHolder] = False
-    # add Matching scores
-    conditionData = hLib._getMatchingConditionsData()
-    getLogger().info('Recalculating Matching Scores...')
-    peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
+        peakMatches1D._applyID()
+        peakMatches1D.set_index(mv._ID, drop=False, inplace=True)
+        peakMatches1D[mv._IsPlaceHolder] = False
+        # add Matching scores
+        conditionData = hLib._getMatchingConditionsData()
+        getLogger().info('Recalculating Matching Scores...')
+        peakMatches1D = hLib._recalculateMatchingScoresData(project, peakMatches1D, conditionData, intraLimits=[0.005], rawDataDict=rawDataDict)
+        progress.update(1)  # Update the progress bar
+        dd = {'pipe': pipe, 'pipeIndex': pipeIndex, 'percentage': 100}
+        pipe._progressSignal.emit(dd)
     return peakMatches1D
 
 
@@ -323,13 +333,14 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
                 }
 
 
-    def runPipe(self, spectra):
+    def runPipe(self, spectra, **kwargs):
         """
         :param spectra: inputData
         :return: spectra
         # tbd: in theory this pipe should return a df or dataset
         """
         getLogger().info(pformat(self._kwargs, compact=True))
+        pipeIndex = kwargs.get('pipeIndex')
         self.pipeline._set1DRawDataDict()  # we need to refresh the rawData as we shift the values
         referencesSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
         controlSpectrumGroup = self._getSpectrumGroup(self._kwargs[ControlSpectrumGroup])
@@ -356,10 +367,11 @@ class  SetupScreeningDatasetPipe(SpectraPipe):
 
         if self.project is not None:
             if None not in [controlSpectrumGroup, targetSpectrumGroup]:
-                peakMatches1D = _createMatchDF(*groups, matchingEngine=matchingEngine,
+                peakMatches1D = _createMatchDF(self, *groups, matchingEngine=matchingEngine,
                                                useSUreferenceSpectra=refsFromSU,
                                                trainingClassifierType=trainingClassifierType,
-                                               autoScale=autoScale, rawDataDict=rawDataDict
+                                               autoScale=autoScale, rawDataDict=rawDataDict,
+                                               pipeIndex=pipeIndex
                                                )
                 sgDict = hLib._getSGDict(*groups)
                 dataTable =  hLib._newDTfromDF(peakMatches1D, self.project, runName, sgDict=sgDict)

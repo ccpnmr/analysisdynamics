@@ -166,7 +166,7 @@
 #         }
 #
 #
-#     def runPipe(self, spectra):
+#     def runPipe(self, spectra, **kwargs):
 #         '''
 #         :param spectra: inputData
 #         :return: same spectra after finding hits. The spectra should be the same

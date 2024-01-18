@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2024-01-16 17:48:53 +0000 (Tue, January 16, 2024) $"
+__dateModified__ = "$dateModified: 2024-01-18 11:46:42 +0000 (Thu, January 18, 2024) $"
 __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
@@ -318,7 +318,6 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         '''
         self.pipeline._set1DRawDataDict()  # we need to refresh the rawData as we shift the values
         pipeIndex = kwargs.get('pipeIndex')
-        self.isRunning = True
         rawDataDict = self.pipeline._rawDataDict
         maxDeltaAllowed = 1# ppm
         referenceSpectrumGroup = self._getSpectrumGroup(self._kwargs[ReferenceSpectrumGroup])
@@ -362,7 +361,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
 
                 for i, originSpectrum in enumerate(originSpectrumGroup.spectra):
                     if not self.pipeline.isRunning:
-                        raise RuntimeError('Pipeline stopped by the user')
+                        raise RuntimeError('Pipeline is stopped')
 
                     progress.update(1 / totInner)  # Update the progress bar
                     percentage = round(progress.n / progress.total * 100, 2)

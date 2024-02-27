@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2024-01-18 11:46:42 +0000 (Thu, January 18, 2024) $"
+__dateModified__ = "$dateModified: 2024-02-27 10:50:05 +0000 (Tue, February 27, 2024) $"
 __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
@@ -79,7 +79,7 @@ New = 'New'
 PlistOptions = [Last, New]
 defaultPeakListIndice = -1
 DefaultSnap = True
-DefaultRefit = True
+DefaultRefit = False
 DefaultTolerance = 0.300  #ppm
 DefaultMaximumTolerance = 1 #ppm
 DefaultStepTolerance = 0.1 #ppm
@@ -261,10 +261,9 @@ class CopyPeakListsBetweenSGroupsGuiPipe(GuiPipe):
                                                    texts=HeightOptions, selectedInd=0,
                                                    direction='h',
                                                    callback=None, grid=(row, 1)))
-        # row += 1
-        # self.tolleranceLabel = Label(self.pipeFrame, text=InitialTolerance, grid=(row, 0))
-        # setattr(self, InitialTolerance, ScientificDoubleSpinBox(self.pipeFrame, value=DefaultTolerance, min=0.001,
-        #                                         step=0.01, decimals=3, grid=(row, 1)))
+        row += 1
+        self.refitLabel = Label(self.pipeFrame, text=RefitPeak, grid=(row, 0))
+        setattr(self, RefitPeak, CheckBox(self.pipeFrame, value=DefaultRefit, grid=(row, 1)))
 
         row += 1
         self.tolleranceFoMLabel = Label(self.pipeFrame, text=ToleranceFoM, grid=(row, 0))
@@ -308,6 +307,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         SnapNegPeak         : DefaultSnapToNegative,
         LocalAlignments:       DefaultLocalAlignments,
         MaxTolerance: DefaultMaximumTolerance,
+        RefitPeak: DefaultRefit,
         }
 
 
@@ -326,6 +326,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         displacerSpectrumGroup = self._getSpectrumGroup(self._kwargs[DisplacerSpectrumGroup])
         groups = [controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup]
         doLocalAlignments =  self._kwargs[LocalAlignments]
+        refit = self._kwargs[RefitPeak]
 
         _spectra = []
         destinationSpectrumGroups = []
@@ -353,7 +354,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         getLogger().info(f'Copying peaks started...')
         copiedPeaks = defaultdict(list)
         totOuterIter = len(_groups) - 1
-        with tqdm(total=totOuterIter, desc="Processing", unit="step", leave=False) as progress:
+        with tqdm(total=totOuterIter, desc="Copying peaks", unit="step", leave=False) as progress:
             for k in range(totOuterIter):
                 originSpectrumGroup = _groups[k]
                 destinationSpectrumGroup = _groups[k + 1]
@@ -407,7 +408,14 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                                     figOfMeritLimit=toleranceFoM,
                                     rawDataDict=rawDataDict, )
 
+                    if refit:
+                        from ccpn.core.lib.PeakPickers.PeakPicker1D import PeakPicker1D
+                        picker = PeakPicker1D(destinationSpectrum)
+                        picker.fitExistingPeaks(destinationPeakList.peaks, calculateVolume=True)
+
             self._correctPeakPositionsAfterSnap(copiedPeaks, controlSpectrumGroup, rawDataDict)
+
+
         return spectra
 
     def _correctPeakPositionsAfterSnap(self, copiedPeaks, controlSpectrumGroup, rawDataDict):

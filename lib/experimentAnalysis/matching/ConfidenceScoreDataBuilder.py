@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2024-02-29 09:39:21 +0000 (Thu, February 29, 2024) $"
+__dateModified__ = "$dateModified: 2024-02-29 17:35:17 +0000 (Thu, February 29, 2024) $"
 __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
@@ -280,13 +280,7 @@ def _calculateMatchingScoresFromConditionData(project, matchingData, conditionDa
         #         # TODO filter only to a specific row instead of recalculating all
         #         pass
 
-        pidHeaders = [mv.Control_PeakPid, mv.Target_PeakPid]
-        pids = [row[header] for header in pidHeaders]
-        peaks = project.getByPids(pids)
-        flags = [str(pk._snapFlag) for pk in peaks]
-        flagsStr = ','.join(flags)
-        ids.append(flagsStr)
-        continue
+
 
         pidHeaders = [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]
         pids = [row[header] for header in pidHeaders]

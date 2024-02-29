@@ -1,9 +1,9 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
-__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
-               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2024"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Morgan Hayward, Victoria A Higman, Luca Mureddu",
+               "Eliza Płoskoń, Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-13 17:04:09 +0000 (Wed, December 13, 2023) $"
-__version__ = "$Revision: 3.2.0 $"
+__dateModified__ = "$dateModified: 2024-02-29 09:39:21 +0000 (Thu, February 29, 2024) $"
+__version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -275,10 +275,18 @@ def _calculateMatchingScoresFromConditionData(project, matchingData, conditionDa
         if row[mv.Reference_Flag_Label] == mv.EXCLUDED:
             ids.append(None)
             continue
-        if rowIds is not None:
-            for rowId in rowIds:
-                # TODO filter only to a specific row instead of recalculating all
-                pass
+        # if rowIds is not None:
+        #     for rowId in rowIds:
+        #         # TODO filter only to a specific row instead of recalculating all
+        #         pass
+
+        pidHeaders = [mv.Control_PeakPid, mv.Target_PeakPid]
+        pids = [row[header] for header in pidHeaders]
+        peaks = project.getByPids(pids)
+        flags = [str(pk._snapFlag) for pk in peaks]
+        flagsStr = ','.join(flags)
+        ids.append(flagsStr)
+        continue
 
         pidHeaders = [mv.Reference_PeakPid, mv.Control_PeakPid, mv.Target_PeakPid, mv.Displacer_PeakPid]
         pids = [row[header] for header in pidHeaders]
@@ -317,6 +325,8 @@ def _calculateMatchingScoresFromConditionData(project, matchingData, conditionDa
             ids.append(bestId)
         else:
             ids.append(None)
+
+
     matchingData[mv.Reference_PeakMatchScore] = ids
     return matchingData
 

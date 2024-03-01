@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2024-03-01 16:17:34 +0000 (Fri, March 01, 2024) $"
+__dateModified__ = "$dateModified: 2024-03-01 16:22:22 +0000 (Fri, March 01, 2024) $"
 __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
@@ -1152,8 +1152,6 @@ def _writeMatchesDictToFrame(matches, substancesDict=None):
         # Flag a situation when an unsnapped peak might be a Hit.
         if targetPeak is not None and controlPeak is not None:
             if controlPeak._snapFlag is not None and targetPeak._snapFlag is not None:
-                if targetPeak._snapFlag < 0:
-                    _snapFlags += 'Target '
                 if controlPeak._snapFlag > 0 and targetPeak._snapFlag < 0:
                     if (controlPeak.height > controlPeak.spectrum.noiseLevel and
                             targetPeak.height < targetPeak.spectrum.noiseLevel):

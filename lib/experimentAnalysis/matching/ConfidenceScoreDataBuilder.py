@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2024-02-29 17:35:17 +0000 (Thu, February 29, 2024) $"
+__dateModified__ = "$dateModified: 2024-03-01 16:17:34 +0000 (Fri, March 01, 2024) $"
 __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
@@ -23,22 +23,20 @@ __date__ = "$Date: 2020-08-7 09:30:25 +0000 (Fri, August 7, 2020) $"
 # Start of code
 #=========================================================================================
 
-from collections import defaultdict
-from ccpn.AnalysisScreen.lib.experimentAnalysis.Common import _getReferencesFromSample
-from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib import _findClosestShifts
 import numpy as np
 import pandas as pd
 import abc
+import itertools
+from collections import defaultdict
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import _SnapFlag, _countNearUnpickedMaxima
+from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib import _findClosestShifts
 from collections import OrderedDict as od
-from tqdm import tqdm
 from ccpn.core.lib.PeakPickers.PeakSnapping1D import _1DregionsFromLimits
 from ccpn.core.lib.PeakPickers.PeakPicker1D import _find1DMaxima, _find1DPositiveMaxima
 from ccpn.core.Peak import Peak
-import itertools
 from ccpn.util.Logging import getLogger
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as mv
-from ccpn.core.lib.SpectrumLib import  _1DRawDataDict
-from ccpn.util.Path import aPath
+from ccpn.core.lib.SpectrumLib import _1DRawDataDict
 
 
 OTHERLIMIT = 1 # tolerance for a searching region of overlap in ppm limit for unkwnow isotopeCodes
@@ -53,11 +51,12 @@ ID = 'ID'
 
 class MatchingPeaksError(object):
 
-    def __init__(self, peaks, intraLimits=None,
+    def __init__(self, peaks, intraLimits=None, unpickedLimits=0.1,
                  rawDataDict=None):
 
         self.peaks = [p for p in peaks if isinstance(p, Peak) and p is not None]
         self.intraLimits = intraLimits
+        self.unpickedLimits = unpickedLimits # a ppm limit to search left and right to the peak for unpicked maxima above noise levels
         self._limitsByIsotopeCode = { # used if  intraLimits are not given
                                                     '1H'    : 0.02,
                                                     '19F'   : 0.02,
@@ -154,18 +153,18 @@ class MatchingPeaksError(object):
         proximityTollerance = 1.e-3
         if not self._areCompatibleSpectra(sp, peakB.spectrum):
             getLogger().warning('Spectra not compatible (AxisCodes mismatch)')
-            return 0
+            return []
         if not sp.dimensionCount + peakB.spectrum.dimensionCount == 2:
             getLogger().warning('This routine is available only for 1D spectra')
-            return 0
+            return []
 
         if not self._1DRawDataDict or not sp in self._1DRawDataDict:
             getLogger().warning(f'Raw data for {sp.pid}  not found')
-            return 0
+            return []
         x,y = self._1DRawDataDict.get(sp, ([],[]))
         xRf, yRf = _1DregionsFromLimits(x,y, [peakA.position[0], peakB.position[0]])
-
-        maxVR, minVR = _find1DPositiveMaxima(yRf, xRf,)
+        positiveThreshold = float(np.median(y) + 1 * np.std(y)) * 2
+        maxVR, minVR = _find1DPositiveMaxima(yRf, xRf, positiveThreshold)
         knownPositions =  [
                                         peakA.position[0],
                                         peakB.position[0]
@@ -176,15 +175,17 @@ class MatchingPeaksError(object):
             pos, intens = maximum
             if any(np.isclose(pos, knownPositions, proximityTollerance)): #it's so close that can be considered the same peak
                 allFound.remove(maximum)
-        if onlyHigher:
-            highers = []
-            for i in allFound:
-                pos, height = i
-                if abs(height)>peakA.height or abs(height)>peakB.height:
-                    highers.append(i)
-            return highers
 
-        return allFound
+        condidates = []
+        for i in allFound:
+            pos, height = i
+            if onlyHigher:
+                if abs(height)>peakA.height or abs(height)>peakB.height:
+                    condidates.append(i)
+            else:
+                condidates.append(i)
+
+        return condidates
 
     def _areCompatibleSpectra(self, sp1, sp2):
         return sp1.axisCodes == sp2.axisCodes
@@ -195,8 +196,10 @@ class MatchingPeaksError(object):
 
     def getUnpickedCount(self):
         seen = []
-        for combo in  self._combinations:
-            seen.extend(self._getOtherMaxima(*combo))
+        inverseCombinations = [(b, a) for a, b in self._combinations]
+        combinations = self._combinations + inverseCombinations
+        for combo in  combinations:
+            seen.extend(self._getOtherMaxima(*combo, onlyHigher=False))
         return float(len(set(seen)))
 
     def getIntraOverlaps(self ,  figureOfMeritThreshold=1):
@@ -293,8 +296,8 @@ def _calculateMatchingScoresFromConditionData(project, matchingData, conditionDa
         inter = mp.getInterOverlaps()
         unpicked = mp.getUnpickedCount()
         controlSNratio = row[mv.Control_PeakSNR]
-        # txt = f'Deltas: {meanDeltas} -- intra: {intra} -- inter: {inter} -- unpicked: {unpicked} -- lowSNratio: {controlSNratio}'
-        # print(txt)
+        txt = f'Deltas: {meanDeltas} -- intra: {intra} -- inter: {inter} -- unpicked: {unpicked} -- lowSNratio: {controlSNratio}'
+
         resultBools = defaultdict(list)
         for _id, conds in condDict.items():
             for cond in conds[-1]:
@@ -314,13 +317,23 @@ def _calculateMatchingScoresFromConditionData(project, matchingData, conditionDa
             if any(bools):
                 condsMet.append(ii)
 
+        flags = [pk._snapFlag for pk in peaks if pk._snapFlag]
+        negFlags = any([fl <0 for fl in flags])
+
         if len(condsMet)>0:
             bestId = np.max(condsMet)
+            if negFlags and bestId >=0:
+                bestId -= 1 # this because there are unsnapped peaks
+
             ids.append(bestId)
         else:
-            ids.append(None)
+            bestId = -1
+            if negFlags:
+                ids.append(bestId)
+            else:
+                ids.append(None)
 
-
+        # print(f'SCORE --> {ix} == {bestId} -- negFlags:{negFlags} ==== {txt}')
     matchingData[mv.Reference_PeakMatchScore] = ids
     return matchingData
 

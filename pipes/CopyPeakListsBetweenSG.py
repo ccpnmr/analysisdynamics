@@ -12,7 +12,7 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2024-02-29 09:39:21 +0000 (Thu, February 29, 2024) $"
+__dateModified__ = "$dateModified: 2024-03-01 16:17:34 +0000 (Fri, March 01, 2024) $"
 __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
@@ -328,6 +328,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
         groups = [controlSpectrumGroup, targetSpectrumGroup, displacerSpectrumGroup]
         doLocalAlignments =  self._kwargs[LocalAlignments]
         refit = self._kwargs[RefitPeak]
+        snrThreshold = 5
 
         _spectra = []
         destinationSpectrumGroups = []
@@ -404,7 +405,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                     elif keepPos:
                         recalculatePeaksHeightAtPosition(destinationPeakList.peaks)
                     else:
-                        getLogger().info(f'Snapping peaks for {destinationPeakList.pid}...')
+                        # getLogger().info(f'Snapping peaks for {destinationPeakList.pid}...')
                         snap1DPeaks(destinationPeakList.peaks,
                                     ppmLimit=tolerance,
                                     figOfMeritLimit=toleranceFoM,
@@ -415,20 +416,20 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                         picker = PeakPicker1D(destinationSpectrum)
                         picker.fitExistingPeaks(destinationPeakList.peaks, calculateVolume=True)
 
-            self._correctPeakPositionsAfterSnap(copiedPeaks, controlSpectrumGroup, rawDataDict)
+            self._correctPeakPositionsAfterSnap(copiedPeaks, controlSpectrumGroup, targetSpectrumGroup, rawDataDict, snrThreshold=snrThreshold)
             for copiedPeakList in copiedPeakLists:
                 foundNearUnpickedMaxima = _countNearUnpickedMaxima(copiedPeakList.peaks)
                 for pk, unpicked in zip(copiedPeakList.peaks, foundNearUnpickedMaxima):
-                    if pk.figureOfMerit > 0:
+                    if pk.figureOfMerit >= toleranceFoM:
                         if unpicked > 0:
                             if (snapFlag := pk._snapFlag) is not None and snapFlag < 0:
-                                pk._snapFlag = _SnapFlag.CLOSEST_HEIGHT_AT_POS_BUT_CANDIDATES.value
-                            elif pk.signalToNoiseRatio <= 2.5:
-                                pk._snapFlag = _SnapFlag.CLOSEST_HEIGHT_AT_POS_BUT_CANDIDATES.value
+                                pk._snapFlag = _SnapFlag.UNSNAPPED_BUT_CANDIDATES.value
+                            elif pk.signalToNoiseRatio <= snrThreshold:
+                                pk._snapFlag = _SnapFlag.UNSNAPPED_BUT_CANDIDATES.value
 
         return spectra
 
-    def _correctPeakPositionsAfterSnap(self, copiedPeaks, controlSpectrumGroup, rawDataDict, snrThreshold=2.5):
+    def _correctPeakPositionsAfterSnap(self, copiedPeaks, controlSpectrumGroup, targetSpectrumGroup, rawDataDict, snrThreshold):
         ## we need to go each peakGroup and check if some peaks were snapped and other not
         # check all deltas ref-cont-targ
         # if ctr-targ-disp delta is too far from std. recalculate peak at control height-  give  snapFlag < 0
@@ -460,7 +461,10 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                     for pk in groupPeaks:
                         if pk.spectrum in controlSpectrumGroup.spectra:
                             controlPeak = pk
-                            break
+                        elif pk.spectrum in targetSpectrumGroup.spectra:
+                            targetPeak = pk
+                        else:
+                            continue
                     if controlPeak:
                         cntrPeakSNr = controlPeak.signalToNoiseRatio
                         if not cntrPeakSNr:
@@ -474,7 +478,7 @@ class  CopyPeakListsBetweenSGroupsPipe(SpectraPipe):
                             newSnapFlag = _SnapFlag.CLOSEST_HEIGHT_AT_POS.value
 
                         elif _delta >= maxDelta:  # decided after manual inspections
-                            newSnapFlag = _SnapFlag.CLOSEST_HEIGHT_AT_POS_BUT_CANDIDATES.value
+                            newSnapFlag = _SnapFlag.UNSNAPPED_BUT_CANDIDATES.value
 
                         if toBeReverted:
                             for pk in groupPeaks:

@@ -1,9 +1,9 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
-__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
-               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2024"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Morgan Hayward, Victoria A Higman, Luca Mureddu",
+               "Eliza Płoskoń, Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-12-13 17:04:09 +0000 (Wed, December 13, 2023) $"
-__version__ = "$Revision: 3.2.0 $"
+__dateModified__ = "$dateModified: 2024-03-01 16:17:34 +0000 (Fri, March 01, 2024) $"
+__version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -36,6 +36,7 @@ from os import path
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingAlgorithms import match1Dpeaks, NearestMatch
 from ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingDataFrames import SubstanceMatches1D, SamplesMatches1D, \
     PeakMatches1D
+from ccpn.core.lib.PeakPickers.PeakSnapping1D import _SnapFlag
 from ccpn.util.Path import aPath
 from functools import reduce
 from ccpn.util.Logging import getLogger
@@ -1094,6 +1095,7 @@ def _writeMatchesDictToFrame(matches, substancesDict=None):
     for match in matches:
         referencePeak, controlPeak, targetPeak, displacerPeak = match
         i = _getUniqueID()
+        snapFlagTexts = []
         for peak, prefix in zip(match, [mv.Reference_, mv.Control_, mv.Target_, mv.Displacer_]):
             if peak is None:
                 dd[prefix + mv.Peak + mv.Pid].append(None)
@@ -1115,6 +1117,9 @@ def _writeMatchesDictToFrame(matches, substancesDict=None):
                 dd[ prefix + mv.Pid].append(peak.peakList.spectrum.pid)
                 dd[ prefix + mv.PeakList + mv.Pid].append(peak.peakList.pid)
                 dd[ prefix + mv.Colour].append(peak.peakList.spectrum.sliceColour)
+                _snapFlag = peak._snapFlag
+                if _snapFlag is not None and _snapFlag < 0 and peak.figureOfMerit>=1:
+                    snapFlagTexts.append(_SnapFlag(_snapFlag).shortDescription)
 
         substance = _getSubstanceFromPk(referencePeak, prefix=mv.Reference_, substancesDict=substancesDict)
         if substance is not None:
@@ -1143,6 +1148,19 @@ def _writeMatchesDictToFrame(matches, substancesDict=None):
         dd[ mv.Reference_PeakIsConfirmed].append(False)
         dd[ mv.Reference_Similarity].append(None)
         dd[ mv._ID].append(i)
+        _snapFlags = ''
+        # Flag a situation when an unsnapped peak might be a Hit.
+        if targetPeak is not None and controlPeak is not None:
+            if controlPeak._snapFlag is not None and targetPeak._snapFlag is not None:
+                if targetPeak._snapFlag < 0:
+                    _snapFlags += 'Target '
+                if controlPeak._snapFlag > 0 and targetPeak._snapFlag < 0:
+                    if (controlPeak.height > controlPeak.spectrum.noiseLevel and
+                            targetPeak.height < targetPeak.spectrum.noiseLevel):
+                            _snapFlags += 'Target below NoiseLevel. Control above NoiseLevel. '
+
+        _snapFlags += _SnapFlag._mergeShortDescriptions(snapFlagTexts)
+        dd[mv.Reference_Comment].append(_snapFlags)
 
     return dd
 

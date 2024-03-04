@@ -1,9 +1,9 @@
 #=========================================================================================
 # Licence, Reference and Credits
 #=========================================================================================
-__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2023"
-__credits__ = ("Ed Brooksbank, Joanna Fox, Victoria A Higman, Luca Mureddu, Eliza Płoskoń",
-               "Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2024"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Morgan Hayward, Victoria A Higman, Luca Mureddu",
+               "Eliza Płoskoń, Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
 __licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
 __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
                  "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
@@ -12,8 +12,8 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 # Last code modification
 #=========================================================================================
 __modifiedBy__ = "$modifiedBy: Luca Mureddu $"
-__dateModified__ = "$dateModified: 2023-10-03 16:55:37 +0100 (Tue, October 03, 2023) $"
-__version__ = "$Revision: 3.2.0 $"
+__dateModified__ = "$dateModified: 2024-03-04 17:38:10 +0000 (Mon, March 04, 2024) $"
+__version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -47,8 +47,10 @@ import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.MatchingVariables as 
 import ccpn.AnalysisScreen.gui.widgets.HitAnalyisWidgets as _haWidgets
 import ccpn.AnalysisScreen.lib.experimentAnalysis.matching.HitAnalysisLib as hLib
 from ccpn.core.lib.ContextManagers import notificationEchoBlocking
+from ccpn.core.Peak import Peak
 from ccpn.core.Spectrum import Spectrum
-from ccpn.core.Substance import _getSubstanceByName
+from ccpn.core.lib.Notifiers import Notifier
+from ccpn.ui.gui.widgets.CheckBox import CheckBox
 
 SampleMergeMode = _haWidgets.Samples
 SubstanceMergeMode = _haWidgets.Substances
@@ -134,6 +136,11 @@ class QBindAnalysis(CcpnModule):
         self._createSettingsWidgets()
         self._file = None
 
+        self._peakChangeNotifier = self.setNotifier(self.project,
+                                              [Notifier.CHANGE],
+                                              Peak.className,
+                                              callback=self._updateDataOnPeakChange,
+                                              onceOnly=True)
     @property
     def data(self):
         return self._data
@@ -203,6 +210,42 @@ class QBindAnalysis(CcpnModule):
     def _getExcludedMatchesID(self, df,):
         excludedIDs = df[df[mv.Reference_Flag_Label] == mv.EXCLUDED][mv._ID]
         return excludedIDs.values
+
+    def _updateDFforPeak(self, df, peak):
+        affectedIndexes = []
+        indexesControl = df[df[mv.Control_PeakPid] == peak.pid]['_ID'].values
+        indexesTarget = df[df[mv.Target_PeakPid] == peak.pid]['_ID'].values
+        affectedIndexes.extend(list(indexesControl))
+        affectedIndexes.extend(list(indexesTarget))
+        affectedIndexes = list(set(affectedIndexes))
+        columnPrefixes = hLib._getColumnPrefixesByPeakPid(df, peak.pid)
+        for index in affectedIndexes:
+            for columnPrefix in columnPrefixes:
+                dd = {mv.Pid   : peak.pid, mv.Position: peak.position[0], mv.Height: peak.height,
+                      mv.Volume: peak.volume, mv.LW: peak.lineWidths[0], mv.SNR: peak.signalToNoiseRatio}
+                for suffix, value in dd.items():
+                    df.loc[index, columnPrefix + mv.Peak + suffix] = value
+        return df
+
+    def _updateDataOnPeakChange(self, data):
+        """
+        Update the input dataTables when a change occurs to the objects present in the table.
+        :return: None
+
+        """
+        peak = data[Notifier.OBJECT]
+        if self._controlDataFrame.empty or mv._ID not in self._controlDataFrame:
+            return
+        if self._targetDataFrame.empty or mv._ID not in self._targetDataFrame:
+            return
+
+        self._controlDataFrame = self._updateDFforPeak( self._controlDataFrame, peak)
+        self._targetDataFrame = self._updateDFforPeak( self._targetDataFrame, peak)
+
+
+        self.updateAll()
+        print('Done here')
+
 
     def _mergeDataFrames(self):
         """ Merge two dataFrame by the referencePeakPid. Could be implemented to use a matchingID or other uniqueIdentifiers.
@@ -357,6 +400,11 @@ class QBindAnalysis(CcpnModule):
         self.tableEngineRadioButtons.setEnabled(False)
 
         row += 1
+        self.autoUpdateLabel = Label(self.settingsWidget, 'Auto Update Scores on peak change:', grid=(row, 0))
+        self.autoUpdateCheckBox = CheckBox(self.settingsWidget, checked=True, grid=(row, 1))
+        self.autoUpdateCheckBox.setEnabled(False)
+
+        row += 1
         self.refreshLabel = Label(self.settingsWidget, 'Refresh Scores:', grid=(row, 0))
         self.updateButton = Button(parent=self.settingsWidget,
                                    text='',
@@ -499,6 +547,7 @@ class QBindAnalysis(CcpnModule):
 
     def _closeModule(self):
         self._table._close()
+        self._peakChangeNotifier.unRegister()
         super()._closeModule()
 
 

@@ -28,20 +28,16 @@ __date__ = "$Date: 2018-12-20 15:44:34 +0000 (Thu, December 20, 2018) $"
 
 from ccpn.framework.Version import applicationVersion
 from ccpn.framework.Application import ANALYSIS_DYNAMICS
-from ccpn.pipes import loadedPipes
-from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.AnalysisAssign.AnalysisAssign import Assign
 from ccpn.util.decorators import logCommand
 
 
-class Screen(Assign):
+class Dynamics(Assign):
     """Root class for Screen application
     """
     applicationName = ANALYSIS_DYNAMICS
     applicationVersion = applicationVersion
 
-    # def __init__(self, commandLineArguments):
-    #     Assign.__init__(self, commandLineArguments)
 
     #########################################    Start setup Menu      #############################################
 
@@ -50,16 +46,31 @@ class Screen(Assign):
 
         menuSpec = ('Dynamics',
                     [
-                        ("Test...", self.showTestPopup, [('shortcut', 'tt')]),
+                        ("Imports...", self._showNotImplemented, []),
+                        ("Exports...",  self._showNotImplemented, []),
+                        (),
+                        ("Relaxation Analysis", self._showNotImplemented, []),
+                        ("ETA Analysis... ", self._showNotImplemented, []),
+                        ("Rates Report... ", self._showNotImplemented, []),
+                        (),
+                        ("Models Analysis...", self._showNotImplemented, []),
+                        ("Consistency Tests...", self._showNotImplemented, []),
+                        ("Tensor Analysis...", self._showNotImplemented, []),
+                        (),
+                        ("CEST Analysis...", self._showNotImplemented, []),
+                        ("CPMG Analysis...", self._showNotImplemented, []),
+                        (),
+                        ("More...", self._showNotImplemented, []),
                         ]
                     )
 
         self._addApplicationMenuSpec(menuSpec)
 
-    def showTestPopup(self):
-        """Show the Sample creation popup
+    def _showNotImplemented(self):
+        """Show a not implemented popup
         """
-        print('this is a test')
+        from ccpn.ui.gui.widgets.MessageDialog import showWarning
+        showWarning('Not implemented yet!',  'This function has not been implemented in the current version')
 
 
     #########################################    End setup Menus      #############################################

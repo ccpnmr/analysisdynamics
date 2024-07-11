@@ -28,7 +28,7 @@ import sys
 from PyQt5 import QtWidgets
 
 from ccpn.framework.Application import defineProgramArguments
-from ccpn.AnalysisScreen.AnalysisScreen import Screen as Application
+from ccpn.AnalysisDynamics.AnalysisDynamics import Dynamics as Application
 
 
 def main():

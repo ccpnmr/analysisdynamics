@@ -28,7 +28,8 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 #=========================================================================================
 
 import argparse
-from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.modelFreeAnalysis.modelFree.ModelFree import ModelFree
+from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.ModelFree import ModelFree
+
 MODELANALYSIS = __file__
 
 def main():
@@ -38,7 +39,7 @@ def main():
     parser = argparse.ArgumentParser(description='Description of your script')
     parser.add_argument('--input', help='File path for the Json file containing the rates information and other inputs. See inputTemplate.json')
     parser.add_argument('--settings', help='File path for the Json file containing the running settings.')
-    # parser.add_argument('--version', help=''')
+    parser.add_argument('--version', help='Echo the current version identifier')
 
     args = parser.parse_args()
     inputFilePath = args.input

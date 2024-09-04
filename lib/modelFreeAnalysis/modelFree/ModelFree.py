@@ -28,7 +28,8 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 #=========================================================================================
 
 
-
+from packaging import version
+from .__version__ import MODEL_ANALYSIS_VERSION
 from .src.io.Settings import SettingsHandler
 from .src.io.Inputs import InputsHandler
 from .src.io.Outputs import OutputsHandler
@@ -39,6 +40,7 @@ class ModelFree(object):
 
     def __init__(self, inputJsonPath=None, settingsJsonPath=None, *args, **kwrgs):
 
+        self.version = version.parse(MODEL_ANALYSIS_VERSION)
         self.settingsHandler = SettingsHandler(settingsPath=settingsJsonPath)
         self.inputsHandler = InputsHandler(inputsPath=inputJsonPath)
         self.outputsHandler = OutputsHandler(self)

@@ -63,7 +63,7 @@ from ..modelSelectionLib import _ModelSelection
 from ..minimisationScoringFunctions import calculateChiSquared
 from ..diffusionTensors.structureLib import _calculateAnisotropicCoeficients
 from ..SpectralDensityFunctionsConstants import SDMConstants
-from ..io.Logger import getLogger
+from ..io.Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
 
 class DiffusionModelHandler(object):
     """
@@ -242,6 +242,7 @@ class LipariSzaboModel(ABC):
             sdModel = sdfHandler.getById(model_id)
             neededParams = sdModel.optimisedParams
             params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
+
             for i in range(self.TiCount):
                 i+=1
                 tiParam = self._defaultMinimiserParams.get(f'{sv.Ti}_{i}')
@@ -255,6 +256,8 @@ class LipariSzaboModel(ABC):
                     params[f'{sv.Ti}_{i}'].set(value=TiValues[i], vary=varyTensorParams)
                     params[f'{sv.Ci}_{i}'].set(value=CiValues[i], vary=False)
 
+            getLogger(MF_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
+
             if self._storeMinimiserProgress:
                 progressDict = self._progressData[residueCode]
                 progressDict[model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
@@ -265,14 +268,22 @@ class LipariSzaboModel(ABC):
 
             # Perform the optimisation
             minSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset)
-            result = minimizer.minimize(method='differential_evolution', **minSettings)
-            result.model_id = model_id
-            usedModels.append(sdModel)
-            hasConverged = result.success
-            if hasConverged: #keep the model for the selection only if it has converged
-                results.append(result)
+            getLogger(MF_INTERNAL_LOGGER).info(f'Minimiser settings: {minSettings}')
+            try:
+                result = minimizer.minimize(method='differential_evolution', **minSettings)
+                result.model_id = model_id
+                usedModels.append(sdModel)
+                hasConverged = result.success
+                if hasConverged: #keep the model for the selection only if it has converged
+                    results.append(result)
+                else:
+                    getLogger(MF_INTERNAL_LOGGER).info(f'Minimisation not converged for residueCode: {residueCode}. Model id: {model_id}. settings: {minSettings} ')
+            except Exception as error:
+                getLogger(MF_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. ')
+
         n = len(ratesExp)
         bestMinimiserResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount=iterationCount)
+        getLogger(MF_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestMinimiserResult.model_id}. {bestMinimiserResult.params.valuesdict()} ')
         return bestMinimiserResult
         
     def startMinimisation(self):
@@ -285,9 +296,10 @@ class LipariSzaboModel(ABC):
         ## ~~~~~~~ Step 1): Local Minimisation for initial Tc estimation ~~~~~~~~~~~~ #
         ## we loop residue by residue and we do the first optimisation with Tc variable
         n = 1
-        getLogger().info('Starting fitting...')
+        getLogger().info('Fitting started')
         resultRows = []
         for residueCode, residueData in dataGroupedByResidue:
+            getLogger(MF_INTERNAL_LOGGER).info(f'Computing ResidueCode {residueCode}')
             minimiserResult = self._minimiseResidue(residueData, iterationCount=1)
             _rowRes = self._defaultMinimiserParams.asEmptyDict
             _rowRes[sv.NMRRESIDUECODE] = residueCode
@@ -497,7 +509,7 @@ class AxialSymmetricModel(LipariSzaboModel):
         ## ~~~~~~~ Step 1): Local Minimisation for initial Tc estimation ~~~~~~~~~~~~ #
         ## we loop residue by residue and we do the first optimisation with Tc variable
         n = 1
-        getLogger().info('Starting fitting...')
+        getLogger().info('Fitting started')
         resultRows = []
 
         ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
@@ -659,7 +671,7 @@ class FullyAnisotropicModel(LipariSzaboModel):
         ## ~~~~~~~ Step 1): Local Minimisation for initial Tc estimation ~~~~~~~~~~~~ #
         ## we loop residue by residue and we do the first optimisation with Tc variable
         n = 1
-        getLogger().info('Starting fitting...')
+        getLogger().info('Fitting started')
         resultRows = []
 
         ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()

@@ -33,7 +33,7 @@ from numba import jit
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 import ccpn.framework.lib.experimentAnalysis.ExperimentConstants as constants
 import ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib as sdl
-from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.modelFreeAnalysis.modelFuncs import _jwTerm
+from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFuncs import _jwTerm
 from random import random, randint
 from math import sqrt, exp
 import pandas as pd

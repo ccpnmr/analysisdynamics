@@ -1,0 +1,267 @@
+"""
+This popup is used for  starting the alpha release of  Model analysis 
+"""
+#=========================================================================================
+# Licence, Reference and Credits
+#=========================================================================================
+__copyright__ = "Copyright (C) CCPN project (https://www.ccpn.ac.uk) 2014 - 2024"
+__credits__ = ("Ed Brooksbank, Joanna Fox, Morgan Hayward, Victoria A Higman, Luca Mureddu",
+               "Eliza Płoskoń, Timothy J Ragan, Brian O Smith, Gary S Thompson & Geerten W Vuister")
+__licence__ = ("CCPN licence. See https://ccpn.ac.uk/software/licensing/")
+__reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, L.G., & Vuister, G.W.",
+                 "CcpNmr AnalysisAssign: a flexible platform for integrated NMR analysis",
+                 "J.Biomol.Nmr (2016), 66, 111-124, https://doi.org/10.1007/s10858-016-0060-y")
+#=========================================================================================
+# Last code modification
+#=========================================================================================
+__modifiedBy__ = "$modifiedBy: Luca Mureddu $"
+__dateModified__ = "$dateModified: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
+__version__ = "$Revision: 3.2.2 $"
+#=========================================================================================
+# Created
+#=========================================================================================
+__author__ = "$Author: Luca Mureddu $"
+__date__ = "$Date: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
+#=========================================================================================
+# Start of code
+#=========================================================================================
+
+
+
+# import ccpn.core #this is needed it to avoid circular imports
+from PyQt5 import QtCore, QtWidgets
+from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
+from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
+from ccpn.util.Path import aPath, fetchDir
+from ccpn.ui.gui.widgets.Icon import Icon
+from ccpn.ui.gui.widgets import MessageDialog
+
+from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree import SettingsHandler, InputsHandler, EXAMPLES_DIR_PATH
+
+# Examples while in alpha testing
+EXAMPLE_INPUT_DIR_PATH = aPath('gb1/inputs/')
+EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / EXAMPLE_INPUT_DIR_PATH
+_RATESPATH = aPath('GB1_rates.xlsx')
+_PDBPATH = aPath('gb1.pdb')
+
+class RunModelAnalysisPopup(CcpnDialogMainWidget):
+    """
+
+    """
+    FIXEDWIDTH = True
+    FIXEDHEIGHT = False
+
+    title = 'Run Model Analysis (Alpha)'
+    def __init__(self, parent=None, title=title,  **kwds):
+        super().__init__(parent, setLayout=True, windowTitle=title,
+                         size=(315, 300), minimumSize=None, **kwds)
+
+        self.settingsHandler = SettingsHandler(None)
+        self._createWidgets()
+        # enable the buttons
+        self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
+        self.setCloseButton(callback=self.reject, tipText='Close')
+        self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
+        self._postInit()
+        self._okButton = self.dialogButtons.button(self.OKBUTTON)
+
+    def _createWidgets(self):
+        from  ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
+                                                          ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
+
+        row = 0
+        self.runNameWidget = EntryCompoundWidget(self.mainWidget, labelText='New Run Name',
+                                                 entryText='ModelAnalysis',
+                                                 maximumWidths=(200, 200),
+                                                 grid=(row, 0), gridSpan=(1, 1))
+        row += 1
+        fType = 'XLSX (*.xlsx)'
+        initialDirectory = EXAMPLES_DIR_PATH # Just a starting point instead of the user home directory
+
+
+        self.rateInputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
+                                                          compoundKwds={
+                                                              'directory': str(initialDirectory),
+                                                              'fileFilter': fType,
+                                                              },
+                                            grid=(row, 0), gridSpan=(1, 1),
+                                            labelText='Rates Input File Path',
+                                            entryText=str(EXAMPLE_DIR_PATH / _RATESPATH),
+                                            maximumWidths=(200, 200),
+                                            sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                        )
+        row += 1
+        self.pdbInputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
+                                        labelText='PDB Input File Path',
+                                        entryText=str(EXAMPLE_DIR_PATH / _PDBPATH),
+                                        compoundKwds={
+                                            'directory': str(initialDirectory),
+                                         'fileFilter': '.pdb',
+                                         },
+                                        grid=(row, 0), gridSpan=(1, 1),
+                                        maximumWidths=(200, 200),
+                                        sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                        )
+        row += 1
+        self.ensambleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
+                                                      labelText='Ensamble',
+                                                      grid=(row, 0), gridSpan=(1, 1),
+                                                      maximumWidths=(200, 200),
+                                                       enabled=False,
+                                                      sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                      )
+        row += 1
+        self.checkMoleculePDBw = ButtonCompoundWidget(parent=self.mainWidget,
+                                                      labelText='Inspect Molecular Shape',
+                                                      callback=self._checkMoleculeShape,
+                                                      icon=Icon('icons/showStructure'),
+                                                      grid=(row, 0), gridSpan=(1, 1),
+                                                      # maximumWidths=(200, 50),
+
+                                                      )
+        row += 1
+        self.moleculeShapeW = LabelCompoundWidget(parent=self.mainWidget,
+                                                      labelText='The Molecule Shape is',
+                                                      grid=(row, 0), gridSpan=(1, 1),
+                                                      maximumWidths=(200, 200),
+                                                      sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                      )
+        self.moleculeShapeW.hide()
+        row += 1
+        self.diffusionModelWidget = PulldownListCompoundWidget(self.mainWidget, labelText='Diffusion Model',
+                                                           texts=self.settingsHandler._availableDiffusionModels,
+                                                            maximumWidths=(200, 200),
+                                                            enable=False,
+                                                            grid=(row, 0), gridSpan=(1, 1))
+        row += 1
+        self.dirOutputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
+                                                          labelText='Output Directory Path',
+                                                          entryText= str(initialDirectory),
+                                                          compoundKwds={
+                                                              'directory': str(initialDirectory),
+                                                              'fileMode': 'directory',
+                                                          },
+                                                          grid=(row, 0), gridSpan=(1, 1),
+                                                          maximumWidths=(200, 200),
+                                                          sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                        )
+        row += 1
+        self.commentWidget = EntryCompoundWidget(parent=self.mainWidget,
+                                                          labelText='Comment',
+                                                          grid=(row, 0), gridSpan=(1, 1),
+                                                          maximumWidths=(200, 200),
+                                                          sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                          )
+        row += 1
+
+        _frame = MoreLessFrame(self.mainWidget, name='Advanced',  showMore=False, grid=(row, 0), gridSpan=(1, 2))
+        advContentsFrame = _frame.contentsFrame
+        advRow = 0
+        self.errorCalculationMethod = PulldownListCompoundWidget(advContentsFrame, labelText='Error Calculation Method',
+                                                            texts=['Monte Carlo'],
+                                                            maximumWidths=(200, 200),
+                                                            editable=False, enabled=False,
+                                                            grid=(advRow, 0), gridSpan=(1, 1))
+
+        advRow += 1
+        self.errorCalculationIterationsWidget = ScientificSpinBoxCompoundWidget(advContentsFrame, labelText='Iterations',
+                                                                        value=20,
+                                                                        maximumWidths=(200, 200),
+                                                                        grid=(advRow, 0), gridSpan=(1, 1))
+        advRow += 1
+        self.saveMinimisationProgressW = CheckBoxCompoundWidget(advContentsFrame, labelText='Save Minimisation Progress',
+                                                            tipText = 'Save each residue minimisation in a different file. This option will slower down the process',
+                                                           checked=False,
+                                                           maximumWidths=(200, 200),
+                                                           grid=(advRow, 0), gridSpan=(1, 1))
+
+        advRow += 1
+        self.makePlotsW = CheckBoxCompoundWidget(advContentsFrame, labelText='Make Plots',
+                                                    checked=False,
+                                                    enabled=False,
+                                                    maximumWidths=(200, 200),
+                                                    grid=(advRow, 0), gridSpan=(1, 1))
+
+        advRow += 1
+        self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
+
+    def _createInputJson(self):
+        """ create the inputsHandler given the user entries."""
+        inputsHandler = InputsHandler()
+        inputsHandler.rates_path = self.rateInputWidget.getText()
+        inputsHandler.molecularStructure_path = self.pdbInputWidget.getText()
+        inputsHandler.comment = str(self.commentWidget.getText())
+        inputsHandler.runName = str(self.runNameWidget.getText())
+        return inputsHandler
+
+    def _updateSettingsJson(self):
+        """ Update the SettingsHandler given the user entries."""
+        settingsHandler = self.settingsHandler
+        self.settingsHandler.diffusionModel = self.diffusionModelWidget.getText()
+        self.settingsHandler.errorCalculationIterations = self.errorCalculationIterationsWidget.getValue()
+        return settingsHandler
+
+    def _checkMoleculeShape(self, *args):
+        from ccpn.ui.gui.widgets.MessageDialog import showWarning
+        from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.src.diffusionTensors.structureLib import _shapeFromPdb
+        path = self.pdbInputWidget.getText()
+        if not path:
+            showWarning('File Not Found', 'Select a molecular structure file first.')
+            return
+        shape = _shapeFromPdb(path)
+        self.diffusionModelWidget.select(shape)
+        self.diffusionModelWidget.setEnabled(True)
+        self.moleculeShapeW.setText(shape)
+        self.moleculeShapeW.show()
+        return shape
+    
+    def _runScript(self):
+        # get the python  bash script path
+        from ccpn.framework.PathsAndUrls import ccpnBinPath
+        import subprocess
+        import sys
+        import os
+        from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.__main__ import MODELANALYSIS
+        python = str(ccpnBinPath / 'python')
+
+        script = MODELANALYSIS
+        args = [f'--input {self.inputsPath}',
+                f'--settings {self.settingsPath}',]
+
+        # process = subprocess.run([python, script] + args)
+        #
+        # return
+        # Run the script detached
+        if sys.platform == 'win32':
+            process = subprocess.Popen([python, script] + args, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        else:
+            process = subprocess.Popen([python, script] + args, start_new_session=True)
+
+    def _okCallback(self):
+
+        outputDirPath = self.dirOutputWidget.getText()
+        runName = self.runNameWidget.getText()
+        # create the output directory w.........................here to dump the settings and results
+        runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
+        # Create the input File
+        inputsHandler = self._createInputJson()
+        inputsHandler.outputDir_path = str(runOutputDirPath)
+        self.inputsPath = inputsHandler.saveToFile()
+        #  Create the settings file
+        self.settingsHandler.diffusionModel = self.diffusionModelWidget.getText()
+        self.settingsPath =  runOutputDirPath / aPath('settings.json')
+        self.settingsHandler.saveToFile(self.settingsPath)
+        # Run the command-line script
+        self._runScript()
+        self._okButton.setEnabled(False)
+        self.accept()
+        MessageDialog.showMessage('Minimisation Started', f'Process running on the background. Results in {str(runOutputDirPath)}')
+
+
+if __name__ == '__main__':
+    from ccpn.ui.gui.widgets.Application import TestApplication
+    app = TestApplication()
+    popup = RunModelAnalysisPopup()
+    popup.show()
+    popup.raise_()
+    app.start()

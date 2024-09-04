@@ -94,3 +94,13 @@ class Rates_Excel_DataLoader(ExcelDataLoader):
                 print(f'Error parsing sheet {sheetName}. {err}. Ensure the sheet name is the field in MHz. E.g.: 600.12')
         return sheets
 
+
+    def loadAndGroupDataByFrequency(self) -> dict:
+        """Return a dict with the spectrometer Frequency as key and DataFrame as value. """
+        data = self.load()
+        if sv.SF not in data:
+            raise RuntimeError(f'Error in handling the Rates data. Ensure the column {sv.SF} is present and filled.')
+        sorted_df = data.sort_values(by=sv.SF)
+        ratesBySF = {name: group for name, group in sorted_df.groupby(sv.SF)}
+        return ratesBySF
+

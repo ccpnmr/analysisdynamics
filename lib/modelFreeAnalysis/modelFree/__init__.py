@@ -26,3 +26,16 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 # Start of code
 #=========================================================================================
 
+from ccpn.util.Path import aPath, fetchDir
+
+
+##  ~~~  IO  ~~~  ##
+from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.src.io.Outputs import OutputsHandler
+from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.src.io.Inputs import InputsHandler
+from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.src.io.Settings import SettingsHandler
+
+
+import ccpn.AnalysisDynamics.lib.modelFreeAnalysis.examples as _example
+
+MODELFREE_DIR_PATH = aPath(__file__).parent
+EXAMPLES_DIR_PATH = aPath(_example.__file__).parent

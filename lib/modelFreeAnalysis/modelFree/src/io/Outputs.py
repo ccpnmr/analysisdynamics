@@ -30,8 +30,13 @@ import datetime
 import pandas as pd
 from ccpn.util.decorators import singleton
 from ccpn.util.Path import aPath, fetchDir, joinPath
-from .Logger import MFLogger
-from .Logger import getLogger
+from .Logger import (MFLogger,
+                     MF_INTERNAL_LOGGER,
+                     MF_USR_LOGGER,
+                     LOG_NAME_USR,
+                     LOG_NAME_INTERNAL,
+                     getLogger)
+
 
 @singleton
 class OutputContainer():
@@ -76,10 +81,14 @@ class OutputsHandler(object):
         # register the Singleton
         _container = OutputContainer().register(self)
 
-        # start the logger
+        # start the loggers
         self.runDirPath = self._fetchRunDirPath()
-        self._loggerName = 'log.txt'
-        self._loggerWrapper = MFLogger(self._loggerPath)
+        self._loggerName = LOG_NAME_USR
+        self._internalLoggerName = LOG_NAME_INTERNAL
+        self._usrLoggerWrapper = MFLogger(name=MF_USR_LOGGER, logFile=self._loggerPath)
+        self._internalLoggerWrapper = MFLogger(name=MF_INTERNAL_LOGGER, logFile=self._internalLoggerPath)
+
+        self._writeVersionToLog()
         self._writeSettingsToLog()
 
     def _fetchRunDirPath(self):
@@ -113,6 +122,11 @@ class OutputsHandler(object):
         """The logger path"""
         return joinPath(self.runDirPath, self._loggerName)
 
+    @property
+    def _internalLoggerPath(self):
+        """The internal sys logger path. Used for debugging and other non-user info"""
+        return joinPath(self.runDirPath, self._internalLoggerName)
+
     def _getHandlerRepr(self, handler):
         """
         :param handler: A traitLet obj for Settings or Inputs Handler
@@ -134,6 +148,10 @@ class OutputsHandler(object):
         msg = '''User's Settings:\n'''
         msg += self._getHandlerRepr(self._settingsHandler)
         msg += '\n'
-        getLogger().info(msg)
+        getLogger(name=MF_USR_LOGGER).info(msg)
 
+    def _writeVersionToLog(self):
 
+        msg = f'''Version: {str(self._parent.version)}\n'''
+        msg += '\n'
+        getLogger(name=MF_INTERNAL_LOGGER).info(msg)

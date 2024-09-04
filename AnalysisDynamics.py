@@ -46,19 +46,19 @@ class Dynamics(Assign):
 
         menuSpec = ('Dynamics',
                     [
-                        ("Imports...", self._showNotImplemented, []),
-                        ("Exports...",  self._showNotImplemented, []),
+                        ("Imports...", self._showNotImplemented, [('enabled', False)]),
+                        ("Exports...",  self._showNotImplemented, [('enabled', False)]),
                         (),
-                        ("Relaxation Analysis", self._showNotImplemented, []),
-                        ("ETA Analysis... ", self._showNotImplemented, []),
-                        ("Rates Report... ", self._showNotImplemented, []),
+                        ("Relaxation Analysis", self._showNotImplemented, [('enabled', False)]),
+                        ("ETA Analysis... ", self._showNotImplemented, [('enabled', False)]),
+                        ("Rates Report... ", self._showNotImplemented, [('enabled', False)]),
                         (),
-                        ("Models Analysis...", self._showNotImplemented, []),
-                        ("Consistency Tests...", self._showNotImplemented, []),
-                        ("Tensor Analysis...", self._showNotImplemented, []),
+                        ("Models Analysis...", self._showRunModelAnalysisPopup, [('shortcut', 'ma'), ('enabled', True)]),
+                        ("Consistency Tests...", self._showNotImplemented, [('enabled', False)]),
+                        ("Tensor Analysis...", self._showNotImplemented, [('enabled', False)]),
                         (),
-                        ("CEST Analysis...", self._showNotImplemented, []),
-                        ("CPMG Analysis...", self._showNotImplemented, []),
+                        ("CEST Analysis...", self._showNotImplemented, [('enabled', False)]),
+                        ("CPMG Analysis...", self._showNotImplemented, [('enabled', False)]),
                         (),
                         ("More...", self._showNotImplemented, []),
                         ]
@@ -72,5 +72,10 @@ class Dynamics(Assign):
         from ccpn.ui.gui.widgets.MessageDialog import showWarning
         showWarning('Not implemented yet!',  'This function has not been implemented in the current version')
 
+    def _showRunModelAnalysisPopup(self, *args):
+        from ccpn.AnalysisDynamics.ui.gui.popups.ModelAnalysisRunPopup import RunModelAnalysisPopup
+        popup = RunModelAnalysisPopup(parent=self.ui.mainWindow)
+        popup.show()
+        popup.raise_()
 
     #########################################    End setup Menus      #############################################

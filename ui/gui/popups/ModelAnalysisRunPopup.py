@@ -255,7 +255,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self._runScript()
         self._okButton.setEnabled(False)
         self.accept()
-        MessageDialog.showMessage('Minimisation Started', f'Process running on the background. Results in {str(runOutputDirPath)}')
+        MessageDialog.showMessage('Minimisation Started', f'Process running on the background. \nResults in {str(runOutputDirPath)}')
 
 
 if __name__ == '__main__':

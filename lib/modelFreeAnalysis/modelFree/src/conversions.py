@@ -57,6 +57,41 @@ def _latex2matplotlib(latex):
     return r"${}$".format(latex)
 
 
+from datetime import timedelta
+
+def formatElapsedTime(startTime, endTime):
+    """
+    Return a formatted string depending on the magnitude of the elapsed time
+
+    # Example usage:
+        startTime = time.time()
+        # Simulate some processing delay
+        time.sleep(2)  # 2 seconds delay
+        endTime = time.time()
+        formattedTime = formatElapsedTime(startTime, endTime)
+        print(formattedTime)
+    :param startTime: float . epoc  from time.time()
+    :param endTime: float . epoc  from time.time()
+    :return: str.
+    """
+    elapsedTime = endTime - startTime  # Calculate elapsed time in seconds
+    delta = timedelta(seconds=elapsedTime)  # Create timedelta object
+
+    days = delta.days
+    hours, remainder = divmod(delta.seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+
+    if days > 0:
+        return f"{days}d {hours}h {minutes}m {seconds}s"
+    elif hours > 0:
+        return f"{hours}h {minutes}m {seconds}s"
+    elif minutes > 0:
+        return f"{minutes}m {seconds}s"
+    else:
+        return f"{seconds}s"
+
+
+
 if __name__ == '__main__':
     # Gyromagnetic ratio for a proton
     gammaProton =  2.6752219 * 1e8  # rad s^-1 T^-1

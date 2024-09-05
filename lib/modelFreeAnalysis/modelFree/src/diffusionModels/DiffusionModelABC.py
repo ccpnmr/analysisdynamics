@@ -51,6 +51,7 @@ from abc import ABC
 from collections import defaultdict
 from ccpn.util.Path import aPath, fetchDir
 import numpy as np
+import time
 import pandas as pd
 from lmfit import Parameters, Minimizer
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
@@ -64,6 +65,7 @@ from ..minimisationScoringFunctions import calculateChiSquared
 from ..diffusionTensors.structureLib import _calculateAnisotropicCoeficients
 from ..SpectralDensityFunctionsConstants import SDMConstants
 from ..io.Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
+from ..conversions import formatElapsedTime
 
 class DiffusionModelHandler(object):
     """
@@ -129,7 +131,6 @@ class DiffusionModelHandler(object):
 
     def startMinimisation(self):
         if self.activeModel:
-            getLogger().info('Minimisation started.')
             self.activeModel.startMinimisation()
             self.activeModel.writeResults()
 
@@ -288,8 +289,10 @@ class LipariSzaboModel(ABC):
         return bestMinimiserResult
         
     def startMinimisation(self):
-        getLogger().info(f'Active model: {self.name}')
 
+        getLogger().info('Minimisation started.')
+        getLogger().info(f'Active model: {self.name}')
+        startTime = time.time()
         ratesData = self._diffusionModelHandler.getRatesData()
         dataGroupedByResidue = ratesData.groupby(sv.NMRRESIDUECODE)
         calcRatesFunc = self._calculateRatesFromParams
@@ -309,7 +312,7 @@ class LipariSzaboModel(ABC):
         getLogger().info('Fitting started')
 
         n += 1
-        ## ~~~~ Step 2): Local Minimisation for final Model selection.  ~~~~ #
+        ## ~~~~ Step 2): Local Minimisation for the Model selection.  ~~~~ #
         ##  Using the estimated Tc, keep it fix and do a model selection.
 
         resultRows = []
@@ -365,6 +368,9 @@ class LipariSzaboModel(ABC):
         _mcResult[sv.TC] = _mcResult[tiColumns].mean(axis=1).median()
         _mcResult[sv.TC_ERR] = _mcResult[tiErrColumns].mean(axis=1).median()
         self.resultDataFrames[n] = _mcResult
+        endTime = time.time()
+        elapsedTime = formatElapsedTime(startTime, endTime)
+        getLogger().info(f'Minimisation completed in {elapsedTime}')
 
     def _storeMinimiserIterationProgress(self, params, iter, score, calcRateFunc , sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
         """Internal to the minimiser. This is a special callback function to store the progress in a Pandas DataFrame and is only called from within the minimiser iter_cb argument.
@@ -491,12 +497,26 @@ class AxialSymmetricModel(LipariSzaboModel):
 
     @staticmethod
     def calculateDiffusionCoefficientsProlate(D_iso):
+        """
+        The ellipse is rotated about its major axis
+        Shape: rugby-ike
+
+         ^
+         | |
+         V
+        """
         D_perp = 0.75 * D_iso
         D_parallel = 1.25 * D_iso
         return D_perp, D_perp, D_parallel
 
     @staticmethod
     def calculateDiffusionCoefficientsOblate(D_iso):
+        """
+        For an oblate shape (flattened, disk-like ellipsoid), the correlation times for rotations along the parallel and perpendicular axes can be approximated as follows:
+        -	 D_parallel = 1.25 * D_iso  (for rotation around the short axis)
+        -	 D_perp = 0.75 * D_iso  (for rotation around the long axis)
+
+         """
         D_perp = 0.75 * D_iso
         D_parallel = 1.25 * D_iso
         return D_parallel, D_parallel, D_perp
@@ -521,40 +541,39 @@ class AxialSymmetricModel(LipariSzaboModel):
         return np.array([ta, tb, tc])
 
     def startMinimisation(self):
+
         getLogger().info(f'Active model: {self.name}')
+
+        startTime = time.time()
         structureHandler = self._diffusionModelHandler.structureHandler
         _NH_anglesDict = structureHandler.get_NH_anglesByResidueDict()
 
         ratesData = self._diffusionModelHandler.getRatesData()
         dataGroupedByResidue = ratesData.groupby(sv.NMRRESIDUECODE)
-        calcRatesFunc = self._calculateRatesFromParams
 
-        ## ~~~~~~~ Step 1): Local Minimisation for initial Tc estimation ~~~~~~~~~~~~ #
-        ## we loop residue by residue and we do the first optimisation with Tc variable
-        n = 1
+        ## ~~~~~~~ Step 1) Initial Tc estimation ~~~~~~~~~~~~ #
+        stepCount = 1
         getLogger().info('Fitting started')
         resultRows = []
 
-        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
-        taucFields = []
-        for sf, df in ratesDataBySF.items():
-            r1 = df['R1'].values
-            r2 = df['R2'].values
-            noe = df[sv.HETNOE].values
-            # Calculate the overall correlation time
-            localTcs = estimateOverallCorrelationTimeFromR1R2(r1, r2, spectrometerFrequency=float(sf))
-            fieldTc = np.median(localTcs)
-            taucFields.append(fieldTc)
-            s2 = estimateAverageS2(r1, r2, noe=noe, noeExclusionLimit=0.65, method='median', proportiontocut=.1)
-        tc = np.mean(taucFields)
+        self._estimatedTc = tc= self._getInitialTc()
+        self._estimatedS2  = self._getInitialS2()
 
-        Diso = (1/(6*tc))*1e-7
+        getLogger().info(f'Estimate Tc: {self._estimatedTc}')
+        getLogger().info(f'Estimate S2: {self._estimatedS2}')
+
+        getLogger().info('Fitting started')
+        Diso = 1/(6*tc)
         TiValues = self._calculateTiFromDiso(Diso)
+
+        getLogger().info(f'Diso value: {Diso}')
+        getLogger().info(f'Estimate Ti Values: {TiValues}')
+        getLogger().info(f'Starting Model-Selection step...')
+
         for residueCode, residueData in dataGroupedByResidue:
             getLogger().info(f'Minimising residue {residueCode}')
             theta, thetaStd = _NH_anglesDict.get(residueCode)
             ciValues = self.calculateTensorCoefficients(theta)
-
             sdfHandler = self._diffusionModelHandler.sdfHandler
             constantsDict = self._getConstantsDict()
             sdfModels = self._diffusionModelHandler._getSDFmodel_ids()
@@ -570,7 +589,7 @@ class AxialSymmetricModel(LipariSzaboModel):
             usedModels = []
             if self._storeMinimiserProgress:
                 self._progressData[residueCode] = {}
-            for model_id in sdfModels:
+            for model_id in sdfModels: # loop over the required models.
                 sdModel = sdfHandler.getById(model_id)
                 neededParams = sdModel.optimisedParams
                 params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
@@ -580,7 +599,7 @@ class AxialSymmetricModel(LipariSzaboModel):
                     ciParam = self._defaultMinimiserParams.get(f'{sv.Ci}_{i}')
                     params.add(tiParam)
                     params.add(ciParam)
-                    params[f'{sv.Ti}_{i}'].set(value=ti, vary=True)
+                    params[f'{sv.Ti}_{i}'].set(value=ti, vary=False) #the first iteration  Ti are Fixed
                     params[f'{sv.Ci}_{i}'].set(value=ci, min=0, max=ci*2, vary=False)
                 if self._storeMinimiserProgress:
                     progressDict = self._progressData[residueCode]
@@ -605,11 +624,15 @@ class AxialSymmetricModel(LipariSzaboModel):
                 _rowRes = self._defaultMinimiserParams.asEmptyDict
                 _rowRes[sv.NMRRESIDUECODE] = residueCode
                 _rowRes['model_id'] = minimiserResult.model_id
+                _rowRes['rates'] = ratesExp
+                _rowRes[f'rates{sv._ERR}'] = errorsExp
                 _rowRes[sv.MINIMISER_OBJ] = minimiserResult
                 for i, (paramName, param) in enumerate(minimiserResult.params.items()):
                     _rowRes[paramName] = param.value
                     _rowRes[f'{paramName}{sv._ERR}'] = None
                 resultRows.append(_rowRes)
+                getLogger(MF_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {minimiserResult.model_id}. {minimiserResult.params.valuesdict()} ')
+
             except Exception as err:
                 getLogger().warn(f'Could not minimise residue {residueCode}. Exit with error: {err}.')
 
@@ -623,8 +646,44 @@ class AxialSymmetricModel(LipariSzaboModel):
                     df.to_csv(outputPath)
                     getLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
 
-        _result = pd.DataFrame(resultRows)
-        self.resultDataFrames[n] = _result
+        globalDataFrame = pd.DataFrame(resultRows)
+        self.resultDataFrames[stepCount] = globalDataFrame
+        getLogger().info(f'Model-Selection step completed...')
+
+        getLogger().info(f'Starting final optimisation. Ti variable...')
+        stepCount += 1
+        finalResultRows = []
+        for ix, row in globalDataFrame.iterrows():
+            residueCode = row[sv.NMRRESIDUECODE]
+            minimiserResult = row[sv.MINIMISER_OBJ]
+            # we need to unfix Tc
+            params = minimiserResult.params
+            calcRatesFunc = self._calculateRatesFromParams
+            for i in range(self.TiCount):
+                params[f'{sv.Ti}_{i + 1}'].set(vary=True)
+            ratesExp = row['rates']
+            errorsExp = row[f'rates{sv._ERR}']
+            sdModel = self._diffusionModelHandler.sdfHandler.getById(minimiserResult.model_id)
+            minimiserKwargs = {'fcn_args': (calcRatesFunc, sdModel, self.rateColumns, ratesExp, errorsExp, self._getConstantsDict(), residueCode)}
+            mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod='differential_evolution', nSamples=self._errIter, **minimiserKwargs)
+            mcParams = mc.estimateUncertainties(prefixMessage=f'Computing {residueCode}. ')
+            _mcRowRes = self._defaultMinimiserParams.asEmptyDict
+            _mcRowRes['model_id'] = minimiserResult.model_id
+            _mcRowRes[sv.NMRRESIDUECODE] = residueCode
+            for i, (paramName, param) in enumerate(mcParams.items()):
+                _mcRowRes[paramName] = param.value
+                _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr
+            finalResultRows.append(_mcRowRes)
+        _mcResult = pd.DataFrame(finalResultRows)
+        # do mean ti
+        tiColumns = [f'{sv.Ti}_{i + 1}' for i in range(self.TiCount)]
+        tiErrColumns = [f'{sv.Ti}_{i + 1}{sv._ERR}' for i in range(self.TiCount)]
+        _mcResult[sv.TC] = _mcResult[tiColumns].mean(axis=1).median()
+        _mcResult[sv.TC_ERR] = _mcResult[tiErrColumns].mean(axis=1).median()
+        self.resultDataFrames[stepCount] = _mcResult
+        endTime = time.time()
+        elapsedTime = formatElapsedTime(startTime, endTime)
+        getLogger().info(f'Minimisation completed in {elapsedTime}')
 
 
 class FullyAnisotropicModel(LipariSzaboModel):
@@ -712,7 +771,6 @@ class FullyAnisotropicModel(LipariSzaboModel):
         Diso = 1/(6*tc)
 
         for residueCode, residueData in dataGroupedByResidue:
-            getLogger().info(f'Minimising residue {residueCode}')
             cosVector = _NH_anglesDict.get(residueCode)
             sdfHandler = self._diffusionModelHandler.sdfHandler
             constantsDict = self._getConstantsDict()

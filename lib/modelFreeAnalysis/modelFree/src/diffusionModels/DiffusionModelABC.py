@@ -242,6 +242,8 @@ class LipariSzaboModel(ABC):
             sdModel = sdfHandler.getById(model_id)
             neededParams = sdModel.optimisedParams
             params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
+            if  self._estimatedS2 is not  None:
+                params[sv.S2].value = self._estimatedS2
 
             for i in range(self.TiCount):
                 i+=1
@@ -252,9 +254,8 @@ class LipariSzaboModel(ABC):
 
             if TiValues is not None and len(TiValues)==self.TiCount:
                 for i in range(self.TiCount):
-                    i += 1
-                    params[f'{sv.Ti}_{i}'].set(value=TiValues[i], vary=varyTensorParams)
-                    params[f'{sv.Ci}_{i}'].set(value=CiValues[i], vary=False)
+                    params[f'{sv.Ti}_{i+1}'].set(value=TiValues[i], vary=varyTensorParams)
+                    params[f'{sv.Ci}_{i+1}'].set(value=CiValues[i], vary=False)
 
             getLogger(MF_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
 
@@ -294,34 +295,27 @@ class LipariSzaboModel(ABC):
         calcRatesFunc = self._calculateRatesFromParams
 
         ## ~~~~~~~ Step 1): Local Minimisation for initial Tc estimation ~~~~~~~~~~~~ #
-        ## we loop residue by residue and we do the first optimisation with Tc variable
+        ## Estimate Tc and S2
         n = 1
+
+        self._estimatedTc = ti= self._getInitialTc()
+        self._estimatedS2  = self._getInitialS2()
+        TiValues = [ti]*self.TiCount
+        CiValues = [1]*self.TiCount
+
+        getLogger().info(f'Estimate Tc: {self._estimatedTc}')
+        getLogger().info(f'Estimate S2: {self._estimatedS2}')
+
         getLogger().info('Fitting started')
-        resultRows = []
-        for residueCode, residueData in dataGroupedByResidue:
-            getLogger(MF_INTERNAL_LOGGER).info(f'Computing ResidueCode {residueCode}')
-            minimiserResult = self._minimiseResidue(residueData, iterationCount=1)
-            _rowRes = self._defaultMinimiserParams.asEmptyDict
-            _rowRes[sv.NMRRESIDUECODE] = residueCode
-            _rowRes['model_id'] = minimiserResult.model_id
-            _rowRes[sv.MINIMISER_OBJ] = minimiserResult
-            for i, (paramName, param) in enumerate(minimiserResult.params.items()):
-                _rowRes[paramName] = param.value
-                _rowRes[f'{paramName}{sv._ERR}'] = None
-            resultRows.append(_rowRes)
-        # store data
-        _result = pd.DataFrame(resultRows)
-        self.resultDataFrames[n] = _result
+
         n += 1
         ## ~~~~ Step 2): Local Minimisation for final Model selection.  ~~~~ #
-        ##  Get the median Tc  as the initial value, keep it fix and do a model selection.
-        getLogger().info('Computing step 2....')
-        Ti_columns = _result.loc[:, _result.columns.str.startswith(sv.Ti)]
-        ti = Ti_columns.median()
+        ##  Using the estimated Tc, keep it fix and do a model selection.
+
         resultRows = []
         getLogger().info(f'Starting model Selection. Estimated initial Tc: {ti} ...')
         for residueCode, residueData in dataGroupedByResidue:
-            minimiserResult = self._minimiseResidue(residueData, TiValues=[ti], varyTensorParams=False,  iterationCount=2)
+            minimiserResult = self._minimiseResidue(residueData, TiValues=TiValues, CiValues=CiValues, varyTensorParams=False,  iterationCount=2)
             _rowRes = self._defaultMinimiserParams.asEmptyDict
             _rowRes[sv.NMRRESIDUECODE] = residueCode
             _rowRes['model_id'] = minimiserResult.model_id
@@ -349,11 +343,12 @@ class LipariSzaboModel(ABC):
             minimiserResult = row[sv.MINIMISER_OBJ]
             # we need to unfix Tc
             params = minimiserResult.params
-            params[sv.Ti].set(value=ti, vary=True)
+            for i in range(self.TiCount):
+                params[f'{sv.Ti}_{i + 1}'].set(value=TiValues[i], vary=True)
             ratesExp = row['rates']
             errorsExp = row[f'rates{sv._ERR}']
             sdModel = self._diffusionModelHandler.sdfHandler.getById(minimiserResult.model_id)
-            minimiserKwargs = {'fcn_args': (calcRatesFunc, sdModel, self.rateColumns, ratesExp, errorsExp, self._getConstantsDict())}
+            minimiserKwargs = {'fcn_args': (calcRatesFunc, sdModel, self.rateColumns, ratesExp, errorsExp, self._getConstantsDict(), residueCode)}
             mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod='differential_evolution', nSamples=self._errIter, **minimiserKwargs)
             mcParams = mc.estimateUncertainties(prefixMessage=f'Computing {residueCode}. ')
             _mcRowRes = self._defaultMinimiserParams.asEmptyDict
@@ -364,8 +359,11 @@ class LipariSzaboModel(ABC):
                 _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr
             finalResultRows.append(_mcRowRes)
         _mcResult = pd.DataFrame(finalResultRows)
-        _mcResult[sv.TC] = _mcResult[sv.Ti].median()
-        _mcResult[sv.TC_ERR] = _mcResult[sv.Ti].std()
+        # do mean ti
+        tiColumns  = [f'{sv.Ti}_{i+1}' for  i in range(self.TiCount)]
+        tiErrColumns = [f'{sv.Ti}_{i+1}{sv._ERR}' for i in range(self.TiCount)]
+        _mcResult[sv.TC] = _mcResult[tiColumns].mean(axis=1).median()
+        _mcResult[sv.TC_ERR] = _mcResult[tiErrColumns].mean(axis=1).median()
         self.resultDataFrames[n] = _mcResult
 
     def _storeMinimiserIterationProgress(self, params, iter, score, calcRateFunc , sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
@@ -403,6 +401,31 @@ class LipariSzaboModel(ABC):
                     df.loc[iter, f'model_id'] = sdModel.model_id
         except Exception as e:
             getLogger().warn(f'Cannot store progress. {e}')
+
+    def _getInitialTc(self):
+        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
+        taucFields = []
+        for sf, df in ratesDataBySF.items():
+            r1 = df[sv.R1].values
+            r2 = df[sv.R2].values
+            # Calculate the overall correlation time
+            localTcs = estimateOverallCorrelationTimeFromR1R2(r1, r2, spectrometerFrequency=float(sf))
+            fieldTc = np.median(localTcs)
+            taucFields.append(fieldTc)
+        tc = np.mean(taucFields)
+        return tc
+
+    def _getInitialS2(self):
+        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
+        s2Fields = []
+        for sf, df in ratesDataBySF.items():
+            r1 = df[sv.R1].values
+            r2 = df[sv.R2].values
+            noe = df[sv.HETNOE].values
+            s2 = estimateAverageS2(r1, r2, noe=noe, noeExclusionLimit=0.65, method='median', proportiontocut=.1)
+            s2Fields.append(s2)
+        s2 = np.mean(s2Fields)
+        return s2
 
     def writeResults(self):
         """ Save the various frames."""
@@ -614,7 +637,7 @@ class FullyAnisotropicModel(LipariSzaboModel):
     molecularStructureNeeded = True
 
     @staticmethod
-    def _localObjectiveFunction(params, calcRatesFunc, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode,  **kwargs):
+    def _localObjectiveFunction(params, calcRatesFunc, sdModel, neededRates, expRates, expErrors, constantsDict,  **kwargs):
         """
         The local minimisation function which optimise the densityFunction models parameters per residue.
         Called by the minimiser
@@ -623,7 +646,6 @@ class FullyAnisotropicModel(LipariSzaboModel):
         :param expRates: 1d array with the experimental rates by rate type, e.g.: R1 per ascending field strength ,e.g.: r1at600,  r2at600, ... r1at800, r2at800...
         :param expErrors: 1d array, same as expRates
         :param constantsDict: a dict of dict. {field:{constants}} e.g.: {600: {c_factor:float, ...}}. see above
-        :param residueCode: int. the source of the optimising parameters
         :return: the chi-squared value obtained between the experimental values and the theoretical values calculated by the selected model.
         """
         # need to build the Ti params from Di

@@ -53,9 +53,9 @@ class Dynamics(Assign):
                         ("ETA Analysis... ", self._showNotImplemented, [('enabled', False)]),
                         ("Rates Report... ", self._showNotImplemented, [('enabled', False)]),
                         (),
-                        ("Models Analysis...", self._showRunModelAnalysisPopup, [('shortcut', 'ma'), ('enabled', True)]),
-                        ("Consistency Tests...", self._showNotImplemented, [('enabled', False)]),
                         ("Tensor Analysis...", self._showNotImplemented, [('enabled', False)]),
+                        ("Consistency Tests...", self._showRunConsistencyTestPopup, [('shortcut', 'ct'), ('enabled', True)]),
+                        ("Models Analysis...", self._showRunModelAnalysisPopup, [('shortcut', 'ma'), ('enabled', True)]),
                         (),
                         ("CEST Analysis...", self._showNotImplemented, [('enabled', False)]),
                         ("CPMG Analysis...", self._showNotImplemented, [('enabled', False)]),
@@ -75,6 +75,12 @@ class Dynamics(Assign):
     def _showRunModelAnalysisPopup(self, *args):
         from ccpn.AnalysisDynamics.ui.gui.popups.ModelAnalysisRunPopup import RunModelAnalysisPopup
         popup = RunModelAnalysisPopup(parent=self.ui.mainWindow)
+        popup.show()
+        popup.raise_()
+
+    def _showRunConsistencyTestPopup(self, *args):
+        from ccpn.AnalysisDynamics.macros.ConsistencyTestMacro import RunConsistencyTestPopup
+        popup = RunConsistencyTestPopup(parent=self.ui.mainWindow)
         popup.show()
         popup.raise_()
 

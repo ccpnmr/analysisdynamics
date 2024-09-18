@@ -120,9 +120,12 @@ class _ModelSelection(object):
             score = self.methodFunc(model.model_id, n, chisqr)
             scores.append(score)
         scores = np.array(scores)
-        bestIX = np.argmin(scores) # self.prioritiseScoreByDeltas(scores)
-        bestResult = results[bestIX]
-        return bestResult
+        if len(scores)>0:
+            bestIX = np.argmin(scores) # self.prioritiseScoreByDeltas(scores)
+            bestResult = results[bestIX]
+            return bestResult
+        else:
+            return None
 
     def _writeEvaluations(self, residueCode, model, minimiserResult, n, iterationCount=1):
         """Store the calculation result for each method evaluated (calculate all AIC,BIC, AICc, BICc) to the _evaluationDataFrame """

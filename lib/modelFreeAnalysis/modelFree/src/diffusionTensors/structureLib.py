@@ -34,6 +34,7 @@ from collections import defaultdict
 from ccpn.util.Path import aPath
 from Bio.PDB import PDBParser
 from Bio.PDB.vectors import Vector
+from ..io.Logger import getLogger, MF_INTERNAL_LOGGER
 
 def getStructure(file):
     """Get the Structure object from a file. Only available for PDB extensions"""
@@ -131,23 +132,10 @@ def _isStructureFullyAnisotropic(eigenvalues, tolerance=.2):
     isAnisotropic = not _isStructureAxiallySymmetric(eigenvalues, tolerance)
     return isAnisotropic
 
-def _determineEllipsoidShape(eigenvalues):
-    """Determine is If the Ellipsoid is rotated about its major axis, aka prolate, (like a rugby ball or an egg);
-     or if it is rotated about its minor axis, aka oblate, (flattened like a plate or a coin) """
-    # Sort eigenvalues to identify the symmetry axis
-
-    D_perpendicular, D_parallel = _calculateDperpendicularDparallelEigenvalues(eigenvalues)
-    if D_parallel > D_perpendicular:
-        return "Prolate"
-    elif D_parallel < D_perpendicular:
-        return "Oblate"
-    else:
-        return ""
 
 def _getPrincipalAxisDiffusion(eigenvalues, eigenvectors):
     principalAxis = eigenvectors[:, np.argmax(eigenvalues)]
     return Vector(principalAxis)
-
 
 def _calculateDperpendicularDparallelEigenvalues(eigenvalues):
     """
@@ -157,12 +145,38 @@ def _calculateDperpendicularDparallelEigenvalues(eigenvalues):
     """
     # Sort eigenvalues in descending order
     eigenvalues_sorted = np.sort(eigenvalues)[::-1]
-    # Extract Dparallel (largest eigenvalue) and Dperpendicular (average of the two smaller eigenvalues)
-    Dparallel = eigenvalues_sorted[0]
-    Dperpendicular = np.mean(eigenvalues_sorted[1:])
-
+    # Extract the parallel (largest eigenvalue) and the perpendicular (average of the two smaller eigenvalues)
+    Dparallel = eigenvalues_sorted[0] # Largest eigenvalue corresponds to the longest diffusion axis. Parallel
+    Dperpendicular = np.mean(eigenvalues_sorted[1:]) # Average of the other two eigenvalues to get the perpendicular
     return Dperpendicular, Dparallel
 
+def getDiffusionCoefficientsForSpheroid(eigenvalues):
+    """    Calculate diffusion coefficients D_par and D_per from eigenvalues.
+    """
+    Iperpendicular, Iparallel =  _calculateDperpendicularDparallelEigenvalues(eigenvalues)
+    Dperpendicular, Dparallel = 1/Iperpendicular, 1/Iparallel
+    return Dperpendicular, Dparallel
+
+
+def _determineSpheroidShape(eigenvalues):
+    """
+    Determine if the Spheroid is prolate or oblate based on its eigenvalues.
+
+    Determine is If the Spheroid is rotated about its major axis, aka prolate, (like a rugby ball or an egg);
+     or if it is rotated about its minor axis, aka oblate, (flattened like a plate or a coin)
+
+    :param eigenvalues: 1D array of eigenvalues of the inertia tensor
+    :return: 'Prolate' if prolate spheroid, 'Oblate' if oblate spheroid
+    """
+    # Calculate diffusion coefficients
+    Dperpendicular, Dparallel = _calculateDperpendicularDparallelEigenvalues(eigenvalues)
+    # Determine the shape based on diffusion coefficients
+    if Dparallel > Dperpendicular:
+        return 'Prolate'
+    elif Dparallel < Dperpendicular:
+        return 'Oblate'
+    else:
+        return 'Undefined (Equal Diffusion Coefficients)'
 
 def _calculate_NH_vectors(structure):
     """Given a structure, calculate the NH vector for each residue in each chain and model (could be an ensemble). """
@@ -179,7 +193,7 @@ def _calculate_NH_vectors(structure):
                     residueId = residue.get_id()[1] #get only the residue number
                     NH_vectorsByResidue[residueId].append(NH_Vector)
                 except KeyError:
-                    warnings.warn(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
+                    getLogger(MF_INTERNAL_LOGGER).debug(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
                     continue
 
     return NH_vectorsByResidue
@@ -245,43 +259,7 @@ def _calculateDirectionCosinesByVectors(vectorsDict, tensor):
             break
     return NH_cosCoordsByResidue
 
-def calculateAnisotropicEnergy(x, y, z, delta1, delta2,  delta3):
-    ## Calculate energy
-    _et1 = delta1 * (3 * x**4 + 6 * y**2 * z**2 - 1)
-    _et2 = delta2 * (3 * y**4 + 6 * x**2 * z**2 - 1)
-    _et3 = delta3 * (3 * z**4 + 6 * x**2 * y**2 - 1)
-    energy = (_et1 + _et2 + _et3) / 6
-    return energy
 
-def _calculateAnisotropicCoeficients(directionCosineNHvector, Dxx, Dyy, Dzz):
-    """
-    :param directionCosineNHvector: 1D array of x,y,z direction Cosine NH vector
-    :param Dxx:
-    :param Dyy:
-    :param Dzz:
-    :return:
-    """
-
-    x, y, z = directionCosineNHvector
-    R1, R2, R3 = Dxx, Dyy, Dzz
-   ## Calculate R and L^2
-    R = (R1 + R2 + R3) / 3
-    L2 = ((R1*R2) + (R1*R3) + (R2*R3)) / 3
-    # ## Calculate deltas
-    delta1 = (R1 - R) / (np.sqrt(R**2 - L2))
-    delta2 = (R2 - R) / (np.sqrt(R**2 - L2))
-    delta3 = (R3 - R) / (np.sqrt(R**2 - L2))
-    ## Calculate C1, C2, C3
-    C1 = 6 * y**2 * z**2
-    C2 = 6 * x**2 * z**2
-    C3 = 6 * x**2 * y**2
-    ## Calculate e and d
-    e = calculateAnisotropicEnergy(x,y,z, delta1, delta2, delta3)
-    d = 0.5 * (3 * (x**4 + y**4 + z**4) - 1)
-    ## Calculate C+, C-
-    Cplus = d + e
-    Cminus = d - e
-    return np.array([C1, C2, C3, Cplus, Cminus])
 
 
 def _shapeFromPdb(path):
@@ -334,14 +312,14 @@ if __name__ == "__main__":
     print(f"The RoG tensor is approximately axially symmetric?  {structureAxiallySymmetric}")
     print(f"The RoG tensor is Fully Anisotropic?  {structureFullyAnisotropic}")
     if _isStructureAxiallySymmetric:
-        shape = _determineEllipsoidShape(eigenvalues)
+        shape = _determineSpheroidShape(eigenvalues)
         print(f"The overall shape is  {shape}")
 
     # Example usage Axially symmetric rotational diffusion. :
     print('=='*10, 'ANGLES: ')
     Dperpendicular, Dparallel = _calculateDperpendicularDparallelEigenvalues(eigenvalues)
-    print(f"_|_E_perpendicular:  {Dperpendicular};  // E_parallel : {Dparallel}")
-
+    print(f"_|_D_perpendicular:  {Dperpendicular};  // D_parallel : {Dparallel}")
+    print(f"RATIO D_parallel/ D_perpendicular : {Dparallel/Dperpendicular}")
     pa = _getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
     vectorsDict = _calculate_NH_vectors(structure)
     anglesByRes = _calculateThetaAnglesByVectors(vectorsDict, pa)
@@ -350,11 +328,6 @@ if __name__ == "__main__":
         # print(f'Residue {residue_id} angle: {angle}')
 
     cosines = _calculateDirectionCosinesByVectors(vectorsDict, tensor)
-
-    for residue_id, cosVector in cosines.items():
-        Dxx, Dyy, Dzz = 0.75*Diso, Diso, 1.25*Diso
-        coef = _calculateAnisotropicCoeficients(cosVector, Dxx, Dyy, Dzz)
-        print(f'Residue {residue_id} coef: {coef}')
 
 
     # GB1 example

@@ -27,7 +27,7 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 from lmfit import Parameters
 from ccpn.framework.lib.experimentAnalysis import SeriesAnalysisVariables as sv
 from ccpn.util.DataEnum import DataEnum
-
+import numpy as np
 
 class MinimiserSettingsPreset(DataEnum):
 
@@ -137,9 +137,9 @@ class _DefaultParameters(Parameters):
         super().__init__()
 
         # S2
-        self.add(name=sv.S2, value=0.5, min=0.01, max=1, vary=True)
-        self.add(name=sv.S2f, value=0.5, min=0.01, max=0.9, vary=True)
-        self.add(name=sv.S2s, value=0.5, min=0.01, max=0.9, vary=True)
+        self.add(name=sv.S2, value=0.6, min=0.5, max=1, vary=True)
+        self.add(name=sv.S2f, value=0.6, min=0.5, max=0.9, vary=True)
+        self.add(name=sv.S2s, value=0.6, min=0.5, max=0.9, vary=True)
 
         # Ti add the Tau parameter based on the diffusion model.
         tval, tmin, tmax = 1e-8, 1e-9, 1e-8
@@ -198,3 +198,8 @@ class _DefaultParameters(Parameters):
                 localParams.add(_name, value=param.value, min=param.min, max=param.max, vary=param.vary)
         return localParams
 
+
+    @staticmethod
+    def _getDiValuesFromParams(params):
+        Dis = np.array([p.value for n, p in params.items() if n.startswith(sv.Di)])
+        return Dis

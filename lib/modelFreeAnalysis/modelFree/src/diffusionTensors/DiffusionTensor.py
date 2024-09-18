@@ -108,11 +108,18 @@ class StructureHandler(object):
     def isFullyAnisotropic(self):
         return lib._isStructureFullyAnisotropic(self._eigenvalues, tolerance=.2)
 
-    def getEllipsoidShape(self):
+    def getSpheroidShape(self):
         if self.isAxiallySymmetric():
-            return lib._determineEllipsoidShape(self._eigenvalues)
+            return lib._determineSpheroidShape(self._eigenvalues)
         else:
-            getLogger().warn('Cannot determine the Ellipsoid Shape for a non Axially-Symmetric structure')
+            getLogger().warn('Cannot determine the Spheroid Shape for a non Axially-Symmetric structure')
+
+    def getDiffusionCoefficientsForSpheroid(self):
+        if self.isAxiallySymmetric():
+            Dperpendicular, Dparallel = lib.getDiffusionCoefficientsForSpheroid(self._eigenvalues)
+            return Dperpendicular, Dparallel
+        else:
+            return np.nan, np.nan
 
     def getShape(self):
         """Get approximately the shape of the molecular structure based on the gyration Tensor eigenvalues."""
@@ -141,8 +148,6 @@ class StructureHandler(object):
         cosinesByResidueDict = lib._calculateDirectionCosinesByVectors(vectorsDict, tensor)
         return cosinesByResidueDict
 
-    def _calculateAnisotropicCoeficients(self, directionCosineNHvector, Dxx, Dyy,Dzz):
-        return lib._calculateAnisotropicCoeficients(directionCosineNHvector, Dxx, Dyy,Dzz)
 
     def _setParser(self):
         """ Get the parser from filePath.

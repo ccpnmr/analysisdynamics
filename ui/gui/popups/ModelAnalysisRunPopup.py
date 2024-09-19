@@ -194,13 +194,6 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         inputsHandler.runName = str(self.runNameWidget.getText())
         return inputsHandler
 
-    def _updateSettingsJson(self):
-        """ Update the SettingsHandler given the user entries."""
-        settingsHandler = self.settingsHandler
-        self.settingsHandler.diffusionModel = self.diffusionModelWidget.getText()
-        self.settingsHandler.errorCalculationIterations = self.errorCalculationIterationsWidget.getValue()
-        return settingsHandler
-
     def _checkMoleculeShape(self, *args):
         from ccpn.ui.gui.widgets.MessageDialog import showWarning
         from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.src.diffusionTensors.structureLib import _shapeFromPdb
@@ -249,6 +242,8 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.inputsPath = inputsHandler.saveToFile()
         #  Create the settings file
         self.settingsHandler.diffusionModel = self.diffusionModelWidget.getText()
+        self.settingsHandler.errorCalculationIterations = int(self.errorCalculationIterationsWidget.getValue())
+
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script

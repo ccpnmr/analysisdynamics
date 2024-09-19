@@ -50,5 +50,6 @@ class ModelFree(object):
     def runFittings(self):
         result = self.diffusionModelHandler.startMinimisation()
 
-
+    def producePlots(self):
+        self.outputsHandler.producePlots()
 

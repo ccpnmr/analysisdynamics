@@ -35,8 +35,9 @@ from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
-
 from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree import SettingsHandler, InputsHandler, EXAMPLES_DIR_PATH
+from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
+                                                 ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
 
 # Examples while in alpha testing
 EXAMPLE_INPUT_DIR_PATH = aPath('gb1/inputs/')
@@ -66,8 +67,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self._okButton = self.dialogButtons.button(self.OKBUTTON)
 
     def _createWidgets(self):
-        from  ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
-                                                          ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
+
 
         row = 0
         self.runNameWidget = EntryCompoundWidget(self.mainWidget, labelText='New Run Name',
@@ -154,9 +154,31 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                           )
         row += 1
 
+        self.makePlotsW = CheckBoxCompoundWidget(self.mainWidget, labelText='Make Plots',
+                                                    checked=True,
+                                                    enabled=True,
+                                                    maximumWidths=(200, 200),
+                                                    grid=(row, 0), gridSpan=(1, 1))
+
+        row += 1
         _frame = MoreLessFrame(self.mainWidget, name='Advanced',  showMore=False, grid=(row, 0), gridSpan=(1, 2))
         advContentsFrame = _frame.contentsFrame
         advRow = 0
+
+        self.sdModelsW = CheckBoxesCompoundWidget(advContentsFrame, labelText='Models',
+                                                texts='1234',
+                                                enabled=True,
+                                                maximumWidths=(200, 200),
+                                                 grid=(advRow, 0), gridSpan=(1, 1),
+                                                 compoundKwds={
+                                                     'selectAll': True,
+                                                     'ensureOneAlwaysTicked':True
+                                                     },
+                                                 callback=self._sdmodelCallback,
+                                                 )
+
+        advRow += 1
+
         self.errorCalculationMethod = PulldownListCompoundWidget(advContentsFrame, labelText='Error Calculation Method',
                                                             texts=['Monte Carlo'],
                                                             maximumWidths=(200, 200),
@@ -164,25 +186,21 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                             grid=(advRow, 0), gridSpan=(1, 1))
 
         advRow += 1
-        self.errorCalculationIterationsWidget = ScientificSpinBoxCompoundWidget(advContentsFrame, labelText='Iterations',
-                                                                        value=20,
+        self.errorCalculationIterationsWidget = ScientificSpinBoxCompoundWidget(advContentsFrame, labelText='Error Calculation Iterations',
+                                                                        value=20, minimum=1,
                                                                         maximumWidths=(200, 200),
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1
         self.saveMinimisationProgressW = CheckBoxCompoundWidget(advContentsFrame, labelText='Save Minimisation Progress',
                                                             tipText = 'Save each residue minimisation in a different file. This option will slower down the process',
                                                            checked=False,
+                                                           enabled=False,
                                                            maximumWidths=(200, 200),
                                                            grid=(advRow, 0), gridSpan=(1, 1))
 
         advRow += 1
-        self.makePlotsW = CheckBoxCompoundWidget(advContentsFrame, labelText='Make Plots',
-                                                    checked=False,
-                                                    enabled=False,
-                                                    maximumWidths=(200, 200),
-                                                    grid=(advRow, 0), gridSpan=(1, 1))
 
-        advRow += 1
+
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
 
     def _createInputJson(self):
@@ -230,6 +248,14 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         else:
             process = subprocess.Popen([python, script] + args, start_new_session=True)
 
+    def _sdmodelCallback(self, *args):
+        """Ensure at least one model is selected """
+        w = self.sdModelsW.checkBoxes
+        checked = w.getSelectedIndexes()
+        if len(checked) == 0:
+            MessageDialog.showWarning('Select at least one Model', 'Select another Model to disable the current')
+
+
     def _okCallback(self):
 
         outputDirPath = self.dirOutputWidget.getText()
@@ -243,6 +269,9 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         #  Create the settings file
         self.settingsHandler.diffusionModel = self.diffusionModelWidget.getText()
         self.settingsHandler.errorCalculationIterations = int(self.errorCalculationIterationsWidget.getValue())
+        self.settingsHandler.generatePlots = bool(self.makePlotsW.isChecked())
+        models = [int(v) for v in self.sdModelsW.get()]
+        self.settingsHandler.spectralDensityFuncModels =models
 
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)

@@ -300,7 +300,8 @@ class LipariSzaboModel(ABC):
             rowDict[f'{sv.Ti}_{i + 1}{sv._ERR}'] = np.nan
             rowDict[f'{sv.Ci}_{i + 1}'] = np.nan
         rowDict[sv.TC] = np.nan
-        rowDict.update(self._defaultMinimiserParams.asEmptyDict)
+
+        rowDict.update(self._defaultMinimiserParams._getAsEmptyDict(True))
         if addMinimiserObj:
             rowDict[sv.MINIMISER_OBJ] = None
         if addRates:
@@ -359,7 +360,7 @@ class LipariSzaboModel(ABC):
         tcMedian, tcErrMedian = self._getFinalTc(globalDataFrame)
         globalDataFrame[sv.TC] = tcMedian
         globalDataFrame[sv.TC_ERR] = tcErrMedian
-        dataFrameName = f'Step_{stepCount}_modelSelection'
+        dataFrameName = f'Step_{stepCount}_Model_Selection'
         self.resultDataFrames[dataFrameName] = globalDataFrame
 
         stepCount += 1
@@ -405,7 +406,7 @@ class LipariSzaboModel(ABC):
         tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
         _mcResult[sv.TC] = tcMedian
         _mcResult[sv.TC_ERR] = tcErrMedian
-        dataFrameName = f'Step_{stepCount}_finalOptimisation'
+        dataFrameName = f'Step_{stepCount}_Final_Optimisation'
         self.resultDataFrames[dataFrameName] = _mcResult
         endTime = time.time()
         elapsedTime = formatElapsedTime(startTime, endTime)
@@ -812,128 +813,6 @@ class FullyAnisotropicModel(LipariSzaboModel):
         tauMinus = 6 * (R - np.sqrt(R**2 - L2))
         return 1/np.array([tau1, tau2, tau3, tauPlus, tauMinus])
 
-
-    # def startMinimisation(self):
-    #
-    #     getLogger().info('Minimisation started.')
-    #     getLogger().info(f'Active model: {self.name}')
-    #     startTime = time.time()
-    #     ratesData = self._diffusionModelHandler.getRatesData()
-    #     dataGroupedByResidue = ratesData.groupby(sv.NMRRESIDUECODE)
-    #
-    #     structureHandler = self._diffusionModelHandler.structureHandler
-    #     _NH_anglesDict = structureHandler.get_NH_cosineAnglesByResidueDict()
-    #
-    #
-    #     ## ~~~~~~~ Step 1): Local Minimisation for initial Tc estimation ~~~~~~~~~~~~ #
-    #     ## we loop residue by residue and we do the first optimisation with Tc variable
-    #     n = 1
-    #     stepCount = 1
-    #     getLogger().info('Fitting started')
-    #     resultRows = []
-    #
-    #     self._estimatedTc = tc = self._getInitialTc()
-    #     self._estimatedS2 = self._getInitialS2()
-    #
-    #     getLogger().info(f'Estimate Tc: {self._estimatedTc}')
-    #     getLogger().info(f'Estimate S2: {self._estimatedS2}')
-    #
-    #     getLogger().info('Fitting started')
-    #     Diso = 1 / (6 * tc)
-    #     Dx = 0.75 * Diso
-    #     Dy =  Diso
-    #     Dz = 1.25 * Diso
-    #     Dis = (Dx, Dy, Dz)
-    #     getLogger().info(f'Initial Diffusion tensor values (Dx, Dy, Dz): {Dis}')
-    #     getLogger().info(f'Starting Model-Selection step...')
-    #
-    #     for residueCode, residueData in dataGroupedByResidue:
-    #         cosVector = _NH_anglesDict.get(residueCode)
-    #         sdfHandler = self._diffusionModelHandler.sdfHandler
-    #         constantsDict = self._getConstantsDict()
-    #         sdfModels = self._diffusionModelHandler._getSDFmodel_ids()
-    #         # we expect rates at multiple fields.  sort by ascending (low->high) the spectrometerFrequency value
-    #         residueData.sort_values(by=sv.SF, inplace=True)
-    #         # create a 1D array of rates at different fields. e.g.: R1s, R2s, NOEs in ascending field strength  (r1_600, r2_600, hetNoe_600,  r1_800, r2_800, hetNoe_800,  etc...)
-    #         ratesExp = residueData[self.rateColumns].values.flatten()
-    #         errorsExp = residueData[self.rateErrColumns].values.flatten()
-    #         residueCode = residueData[sv.NMRRESIDUECODE].values[0]
-    #         # calculate the predicted values at each field and make the same array construct as per the ExpRates.
-    #         results = []
-    #         usedModels = []
-    #         if self._storeMinimiserProgress:
-    #             self._progressData[residueCode] = {}
-    #         for model_id in sdfModels:
-    #             sdModel = sdfHandler.getById(model_id)
-    #             neededParams = sdModel.optimisedParams
-    #             params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
-    #             # add the initial Tensor information to params
-    #             if self._estimatedS2 is not None:
-    #                 if sv.S2 in params:
-    #                     params[sv.S2].value = self._estimatedS2
-    #             for i, Di in enumerate(Dis):
-    #                 i += 1
-    #                 diParam = self._defaultMinimiserParams.get(f'{sv.Di}_{i}')
-    #                 params.add(diParam)
-    #                 params[f'{sv.Di}_{i}'].set(value=Di, min=Di/2, max=Di*2, vary=False) #we don't vary the Tensor at this stage.
-    #
-    #             if self._storeMinimiserProgress:
-    #                 progressDict = self._progressData[residueCode]
-    #                 progressDict[model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
-    #                 minimizer = Minimizer(self._localObjectiveFunction, params, fcn_args=(self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode), fcn_kws={'cosVector':cosVector},
-    #                                       method='differential_evolution', iter_cb=self._storeMinimiserIterationProgress)  #this is a callback for each minimisation step sent by the minimiser
-    #             else:
-    #                 minimizer = Minimizer(self._localObjectiveFunction, params, fcn_args=(self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode),  fcn_kws={'cosVector':cosVector},
-    #                                       method='differential_evolution', )
-    #
-    #             # Perform the optimisation
-    #             minSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset)
-    #             # try:
-    #             result = minimizer.minimize(method='differential_evolution', **minSettings)
-    #             result.model_id = model_id
-    #             usedModels.append(sdModel)
-    #             hasConverged = result.success
-    #             if hasConverged:  #keep the model for the selection only if it has converged
-    #                 results.append(result)
-    #             # except Exception as err:
-    #             #     getLogger().warn(f'Could not minimise residue {residueCode}. Exit with error: {err}.')
-    #
-    #         n = len(ratesExp)
-    #         try:
-    #             minimiserResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount=1)
-    #             print('RESULTS: ',minimiserResult.params)
-    #             # Dis = np.array([p.value for n, p in minimiserResult.params.items() if n.startswith(sv.Di)])
-    #             # tiValues = FullyAnisotropicModel._calculateTiFromDiso(*Dis)
-    #             # ciValues = _calculateAnisotropicCoeficients(cosVector, *Dis)
-    #             # for i, (ti, ci) in enumerate(zip(tiValues, ciValues)):
-    #             #     i += 1
-    #             #     minimiserResult.params.add(f'{sv.Ti}_{i}', value=ti)
-    #             #     minimiserResult.params.add(f'{sv.Ci}_{i}', value=ci)
-    #             _rowRes = self._defaultMinimiserParams.asEmptyDict
-    #             _rowRes[sv.NMRRESIDUECODE] = residueCode
-    #             _rowRes['model_id'] = minimiserResult.model_id
-    #             _rowRes[sv.MINIMISER_OBJ] = minimiserResult
-    #             for i, (paramName, param) in enumerate(minimiserResult.params.items()):
-    #                 _rowRes[paramName] = param.value
-    #                 _rowRes[f'{paramName}{sv._ERR}'] = None
-    #             resultRows.append(_rowRes)
-    #             getLogger(MF_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {minimiserResult.model_id}. {minimiserResult.params.valuesdict()} ')
-    #
-    #         except Exception as err:
-    #             getLogger().warn(f'Could not minimise residue {residueCode}. Exit with error: {err}.')
-    #
-    #         if self._storeMinimiserProgress:
-    #             outputdir = self._outputsHandler._fetchTablesDirPath(self.name)
-    #             _progressData = self._progressData[residueCode]
-    #             interimDir = aPath(fetchDir(outputdir, 'minimiserProgress'))
-    #             outputDir = aPath(fetchDir(interimDir, str(residueCode)))
-    #             for modId, df in _progressData.items():
-    #                 outputPath = outputDir / f'{residueCode}_Model_{modId}.csv'
-    #                 df.to_csv(outputPath)
-    #                 getLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
-    #
-    #     _result = pd.DataFrame(resultRows)
-    #     self.resultDataFrames[n] = _result
 
 
 # ~~~~~~~~~ Register the Models ~~~~~~~~~~ #

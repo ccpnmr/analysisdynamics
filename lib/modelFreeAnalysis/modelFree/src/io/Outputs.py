@@ -36,7 +36,7 @@ from .Logger import (MFLogger,
                      LOG_NAME_USR,
                      LOG_NAME_INTERNAL,
                      getLogger)
-
+from .plots import plotS2TeRexResults
 
 @singleton
 class OutputContainer():
@@ -155,3 +155,26 @@ class OutputsHandler(object):
         msg = f'''Version: {str(self._parent.version)}\n'''
         msg += '\n'
         getLogger(name=MF_INTERNAL_LOGGER).info(msg)
+
+
+    def producePlots(self):
+
+        diffusionModelHandler = self._parent.diffusionModelHandler
+        model = diffusionModelHandler.activeModel
+        outputdir = self._fetchPlotsDirPath(self._settingsHandler.diffusionModel)
+        dataFrames = []
+        for dataFrameName, dataFrame in model.resultDataFrames.items():
+            dataFrame.name = dataFrameName
+            outputPath = f'{outputdir}/{dataFrameName}.pdf'
+            dataFrames.append(dataFrame)
+            getLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
+            plotS2TeRexResults(dfs=[dataFrame], outputPath=outputPath,
+                               titlePdf=dataFrameName, windowTitle='',
+                               scatterSize=3, modelColumnName='model_id', interactive=False)
+
+        # plot combined
+        outputPath = f'{outputdir}/combinedSteps.pdf'
+        plotS2TeRexResults(dfs=dataFrames, outputPath=outputPath,
+                           titlePdf='Combined Steps', windowTitle='',
+                           scatterSize=3, modelColumnName='model_id', interactive=False)
+        getLogger().info(f'Exported result: "combinedSteps" to {outputPath}')

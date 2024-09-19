@@ -55,6 +55,7 @@ class SettingsHandler(CcpNmrJson):
     minimisationAlgorithm = Unicode(allow_none=False, default_value='differential_evolution').tag(info='The name of the minimisation Algorithm. Allowed: Differential_evolution, grid_search')
     computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(info='The default rates to use in the calculations.')
     computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(info='The default rates to use in the calculations.')
+    generatePlots = Bool(default_value=True).tag(info='Flag to create plots using the output results.')
 
     def __init__(self, settingsPath):
         super().__init__()

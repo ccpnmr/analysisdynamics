@@ -171,13 +171,17 @@ class _DefaultParameters(Parameters):
     def names(self):
         return list(self.asDict)
 
-    @property
-    def asEmptyDict(self):
+    def _getAsEmptyDict(self, includeErr=True):
         """
         Get the
         :return: params as dict with all keys containing None values.
         """
-        return {key: None for key in self.asDict}
+        dd = {}
+        for key in self.asDict:
+            dd[key] = np.nan
+            if includeErr:
+                dd[f'{key}{sv._ERR}'] = np.nan
+        return dd
 
     def getNewParamsByNames(self, paramsNeeded:list):
         """

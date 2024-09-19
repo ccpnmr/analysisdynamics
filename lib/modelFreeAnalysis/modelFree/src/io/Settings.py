@@ -46,7 +46,7 @@ class SettingsHandler(CcpNmrJson):
 
     # calculation settings
     errorCalculationMethod = Unicode(allow_none=False, default_value='MonteCarlo').tag(info='The name of the error Calculation Method. Allowed: MonteCarlo, BootStrapping')
-    errorCalculationIterations = Int(allow_none=False, default_value=2).tag(info='The number of iterations to compute for the error Calculation Method')
+    errorCalculationIterations = Int(allow_none=False, default_value=2, min=1).tag(info='The number of iterations to compute for the error Calculation Method')
     spectralDensityFuncModels = List(allow_none=False, default_value=[1,2,3,4]).tag(info='The Spectral density function models to be evaluated. See docs.')
     minimisationAccuracy = Unicode(allow_none=False, default_value='high').tag(info='The level of minimisation accuracy to reach the convergence. Allowed: low, medium, high')
     modelSelectionMethod = Unicode(allow_none=False, default_value='bic').tag(info='The name of the (Spectral Density Functions) model selection method. Allowed: aic, aicc, bic, bicc')

@@ -318,7 +318,7 @@ class LipariSzaboModel(ABC):
 
         ## ~~~~~~~ Step 1): Initial Ti, Di, S^2  estimation (analyitical) ~~~~~~~~~~~~ #
 
-        n = 1
+        stepCount = 1
         tc = self._getInitialTc()
         self._estimatedS2  = self._getInitialS2()
         DiValues =  self._getInitialDiEstimatesFromTc(tc)  # just the initial values prior to minimisation (model dependent)
@@ -327,7 +327,7 @@ class LipariSzaboModel(ABC):
         getLogger().info(f'Estimate Di: {DiValues}')
         getLogger().info(f'Estimate S2: {self._estimatedS2}')
         getLogger().info('Fitting started')
-        n += 1
+        stepCount += 1
 
         ## ~~~~ Step 2): Local Minimisation for the Model selection.  ~~~~ #
         ##  Using the estimated Di, keep the param fix and do a model selection.
@@ -335,7 +335,7 @@ class LipariSzaboModel(ABC):
         resultRows = []
         getLogger().info(f'Starting model Selection. Estimated initial Tc: {tc} ...')
         for residueCode, residueData in dataGroupedByResidue:
-            minimiserResult = self._minimiseResidue(residueData, DiValues=DiValues, varyTensorParams=False,  iterationCount=n)
+            minimiserResult = self._minimiseResidue(residueData, DiValues=DiValues, varyTensorParams=False,  iterationCount=stepCount)
             _rowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=True, addRates=True)
             if minimiserResult is not None:
                 _rowRes['model_id'] = minimiserResult.model_id
@@ -359,9 +359,10 @@ class LipariSzaboModel(ABC):
         tcMedian, tcErrMedian = self._getFinalTc(globalDataFrame)
         globalDataFrame[sv.TC] = tcMedian
         globalDataFrame[sv.TC_ERR] = tcErrMedian
-        self.resultDataFrames[n] = globalDataFrame
+        dataFrameName = f'Step_{stepCount}_modelSelection'
+        self.resultDataFrames[dataFrameName] = globalDataFrame
 
-        n += 1
+        stepCount += 1
         # ~~~~ Step 3) individual residues with Tc variable, global X2~~~~ #
         ##  Get the median Tc  as the initial value, keep it fix and do a model selection.
         getLogger().info('Computing step 3....')
@@ -404,11 +405,11 @@ class LipariSzaboModel(ABC):
         tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
         _mcResult[sv.TC] = tcMedian
         _mcResult[sv.TC_ERR] = tcErrMedian
-        self.resultDataFrames[n] = _mcResult
+        dataFrameName = f'Step_{stepCount}_finalOptimisation'
+        self.resultDataFrames[dataFrameName] = _mcResult
         endTime = time.time()
         elapsedTime = formatElapsedTime(startTime, endTime)
         getLogger().info(f'Minimisation completed in {elapsedTime}')
-
 
     def _getFinalTc(self, df):
         """Given the Ti and Ti_Errs do the mean per residue, and the median of all residues to get the global Tc """
@@ -550,10 +551,40 @@ class LipariSzaboModel(ABC):
         """Subclassed in the various model.  """
         pass
 
+    @staticmethod
+    def _reorderColumns(df):
+        """
+         Reorders columns of a DataFrame to ensure that columns with '_err' suffixes follow
+        their corresponding base columns, while preserving the original order of columns.
+        :param df:
+        :return: pd.DataFrame: The DataFrame with columns reordered as described.
+        """
+        columns = df.columns.tolist()
+        # Create a mapping of base columns to their '_err' counterparts
+        baseToErr = {col.replace(sv._ERR, ''): col for col in columns if sv._ERR in col}
+        reorderedColumns = []
+        seenColumns = set()
+        # Reorder columns based on the original order
+        for col in columns:
+            if col in baseToErr:
+                # Add base column
+                reorderedColumns.append(col)
+                seenColumns.add(col)
+                # Add corresponding '_err' column if it exists
+                if baseToErr[col] not in seenColumns:
+                    reorderedColumns.append(baseToErr[col])
+                    seenColumns.add(baseToErr[col])
+            elif col not in seenColumns:
+                reorderedColumns.append(col)
+                seenColumns.add(col)
+        # Reorder the DataFrame based on the new column order
+        return df[reorderedColumns]
+
     def writeResults(self):
         """ Save the various frames."""
         outputdir = self._outputsHandler._fetchTablesDirPath(self.name)
         for dataFrameName, dataFrame in self.resultDataFrames.items():
+            dataFrame = self._reorderColumns(dataFrame)
             outputPath = f'{outputdir}/{dataFrameName}.csv'
             dataFrame.to_csv(outputPath)
             getLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
@@ -567,9 +598,10 @@ class LipariSzaboModel(ABC):
             for residueCode, _progressData in self._progressData.items():
                 interimDir =  aPath(fetchDir(outputdir, 'minimiserProgress'))
                 outputDir = aPath(fetchDir(interimDir, str(residueCode)))
-                for modId, df in _progressData.items():
+                for modId, dataFrame in _progressData.items():
                     outputPath = outputDir / f'{residueCode}_Model_{modId}.csv'
-                    df.to_csv(outputPath)
+                    dataFrame = self._reorderColumns(dataFrame)
+                    dataFrame.to_csv(outputPath)
                     getLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
 
 

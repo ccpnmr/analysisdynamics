@@ -258,9 +258,7 @@ class LipariSzaboModel(ABC):
 
             for i, DiValue in enumerate(DiValues):
                 params[f'{sv.Di}_{i+1}'].set(value=DiValue, vary=varyTensorParams)
-
             getLogger(MF_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
-
             if self._storeMinimiserProgress:
                 progressDict = self._progressData[residueCode]
                 progressDict[model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
@@ -292,7 +290,24 @@ class LipariSzaboModel(ABC):
             return
         getLogger(MF_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestMinimiserResult.model_id}. {bestMinimiserResult.params.valuesdict()} ')
         return bestMinimiserResult
-        
+    
+    def _initialiseOutputDataStructure(self, residueCode, addMinimiserObj=False, addRates=False ):
+        rowDict = dict()
+        rowDict[sv.NMRRESIDUECODE] = residueCode
+        rowDict['model_id'] = None
+        for i in range(self.TiCount):
+            rowDict[f'{sv.Ti}_{i + 1}'] = np.nan
+            rowDict[f'{sv.Ti}_{i + 1}{sv._ERR}'] = np.nan
+            rowDict[f'{sv.Ci}_{i + 1}'] = np.nan
+        rowDict[sv.TC] = np.nan
+        rowDict.update(self._defaultMinimiserParams.asEmptyDict)
+        if addMinimiserObj:
+            rowDict[sv.MINIMISER_OBJ] = None
+        if addRates:
+            rowDict['rates'] = []
+            rowDict[f'rates{sv._ERR}'] = []
+        return rowDict
+
     def startMinimisation(self):
 
         getLogger().info('Minimisation started.')
@@ -304,7 +319,6 @@ class LipariSzaboModel(ABC):
         ## ~~~~~~~ Step 1): Initial Ti, Di, S^2  estimation (analyitical) ~~~~~~~~~~~~ #
 
         n = 1
-
         tc = self._getInitialTc()
         self._estimatedS2  = self._getInitialS2()
         DiValues =  self._getInitialDiEstimatesFromTc(tc)  # just the initial values prior to minimisation (model dependent)
@@ -322,26 +336,19 @@ class LipariSzaboModel(ABC):
         getLogger().info(f'Starting model Selection. Estimated initial Tc: {tc} ...')
         for residueCode, residueData in dataGroupedByResidue:
             minimiserResult = self._minimiseResidue(residueData, DiValues=DiValues, varyTensorParams=False,  iterationCount=n)
-            _rowRes = self._defaultMinimiserParams.asEmptyDict
-            _rowRes[sv.NMRRESIDUECODE] = residueCode
-            _rowRes['model_id'] = None
-            _rowRes[sv.MINIMISER_OBJ] = None
-            _rowRes['rates'] = None
-            _rowRes[f'rates{sv._ERR}'] = None
-
+            _rowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=True, addRates=True)
             if minimiserResult is not None:
                 _rowRes['model_id'] = minimiserResult.model_id
                 _rowRes[sv.MINIMISER_OBJ] = minimiserResult
                 for i, (paramName, param) in enumerate(minimiserResult.params.items()):
                     _rowRes[paramName] = param.value
-                    _rowRes[f'{paramName}{sv._ERR}'] = None
+                    _rowRes[f'{paramName}{sv._ERR}'] = np.nan
                 Dis = self._defaultMinimiserParams._getDiValuesFromParams(minimiserResult.params)  # Dis should be the same as DiValues they were fixed in the first minimisation step.
                 tiValues = self._getTiFromDi(Dis)
                 ciValues = self._getCiValues(Dis, residueCode)
                 for i, value in enumerate(tiValues):
                     _rowRes[f'{sv.Ti}_{i + 1}'] = tiValues[i]
                     _rowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
-
             residueData.sort_values(by=sv.SF, inplace=True)
             ratesExp = residueData[self.rateColumns].values.flatten()
             errorsExp = residueData[self.rateErrColumns].values.flatten()
@@ -349,6 +356,9 @@ class LipariSzaboModel(ABC):
             _rowRes[f'rates{sv._ERR}'] = errorsExp
             resultRows.append(_rowRes)
         globalDataFrame = pd.DataFrame(resultRows)
+        tcMedian, tcErrMedian = self._getFinalTc(globalDataFrame)
+        globalDataFrame[sv.TC] = tcMedian
+        globalDataFrame[sv.TC_ERR] = tcErrMedian
         self.resultDataFrames[n] = globalDataFrame
 
         n += 1
@@ -359,53 +369,78 @@ class LipariSzaboModel(ABC):
         getLogger().info(f'Starting final optimisation. Tc variable: {tc} ...')
         for ix, row in globalDataFrame.iterrows():
             residueCode = row[sv.NMRRESIDUECODE]
-            _mcRowRes = self._defaultMinimiserParams.asEmptyDict
-            for i, value in enumerate(DiValues):
-                _mcRowRes[f'{sv.Ti}_{i + 1}'] = None
-                _mcRowRes[f'{sv.Ci}_{i + 1}'] = None
-            try:
-                minimiserResult = row[sv.MINIMISER_OBJ]
-                # we need to unfix Tc
-                params = minimiserResult.params
-                for i in range(self.DiCount):
-                    params[f'{sv.Di}_{i + 1}'].set(value=DiValues[i], vary=True)
-                ratesExp = row['rates']
-                errorsExp = row[f'rates{sv._ERR}']
-                sdModel = self._diffusionModelHandler.sdfHandler.getById(minimiserResult.model_id)
-                minimiserKwargs = {'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, self._getConstantsDict(), residueCode)}
-                mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod='differential_evolution', nSamples=self._errIter, **minimiserKwargs)
-                mcParams = mc.estimateUncertainties(prefixMessage=f'Computing {residueCode}. ')
-
-                _mcRowRes['model_id'] = minimiserResult.model_id
-                _mcRowRes[sv.NMRRESIDUECODE] = residueCode
-                for i, (paramName, param) in enumerate(mcParams.items()):
-                    _mcRowRes[paramName] = param.value
-                    _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr
-                Dis = self._defaultMinimiserParams._getDiValuesFromParams(mcParams)
-                tiValues = self._getTiFromDi(Dis)
-                ciValues = self._getCiValues(Dis, residueCode)
-                for i, value in enumerate(tiValues):
-                    _mcRowRes[f'{sv.Ti}_{i+1}'] = tiValues[i]
-                    _mcRowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
+            _mcRowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=False, addRates=False)
+            minimiserResult = row[sv.MINIMISER_OBJ]
+            if minimiserResult is None: #this is the case if the minimisation did not converge in the previous step
                 finalResultRows.append(_mcRowRes)
-            except Exception as Err:
-                getLogger().warn(f'Minimisation results not available for residueCode {residueCode}')
+                continue
+            # we need to unfix Tc
+            params = minimiserResult.params
+            for i in range(self.DiCount):
+                params[f'{sv.Di}_{i + 1}'].set(value=DiValues[i], vary=True)
+            ratesExp = row['rates']
+            errorsExp = row[f'rates{sv._ERR}']
+            sdModel = self._diffusionModelHandler.sdfHandler.getById(minimiserResult.model_id)
+            minimiserKwargs = {'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, self._getConstantsDict(), residueCode)}
+            mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod='differential_evolution', nSamples=self._errIter, **minimiserKwargs)
+            mcParams = mc.estimateUncertainties(prefixMessage=f'Computing {residueCode}. ')
+            _mcRowRes['model_id'] = minimiserResult.model_id
+            _mcRowRes[sv.NMRRESIDUECODE] = residueCode
+            for i, (paramName, param) in enumerate(mcParams.items()):
+                _mcRowRes[paramName] = param.value
+                _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr
+            Dis = self._defaultMinimiserParams._getDiValuesFromParams(mcParams)
+            DiErrs = self._defaultMinimiserParams._getDiErrValuesFromParams(mcParams)
+            tiValues = self._getTiFromDi(Dis)
+            tiErrs = self._getTiFromDi(DiErrs)
+            ciValues = self._getCiValues(Dis, residueCode)
+            for i, value in enumerate(tiValues):
+                _mcRowRes[f'{sv.Ti}_{i+1}'] = tiValues[i]
+                _mcRowRes[f'{sv.Ti}_{i+1}{sv._ERR}'] = tiErrs[i]
+                _mcRowRes[f'{sv.Ci}_{i+1}'] = ciValues[i]
+            finalResultRows.append(_mcRowRes)
 
         _mcResult = pd.DataFrame(finalResultRows)
-        # do mean ti
-        try:
-            tiColumns  = [f'{sv.Ti}_{i+1}' for  i in range(self.TiCount)]
-            # tiErrColumns = [f'{sv.Ti}_{i+1}{sv._ERR}' for i in range(self.TiCount)]
-            _mcResult[sv.TC] = _mcResult[tiColumns].mean(axis=1).median()
-        except Exception as e:
-            getLogger().warn('Failed to compute Tc')
-
-
-        # _mcResult[sv.TC_ERR] = _mcResult[tiErrColumns].mean(axis=1).median()
+        tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
+        _mcResult[sv.TC] = tcMedian
+        _mcResult[sv.TC_ERR] = tcErrMedian
         self.resultDataFrames[n] = _mcResult
         endTime = time.time()
         elapsedTime = formatElapsedTime(startTime, endTime)
         getLogger().info(f'Minimisation completed in {elapsedTime}')
+
+
+    def _getFinalTc(self, df):
+        """Given the Ti and Ti_Errs do the mean per residue, and the median of all residues to get the global Tc """
+        tcMedian = np.nan
+        tcErrMedian = np.nan
+        tiColumns = [f'{sv.Ti}_{i + 1}' for i in range(self.TiCount)]
+        tiErrColumns = [f'{sv.Ti}_{i + 1}{sv._ERR}' for i in range(self.TiCount)]
+        tiValues = df[tiColumns].values
+        tiErrValues = df[tiErrColumns].values
+        means = []
+        meanErrs = []
+        for tiRow, tiErrRow in zip(tiValues, tiErrValues):
+            rowValues = [v for v in tiRow if v not in [None, np.nan]]
+            rowErrValues = [v for v in tiErrRow if v not in [None, np.nan]]
+            m = np.nanmean(rowValues)
+            mE = np.nanmean(rowErrValues)
+            if m is not None:
+                means.append(m)
+                if mE is not None:
+                    meanErrs.append(mE)
+        if len(means)>0:
+            tcMedian = np.nanmedian(np.array(means))
+            if len(meanErrs) > 0:
+                tcErrMedian = np.nanmedian(np.array(meanErrs))
+        #### vectorising this was problematic for nan/Nones
+        # tiValues[tiValues == None] = np.nan
+        # tiErrValues[tiErrValues == None] = np.nan
+        # tcMean = np.nanmean(tiValues, axis=1)
+        # tcErrMean =np.nanmean(tiErrValues, axis=1)
+        # tcMedian = np.nanmedian(tcMean)
+        # tcErrMedian = np.nanmedian(tcErrMean)
+        return tcMedian, tcErrMedian
 
     def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel , sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
         """Internal to the minimiser. This is a special callback function to store the progress in a Pandas DataFrame and is only called from within the minimiser iter_cb argument.

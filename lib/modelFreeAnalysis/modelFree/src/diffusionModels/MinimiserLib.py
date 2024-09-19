@@ -203,3 +203,8 @@ class _DefaultParameters(Parameters):
     def _getDiValuesFromParams(params):
         Dis = np.array([p.value for n, p in params.items() if n.startswith(sv.Di)])
         return Dis
+
+    @staticmethod
+    def _getDiErrValuesFromParams(params):
+        DiErrs = np.array([p.stderr for n, p in params.items() if n.startswith(sv.Di)])
+        return DiErrs

@@ -49,7 +49,7 @@ class Dynamics(Assign):
                         ("Imports...", self._showNotImplemented, [('enabled', False)]),
                         ("Exports...",  self._showNotImplemented, [('enabled', False)]),
                         (),
-                        ("Relaxation Analysis", self._showNotImplemented, [('enabled', False)]),
+                        ("Relaxation Analysis (Beta)", self.showRelaxationModule),
                         ("ETA Analysis... ", self._showNotImplemented, [('enabled', False)]),
                         ("Rates Report... ", self._showNotImplemented, [('enabled', False)]),
                         (),

@@ -179,6 +179,15 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         advRow += 1
 
+        self.minimisationAccuracyW = PulldownListCompoundWidget(advContentsFrame, labelText='Minimisation Accuracy',
+                                                                 texts=['Low', 'Medium', 'High'],
+                                                                default=1,
+                                                                 maximumWidths=(200, 200),
+                                                                enabled=True,
+                                                                 grid=(advRow, 0), gridSpan=(1, 1))
+
+        advRow += 1
+
         self.errorCalculationMethod = PulldownListCompoundWidget(advContentsFrame, labelText='Error Calculation Method',
                                                             texts=['Monte Carlo'],
                                                             maximumWidths=(200, 200),
@@ -272,7 +281,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.generatePlots = bool(self.makePlotsW.isChecked())
         models = [int(v) for v in self.sdModelsW.get()]
         self.settingsHandler.spectralDensityFuncModels =models
-
+        self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script

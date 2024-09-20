@@ -39,7 +39,7 @@ from matplotlib.ticker import MultipleLocator
 from matplotlib.backends.backend_pdf import PdfPages
 from ccpn.util.Path import aPath
 from ccpn.framework.lib.experimentAnalysis.fittingModels.relaxation.ExponentialDecayModels import _OnePhaseDecayPlateauMinimiser, _OnePhaseDecayMinimiser, onePhaseDecayPlateau_func
-from .Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
+# from .Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
 
 figureTitleFontSize = 8
 barErrorLW = 1
@@ -191,7 +191,7 @@ def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize
     filePath = filePath.assureSuffix('.pdf')
     with PdfPages(filePath) as pdf:
         pdf.savefig()
-        getLogger().info(f'Report saved in {filePath}')
+        # getLogger().info(f'Report saved in {filePath}')
 
     if interactive:
         plt.show()
@@ -271,7 +271,7 @@ def plotExpRatesResults(dfs, outputPath, name, ratesLabels, fieldId, titlePdf=''
     filePath = filePath.assureSuffix('.pdf')
     with PdfPages(filePath) as pdf:
         pdf.savefig()
-        getLogger().info(f'Report saved in {filePath}')
+        # getLogger().info(f'Report saved in {filePath}')
     if interactive:
         plt.show()
     else:
@@ -329,7 +329,7 @@ def _makeIntermediatePlots(topDir, fields=[600.053, 800.19]):
     sorted_Residues = sorted(topDir.listdir(), key=extract_res_from_path, reverse=False)
 
     for residueDirPath in sorted_Residues:
-        getLogger().info(f'Processing residueDirPath: {residueDirPath}, files:', residueDirPath)
+        # getLogger().info(f'Processing residueDirPath: {residueDirPath}, files:', residueDirPath)
         if not residueDirPath.is_dir():
             continue
         files = glob.glob(f'{residueDirPath}/*.csv')
@@ -477,17 +477,17 @@ if __name__ == '__main__':
     fields = [600.053, 800.19]
     # fields = [800.19]
     p = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{exnum}/outputs/ccpn_mf_{t}/{model}/tables'
-    p =f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/lib/modelFreeAnalysis/examples/ModelAnalysis/ModelAnalysis_19-09-24_12-15/Isotropic/tables'
+    p =f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/lib/modelFreeAnalysis/examples/ModelAnalysis/ModelAnalysis_20-09-24_09-41/Anisotropic/tables'
     _makeIntermediatePlots(f'{p}/minimiserProgress',  fields=fields)
     resultPath = f'{p}/Step_3_finalOptimisation.csv'
     pt = aPath(resultPath)
     df = pd.read_csv(pt)
     df.name = 'Final Results'
-    # resultPath2 = f'{p}/Isotropic_fitting_result_final.csv'
-    # pt2 = aPath(resultPath2)
-    # df2 = pd.read_csv(pt2)
-    # df2.name = 'Isotropic_fitting_result_final'# 'Model selection Results'
+    resultPath2 = f'{p}/Isotropic_fitting_result_final.csv'
+    pt2 = aPath(resultPath2)
+    df2 = pd.read_csv(pt2)
+    df2.name = 'Isotropic_fitting_result_final'# 'Model selection Results'
 
-    plotS2TeRexResults([df], p, colors=['black'], interactive=True)
+    plotS2TeRexResults([df], p, interactive=False)
 
 

@@ -158,6 +158,7 @@ class LipariSzaboModel(ABC):
         self._modelSelectionMethod = self._settingsHandler.modelSelectionMethod
         self._modelSelectionObj = _ModelSelection(methodName=self._modelSelectionMethod, evaluationDataFrame=None, storeEvaluations=False)
         self.resultDataFrames = {}
+        self._initialDi = np.full(self.DiCount, np.nan) # array of nans
         self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict()
         self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
         # if self._structureHandler.structureObj is None and self.molecularStructureNeeded:
@@ -323,7 +324,7 @@ class LipariSzaboModel(ABC):
         tc = self._getInitialTc()
         self._estimatedS2  = self._getInitialS2()
         DiValues =  self._getInitialDiEstimatesFromTc(tc)  # just the initial values prior to minimisation (model dependent)
-
+        self._initialDi = DiValues
         getLogger().info(f'Estimate Tc: {tc}')
         getLogger().info(f'Estimate Di: {DiValues}')
         getLogger().info(f'Estimate S2: {self._estimatedS2}')
@@ -715,7 +716,6 @@ class AxialSymmetricModel(LipariSzaboModel):
             Dx = Dparallel = 0.75 * Diso
         return np.array([Dperpendicular, Dparallel])
 
-
     def _calculateTiFromStructure(self):
         """
         :return: array of Ta, Tb, Tc
@@ -779,6 +779,8 @@ class FullyAnisotropicModel(LipariSzaboModel):
         :param Di: 1D array.  length  of 5 for the Anisotropic model.
         :return: 1D array.
         """
+
+        # DiValues = self._initialDi
         x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode)
         D1, D2, D3 = DiValues
         ## Calculate R and L^2
@@ -799,20 +801,17 @@ class FullyAnisotropicModel(LipariSzaboModel):
         return np.array([C1, C2, C3, Cplus, Cminus])
 
     @staticmethod
-    def _calculateTiFromDiso(D1, D2, D3):
-        """
-        :param D_iso: Diffusion Isotropic value.
-        :return: array of Tau1, tau2, tau3, tauPlus, tauMinus
-        """
+    def _getTiFromDi(Di):
+        """  Convert the Di to Ti for the Anisotropic model"""
+        D1, D2, D3 = Di
         R = np.mean([D1, D2, D3])
-        L2 = np.mean([D1*D2, D1*D3, D2*D3])
-        tau1 =  (4*D1) + D2 + D3
-        tau2 = D1 + (4*D2) + D3
-        tau3 = D1 + D2 + (4*D3)
-        tauPlus =  6 * (R + np.sqrt(R**2 - L2))
+        L2 = np.mean([D1 * D2, D1 * D3, D2 * D3])
+        tau1 = (4 * D1) + D2 + D3
+        tau2 = D1 + (4 * D2) + D3
+        tau3 = D1 + D2 + (4 * D3)
+        tauPlus = 6 * (R + np.sqrt(R**2 - L2))
         tauMinus = 6 * (R - np.sqrt(R**2 - L2))
-        return 1/np.array([tau1, tau2, tau3, tauPlus, tauMinus])
-
+        return 1 / np.array([tau1, tau2, tau3, tauPlus, tauMinus])
 
 
 # ~~~~~~~~~ Register the Models ~~~~~~~~~~ #

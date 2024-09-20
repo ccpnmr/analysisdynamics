@@ -167,7 +167,7 @@ class OutputsHandler(object):
             dataFrame.name = dataFrameName
             outputPath = f'{outputdir}/{dataFrameName}.pdf'
             dataFrames.append(dataFrame)
-            getLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
+            getLogger().info(f'Exported PDF: {dataFrameName} to {outputPath}')
             plotS2TeRexResults(dfs=[dataFrame], outputPath=outputPath,
                                titlePdf=dataFrameName, windowTitle='',
                                scatterSize=3, modelColumnName='model_id', interactive=False)
@@ -177,4 +177,4 @@ class OutputsHandler(object):
         plotS2TeRexResults(dfs=dataFrames, outputPath=outputPath,
                            titlePdf='Combined Steps', windowTitle='',
                            scatterSize=3, modelColumnName='model_id', interactive=False)
-        getLogger().info(f'Exported result: "combinedSteps" to {outputPath}')
+        getLogger().info(f'Exported PDF: "combinedSteps" to {outputPath}')

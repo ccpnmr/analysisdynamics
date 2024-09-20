@@ -161,7 +161,7 @@ class OutputsHandler(object):
 
         diffusionModelHandler = self._parent.diffusionModelHandler
         model = diffusionModelHandler.activeModel
-        outputdir = self._fetchPlotsDirPath(self._settingsHandler.diffusionModel)
+        outputdir = self._fetchPlotsDirPath(model.name)
         dataFrames = []
         for dataFrameName, dataFrame in model.resultDataFrames.items():
             dataFrame.name = dataFrameName

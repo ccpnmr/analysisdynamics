@@ -109,6 +109,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.ensambleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
                                                       labelText='Ensamble',
                                                       grid=(row, 0), gridSpan=(1, 1),
+                                                      value=1,
                                                       maximumWidths=(200, 200),
                                                        enabled=False,
                                                       sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
@@ -256,6 +257,8 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         else:
             process = subprocess.Popen([python, script] + args, start_new_session=True)
 
+        # TODO make a Bin Executable and run that instead.
+        # TODO add on the log we run that script or add the script to the running directory
         exit_code = process.wait()
 
         # Check if the process completed successfully

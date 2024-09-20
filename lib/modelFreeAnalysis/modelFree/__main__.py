@@ -46,8 +46,6 @@ def main():
     settingsFilePath = args.settings
     mf = ModelFree(inputJsonPath=inputFilePath, settingsJsonPath=settingsFilePath)
     mf.runFittings()
-    if mf.settingsHandler.generatePlots:
-        mf.producePlots()
     return mf
 
 if __name__ == "__main__":

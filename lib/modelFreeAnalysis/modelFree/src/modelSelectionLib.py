@@ -108,7 +108,7 @@ class _ModelSelection(object):
 
 
     def _getBestModel(self, residueCode, models, minimiserResults, n, iterationCount=1):
-        """ Calculate the AIC for each minimiser result and return the lowest AIC minimiserResult and the utilised model"""
+        """ Calculate the model score (e.g.: AIC) for each minimiser result and return the lowest scored minimiserResult"""
         results = np.array(minimiserResults)
         models = np.array(models)
         scores = []
@@ -118,6 +118,7 @@ class _ModelSelection(object):
                 self._writeEvaluations(residueCode, model, result, n, iterationCount)
             chisqr = result.chisqr
             score = self.methodFunc(model.model_id, n, chisqr)
+            result._modelSelectionScore = score
             scores.append(score)
         scores = np.array(scores)
         if len(scores)>0:

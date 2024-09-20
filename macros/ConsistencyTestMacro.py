@@ -60,8 +60,12 @@ class RunConsistencyTestPopup(CcpnDialogMainWidget):
         self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
         self.setCloseButton(callback=self.reject, tipText='Close')
         self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
-        self._postInit()
+        # self._postInit()
+
+    def _postInit(self):
+        super()._postInit()
         self._okButton = self.dialogButtons.button(self.OKBUTTON)
+
 
     def _createWidgets(self):
         row = 0

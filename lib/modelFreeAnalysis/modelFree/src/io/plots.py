@@ -39,7 +39,7 @@ from matplotlib.ticker import MultipleLocator
 from matplotlib.backends.backend_pdf import PdfPages
 from ccpn.util.Path import aPath
 from ccpn.framework.lib.experimentAnalysis.fittingModels.relaxation.ExponentialDecayModels import _OnePhaseDecayPlateauMinimiser, _OnePhaseDecayMinimiser, onePhaseDecayPlateau_func
-
+from .Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
 
 figureTitleFontSize = 8
 barErrorLW = 1
@@ -191,7 +191,7 @@ def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize
     filePath = filePath.assureSuffix('.pdf')
     with PdfPages(filePath) as pdf:
         pdf.savefig()
-        print(f'Report saved in {filePath}')
+        getLogger().info(f'Report saved in {filePath}')
 
     if interactive:
         plt.show()
@@ -271,7 +271,7 @@ def plotExpRatesResults(dfs, outputPath, name, ratesLabels, fieldId, titlePdf=''
     filePath = filePath.assureSuffix('.pdf')
     with PdfPages(filePath) as pdf:
         pdf.savefig()
-        print(f'Report saved in {filePath}')
+        getLogger().info(f'Report saved in {filePath}')
     if interactive:
         plt.show()
     else:
@@ -329,7 +329,7 @@ def _makeIntermediatePlots(topDir, fields=[600.053, 800.19]):
     sorted_Residues = sorted(topDir.listdir(), key=extract_res_from_path, reverse=False)
 
     for residueDirPath in sorted_Residues:
-        print(f'Processing residueDirPath: {residueDirPath}, files:', residueDirPath)
+        getLogger().info(f'Processing residueDirPath: {residueDirPath}, files:', residueDirPath)
         if not residueDirPath.is_dir():
             continue
         files = glob.glob(f'{residueDirPath}/*.csv')

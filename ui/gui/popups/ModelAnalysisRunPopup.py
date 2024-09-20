@@ -59,6 +59,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         self.settingsHandler = SettingsHandler(None)
         self._createWidgets()
+        self._runOutputDirPath = ''
         # enable the buttons
         self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
         self.setCloseButton(callback=self.reject, tipText='Close')
@@ -248,14 +249,19 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         args = [f'--input {self.inputsPath}',
                 f'--settings {self.settingsPath}',]
 
-        # process = subprocess.run([python, script] + args)
-        #
-        # return
-        # Run the script detached
         if sys.platform == 'win32':
             process = subprocess.Popen([python, script] + args, creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
             process = subprocess.Popen([python, script] + args, start_new_session=True)
+
+        exit_code = process.wait()
+
+        # Check if the process completed successfully
+        if exit_code == 0:
+            MessageDialog.showMessage('Minimisation Completed', f'Results in {str(self._runOutputDirPath)}')
+        else:
+            MessageDialog.showMessage('Minimisation Terminated', f'Process finished with exit code {exit_code}.')
+        return
 
     def _sdmodelCallback(self, *args):
         """Ensure at least one model is selected """
@@ -270,7 +276,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         outputDirPath = self.dirOutputWidget.getText()
         runName = self.runNameWidget.getText()
         # create the output directory w.........................here to dump the settings and results
-        runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
+        runOutputDirPath = self._runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
         # Create the input File
         inputsHandler = self._createInputJson()
         inputsHandler.outputDir_path = str(runOutputDirPath)
@@ -288,7 +294,8 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self._runScript()
         self._okButton.setEnabled(False)
         self.accept()
-        MessageDialog.showMessage('Minimisation Started', f'Process running on the background. \nResults in {str(runOutputDirPath)}')
+        # MessageDialog.showMessage('Minimisation Started', f'Process running on the background. \nResults in {str(runOutputDirPath)}')
+
 
 
 if __name__ == '__main__':

@@ -54,7 +54,7 @@ class Dynamics(Assign):
                         ("Rates Report... ", self._showNotImplemented, [('enabled', False)]),
                         (),
                         ("Tensor Analysis...", self._showNotImplemented, [('enabled', False)]),
-                        ("Consistency Tests...", self._showRunConsistencyTestPopup, [('shortcut', 'ct'), ('enabled', True)]),
+                        ("Consistency Tests...", self._showRunConsistencyTestPopup, [('enabled', True)]),
                         ("Models Analysis...", self._showRunModelAnalysisPopup, [('shortcut', 'ma'), ('enabled', True)]),
                         (),
                         ("CEST Analysis...", self._showNotImplemented, [('enabled', False)]),

@@ -35,8 +35,8 @@ from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree import SettingsHandler, InputsHandler
-from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.io.Logger import getLogger as getMAnalysisLogger
+from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Logger import getLogger as getMAnalysisLogger
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
 from ccpn.util.Logging import getLogger as getCcpnLogger
@@ -248,7 +248,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
     def _checkMoleculeShape(self, *args):
         from ccpn.ui.gui.widgets.MessageDialog import showWarning
-        from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.diffusionTensors.structureLib import _shapeFromPdb
+        from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors.structureLib import _shapeFromPdb
         path = self.pdbInputWidget.getText()
         if not path:
             showWarning('File Not Found', 'Select a molecular structure file first.')
@@ -262,7 +262,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
     def _checkMaxEnsembleCount(self, v):
         from ccpn.ui.gui.widgets.MessageDialog import showWarning
-        from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.diffusionTensors.structureLib import _getEnsembleCount
+        from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors.structureLib import _getEnsembleCount
         path = self.pdbInputWidget.getText()
         if not path:
             showWarning('File Not Found', 'Select a molecular structure file first.')
@@ -279,7 +279,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         import subprocess
         import sys
         import os
-        from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.__main__ import MODELANALYSIS
+        from ccpn.AnalysisDynamics.lib.modelAnalysis.__main__ import MODELANALYSIS
         python = str(ccpnBinPath / 'python')
 
         script = MODELANALYSIS

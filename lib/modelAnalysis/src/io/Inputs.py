@@ -37,7 +37,7 @@ from .Logger import getLogger
 
 class _Rates(CcpNmrJson):
     """
-    Input handler for the ModelFree plugin
+    Input handler for the modelAnalysis plugin
     """
 
     rates_path = Unicode(allow_none=True, default_value='rates.xlsx').tag(info='The abs excel Path for the file containing the rates')
@@ -45,7 +45,7 @@ class _Rates(CcpNmrJson):
 
 class InputsHandler(CcpNmrJson):
     """
-    Input handler for the ModelFree plugin
+    Input handler for the modelAnalysis plugin
     """
 
     # _internal

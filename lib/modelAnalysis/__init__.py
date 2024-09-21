@@ -30,12 +30,11 @@ from ccpn.util.Path import aPath, fetchDir
 
 
 ##  ~~~  IO  ~~~  ##
-from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.io.Outputs import OutputsHandler
-from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.io.Inputs import InputsHandler
-from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.io.Settings import SettingsHandler
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Outputs import OutputsHandler
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Inputs import InputsHandler
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Settings import SettingsHandler
 
 
 import ccpn.AnalysisDynamics.lib.modelAnalysis.examples as _example
 
-MODELFREE_DIR_PATH = aPath(__file__).parent
 EXAMPLES_DIR_PATH = aPath(_example.__file__).parent

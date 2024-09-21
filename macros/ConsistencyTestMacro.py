@@ -33,7 +33,7 @@ from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget,)
-from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree import SettingsHandler, InputsHandler, EXAMPLES_DIR_PATH
+from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, EXAMPLES_DIR_PATH
 
 # Examples while in alpha testing
 EXAMPLE_INPUT_DIR_PATH = aPath('gb1/inputs/')
@@ -118,7 +118,7 @@ class RunConsistencyTestPopup(CcpnDialogMainWidget):
         import matplotlib.pyplot as plt
         from ccpn.util.Path import aPath
         import ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib as sdl
-        from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.io._inputDataLoader import Rates_Excel_DataLoader
+        from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io._inputDataLoader import Rates_Excel_DataLoader
         from ccpn.framework.lib.experimentAnalysis.ExperimentConstants import N15gyromagneticRatio, HgyromagneticRatio
         from sklearn.decomposition import PCA
         from sklearn.preprocessing import StandardScaler

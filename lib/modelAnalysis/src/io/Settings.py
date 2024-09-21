@@ -35,7 +35,7 @@ import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 
 class SettingsHandler(CcpNmrJson):
     """
-    Input handler for the ModelFree plugin
+    Input handler for the modelAnalysis plugin
     """
 
     # _internal

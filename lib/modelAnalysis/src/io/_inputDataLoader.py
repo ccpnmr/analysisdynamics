@@ -52,7 +52,7 @@ class Rates_CSV_DataLoader(CsvDataLoader):
 
 
 class Rates_NEF_DataLoader(ExcelDataLoader):
-    """The NEF file data-loader for ModelFree plugin.
+    """The NEF file data-loader for modelAnalysis plugin.
     """
     loadFunction = (None, None)
 

@@ -64,7 +64,7 @@ class OutputsHandler(object):
 
     def __init__(self, parent):
         """
-        :param parent: The main parent object (ModelFree Object).
+        :param parent: The main parent object (ModelAnalysis Object).
         """
         self._parent = parent
         self._settingsHandler = self._parent.settingsHandler

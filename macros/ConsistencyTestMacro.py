@@ -33,13 +33,18 @@ from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget,)
-from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, EXAMPLES_DIR_PATH
+from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler
 
-# Examples while in alpha testing
-EXAMPLE_INPUT_DIR_PATH = aPath('gb1/inputs/')
-EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / EXAMPLE_INPUT_DIR_PATH
+# get From Demo Data
+from ccpn.framework.PathsAndUrls import testProjectsPath
+# Pre-populate Examples while in alpha testing
+
+EXAMPLES_DIR_PATH = testProjectsPath / 'CcpnModelAnalysisTutorial'
+EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1')
+EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1/inputs/')
 _RATESPATH = aPath('GB1_rates.xlsx')
 _PDBPATH = aPath('gb1.pdb')
+
 
 class RunConsistencyTestPopup(CcpnDialogMainWidget):
     """

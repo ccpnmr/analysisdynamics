@@ -275,31 +275,37 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
     def _runScript(self):
         # get the python  bash script path
-        from ccpn.framework.PathsAndUrls import ccpnBinPath
+        from ccpn.util.Common import copyToClipboard
         import subprocess
         import sys
-        import os
-        from ccpn.AnalysisDynamics.lib.modelAnalysis.__main__ import MODELANALYSIS
-        python = str(ccpnBinPath / 'python')
+        from ccpn.framework.PathsAndUrls import ccpnRunModelAnalysis
 
-        script = MODELANALYSIS
         args = [f'--input {self.inputsPath}',
                 f'--settings {self.settingsPath}',]
 
         if sys.platform == 'win32':
-            process = subprocess.Popen([python, script] + args, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            process = subprocess.Popen([ccpnRunModelAnalysis] + args, creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
-            process = subprocess.Popen([python, script] + args, start_new_session=True)
+            process = subprocess.Popen([ccpnRunModelAnalysis] + args, start_new_session=True)
 
-        msg = f'Running process: {python} {script} {" ".join(args)}'
+        msg = f'Running process: {ccpnRunModelAnalysis} {" ".join(args)}'
         getCcpnLogger().info(msg)
-        # TODO make a Bin Executable and run that instead.
-        exit_code = process.wait()
+        COPY = 'Copy to clipboard'
+        reply = MessageDialog.showMulti('Minimisation running on the background',  f'Check log and results in {str(self._runOutputDirPath)}',
+                                        texts=['Close', COPY],
+                                        parent=self)
+        if reply == COPY:
+            copyToClipboard([str(self._runOutputDirPath)])
+            getCcpnLogger().info(f"Copied to clipboard: {str(self._runOutputDirPath)}")
+            return
+
+
+        # exit_code = process.wait()
         # Check if the process completed successfully
-        if exit_code == 0:
-            MessageDialog.showMessage('Minimisation Completed', f'Results in {str(self._runOutputDirPath)}')
-        else:
-            MessageDialog.showMessage('Minimisation Terminated', f'Process finished with exit code {exit_code}.')
+        # if exit_code == 0:
+        #     MessageDialog.showMessage('Minimisation Completed', f'Results in {str(self._runOutputDirPath)}')
+        # else:
+        #     MessageDialog.showMessage('Minimisation Terminated', f'Process finished with exit code {exit_code}.')
         return
 
     def _sdmodelCallback(self, *args):

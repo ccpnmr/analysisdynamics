@@ -20,16 +20,13 @@ def calculate_nh_vectors(pdb_file):
                 try:
                     n_atom = residue['N']
                     h_atom = residue['H']
-
                     n_coord = Vector(n_atom.get_coord())
                     h_coord = Vector(h_atom.get_coord())
-
                     nh_vector = h_coord - n_coord
                     nh_vectors.append(nh_vector)
                     residue_ids.append((chain.id, residue.get_id()[1]))  # (chain ID, residue number)
                 except KeyError:
                     continue
-
     return nh_vectors, residue_ids
 
 
@@ -37,54 +34,44 @@ def calculate_gyration_tensor(coordinates):
     coords = np.array(coordinates)
     center_of_mass = np.mean(coords, axis=0)
     coords -= center_of_mass
-
     gyration_tensor = np.dot(coords.T, coords) / len(coords)
     return gyration_tensor
-
 
 def principal_axis_of_diffusion(gyration_tensor):
     eigvals, eigvecs = np.linalg.eig(gyration_tensor)
     principal_axis = eigvecs[:, np.argmax(eigvals)]
     return Vector(principal_axis)
 
-
 def calculate_angle(nh_vector, principal_axis):
     nh_vector = nh_vector.normalized()
     principal_axis = principal_axis.normalized()
-
     cos_theta = np.dot(nh_vector, principal_axis)
     cos_theta = np.clip(cos_theta, -1.0, 1.0)  # Ensure value is in valid range for arccos
     theta = np.arccos(cos_theta)
-
     return np.degrees(theta)
 
 
 def visualize_diffusion_axis(pdb_file, coordinates, principal_axis):
     # Load the PDB file in PyMOL
     cmd.load(pdb_file)
-
     # Calculate N-H vectors and residue IDs
+    objs = cmd.get_object_list()
+    obj = objs[-1]
     nh_vectors, residue_ids = calculate_nh_vectors(pdb_file)
+    label_group_name = 'NH_Theta_Label_Group'
+    cmd.group(label_group_name, 'none')  # Initialize the group
 
+    NH_vectors_group = 'NH_Vectors_Group'
+    cmd.group(NH_vectors_group, 'none')  # Initialize the NH group
     # Calculate angles and draw individual axes
     for nh_vector, (chain_id, residue_num) in zip(nh_vectors, residue_ids):
         theta = calculate_angle(nh_vector, principal_axis)
-
         # Retrieve residue coordinates for drawing the axis
-        n_atom_name = f'/{chain_id}/{residue_num}/N'
-        h_atom_name = f'/{chain_id}/{residue_num}/H'
-        h_atom_name = '/gb1///ASP`61/N'
-        n_atom_name = '/gb1///ASP`61/H'
-        n_atom_name = f'/gb1///{residue_num}/N'
-        h_atom_name = f'/gb1///{residue_num}/H'
-        print(n_atom_name, '=========')
-
-        # h_atom_name = f'/{chain_id}/{residue_num}/H'
+        n_atom_name = f'/{obj}///{residue_num}/N'
+        h_atom_name = f'/{obj}///{residue_num}/H'
         try:
             n_coord = np.array(cmd.get_atom_coords(n_atom_name))
             h_coord =np.array(cmd.get_atom_coords(h_atom_name))
-            print(n_coord, 'jhgfds')
-            print(h_coord, 'jhgfds')
 
         except:
             print(f'Error in {residue_num} retrieving H-N atoms')
@@ -96,13 +83,24 @@ def visualize_diffusion_axis(pdb_file, coordinates, principal_axis):
         nh_axis = [
             cgo.CYLINDER, *n_coord, *(n_coord + nh_vector), 0.05, 1, 1, 1, 1, 1, 1
             ]
-        cmd.load_cgo(nh_axis, f'nh_axis_{chain_id}_{residue_num}')
-        print('==> ',  f'nh_axis_{chain_id}_{residue_num}')
+        # cmd.load_cgo(nh_axis, f'nh_axis_{residue_num}')
+
+        cgo_name = f'nh_axis_{residue_num}'
+        cmd.load_cgo(nh_axis, cgo_name)
+        cmd.group(NH_vectors_group, cgo_name, 'add')
 
         # Label the angle theta
         label_position = (n_coord + nh_vector).tolist()
         # cmd.pseudoatom(f'label_{chain_id}_{residue_num}', pos=label_position)
-        # cmd.label(f'label_{chain_id}_{residue_num}', f'"{theta:.2f}°"')
+        t = f'{theta:.2f}'
+        print(f'Residue {residue_num} -- NH Theta: {t}°')
+        pseudoatom_name = f'label_{residue_num}'
+        cmd.pseudoatom(pseudoatom_name, pos=label_position)
+        # Add the label to the pseudoatom
+        cmd.label(pseudoatom_name, f"'NH θ: ' + str({t}) + '°'")
+        cmd.group(label_group_name, pseudoatom_name, 'add')
+        cmd.show('labels', pseudoatom_name)
+        cmd.hide('wire', pseudoatom_name)
 
     # Draw the principal axis longer in both directions
     center_of_mass = np.mean(coordinates, axis=0)
@@ -119,13 +117,15 @@ def visualize_diffusion_axis(pdb_file, coordinates, principal_axis):
 # Example usage
 cmd.reinitialize()
 pdb_file = gb1 = '/Users/luca/Documents/NMR-Data/Relaxation/Fred_Musket/GB1/FWM_analysis_gb1_relax/gb1.pdb'
+pdb_file  = '/Users/luca/Documents/NMR-Data/Relaxation/bmrb/15445/2jnb_offset_trunc.pdb'
+
 nh_vectors, residue_ids = calculate_nh_vectors(pdb_file)
 parser = PDB.PDBParser()
 structure = parser.get_structure("protein", pdb_file)
 coordinates = np.array([atom.get_coord() for atom in structure.get_atoms()])
 
-
 gyration_tensor = calculate_gyration_tensor(coordinates)
 principal_axis = principal_axis_of_diffusion(gyration_tensor)
+print('principal_axis', principal_axis)
 
 visualize_diffusion_axis(pdb_file, coordinates, principal_axis)

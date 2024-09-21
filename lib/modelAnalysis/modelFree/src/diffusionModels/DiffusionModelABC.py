@@ -172,7 +172,7 @@ class LipariSzaboModel(ABC):
         self.resultDataFrames = {}
         self._finalDataFrame = None
         self._initialDi = np.full(self.DiCount, np.nan) # array of nans
-        self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict()
+        self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict(self._settingsHandler.ensambleNumber)
         self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
 
     @staticmethod

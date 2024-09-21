@@ -66,7 +66,7 @@ def estimateOverallCorrelationTimeFromR1R2(r1, r2, spectrometerFrequency):
 import ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib as sdl
 
 
-gb1p = '/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/5/inputs/GB1_rates.xlsx'
+gb1p = '/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/5/inputs/GB1_rates.xlsx'
 
 taucFields = []
 taucFields2 = []

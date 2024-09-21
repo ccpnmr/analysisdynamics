@@ -285,8 +285,8 @@ def _runATest():
     o = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{n}/outputs/{d}/'
     pts = [
            f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{n}/outputs/{d}/fitting_result_Model_selection.csv',
-           # f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{n}/outputs/{d}/fitting_result_TM_vary.csv',
-           # f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{n}/outputs/{d}/fitting_result_TM_fixed_MC.csv'
+           # f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/{n}/outputs/{d}/fitting_result_TM_vary.csv',
+           # f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/{n}/outputs/{d}/fitting_result_TM_fixed_MC.csv'
         ]
     colors = ['red', 'black', 'pink']
     dfs = []
@@ -472,7 +472,7 @@ if __name__ == '__main__':
     model = 'Axially-Symmetric'
     model = 'Fully-Anisotropic'
     t = '29-05-24_11-04'
-    # /Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/5/outputs/ccpn_mf_29-05-24_09-05
+    # /Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/5/outputs/ccpn_mf_29-05-24_09-05
     fields = [600.053]
     fields = [600.053, 800.19]
     # fields = [800.19]

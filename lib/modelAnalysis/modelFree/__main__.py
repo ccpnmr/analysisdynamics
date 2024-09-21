@@ -28,23 +28,50 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 #=========================================================================================
 
 import argparse
-from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.ModelFree import ModelFree
+from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.CcpnModelAnalysis import CcpnModelAnalysis
 
 MODELANALYSIS = __file__
+
 
 def main():
     """
     Entry point, defines the command-line arguments and starts the machinery based on the input settings.
     """
-    parser = argparse.ArgumentParser(description='Description of your script')
-    parser.add_argument('--input', help='File path for the Json file containing the rates information and other inputs. See inputTemplate.json')
-    parser.add_argument('--settings', help='File path for the Json file containing the running settings.')
-    parser.add_argument('--version', help='Echo the current version identifier')
+    parser = argparse.ArgumentParser(
+            description='This script runs ModelAnalysis fittings based on the provided JSON input files and settings.'
+            )
 
+    # Define command-line arguments
+    parser.add_argument(
+            '--input',
+            help='File path for the JSON file containing the rates information and other inputs. See inputTemplate.json.',
+            required=True
+            )
+    parser.add_argument(
+            '--settings',
+            help='File path for the JSON file containing the running settings.',
+            required=True
+            )
+    parser.add_argument(
+            '--version',
+            help='Echo the current version identifier',
+            action='store_true'
+            )
+
+    # Parse arguments
     args = parser.parse_args()
+
+    # If the version flag is set, print version and exit
+    if args.version:
+        print("ModelAnalysis version 1.0.0")  # Replace with the actual version info
+        return
+
+    # Get file paths from arguments
     inputFilePath = args.input
     settingsFilePath = args.settings
-    mf = ModelFree(inputJsonPath=inputFilePath, settingsJsonPath=settingsFilePath)
+
+    # Initialize and run ModelAnalysis
+    mf = CcpnModelAnalysis(inputJsonPath=inputFilePath, settingsJsonPath=settingsFilePath)
     mf.runFittings()
     return mf
 

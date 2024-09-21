@@ -130,14 +130,14 @@ class StructureHandler(object):
         else:
             return sv.ANISOTROPIC
 
-    def get_NH_anglesByResidueDict(self):
+    def get_NH_anglesByResidueDict(self, ensembleN=1):
         """For each residue, get the angle between the NH vector and the principal axis.
          Note it could be an ensemble, in that case we take the mean of all angles.
          :return: dict {str : tuple(mean, std)} --> {residue_id : (mean angle in degrees, std of all angles)}"""
 
         principalAxis = lib._getPrincipalAxisDiffusion(self._eigenvalues, self._eigenvectors)
         vectorsByResidueDict = lib._calculate_NH_vectors(self._structureObj)
-        anglesByResidueDict = lib._calculateThetaAnglesByVectors(vectorsByResidueDict, principalAxis)
+        anglesByResidueDict = lib._calculateThetaAnglesByVectors(vectorsByResidueDict, principalAxis, ensembleN=ensembleN)
         return anglesByResidueDict
 
     def get_NH_cosineAnglesByResidueDict(self):

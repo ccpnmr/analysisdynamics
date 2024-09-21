@@ -178,6 +178,16 @@ def _determineSpheroidShape(eigenvalues):
     else:
         return 'Undefined (Equal Diffusion Coefficients)'
 
+def _convertEnsembleSelection(ensembleN):
+    """Convert a Human entry selection to list-like numbering"""
+    if ensembleN < 0:
+        N = -1 # take the last
+    elif ensembleN == 0:
+        N = 0
+    else:
+        N = ensembleN - 1
+    return N
+
 def _calculate_NH_vectors(structure):
     """Given a structure, calculate the NH vector for each residue in each chain and model (could be an ensemble). """
     NH_vectorsByResidue = defaultdict(list)
@@ -215,22 +225,36 @@ def _calculateNHAngle(nhVector, principalAxis):
 def _radiansToDegree(value):
     return np.degrees(value)
 
-def _calculateThetaAnglesByVectors(vectorsDict, principalAxis):
+def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, ensembleUseAll=False):
     """
     Used in the Axially-Symmetric diffusion model.
-    Calculate the angle between the NH vector and the principal axis. Note Could be an ensemble, in that case we take the mean.
+    Calculate the angle between the NH vector and the principal axis. Note Could be an ensemble.
     :param vectorsDict: {residue_id : [NH_vector, ...] }
+    :param ensemble: int. the ensemble to use. 1 for the first, -1 to use last.
+    :param ensembleUseAll: consider all ensemble. Calculate the angles for all and return the mean and std
     :return:  dict.  {residue_id : (mean angle in degree, std) }
     """
     NH_anglesByResidue = {}
-
+    N = _convertEnsembleSelection(ensembleN)
     for residue_id, vectors in vectorsDict.items():
-        angles = []
-        for vector in vectors:
-            angle = _calculateNHAngle(vector, principalAxis)
-            angles.append(angle)
-        _mean, _std = np.mean(angles), np.std(angles, ddof=1) #for a single structure (not an ensemble), the std is nan.
-        NH_anglesByResidue[residue_id] = (_mean, _std)
+        if len(vectors) == 0:
+            getLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
+            return NH_anglesByResidue
+        if ensembleUseAll:
+            angles = []
+            for vector in vectors:
+                angle = _calculateNHAngle(vector, principalAxis)
+                angles.append(angle)
+            _mean, _std = np.mean(angles), np.std(angles, ddof=1) #for a single structure (not an ensemble), the std is nan.
+            NH_anglesByResidue[residue_id] = (_mean, _std)
+        else:
+            if len(vectors) > N:
+                vector = vectors[N]
+                angle = _calculateNHAngle(vector, principalAxis)
+                NH_anglesByResidue[residue_id] = (angle, np.nan)
+            else:
+                getLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
+
     return NH_anglesByResidue
 
 def _calculateDirectionCosineNHvector(nhVector, tensor):
@@ -260,7 +284,11 @@ def _calculateDirectionCosinesByVectors(vectorsDict, tensor):
     return NH_cosCoordsByResidue
 
 
-
+def _getEnsembleCount(path):
+    parser = PDBParser(QUIET=True)
+    structure = parser.get_structure("protein", str(path))
+    ensambleCount = len(structure)
+    return ensambleCount
 
 def _shapeFromPdb(path):
     import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
@@ -286,9 +314,6 @@ if __name__ == "__main__":
     il17f = '/Users/luca/Downloads/6hgo_s.pdb'
     ensemble = '/Users/luca/Downloads/6qf8_ensemble.pdb'
     ensemble_pep = '/Users/luca/Downloads/2juy.pdb'
-
-    Gb1TcIso = 4.40  #ns
-    Diso = 1 / (6 * Gb1TcIso)
 
     parser = PDBParser(QUIET=True,)
     structure = parser.get_structure("protein", str(gb1))

@@ -36,7 +36,7 @@ from .src.io.Outputs import OutputsHandler
 from .src.diffusionModels.DiffusionModelABC import DiffusionModelHandler
 from .src.diffusionTensors.DiffusionTensor import StructureHandler
 
-class ModelFree(object):
+class CcpnModelAnalysis(object):
 
     def __init__(self, inputJsonPath=None, settingsJsonPath=None, *args, **kwrgs):
 

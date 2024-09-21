@@ -35,13 +35,21 @@ from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree import SettingsHandler, InputsHandler, EXAMPLES_DIR_PATH
+from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree import SettingsHandler, InputsHandler
+from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.io.Logger import getLogger as getMAnalysisLogger
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
+from ccpn.util.Logging import getLogger as getCcpnLogger
+from ccpn.framework.Preferences import getPreferences
+from ccpn.framework.Application import getApplication
 
-# Examples while in alpha testing
-EXAMPLE_INPUT_DIR_PATH = aPath('gb1/inputs/')
-EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / EXAMPLE_INPUT_DIR_PATH
+# get From Demo Data
+from ccpn.framework.PathsAndUrls import testProjectsPath
+# Pre-populate Examples while in alpha testing
+
+EXAMPLES_DIR_PATH = testProjectsPath / 'CcpnModelAnalysisTutorial'
+EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1')
+EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1/inputs/')
 _RATESPATH = aPath('GB1_rates.xlsx')
 _PDBPATH = aPath('gb1.pdb')
 
@@ -56,14 +64,25 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
     def __init__(self, parent=None, title=title,  **kwds):
         super().__init__(parent, setLayout=True, windowTitle=title,
                          size=(315, 300), minimumSize=None, **kwds)
-
         self.settingsHandler = SettingsHandler(None)
+        self._runOutputDirPath = EXAMPLE_OUTPUT_DIR_PATH
+        # get  the userWorkingPath if running in ccpn
+        try: # just in case of error while running detached from the main Ccpn application
+            self._application = getApplication()
+            if self._application is not None:
+                print(self._application)
+                self._preferences = getPreferences()
+                if (p := self._preferences) and (path := p.general.userWorkingPath):
+                    self._runOutputDirPath = path
+        except Exception as err:
+            getMAnalysisLogger().warn('Cannot find CCPN preferences {err}')
+
         self._createWidgets()
-        self._runOutputDirPath = ''
         # enable the buttons
         self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
         self.setCloseButton(callback=self.reject, tipText='Close')
         self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
+
 
     def _postInit(self):
         super()._postInit()
@@ -110,8 +129,10 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                       labelText='Ensamble',
                                                       grid=(row, 0), gridSpan=(1, 1),
                                                       value=1,
+                                                      minimum=-1,
                                                       maximumWidths=(200, 200),
-                                                       enabled=False,
+                                                       enabled=True,
+                                                       callback=self._checkMaxEnsembleCount,
                                                       sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                                       )
         row += 1
@@ -140,9 +161,9 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         row += 1
         self.dirOutputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
                                                           labelText='Output Directory Path',
-                                                          entryText= str(initialDirectory),
+                                                          entryText= str(self._runOutputDirPath),
                                                           compoundKwds={
-                                                              'directory': str(initialDirectory),
+                                                              'directory': str(self._runOutputDirPath),
                                                               'fileMode': 'directory',
                                                           },
                                                           grid=(row, 0), gridSpan=(1, 1),
@@ -227,7 +248,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
     def _checkMoleculeShape(self, *args):
         from ccpn.ui.gui.widgets.MessageDialog import showWarning
-        from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.src.diffusionTensors.structureLib import _shapeFromPdb
+        from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.diffusionTensors.structureLib import _shapeFromPdb
         path = self.pdbInputWidget.getText()
         if not path:
             showWarning('File Not Found', 'Select a molecular structure file first.')
@@ -238,14 +259,27 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.moleculeShapeW.setText(shape)
         self.moleculeShapeW.show()
         return shape
-    
+
+    def _checkMaxEnsembleCount(self, v):
+        from ccpn.ui.gui.widgets.MessageDialog import showWarning
+        from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.src.diffusionTensors.structureLib import _getEnsembleCount
+        path = self.pdbInputWidget.getText()
+        if not path:
+            showWarning('File Not Found', 'Select a molecular structure file first.')
+            return
+        ensambleCount = _getEnsembleCount(path)
+        if v > ensambleCount:
+            showWarning('Cannot select', f'The provided molecular structure contains only {ensambleCount} ensembles.')
+            self.ensambleNumW.setValue(int(ensambleCount))
+
+
     def _runScript(self):
         # get the python  bash script path
         from ccpn.framework.PathsAndUrls import ccpnBinPath
         import subprocess
         import sys
         import os
-        from ccpn.AnalysisDynamics.lib.modelFreeAnalysis.modelFree.__main__ import MODELANALYSIS
+        from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFree.__main__ import MODELANALYSIS
         python = str(ccpnBinPath / 'python')
 
         script = MODELANALYSIS
@@ -257,8 +291,9 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         else:
             process = subprocess.Popen([python, script] + args, start_new_session=True)
 
+        msg = f'Running process: {python} {script} {" ".join(args)}'
+        getCcpnLogger().info(msg)
         # TODO make a Bin Executable and run that instead.
-        # TODO add on the log we run that script or add the script to the running directory
         exit_code = process.wait()
         # Check if the process completed successfully
         if exit_code == 0:
@@ -292,6 +327,8 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         models = [int(v) for v in self.sdModelsW.get()]
         self.settingsHandler.spectralDensityFuncModels =models
         self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
+        self.settingsHandler.ensambleNumber = int(self.ensambleNumW.getValue())
+
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script

@@ -144,55 +144,10 @@ class DiffusionModelHandler(object):
                 self.activeModel.writeResults()
                 if self.settingsHandler.generatePlots:
                     self.parent.producePlots()
-        self._getBestX2Model()
+            from ..modelSelectionLib import _getBestDiffusionModel
+            bestDiffusionModel = _getBestDiffusionModel(self._runModels)
 
-    def _getBestX2Model(self):
-        from ..modelSelectionLib import calculateBIC, calculateAIC, calculateAICc, calculateBICc
-        bicModelResults = []
-        x2ModelResults = []
-        models = self._runModels
-        for runModel in self._runModels:
-            df = runModel._finalDataFrame
 
-            if df is not None:
-                if sv.CHISQR in df:
-                    x2s = df[sv.CHISQR].values
-                    mask = (~np.isnan(x2s.astype(float))) & (x2s != None)
-                    filteredX2s = x2s[mask]
-                    totX2 = np.sum(filteredX2s)
-                    k = runModel.TiCount # Number of free parameters in the model.
-                    n = len(filteredX2s) # Number of data points.
-                    aic = calculateAIC(k, n, totX2)
-                    aicc = calculateAICc(k, n, totX2)
-                    bic = calculateBIC(k, n, totX2)
-                    bicc = calculateBICc(k, n, totX2)
-                    bicModelResults.append(bic)
-                    x2ModelResults.append(totX2)
-                    getLogger().info(f'Model {runModel.name}, Total  AIC {aic},Total  AICc {aicc},Total  BIC {bic},Total  BICc {bicc}, tot X^2: {totX2}, paramCount(Ti): {k}, dataPoints:{n}')
-                else:
-                    bic = np.inf
-                    totX2 = np.inf
-                    x2ModelResults.append(totX2)
-                    bicModelResults.append(bic)
-                    getLogger().warn(f'Cannot calculate total  BIC for {runModel.name} model. Cannot find the column {sv.CHISQR} in the result data')
-            else:
-                bic = np.inf
-                totX2 = np.inf
-                x2ModelResults.append(totX2)
-                bicModelResults.append(bic)
-
-        bicModelResults = np.array(bicModelResults)
-        x2ModelResults = np.array(x2ModelResults)
-
-        minBICIndex = np.nanargmin(bicModelResults)
-        bestBICModel = models[minBICIndex]
-        lowestBicScore = bicModelResults[minBICIndex]
-
-        minx2Index = np.nanargmin(x2ModelResults)
-        bestx2Model = models[minx2Index]
-        lowestx2Score = x2ModelResults[minx2Index]
-        getLogger().info(f'Best total  BIC  {bestBICModel.name} model.Total Score: {lowestBicScore}')
-        getLogger().info(f'Best total  X^2  {bestx2Model.name} model.Total Score: {lowestx2Score}')
 
 
 

@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 # from numba import jit
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
+from .io.Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
 
 def calculateAIC(k, n, x2):
     """
@@ -83,20 +84,21 @@ def calculateBICc(k, n, x2):
     BICc = BIC + factor
     return BICc
 
+_FUNDICT = {
+                       sv.AIC : calculateAIC,
+                       sv.AICc: calculateAICc,
+                       sv.BIC : calculateBIC,
+                       sv.BICc: calculateBICc,
+                       }
 
 # @singleton
 class _ModelSelection(object):
 
-    _FUNDICT = {
-                           sv.AIC : calculateAIC,
-                           sv.AICc: calculateAICc,
-                           sv.BIC : calculateBIC,
-                           sv.BICc: calculateBICc,
-                           }
+
 
     def __init__(self, methodName, evaluationDataFrame=None, storeEvaluations=False):
 
-        if methodName not in self._FUNDICT:
+        if methodName not in _FUNDICT:
             methodName = sv.BICc
         self.methodName = methodName
         self._storeEvaluations = storeEvaluations
@@ -104,7 +106,7 @@ class _ModelSelection(object):
 
     @property
     def methodFunc(self):
-        return self._FUNDICT.get(self.methodName)
+        return _FUNDICT.get(self.methodName)
 
 
     def _getBestModel(self, residueCode, models, minimiserResults, n, iterationCount=1):
@@ -140,7 +142,7 @@ class _ModelSelection(object):
         _resultParams['dataSize'] = n
         _resultParams['iterationCount'] = iterationCount
         _resultParams['converged'] = hasConverged
-        for funcName, func in self._FUNDICT.items():
+        for funcName, func in _FUNDICT.items():
             score = func(model.model_id, n, chisqr)
             _resultParams[funcName] = score
 
@@ -156,3 +158,51 @@ class _ModelSelection(object):
 
     def _save(self, path):
         self._evaluationDataFrame.to_csv(path)
+
+
+def _getBestDiffusionModel(models):
+    """
+    Given the run Diffusion models, calculate the total BIC (and other stats) from the single residue X^2.
+    The k value is given by the sum of the SpectralDensity model id plus the total Ti count for the model. So to penalise models with the largest amount of params used to converge
+    The n value is given by the number of residues that have converged during the minimisation. So to penalise models with the least amount of residues that have converged
+    This method is used rather than the sum of BIC so that takes into to account the diffusion models params. Similarly, don't use the total X^2 for the BIC to account for the SpectralDensity model id.
+    :param models: list: Diffusion models
+    :return: Diffusion model
+    """
+    bicModelResults = []
+    for runModel in models:
+        df = runModel._finalDataFrame
+        if df is not None:
+            if sv.CHISQR in df:
+                x2s = df[sv.CHISQR].values
+                mask = (~np.isnan(x2s.astype(float))) & (x2s != None)
+                model_id = df[sv.MODEL_ID].values
+
+                filteredX2s = x2s[mask]
+                filteredModel_id = model_id[mask]
+
+                totX2 = np.sum(filteredX2s)
+                totModel_id = np.sum(filteredModel_id) # the sum of model id used to reach the best X^2
+                k = totModel_id + runModel.TiCount # Number of free parameters in the model.
+                n = len(filteredX2s) # Number of data points.
+                results = {}
+                for name, func in _FUNDICT.items():
+                    score = func(k, n, totX2)
+                    results[name] = score
+                bic = results.get(sv.BIC)
+                bicModelResults.append(bic)
+                getLogger().info(f'Model {runModel.name}, Total  {name}: {score}. Total X^2: {totX2}, Models ID Sum: {k}, Converged Residues Count:{n}' for name, score in results.items())
+            else:
+                bic = np.inf
+                bicModelResults.append(bic)
+                getLogger().warn(f'Cannot calculate total  BIC for {runModel.name} model. Cannot find the column {sv.CHISQR} in the result data')
+        else:
+            bic = np.inf
+            bicModelResults.append(bic)
+
+    bicModelResults = np.array(bicModelResults)
+    minBICIndex = np.nanargmin(bicModelResults)
+    bestBICModel = models[minBICIndex]
+    lowestBicScore = bicModelResults[minBICIndex]
+    getLogger().info(f'Best Model by Total BIC: {bestBICModel.name}.Total Score: {lowestBicScore}')
+    return bestBICModel

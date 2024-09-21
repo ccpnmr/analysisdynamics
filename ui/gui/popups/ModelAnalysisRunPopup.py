@@ -169,7 +169,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         advContentsFrame = _frame.contentsFrame
         advRow = 0
 
-        self.sdModelsW = CheckBoxesCompoundWidget(advContentsFrame, labelText='Models',
+        self.sdModelsW = CheckBoxesCompoundWidget(advContentsFrame, labelText='Spectral Density Models',
                                                 texts='1234',
                                                 enabled=True,
                                                 maximumWidths=(200, 200),
@@ -205,7 +205,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1
         self.saveMinimisationProgressW = CheckBoxCompoundWidget(advContentsFrame, labelText='Save Minimisation Progress',
-                                                            tipText = 'Save each residue minimisation in a different file. This option will slower down the process',
+                                                           tipText = 'Save each residue minimisation in a different file. This option will slower down the process',
                                                            checked=False,
                                                            enabled=False,
                                                            maximumWidths=(200, 200),

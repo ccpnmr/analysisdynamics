@@ -160,7 +160,7 @@ class _ModelSelection(object):
         self._evaluationDataFrame.to_csv(path)
 
 
-def _getBestDiffusionModel(models):
+def _getBestDiffusionModel(models, totScoreMethod:str=sv.BICc):
     """
     Given the run Diffusion models, calculate the total BIC (and other stats) from the single residue X^2.
     The k value is given by the sum of the SpectralDensity model id plus the total Ti count for the model. So to penalise models with the largest amount of params used to converge
@@ -169,7 +169,7 @@ def _getBestDiffusionModel(models):
     :param models: list: Diffusion models
     :return: Diffusion model
     """
-    bicModelResults = []
+    totScoreModelResults = []
     for runModel in models:
         df = runModel._finalDataFrame
         if df is not None:
@@ -177,10 +177,8 @@ def _getBestDiffusionModel(models):
                 x2s = df[sv.CHISQR].values
                 mask = (~np.isnan(x2s.astype(float))) & (x2s != None)
                 model_id = df[sv.MODEL_ID].values
-
                 filteredX2s = x2s[mask]
                 filteredModel_id = model_id[mask]
-
                 totX2 = np.sum(filteredX2s)
                 totModel_id = np.sum(filteredModel_id) # the sum of model id used to reach the best X^2
                 k = totModel_id + runModel.TiCount # Number of free parameters in the model.
@@ -189,20 +187,23 @@ def _getBestDiffusionModel(models):
                 for name, func in _FUNDICT.items():
                     score = func(k, n, totX2)
                     results[name] = score
-                bic = results.get(sv.BIC)
-                bicModelResults.append(bic)
-                getLogger().info(f'Model {runModel.name}, Total  {name}: {score}. Total X^2: {totX2}, Models ID Sum: {k}, Converged Residues Count:{n}' for name, score in results.items())
-            else:
-                bic = np.inf
-                bicModelResults.append(bic)
-                getLogger().warn(f'Cannot calculate total  BIC for {runModel.name} model. Cannot find the column {sv.CHISQR} in the result data')
-        else:
-            bic = np.inf
-            bicModelResults.append(bic)
+                totScore = results.get(totScoreMethod)
+                totScoreModelResults.append(totScore)
+                statsResults = '; '.join(f'Total {name}: {score:.2f}' for name, score in results.items())
+                msg = f'Diffusion Model {runModel.name} results: Total X^2: {totX2:.2f}; {statsResults}. Models ID Sum: {k}; Converged Residues Count: {n}'
+                getLogger().info(msg)
 
-    bicModelResults = np.array(bicModelResults)
-    minBICIndex = np.nanargmin(bicModelResults)
-    bestBICModel = models[minBICIndex]
-    lowestBicScore = bicModelResults[minBICIndex]
-    getLogger().info(f'Best Model by Total BIC: {bestBICModel.name}.Total Score: {lowestBicScore}')
-    return bestBICModel
+            else:
+                totScore = np.inf
+                totScoreModelResults.append(totScore)
+                getLogger().warn(f'Cannot calculate total {totScoreMethod} for {runModel.name} model. Cannot find the column {sv.CHISQR} in the result data')
+        else:
+            totScore = np.inf
+            totScoreModelResults.append(totScore)
+
+    totScoreModelResults = np.array(totScoreModelResults)
+    minScoreIndex = np.nanargmin(totScoreModelResults)
+    bestScoredModel = models[minScoreIndex]
+    lowestScore = totScoreModelResults[minScoreIndex]
+    getLogger().info(f'Best Model by Total {totScoreMethod}: {bestScoredModel.name}.Total Score: {lowestScore}')
+    return bestScoredModel

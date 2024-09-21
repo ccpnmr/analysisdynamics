@@ -60,11 +60,12 @@ from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectral
 from .MinimiserLib import MinimiserSettingsPreset, _DefaultParameters
 from ..RateModels import RatesHandler
 from ..SpectralDensityFunctions import SDFHandler
-from ..modelSelectionLib import _ModelSelection
+from ..modelSelectionLib import _ModelSelection, _getBestDiffusionModel
 from ..minimisationScoringFunctions import calculateChiSquared
 from ..SpectralDensityFunctionsConstants import SDMConstants
 from ..io.Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
 from ..conversions import formatElapsedTime
+
 
 class DiffusionModelHandler(object):
     """
@@ -124,8 +125,6 @@ class DiffusionModelHandler(object):
         if model := self.getModelByName(modelName):
             getLogger().debug(f'Starting Minimisation {model} -- {modelName}')
             self.activeModel = model(self)
-        # else:
-        #     raise RuntimeError(f'This model is not yet available -- {modelName}')
 
     def startMinimisation(self):
         self._runModels = []
@@ -144,10 +143,7 @@ class DiffusionModelHandler(object):
                 self.activeModel.writeResults()
                 if self.settingsHandler.generatePlots:
                     self.parent.producePlots()
-            from ..modelSelectionLib import _getBestDiffusionModel
             bestDiffusionModel = _getBestDiffusionModel(self._runModels)
-
-
 
 
 
@@ -176,11 +172,8 @@ class LipariSzaboModel(ABC):
         self.resultDataFrames = {}
         self._finalDataFrame = None
         self._initialDi = np.full(self.DiCount, np.nan) # array of nans
-        self._finalTotalX2 = np.nan
         self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict()
         self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
-        # if self._structureHandler.structureObj is None and self.molecularStructureNeeded:
-        #     raise RuntimeError('This model requires a valid molecular structure to compute the Parameters')
 
     @staticmethod
     def _calculateRatesFromParams(paramDict, sdModel, neededRates, constantsDict):
@@ -441,7 +434,6 @@ class LipariSzaboModel(ABC):
         _mcResult[sv.TC] = tcMedian
         _mcResult[sv.TC_ERR] = tcErrMedian
         totX2 = _mcResult[sv.CHISQR].sum()
-        self._finalTotalX2 = totX2
         getLogger().info(f'Total X^2 for {self.name} Model: {totX2}')
 
         dataFrameName = f'Step_{stepCount}_Final_Optimisation'

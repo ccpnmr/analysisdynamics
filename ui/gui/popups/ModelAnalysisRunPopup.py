@@ -260,7 +260,6 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         # TODO make a Bin Executable and run that instead.
         # TODO add on the log we run that script or add the script to the running directory
         exit_code = process.wait()
-
         # Check if the process completed successfully
         if exit_code == 0:
             MessageDialog.showMessage('Minimisation Completed', f'Results in {str(self._runOutputDirPath)}')

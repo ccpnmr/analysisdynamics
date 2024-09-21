@@ -36,11 +36,13 @@ from .src.io.Outputs import OutputsHandler
 from .src.diffusionModels.DiffusionModelABC import DiffusionModelHandler
 from .src.diffusionTensors.DiffusionTensor import StructureHandler
 
+MODELANALYSISVERSION = version.parse(MODEL_ANALYSIS_VERSION)
+
 class CcpnModelAnalysis(object):
 
     def __init__(self, inputJsonPath=None, settingsJsonPath=None, *args, **kwrgs):
 
-        self.version = version.parse(MODEL_ANALYSIS_VERSION)
+        self.version = MODELANALYSISVERSION
         self.settingsHandler = SettingsHandler(settingsPath=settingsJsonPath)
         self.inputsHandler = InputsHandler(inputsPath=inputJsonPath)
         self.outputsHandler = OutputsHandler(self)

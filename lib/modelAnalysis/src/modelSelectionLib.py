@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 # from numba import jit
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
-from .io.Logger import getModelAnalysisLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
+from .io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER, MA_USR_LOGGER
 
 def calculateAIC(k, n, x2):
     """

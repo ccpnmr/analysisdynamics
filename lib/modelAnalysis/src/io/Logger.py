@@ -45,15 +45,15 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 import logging
 
 
-MF_INTERNAL_LOGGER = '_MF_INTERNAL_Logger'
-MF_USR_LOGGER = '_MF_USR_Logger'
+MA_INTERNAL_LOGGER = 'MA_INTERNAL_Logger'
+MA_USR_LOGGER = 'MA_Log'
 LOG_NAME_USR = 'log.txt'
 LOG_NAME_INTERNAL = 'internal_log.txt'
 
-class MFLogger:
+class MALogger:
     _instances = {}
 
-    def __new__(cls, name=MF_USR_LOGGER, logFile=None):
+    def __new__(cls, name=MA_USR_LOGGER, logFile=None):
         if name not in cls._instances:
             cls._instances[name] = super().__new__(cls)
             cls._instances[name]._logger = cls._setupLogger(name, logFile)
@@ -93,7 +93,7 @@ class MFLogger:
     def logger(self):
         return self._logger
 
-def getModelAnalysisLogger(name=MF_USR_LOGGER, logFile=None):
-    return MFLogger(name=name, logFile=logFile).logger
+def getModelAnalysisLogger(name=MA_USR_LOGGER, logFile=None):
+    return MALogger(name=name, logFile=logFile).logger
 
 

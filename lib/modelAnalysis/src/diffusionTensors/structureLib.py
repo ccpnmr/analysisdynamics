@@ -32,18 +32,74 @@ import math
 import warnings
 from collections import defaultdict
 from ccpn.util.Path import aPath
-from Bio.PDB import PDBParser
+from Bio.PDB import PDBParser, Polypeptide
 from Bio.PDB.vectors import Vector
-from ..io.Logger import getModelAnalysisLogger, MF_INTERNAL_LOGGER
+from Bio.SeqUtils import seq1
+import warnings
+from Bio.PDB.PDBExceptions import PDBConstructionWarning
+
+
+from ..io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER
 
 def getStructure(file):
     """Get the Structure object from a file. Only available for PDB extensions"""
+    warnings.simplefilter('ignore', PDBConstructionWarning)
     structure = None
     path = aPath(file)
     if path.is_file() and len(path.suffixes) >= 1 and path.suffixes[-1] == '.pdb':
         parser = PDBParser()
         structure = parser.get_structure("protein", str(path))
     return structure
+
+def getPdbSummary(structure):
+    """
+    Returns a dictionary containing the summary of the PDB file.
+    """
+    # Collecting summary information
+    structureId = structure.id
+    numModels = len(structure)
+    numChains = 0
+    chainNames = []
+    numResidues = 0
+    numAtoms = 0
+
+    for model in structure:
+        for chain in model:
+            numChains += 1
+            chainNames.append(chain.id)
+            for residue in chain:
+                numResidues += 1
+                for atom in residue:
+                    numAtoms += 1
+
+    return {
+        "structureId": structureId,
+        "numModels": numModels,
+        "numChains": numChains,
+        "chainNames": chainNames,
+        "numResidues": numResidues,
+        "numAtoms": numAtoms
+    }
+
+
+def getChainSequences(structure):
+    """
+    Extracts the chain sequences from the PDB file and returns a dictionary where
+    chain IDs are keys and amino acid sequences are values.
+    """
+    chainSequences = {}
+
+    for model in structure:
+        for chain in model:
+            sequence = []
+            for residue in chain:
+                # Check if the residue is a standard amino acid
+                if Polypeptide.is_aa(residue, standard=True):
+                    # Convert the 3-letter residue name to 1-letter code
+                    sequence.append(Polypeptide.three_to_one(residue.get_resname()))
+            chainSequences[chain.id] = ''.join(sequence)
+
+    return chainSequences
 
 def _getCoords(structure):
     coords = np.array([atom.get_coord() for atom in structure.get_atoms()])
@@ -77,7 +133,9 @@ def _getGyrationRadius(squaredDistances):
 
 def _calculateGyrationTensor(coords, com):
     """
-    Calculate the covariance matrix for the coords
+    Calculate the covariance matrix for the coords.
+    The resulting tensor will have units of Å² and can be considered as a covariance matrix of the atomic positions relative to the center of mass.
+    It captures the variance in the atomic coordinates across different dimensions.
     :param coords: array, all structure coord
     :param com: foat,  the center of mass
     :return: array, of shape 3X3.
@@ -203,7 +261,7 @@ def _calculate_NH_vectors(structure):
                     residueId = residue.get_id()[1] #get only the residue number
                     NH_vectorsByResidue[residueId].append(NH_Vector)
                 except KeyError:
-                    getModelAnalysisLogger(MF_INTERNAL_LOGGER).debug(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
+                    getModelAnalysisLogger(MA_INTERNAL_LOGGER).debug(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
                     continue
 
     return NH_vectorsByResidue
@@ -238,7 +296,7 @@ def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, 
     N = _convertEnsembleSelection(ensembleN)
     for residue_id, vectors in vectorsDict.items():
         if len(vectors) == 0:
-            getModelAnalysisLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
+            getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
             return NH_anglesByResidue
         if ensembleUseAll:
             angles = []
@@ -253,7 +311,7 @@ def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, 
                 angle = _calculateNHAngle(vector, principalAxis)
                 NH_anglesByResidue[residue_id] = (angle, np.nan)
             else:
-                getModelAnalysisLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
+                getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
 
     return NH_anglesByResidue
 

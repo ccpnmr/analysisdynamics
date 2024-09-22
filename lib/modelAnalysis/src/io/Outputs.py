@@ -30,9 +30,9 @@ import datetime
 import pandas as pd
 from ccpn.util.decorators import singleton
 from ccpn.util.Path import aPath, fetchDir, joinPath
-from .Logger import (MFLogger,
-                     MF_INTERNAL_LOGGER,
-                     MF_USR_LOGGER,
+from .Logger import (MALogger,
+                     MA_INTERNAL_LOGGER,
+                     MA_USR_LOGGER,
                      LOG_NAME_USR,
                      LOG_NAME_INTERNAL,
                      getModelAnalysisLogger)
@@ -85,8 +85,8 @@ class OutputsHandler(object):
         self.runDirPath = self._fetchRunDirPath()
         self._loggerName = LOG_NAME_USR
         self._internalLoggerName = LOG_NAME_INTERNAL
-        self._usrLoggerWrapper = MFLogger(name=MF_USR_LOGGER, logFile=self._loggerPath)
-        self._internalLoggerWrapper = MFLogger(name=MF_INTERNAL_LOGGER, logFile=self._internalLoggerPath)
+        self._usrLoggerWrapper = MALogger(name=MA_USR_LOGGER, logFile=self._loggerPath)
+        self._internalLoggerWrapper = MALogger(name=MA_INTERNAL_LOGGER, logFile=self._internalLoggerPath)
 
         self._writeVersionToLog()
         self._writeSettingsToLog()
@@ -148,13 +148,13 @@ class OutputsHandler(object):
         msg = '''User's Settings:\n'''
         msg += self._getHandlerRepr(self._settingsHandler)
         msg += '\n'
-        getModelAnalysisLogger(name=MF_USR_LOGGER).info(msg)
+        getModelAnalysisLogger(name=MA_USR_LOGGER).info(msg)
 
     def _writeVersionToLog(self):
 
         msg = f'''Version: {str(self._parent.version)}\n'''
         msg += '\n'
-        getModelAnalysisLogger(name=MF_INTERNAL_LOGGER).info(msg)
+        getModelAnalysisLogger(name=MA_INTERNAL_LOGGER).info(msg)
 
 
     def producePlots(self):

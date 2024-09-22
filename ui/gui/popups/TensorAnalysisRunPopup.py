@@ -31,25 +31,31 @@ __date__ = "$Date: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
 # import ccpn.core #this is needed it to avoid circular imports
 from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
-from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
-from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler
+from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, structureLib, MALogger
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
 from ccpn.util.Logging import getLogger
-
-# Examples while in alpha testing
-# get From Demo Data
 from ccpn.framework.PathsAndUrls import testProjectsPath
-# Pre-populate Examples while in alpha testing
+import datetime
 
+
+TA_log_NAME = 'TA_log'
+
+# Pre-populate Examples while in alpha testing
 EXAMPLES_DIR_PATH = testProjectsPath / 'CcpnModelAnalysisTutorial'
 EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1')
 EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1/inputs/')
 _RATESPATH = aPath('GB1_rates.xlsx')
 _PDBPATH = aPath('gb1.pdb')
+
+PARALLEL_SYMBOL = '\u2225'
+PERPENDICULAR_SYMBOL = '\u22A5'
+CAPITAL_THETA_SYMBOL = '\u0398'
+ANGSTROM_SYMBOL = '\u00C5'
+SUPERSCRIPT  = '\u00B2'
+DEGREE_SYMBOL = '\u00B0'
 
 class RunTensorAnalysisPopup(CcpnDialogMainWidget):
     """
@@ -138,7 +144,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         if v > ensambleCount:
             showWarning('Cannot select', f'The provided molecular structure contains only {ensambleCount} ensembles.')
             self.ensambleNumW.setValue(int(ensambleCount))
-
+    
     def _runScript(self):
         # load the pdb
         # calculate any values
@@ -148,51 +154,111 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         # export tables
         # run pymol
 
-        parser = PDBParser(QUIET=True, )
-        structure = parser.get_structure("protein", str(gb1))
-        # structure = getStructure(ensemble)
+        _resultPath = aPath(self.runOutputDirPath)
+        runTime = datetime.datetime.now().strftime("%d-%m-%y_%H-%M")
 
-        coords = _getCoords(structure)
-        com = _getCOM(coords)
-        dist2 = _getSquaredDistances(coords, com)
-        gyrationRadius = _getGyrationRadius(dist2)
-        tensor = _calculateGyrationTensor(coords, com)
-        eigenvalues = _getEigenvalues(tensor)
-        eigenvectors = _getEigenvectors(tensor)
-        structureIsotropic = _isStructureIsotropic(eigenvalues)
-        structureAxiallySymmetric = _isStructureAxiallySymmetric(eigenvalues)
-        structureFullyAnisotropic = _isStructureFullyAnisotropic(eigenvalues)
+        self._loggerPath = _resultPath / f'Tensor_Analysis_results_{runTime}.txt'
+        pdbfile = self.pdbInputWidget.getText()
+        aPathPdbFile = aPath(pdbfile)
+        fileName = aPathPdbFile.name
+        structure = structureLib.getStructure(pdbfile)
+        pdbSummary = structureLib.getPdbSummary(structure)
+        chainSequences = structureLib.getChainSequences(structure)
 
-        print("Radius of Gyration:", gyrationRadius)
-        print("eigenvalues:", eigenvalues)
-        print("eigenvectors:\n", eigenvectors)
-        print(f"The RoG tensor is approx_isotropic?  {structureIsotropic}")
-        print(f"The RoG tensor is approximately axially symmetric?  {structureAxiallySymmetric}")
-        print(f"The RoG tensor is Fully Anisotropic?  {structureFullyAnisotropic}")
-        if _isStructureAxiallySymmetric:
-            shape = _determineSpheroidShape(eigenvalues)
-            print(f"The overall shape is  {shape}")
+        coords = structureLib._getCoords(structure)
+        com = structureLib._getCOM(coords)
+        dist2 = structureLib._getSquaredDistances(coords, com)
+        gyrationRadius = structureLib._getGyrationRadius(dist2)
+        tensor = structureLib._calculateGyrationTensor(coords, com)
+        eigenvalues = structureLib._getEigenvalues(tensor)
+        eigenvectors = structureLib._getEigenvectors(tensor)
+        structureIsotropic = structureLib._isStructureIsotropic(eigenvalues)
+        structureAxiallySymmetric = structureLib._isStructureAxiallySymmetric(eigenvalues)
+        structureFullyAnisotropic = structureLib._isStructureFullyAnisotropic(eigenvalues)
+        vectorsDict = structureLib._calculate_NH_vectors(structure)
 
-        # Example usage Axially symmetric rotational diffusion. :
-        print('==' * 10, 'ANGLES: ')
-        Dperpendicular, Dparallel = _calculateDperpendicularDparallelEigenvalues(eigenvalues)
-        print(f"_|_D_perpendicular:  {Dperpendicular};  // D_parallel : {Dparallel}")
-        print(f"RATIO D_parallel/ D_perpendicular : {Dparallel / Dperpendicular}")
-        pa = _getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
-        vectorsDict = _calculate_NH_vectors(structure)
-        anglesByRes = _calculateThetaAnglesByVectors(vectorsDict, pa)
-        for residue_id, angleValues in anglesByRes.items():
-            angle, std = angleValues
-            # print(f'Residue {residue_id} angle: {angle}')
+        with open(self._loggerPath, 'w') as resultFile:
+            writeResult = resultFile.write
+            returnLine = '\n'
 
-        cosines = _calculateDirectionCosinesByVectors(vectorsDict, tensor)
+            writeResult(returnLine)
+            writeResult(f'\n~~~~ PDB Summary ~~~~\n')
+            writeResult(returnLine)
+
+            writeResult(f'File Path: {pdbfile}\n')
+            writeResult(f'File name: {fileName}\n')
+            writeResult(f'Structure ID: {pdbSummary["structureId"]}\n')
+            writeResult(f'Number of Models: {pdbSummary["numModels"]}\n')
+            writeResult(f'Number of Chains: {pdbSummary["numChains"]} ({", ".join(pdbSummary["chainNames"])})\n')
+            writeResult(f'Number of Residues: {pdbSummary["numResidues"]}\n')
+            writeResult(f'Number of Atoms: {pdbSummary["numAtoms"]}\n')
+
+            writeResult(returnLine)
+            writeResult(f'\n~~~~ Chain Sequences ~~~~\n')
+            writeResult(returnLine)
+
+            for chainId, sequence in chainSequences.items():
+                writeResult(f'Chain {chainId} sequence: {sequence}\n')
+
+            writeResult(returnLine)
+            writeResult(f'\n~~~~ Tensor Summary ~~~~\n')
+            writeResult(returnLine)
+            writeResult(f'Radius of Gyration ({ANGSTROM_SYMBOL}): {gyrationRadius}\n')
+            writeResult(f'Centre of Mass (COM) ({ANGSTROM_SYMBOL}): {" ".join(f"{item:8.4f}" for item in com)} \n')
+            writeResult(f'Eigenvalues ({ANGSTROM_SYMBOL}{SUPERSCRIPT}): {" ".join(f"{item:8.4f}" for item in eigenvalues)} \n')
+            writeResult(returnLine)
+
+            writeResult('Eigenvectors (unitless):\n')
+            for row in eigenvectors:
+                writeResult(f'''{''.join(f'{item:8.4f}' for item in row)}\n''')
+            writeResult(returnLine)
+
+            writeResult(f'Tensor ({ANGSTROM_SYMBOL}{SUPERSCRIPT}): \n')
+            for row in tensor:
+                writeResult(f'''{''.join(f'{item:8.4f}' for item in row)}\n''')
+            
+            writeResult(returnLine)
+            writeResult('\n~~~~ General Molecular Shape ~~~~\n')
+            writeResult(returnLine)
+            writeResult(f'Is the Molecule (approximately) Isotropic? {"Yes" if structureIsotropic else "No"}\n')
+            writeResult(f'Is the Molecule (approximately) Axially-Symmetric? {"Yes" if structureAxiallySymmetric else "No"}\n')
+            writeResult(f'Is the Molecule (approximately) Anisotropic? {"Yes" if structureFullyAnisotropic else "No"}\n')
+
+            if structureAxiallySymmetric:
+                shape = structureLib._determineSpheroidShape(eigenvalues)
+                writeResult(f'The Overall Axially-Symmetric Shape is {shape}\n')
+                Dperpendicular, Dparallel = structureLib._calculateDperpendicularDparallelEigenvalues(eigenvalues)
+                writeResult(f'D Perpendicular ({PERPENDICULAR_SYMBOL}): {Dperpendicular}\n')
+                writeResult(f'D Parallel ({PARALLEL_SYMBOL}): {Dparallel}\n')
+                writeResult(f'Ratio {PARALLEL_SYMBOL}/{PERPENDICULAR_SYMBOL}: {Dparallel / Dperpendicular}\n')
+                
+                writeResult(returnLine)
+
+                writeResult(f'\n~~~~ Theta Angles ({CAPITAL_THETA_SYMBOL}) in {DEGREE_SYMBOL} ~~~~ \n')
+                pa = structureLib._getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
+                anglesByRes = structureLib._calculateThetaAnglesByVectors(vectorsDict, pa)
+                for residue_id, angleValues in anglesByRes.items():
+                    angle, std = angleValues
+                    writeResult(f'Residue {residue_id} Theta angle: {angle}\n')
+                
+                writeResult(returnLine)
+
+            if structureFullyAnisotropic:
+                writeResult(f'\n~~~~ Cosine Angles in {DEGREE_SYMBOL} ~~~~ \n')
+                cosines = structureLib._calculateDirectionCosinesByVectors(vectorsDict, tensor)
+                for residue_id, angleValues in cosines.items():
+                    angle = angleValues
+                    writeResult(f'Residue {residue_id} cosines angle: {angle}\n')
+            
+            writeResult(returnLine)
+            writeResult(f'\n~~~~ End Results ~~~~ \n')
 
     def _okCallback(self):
 
         outputDirPath = self.dirOutputWidget.getText()
         runName = self.runNameWidget.getText()
-        runOutputDirPath = self._runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
-        getLogger().info(f'Output in directory: {runOutputDirPath} ')
+        self.runOutputDirPath = self._runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
+        getLogger().info(f'Output in directory: {self.runOutputDirPath} ')
 
         self._runScript()
         self._okButton.setEnabled(False)

@@ -63,7 +63,7 @@ from ..SpectralDensityFunctions import SDFHandler
 from ..modelSelectionLib import _ModelSelection, _getBestDiffusionModel
 from ..minimisationScoringFunctions import calculateChiSquared
 from ..SpectralDensityFunctionsConstants import SDMConstants
-from ..io.Logger import getModelAnalysisLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
+from ..io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER, MA_USR_LOGGER
 from ..conversions import formatElapsedTime
 
 
@@ -270,7 +270,7 @@ class LipariSzaboModel(ABC):
 
             for i, DiValue in enumerate(DiValues):
                 params[f'{sv.Di}_{i+1}'].set(value=DiValue, vary=varyTensorParams)
-            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
+            getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
             if self._storeMinimiserProgress:
                 progressDict = self._progressData[residueCode]
                 progressDict[model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
@@ -281,7 +281,7 @@ class LipariSzaboModel(ABC):
 
             # Perform the optimisation
             minSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset)
-            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Minimiser settings: {minSettings}')
+            getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Minimiser settings: {minSettings}')
             try:
                 result = minimizer.minimize(method='differential_evolution', **minSettings)
                 result.model_id = model_id
@@ -290,17 +290,17 @@ class LipariSzaboModel(ABC):
                 if hasConverged: #keep the model for the selection only if it has converged
                     results.append(result)
                 else:
-                    getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Minimisation not converged for residueCode: {residueCode}. Model id: {model_id}. settings: {minSettings} ')
+                    getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Minimisation not converged for residueCode: {residueCode}. Model id: {model_id}. settings: {minSettings} ')
             except Exception as error:
-                getModelAnalysisLogger(MF_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. ')
+                getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. ')
 
         n = len(ratesExp)
         bestMinimiserResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount=iterationCount)
         if bestMinimiserResult is None:
-            getModelAnalysisLogger(MF_USR_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
-            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
+            getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
+            getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
             return
-        getModelAnalysisLogger(MF_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestMinimiserResult.model_id}. {bestMinimiserResult.params.valuesdict()}. _modelSelectionScore: {bestMinimiserResult._modelSelectionScore} ')
+        getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestMinimiserResult.model_id}. {bestMinimiserResult.params.valuesdict()}. _modelSelectionScore: {bestMinimiserResult._modelSelectionScore} ')
         return bestMinimiserResult
     
     def _initialiseOutputDataStructure(self, residueCode, addMinimiserObj=False, addRates=False ):
@@ -512,7 +512,7 @@ class LipariSzaboModel(ABC):
                     df.loc[iter, f'{rate}{sv._ERR}_{field}'] = expError
                     df.loc[iter, f'{rate}_{field}_p'] = pValue
                     df.loc[iter, sv.MODEL_ID] = sdModel.model_id
-            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Progress stored for residue {residueCode}')
+            getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Progress stored for residue {residueCode}')
         except Exception as e:
             getModelAnalysisLogger().warn(f'Cannot store progress. {e}')
 

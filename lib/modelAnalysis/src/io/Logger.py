@@ -93,7 +93,7 @@ class MFLogger:
     def logger(self):
         return self._logger
 
-def getLogger(name=MF_USR_LOGGER, logFile=None):
+def getModelAnalysisLogger(name=MF_USR_LOGGER, logFile=None):
     return MFLogger(name=name, logFile=logFile).logger
 
 

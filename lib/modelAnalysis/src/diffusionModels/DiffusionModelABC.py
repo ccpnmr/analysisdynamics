@@ -63,7 +63,7 @@ from ..SpectralDensityFunctions import SDFHandler
 from ..modelSelectionLib import _ModelSelection, _getBestDiffusionModel
 from ..minimisationScoringFunctions import calculateChiSquared
 from ..SpectralDensityFunctionsConstants import SDMConstants
-from ..io.Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
+from ..io.Logger import getModelAnalysisLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
 from ..conversions import formatElapsedTime
 
 
@@ -123,7 +123,7 @@ class DiffusionModelHandler(object):
     def _initModelFromSettings(self):
         modelName = self.settingsHandler.diffusionModel
         if model := self.getModelByName(modelName):
-            getLogger().debug(f'Starting Minimisation {model} -- {modelName}')
+            getModelAnalysisLogger().debug(f'Starting Minimisation {model} -- {modelName}')
             self.activeModel = model(self)
 
     def startMinimisation(self):
@@ -270,7 +270,7 @@ class LipariSzaboModel(ABC):
 
             for i, DiValue in enumerate(DiValues):
                 params[f'{sv.Di}_{i+1}'].set(value=DiValue, vary=varyTensorParams)
-            getLogger(MF_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
+            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
             if self._storeMinimiserProgress:
                 progressDict = self._progressData[residueCode]
                 progressDict[model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
@@ -281,7 +281,7 @@ class LipariSzaboModel(ABC):
 
             # Perform the optimisation
             minSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset)
-            getLogger(MF_INTERNAL_LOGGER).info(f'Minimiser settings: {minSettings}')
+            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Minimiser settings: {minSettings}')
             try:
                 result = minimizer.minimize(method='differential_evolution', **minSettings)
                 result.model_id = model_id
@@ -290,17 +290,17 @@ class LipariSzaboModel(ABC):
                 if hasConverged: #keep the model for the selection only if it has converged
                     results.append(result)
                 else:
-                    getLogger(MF_INTERNAL_LOGGER).info(f'Minimisation not converged for residueCode: {residueCode}. Model id: {model_id}. settings: {minSettings} ')
+                    getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Minimisation not converged for residueCode: {residueCode}. Model id: {model_id}. settings: {minSettings} ')
             except Exception as error:
-                getLogger(MF_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. ')
+                getModelAnalysisLogger(MF_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. ')
 
         n = len(ratesExp)
         bestMinimiserResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount=iterationCount)
         if bestMinimiserResult is None:
-            getLogger(MF_USR_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
-            getLogger(MF_INTERNAL_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
+            getModelAnalysisLogger(MF_USR_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
+            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
             return
-        getLogger(MF_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestMinimiserResult.model_id}. {bestMinimiserResult.params.valuesdict()}. _modelSelectionScore: {bestMinimiserResult._modelSelectionScore} ')
+        getModelAnalysisLogger(MF_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestMinimiserResult.model_id}. {bestMinimiserResult.params.valuesdict()}. _modelSelectionScore: {bestMinimiserResult._modelSelectionScore} ')
         return bestMinimiserResult
     
     def _initialiseOutputDataStructure(self, residueCode, addMinimiserObj=False, addRates=False ):
@@ -326,8 +326,8 @@ class LipariSzaboModel(ABC):
 
     def startMinimisation(self):
 
-        getLogger().info('Minimisation started.')
-        getLogger().info(f'Active model: {self.name}')
+        getModelAnalysisLogger().info('Minimisation started.')
+        getModelAnalysisLogger().info(f'Active model: {self.name}')
         startTime = time.time()
         ratesData = self._diffusionModelHandler.getRatesData()
         dataGroupedByResidue = ratesData.groupby(sv.NMRRESIDUECODE)
@@ -339,17 +339,17 @@ class LipariSzaboModel(ABC):
         self._estimatedS2  = self._getInitialS2()
         DiValues =  self._getInitialDiEstimatesFromTc(tc)  # just the initial values prior to minimisation (model dependent)
         self._initialDi = DiValues
-        getLogger().info(f'Estimate Tc: {tc}')
-        getLogger().info(f'Estimate Di: {DiValues}')
-        getLogger().info(f'Estimate S2: {self._estimatedS2}')
-        getLogger().info('Fitting started')
+        getModelAnalysisLogger().info(f'Estimate Tc: {tc}')
+        getModelAnalysisLogger().info(f'Estimate Di: {DiValues}')
+        getModelAnalysisLogger().info(f'Estimate S2: {self._estimatedS2}')
+        getModelAnalysisLogger().info('Fitting started')
         stepCount += 1
 
         ## ~~~~ Step 2): Local Minimisation for the Model selection.  ~~~~ #
         ##  Using the estimated Di, keep the param fix and do a model selection.
 
         resultRows = []
-        getLogger().info(f'Starting model Selection. Estimated initial Tc: {tc} ...')
+        getModelAnalysisLogger().info(f'Starting model Selection. Estimated initial Tc: {tc} ...')
         for residueCode, residueData in dataGroupedByResidue:
             minimiserResult = self._minimiseResidue(residueData, DiValues=DiValues, varyTensorParams=False,  iterationCount=stepCount)
             _rowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=True, addRates=True)
@@ -382,9 +382,9 @@ class LipariSzaboModel(ABC):
         stepCount += 1
         # ~~~~ Step 3) individual residues with Tc variable, global X2~~~~ #
         ##  Get the median Tc  as the initial value, keep it fix and do a model selection.
-        getLogger().info('Computing step 3....')
+        getModelAnalysisLogger().info('Computing step 3....')
         finalResultRows = []
-        getLogger().info(f'Starting final optimisation. Tc variable: {tc} ...')
+        getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable: {tc} ...')
         for ix, row in globalDataFrame.iterrows():
             residueCode = row[sv.NMRRESIDUECODE]
             _mcRowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=False, addRates=False)
@@ -434,14 +434,14 @@ class LipariSzaboModel(ABC):
         _mcResult[sv.TC] = tcMedian
         _mcResult[sv.TC_ERR] = tcErrMedian
         totX2 = _mcResult[sv.CHISQR].sum()
-        getLogger().info(f'Total X^2 for {self.name} Model: {totX2}')
+        getModelAnalysisLogger().info(f'Total X^2 for {self.name} Model: {totX2}')
 
         dataFrameName = f'Step_{stepCount}_Final_Optimisation'
         self.resultDataFrames[dataFrameName] = _mcResult
         self._finalDataFrame = _mcResult
         endTime = time.time()
         elapsedTime = formatElapsedTime(startTime, endTime)
-        getLogger().info(f'Minimisation completed in {elapsedTime}')
+        getModelAnalysisLogger().info(f'Minimisation completed in {elapsedTime}')
 
 
     def _getFinalTc(self, df):
@@ -512,9 +512,9 @@ class LipariSzaboModel(ABC):
                     df.loc[iter, f'{rate}{sv._ERR}_{field}'] = expError
                     df.loc[iter, f'{rate}_{field}_p'] = pValue
                     df.loc[iter, sv.MODEL_ID] = sdModel.model_id
-            getLogger(MF_INTERNAL_LOGGER).info(f'Progress stored for residue {residueCode}')
+            getModelAnalysisLogger(MF_INTERNAL_LOGGER).info(f'Progress stored for residue {residueCode}')
         except Exception as e:
-            getLogger().warn(f'Cannot store progress. {e}')
+            getModelAnalysisLogger().warn(f'Cannot store progress. {e}')
 
     def _getInitialTc(self):
         """Get the initial TauC, overall correlation time, from the rates, filtering-out values with NOE < 0.65 which are indicative of fast internal mobility.
@@ -627,12 +627,12 @@ class LipariSzaboModel(ABC):
             dataFrame = self._reorderColumns(dataFrame)
             outputPath = f'{outputdir}/{dataFrameName}.csv'
             dataFrame.to_csv(outputPath)
-            getLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
+            getModelAnalysisLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
 
         if self._modelSelectionObj._storeEvaluations:
             outputPath = f'{outputdir}/_modelSelectionEvaluations.csv'
             self._modelSelectionObj._save(outputPath)
-            getLogger().info(f'Exported Model Selection Evaluations to {outputPath}')
+            getModelAnalysisLogger().info(f'Exported Model Selection Evaluations to {outputPath}')
 
         if self._storeMinimiserProgress:
             for residueCode, _progressData in self._progressData.items():
@@ -642,7 +642,7 @@ class LipariSzaboModel(ABC):
                     outputPath = outputDir / f'{residueCode}_Model_{modId}.csv'
                     dataFrame = self._reorderColumns(dataFrame)
                     dataFrame.to_csv(outputPath)
-                    getLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
+                    getModelAnalysisLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

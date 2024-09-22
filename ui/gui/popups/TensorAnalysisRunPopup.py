@@ -38,6 +38,7 @@ from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
+from ccpn.util.Logging import getLogger
 
 # Examples while in alpha testing
 # get From Demo Data
@@ -63,8 +64,10 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                          size=(315, 300), minimumSize=None, **kwds)
 
         self.settingsHandler = SettingsHandler(None)
-        self._createWidgets()
+        self._initialDirectory = EXAMPLES_DIR_PATH # Just a starting point instead of the user home directory
         self._runOutputDirPath = ''
+
+        self._createWidgets()
         # enable the buttons
         self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
         self.setCloseButton(callback=self.reject, tipText='Close')
@@ -76,22 +79,19 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
 
     def _createWidgets(self):
 
-
         row = 0
         self.runNameWidget = EntryCompoundWidget(self.mainWidget, labelText='New Run Name',
                                                  entryText='TensorAnalysis',
                                                  maximumWidths=(200, 200),
                                                  grid=(row, 0), gridSpan=(1, 1))
         row += 1
-        fType = 'XLSX (*.xlsx)'
-        initialDirectory = EXAMPLES_DIR_PATH # Just a starting point instead of the user home directory
 
         row += 1
         self.pdbInputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
                                         labelText='PDB Input File Path',
                                         entryText=str(EXAMPLE_DIR_PATH / _PDBPATH),
                                         compoundKwds={
-                                            'directory': str(initialDirectory),
+                                            'directory': str(self._initialDirectory),
                                          'fileFilter': '.pdb',
                                          },
                                         grid=(row, 0), gridSpan=(1, 1),
@@ -114,22 +114,15 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         row += 1
         self.dirOutputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
                                                           labelText='Output Directory Path',
-                                                          entryText= str(initialDirectory),
+                                                          entryText= str(self._initialDirectory),
                                                           compoundKwds={
-                                                              'directory': str(initialDirectory),
+                                                              'directory': str(self._initialDirectory),
                                                               'fileMode': 'directory',
                                                           },
                                                           grid=(row, 0), gridSpan=(1, 1),
                                                           maximumWidths=(200, 200),
                                                           sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                         )
-        row += 1
-        self.commentWidget = EntryCompoundWidget(parent=self.mainWidget,
-                                                          labelText='Comment',
-                                                          grid=(row, 0), gridSpan=(1, 1),
-                                                          maximumWidths=(200, 200),
-                                                          sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
-                                                          )
 
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
 
@@ -147,15 +140,59 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             self.ensambleNumW.setValue(int(ensambleCount))
 
     def _runScript(self):
-        pass
+        # load the pdb
+        # calculate any values
+        #  put in a log file
+        #
+        #  calculate angles
+        # export tables
+        # run pymol
 
+        parser = PDBParser(QUIET=True, )
+        structure = parser.get_structure("protein", str(gb1))
+        # structure = getStructure(ensemble)
+
+        coords = _getCoords(structure)
+        com = _getCOM(coords)
+        dist2 = _getSquaredDistances(coords, com)
+        gyrationRadius = _getGyrationRadius(dist2)
+        tensor = _calculateGyrationTensor(coords, com)
+        eigenvalues = _getEigenvalues(tensor)
+        eigenvectors = _getEigenvectors(tensor)
+        structureIsotropic = _isStructureIsotropic(eigenvalues)
+        structureAxiallySymmetric = _isStructureAxiallySymmetric(eigenvalues)
+        structureFullyAnisotropic = _isStructureFullyAnisotropic(eigenvalues)
+
+        print("Radius of Gyration:", gyrationRadius)
+        print("eigenvalues:", eigenvalues)
+        print("eigenvectors:\n", eigenvectors)
+        print(f"The RoG tensor is approx_isotropic?  {structureIsotropic}")
+        print(f"The RoG tensor is approximately axially symmetric?  {structureAxiallySymmetric}")
+        print(f"The RoG tensor is Fully Anisotropic?  {structureFullyAnisotropic}")
+        if _isStructureAxiallySymmetric:
+            shape = _determineSpheroidShape(eigenvalues)
+            print(f"The overall shape is  {shape}")
+
+        # Example usage Axially symmetric rotational diffusion. :
+        print('==' * 10, 'ANGLES: ')
+        Dperpendicular, Dparallel = _calculateDperpendicularDparallelEigenvalues(eigenvalues)
+        print(f"_|_D_perpendicular:  {Dperpendicular};  // D_parallel : {Dparallel}")
+        print(f"RATIO D_parallel/ D_perpendicular : {Dparallel / Dperpendicular}")
+        pa = _getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
+        vectorsDict = _calculate_NH_vectors(structure)
+        anglesByRes = _calculateThetaAnglesByVectors(vectorsDict, pa)
+        for residue_id, angleValues in anglesByRes.items():
+            angle, std = angleValues
+            # print(f'Residue {residue_id} angle: {angle}')
+
+        cosines = _calculateDirectionCosinesByVectors(vectorsDict, tensor)
 
     def _okCallback(self):
 
         outputDirPath = self.dirOutputWidget.getText()
         runName = self.runNameWidget.getText()
-        # create the output directory w.........................here to dump the settings and results
         runOutputDirPath = self._runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
+        getLogger().info(f'Output in directory: {runOutputDirPath} ')
 
         self._runScript()
         self._okButton.setEnabled(False)

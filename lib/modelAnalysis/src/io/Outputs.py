@@ -35,7 +35,7 @@ from .Logger import (MFLogger,
                      MF_USR_LOGGER,
                      LOG_NAME_USR,
                      LOG_NAME_INTERNAL,
-                     getLogger)
+                     getModelAnalysisLogger)
 from .plots import plotS2TeRexResults
 
 @singleton
@@ -143,18 +143,18 @@ class OutputsHandler(object):
         msg = '''User's Inputs:\n'''
         msg += self._getHandlerRepr(self._inputsHandler)
         msg += '\n'
-        getLogger().info(msg)
+        getModelAnalysisLogger().info(msg)
 
         msg = '''User's Settings:\n'''
         msg += self._getHandlerRepr(self._settingsHandler)
         msg += '\n'
-        getLogger(name=MF_USR_LOGGER).info(msg)
+        getModelAnalysisLogger(name=MF_USR_LOGGER).info(msg)
 
     def _writeVersionToLog(self):
 
         msg = f'''Version: {str(self._parent.version)}\n'''
         msg += '\n'
-        getLogger(name=MF_INTERNAL_LOGGER).info(msg)
+        getModelAnalysisLogger(name=MF_INTERNAL_LOGGER).info(msg)
 
 
     def producePlots(self):
@@ -167,7 +167,7 @@ class OutputsHandler(object):
             dataFrame.name = dataFrameName
             outputPath = f'{outputdir}/{dataFrameName}.pdf'
             dataFrames.append(dataFrame)
-            getLogger().info(f'Exported PDF: {dataFrameName} to {outputPath}')
+            getModelAnalysisLogger().info(f'Exported PDF: {dataFrameName} to {outputPath}')
             plotS2TeRexResults(dfs=[dataFrame], outputPath=outputPath,
                                titlePdf=dataFrameName, windowTitle='',
                                scatterSize=3, modelColumnName='model_id', interactive=False)
@@ -177,4 +177,4 @@ class OutputsHandler(object):
         plotS2TeRexResults(dfs=dataFrames, outputPath=outputPath,
                            titlePdf='Combined Steps', windowTitle='',
                            scatterSize=3, modelColumnName='model_id', interactive=False)
-        getLogger().info(f'Exported PDF: "combinedSteps" to {outputPath}')
+        getModelAnalysisLogger().info(f'Exported PDF: "combinedSteps" to {outputPath}')

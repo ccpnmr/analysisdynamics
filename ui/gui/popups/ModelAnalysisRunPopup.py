@@ -35,8 +35,7 @@ from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler
-from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Logger import getLogger as getMAnalysisLogger
+from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, structureLib, getModelAnalysisLogger
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
 from ccpn.util.Logging import getLogger as getCcpnLogger
@@ -75,7 +74,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                 if (p := self._preferences) and (path := p.general.userWorkingPath):
                     self._runOutputDirPath = path
         except Exception as err:
-            getMAnalysisLogger().warn('Cannot find CCPN preferences {err}')
+            getCcpnLogger().warn(f'Cannot find CCPN preferences {err}')
 
         self._createWidgets()
         # enable the buttons
@@ -171,6 +170,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                           sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                         )
         row += 1
+        ## input a comment here to be copied in the logger...
         self.commentWidget = EntryCompoundWidget(parent=self.mainWidget,
                                                           labelText='Comment',
                                                           grid=(row, 0), gridSpan=(1, 1),
@@ -293,6 +293,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         COPY = 'Copy to clipboard'
         reply = MessageDialog.showMulti('Minimisation running on the background',  f'Check log and results in {str(self._runOutputDirPath)}',
                                         texts=['Close', COPY],
+                                        iconPath='icons/dialog-ok',
                                         parent=self)
         if reply == COPY:
             copyToClipboard([str(self._runOutputDirPath)])

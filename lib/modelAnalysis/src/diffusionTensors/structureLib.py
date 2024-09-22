@@ -34,7 +34,7 @@ from collections import defaultdict
 from ccpn.util.Path import aPath
 from Bio.PDB import PDBParser
 from Bio.PDB.vectors import Vector
-from ..io.Logger import getLogger, MF_INTERNAL_LOGGER
+from ..io.Logger import getModelAnalysisLogger, MF_INTERNAL_LOGGER
 
 def getStructure(file):
     """Get the Structure object from a file. Only available for PDB extensions"""
@@ -203,7 +203,7 @@ def _calculate_NH_vectors(structure):
                     residueId = residue.get_id()[1] #get only the residue number
                     NH_vectorsByResidue[residueId].append(NH_Vector)
                 except KeyError:
-                    getLogger(MF_INTERNAL_LOGGER).debug(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
+                    getModelAnalysisLogger(MF_INTERNAL_LOGGER).debug(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
                     continue
 
     return NH_vectorsByResidue
@@ -238,7 +238,7 @@ def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, 
     N = _convertEnsembleSelection(ensembleN)
     for residue_id, vectors in vectorsDict.items():
         if len(vectors) == 0:
-            getLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
+            getModelAnalysisLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
             return NH_anglesByResidue
         if ensembleUseAll:
             angles = []
@@ -253,7 +253,7 @@ def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, 
                 angle = _calculateNHAngle(vector, principalAxis)
                 NH_anglesByResidue[residue_id] = (angle, np.nan)
             else:
-                getLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
+                getModelAnalysisLogger(MF_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
 
     return NH_anglesByResidue
 

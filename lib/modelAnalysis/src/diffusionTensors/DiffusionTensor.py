@@ -31,7 +31,7 @@ import numpy as np
 from Bio.PDB import PDBParser
 from ccpn.util.Path import aPath
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
-from ..io.Logger import getLogger
+from ..io.Logger import getModelAnalysisLogger
 from . import structureLib as lib
 from decorator import decorator
 
@@ -39,7 +39,7 @@ from decorator import decorator
 def isStructureAvailalble(func, self, *args, **kwargs):
     _property = '_structureObj'  # Change this to the desired property name
     if getattr(self, _property) is None:
-        getLogger().warn(f'Cannot execute {func.__name__} without a valid {_property}. Returning None')
+        getModelAnalysisLogger().warn(f'Cannot execute {func.__name__} without a valid {_property}. Returning None')
         return
     return func(self, *args, **kwargs)
 
@@ -112,7 +112,7 @@ class StructureHandler(object):
         if self.isAxiallySymmetric():
             return lib._determineSpheroidShape(self._eigenvalues)
         else:
-            getLogger().warn('Cannot determine the Spheroid Shape for a non Axially-Symmetric structure')
+            getModelAnalysisLogger().warn('Cannot determine the Spheroid Shape for a non Axially-Symmetric structure')
 
     def getDiffusionCoefficientsForSpheroid(self):
         if self.isAxiallySymmetric():
@@ -159,7 +159,7 @@ class StructureHandler(object):
             if path.is_file() and len(path.suffixes) >= 1 and path.suffixes[-1] == '.pdb':
                 self._parser = PDBParser(QUIET=True)
             else:
-                getLogger().warn(f'Error loading file {path}. This file is not yet supported. Please use a .pdb file')
+                getModelAnalysisLogger().warn(f'Error loading file {path}. This file is not yet supported. Please use a .pdb file')
         return self._parser
 
     def _parseStructure(self):

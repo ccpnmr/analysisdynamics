@@ -31,4 +31,7 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Outputs import OutputsHandler
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Inputs import InputsHandler
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Settings import SettingsHandler
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Logger import getModelAnalysisLogger
 
+##  ~~~  Structure lib  ~~~  ##
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors import structureLib

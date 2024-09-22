@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 # from numba import jit
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
-from .io.Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
+from .io.Logger import getModelAnalysisLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
 
 def calculateAIC(k, n, x2):
     """
@@ -191,12 +191,12 @@ def _getBestDiffusionModel(models, totScoreMethod:str=sv.BICc):
                 totScoreModelResults.append(totScore)
                 statsResults = '; '.join(f'Total {name}: {score:.2f}' for name, score in results.items())
                 msg = f'Diffusion Model {runModel.name} results: Total X^2: {totX2:.2f}; {statsResults}. Models ID Sum: {k}; Converged Residues Count: {n}'
-                getLogger().info(msg)
+                getModelAnalysisLogger().info(msg)
 
             else:
                 totScore = np.inf
                 totScoreModelResults.append(totScore)
-                getLogger().warn(f'Cannot calculate total {totScoreMethod} for {runModel.name} model. Cannot find the column {sv.CHISQR} in the result data')
+                getModelAnalysisLogger().warn(f'Cannot calculate total {totScoreMethod} for {runModel.name} model. Cannot find the column {sv.CHISQR} in the result data')
         else:
             totScore = np.inf
             totScoreModelResults.append(totScore)
@@ -205,5 +205,5 @@ def _getBestDiffusionModel(models, totScoreMethod:str=sv.BICc):
     minScoreIndex = np.nanargmin(totScoreModelResults)
     bestScoredModel = models[minScoreIndex]
     lowestScore = totScoreModelResults[minScoreIndex]
-    getLogger().info(f'Best Model by Total {totScoreMethod}: {bestScoredModel.name}.Total Score: {lowestScore}')
+    getModelAnalysisLogger().info(f'Best Model by Total {totScoreMethod}: {bestScoredModel.name}.Total Score: {lowestScore}')
     return bestScoredModel

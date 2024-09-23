@@ -45,9 +45,8 @@ TA_log_NAME = 'TA_log'
 
 # Pre-populate Examples while in alpha testing
 EXAMPLES_DIR_PATH = testProjectsPath / 'CcpnModelAnalysisTutorial'
-EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1')
-EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1/inputs/')
-_RATESPATH = aPath('GB1_rates.xlsx')
+EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH
+EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('GyrationTensorAnalysis/')
 _PDBPATH = aPath('gb1.pdb')
 
 PARALLEL_SYMBOL = '\u2225'
@@ -120,7 +119,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         row += 1
         self.dirOutputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
                                                           labelText='Output Directory Path',
-                                                          entryText= str(self._initialDirectory),
+                                                          entryText= str(EXAMPLE_DIR_PATH),
                                                           compoundKwds={
                                                               'directory': str(self._initialDirectory),
                                                               'fileMode': 'directory',
@@ -156,11 +155,12 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
 
         _resultPath = aPath(self.runOutputDirPath)
         runTime = datetime.datetime.now().strftime("%d-%m-%y_%H-%M")
-
-        self._resultPath = _resultPath / f'{self.runName}_{runTime}.txt'
         pdbfile = self.pdbInputWidget.getText()
         aPathPdbFile = aPath(pdbfile)
-        fileName = aPathPdbFile.name
+        fileName = aPathPdbFile.stem
+
+        self._resultPath = _resultPath / f'{self.runName}_{fileName}_{runTime}.txt'
+
         structure = structureLib.getStructure(pdbfile)
         pdbSummary = structureLib.getPdbSummary(structure)
         chainSequences = structureLib.getChainSequences(structure)
@@ -170,11 +170,14 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         com = structureLib._getCOM(coords)
         dist2 = structureLib._getSquaredDistances(coords, com)
         gyrationRadius = structureLib._getGyrationRadius(dist2)
-        tensor = structureLib._calculateGyrationTensor(coords, com)
-        eigenvalues = structureLib._getEigenvalues(tensor)
-        eigenvectors = structureLib._getEigenvectors(tensor)
+        gyrationTensor = structureLib._calculateGyrationTensor(coords, com)
+        eigenvalues = structureLib._getEigenvalues(gyrationTensor)
+        eigenvectors = structureLib._getEigenvectors(gyrationTensor)
         structureIsotropic = structureLib._isStructureIsotropic(eigenvalues)
-        structureAxiallySymmetric = structureLib._isStructureAxiallySymmetric(eigenvalues)
+        if structureIsotropic:
+            structureAxiallySymmetric = False
+        else:
+            structureAxiallySymmetric = structureLib._isStructureAxiallySymmetric(eigenvalues)
         structureFullyAnisotropic = structureLib._isStructureFullyAnisotropic(eigenvalues)
         vectorsDict = structureLib._calculate_NH_vectors(structure)
 
@@ -202,7 +205,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 writeResult(f'Chain {chainNum+1} sequence: {sequence}\n')
 
             writeResult(returnLine)
-            writeResult(f'\n~~~~ Tensor Summary ~~~~\n')
+            writeResult(f'\n~~~~ Gyration Tensor Summary ~~~~\n')
             writeResult(returnLine)
             writeResult(f'Radius of Gyration ({ANGSTROM_SYMBOL}): {gyrationRadius}\n')
             writeResult(f'Centre of Mass (COM) ({ANGSTROM_SYMBOL}): {" ".join(f"{item:8.4f}" for item in com)} \n')
@@ -214,8 +217,8 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 writeResult(f'''{''.join(f'{item:8.4f}' for item in row)}\n''')
             writeResult(returnLine)
 
-            writeResult(f'Tensor ({A_SQUARED}): \n')
-            for row in tensor:
+            writeResult(f'Gyration Tensor ({A_SQUARED}): \n')
+            for row in gyrationTensor:
                 writeResult(f'''{''.join(f'{item:8.4f}' for item in row)}\n''')
             
             writeResult(returnLine)
@@ -224,6 +227,11 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             writeResult(f'Is the Molecule (approximately) Isotropic? {"Yes" if structureIsotropic else "No"}\n')
             writeResult(f'Is the Molecule (approximately) Axially-Symmetric? {"Yes" if structureAxiallySymmetric else "No"}\n')
             writeResult(f'Is the Molecule (approximately) Anisotropic? {"Yes" if structureFullyAnisotropic else "No"}\n')
+
+            # if structureIsotropic:
+            #     writeResult(returnLine)
+            #     writeResult('\n ---Isotropic Summary --- \n')
+            #     writeResult(returnLine)
 
             if structureAxiallySymmetric:
                 writeResult(returnLine)
@@ -247,17 +255,20 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 
                 writeResult(returnLine)
 
-            if structureFullyAnisotropic:
-                writeResult(returnLine)
-                writeResult('\n --- Anisotropic Summary --- \n')
-                writeResult(returnLine)
-                writeResult(f'\n~~~~ Cosine Angles in {DEGREE_SYMBOL} ~~~~ \n')
-                cosines = structureLib._calculateDirectionCosinesByVectors(vectorsDict, tensor)
-                for residue_id, angleValues in cosines.items():
-                    angle = angleValues
-                    writeResult(f'Residue {residue_id} cosines angle: {angle}\n')
-            
+            # if structureFullyAnisotropic:
+            #     writeResult(returnLine)
+            #     writeResult('\n --- Anisotropic Summary --- \n')
+            #     writeResult(returnLine)
+
             writeResult(returnLine)
+            writeResult('\n~~~~ Direction Cosine Angles (x, y, z) ~~~~\n')
+            writeResult(returnLine)
+
+            cosines = structureLib._calculateDirectionCosinesByVectors(vectorsDict, gyrationTensor)
+            for residue_id, angleValues in cosines.items():
+                angle = angleValues
+                writeResult(f'Residue {residue_id}: {" ".join(f"{item:8.4f}" for item in angle)}\n')
+
             writeResult(f'\n~~~~ End Results ~~~~ \n')
 
     def _okCallback(self):

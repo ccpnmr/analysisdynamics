@@ -29,7 +29,7 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 
 import numpy as np
 import math
-import warnings
+import pandas as pd
 from collections import defaultdict
 from ccpn.util.Path import aPath
 from Bio.PDB import PDBParser, Polypeptide
@@ -39,7 +39,17 @@ import warnings
 from Bio.PDB.PDBExceptions import PDBConstructionWarning
 
 
-from ..io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER
+MODEL_ID = 'Model_ID'
+CHAIN_ID = 'Chain_ID'
+RESIDUE_ID = 'Residue_ID'
+ATOM_IDS = 'Atom_IDs'
+VECTOR_X = 'Vector_X'
+VECTOR_Y = 'Vector_Y'
+VECTOR_Z = 'Vector_Z'
+THETA = 'Theta'
+DIRCOS_X = 'Dir_cos_X'
+DIRCOS_Y = 'Dir_cos_Y'
+DIRCOS_Z = 'Dir_cos_Z'
 
 def getStructure(file):
     """Get the Structure object from a file. Only available for PDB extensions"""
@@ -195,6 +205,45 @@ def _getPrincipalAxisDiffusion(eigenvalues, eigenvectors):
     principalAxis = eigenvectors[:, np.argmax(eigenvalues)]
     return Vector(principalAxis)
 
+
+def getPrincipalAxisDiffusionIsotropic(eigenvalues, eigenvectors):
+    """
+    Calculate the principal axis for an isotropic model.
+
+    :param eigenvalues: 1D array of eigenvalues.
+    :param eigenvectors: 2D array of eigenvectors.
+    :return: Principal axis as a Vector.
+    """
+    averageEigenvector = np.mean(eigenvectors, axis=1)
+    principalAxis = averageEigenvector / np.linalg.norm(averageEigenvector)
+    return Vector(principalAxis)
+
+
+def getPrincipalAxisDiffusionAxiallySymmetric(eigenvalues, eigenvectors):
+    """
+    Calculate the principal axis for an axially symmetric model.
+
+    :param eigenvalues: 1D array of eigenvalues.
+    :param eigenvectors: 2D array of eigenvectors.
+    :return: Principal axis as a Vector.
+    """
+    return _getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
+
+
+def getPrincipalAxesDiffusionAnisotropic(eigenvalues, eigenvectors):
+    """
+    Calculate the principal axes for an anisotropic model.
+
+    :param eigenvalues: 1D array of eigenvalues.
+    :param eigenvectors: 2D array of eigenvectors.
+    :return: List of principal axes (Vector objects).
+    """
+    sortedIndices = np.argsort(eigenvalues)[::-1]  # Sort in descending order
+    sortedEigenvectors = eigenvectors[:, sortedIndices]
+    principalAxes = [Vector(sortedEigenvectors[:, i]) for i in range(sortedEigenvectors.shape[1])]
+    return principalAxes
+
+
 def _calculateRperpendicularRparallelEigenvalues(eigenvalues):
     """
     Calculate the parallel and perpendicular elements from the eigenvalues.
@@ -263,10 +312,51 @@ def _calculate_NH_vectors(structure):
                     residueId = residue.get_id()[1] #get only the residue number
                     NH_vectorsByResidue[residueId].append(NH_Vector)
                 except KeyError:
-                    getModelAnalysisLogger(MA_INTERNAL_LOGGER).debug(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
+                    # getModelAnalysisLogger(MA_INTERNAL_LOGGER).debug(f'Error in {residue.get_id()} while calculating the NH vector. Could be caused by missing atoms information for the residue.')
+                    continue
+    return NH_vectorsByResidue
+
+
+def calculateNHVectorsToDataFrame(structure):
+    """
+    Given a structure, calculate the NH vector for each residue in each chain and model.
+    Output the results into a pandas DataFrame with columns:
+    ['Model_ID', 'Chain_ID', 'Residue_ID', 'Atom_IDs', 'Vector_X', 'Vector_Y', 'Vector_Z']
+    """
+    data = defaultdict(list)  # This will hold rows for the DataFrame
+
+    for model in structure:
+        modelId = model.get_id()  # Get the model ID
+        for chain in model:
+            chainId = chain.get_id()  # Get the chain ID
+            for residue in chain:
+                residueId = residue.get_id()[1]  # Get the residue number
+                try:
+                    # Get N and H atoms, calculate the NH vector
+                    N_atom = residue['N']
+                    H_atom = residue['H']
+                    N_coord = Vector(N_atom.get_coord())
+                    H_coord = Vector(H_atom.get_coord())
+                    NH_vector = H_coord - N_coord
+
+                    # Append values to defaultdict
+                    data[MODEL_ID].append(modelId)
+                    data[CHAIN_ID].append(chainId)
+                    data[RESIDUE_ID].append(residueId)
+                    data[ATOM_IDS].append("N,H")
+                    data[VECTOR_X].append(NH_vector[0])
+                    data[VECTOR_Y].append(NH_vector[1])
+                    data[VECTOR_Z].append(NH_vector[2])
+
+                except KeyError:
+                    # logger = getModelAnalysisLogger(MA_INTERNAL_LOGGER)
+                    warnings.warn(f"Error in residue {residue.get_id()} for model {modelId}, chain {chainId}. Could be missing atoms.")
                     continue
 
-    return NH_vectorsByResidue
+    # Convert defaultdict to DataFrame
+    df = pd.DataFrame(data)
+    return df
+
 
 def _calculateNHAngle(nhVector, principalAxis):
     """
@@ -298,7 +388,7 @@ def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, 
     N = _convertEnsembleSelection(ensembleN)
     for residue_id, vectors in vectorsDict.items():
         if len(vectors) == 0:
-            getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
+            # getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
             return NH_anglesByResidue
         if ensembleUseAll:
             angles = []
@@ -313,9 +403,22 @@ def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, 
                 angle = _calculateNHAngle(vector, principalAxis)
                 NH_anglesByResidue[residue_id] = (angle, np.nan)
             else:
-                getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
-
+                # getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
+                continue
     return NH_anglesByResidue
+
+
+def _calculateThetaAnglesFromVectorDf(vectorsDf, principalAxis) -> pd.DataFrame:
+    """
+    """
+    vectorsDfcopy = vectorsDf.copy()
+    for ix, row in vectorsDf.iterrows():
+        vectorCoord = row[[VECTOR_X, VECTOR_Y, VECTOR_Z]].values
+        vector = Vector(vectorCoord)
+        angle = _calculateNHAngle(vector, principalAxis)
+        vectorsDfcopy.loc[ix, THETA] = angle
+    return vectorsDfcopy
+
 
 def _calculateDirectionCosineNHvector(nhVector, tensor):
     """
@@ -327,11 +430,29 @@ def _calculateDirectionCosineNHvector(nhVector, tensor):
     nhDirectionCosines = eigenvectors.T @ nhVector  # the @ symbol is an operator for matrix multiplication.
     return nhDirectionCosines
 
+def _calculateDirectionCosinesFromVectorsDf(vectorsDf, tensor) -> pd.DataFrame:
+    """
+    Calculate the Direction Cosines x,y,z for each NH vector to the tensor eigenVectors.
+    """
+    vectorsDfcopy = vectorsDf.copy()
+    for ix, row in vectorsDf.iterrows():
+        vectorCoord = row[[VECTOR_X, VECTOR_Y, VECTOR_Z]].values
+        vector = Vector(vectorCoord)
+        nhVector = vector.normalized()
+        nhVectorData = nhVector.get_array()
+        nhDirectionCosines = _calculateDirectionCosineNHvector(nhVectorData, tensor)
+        columns = [DIRCOS_X, DIRCOS_Y, DIRCOS_Z]
+        for i, value in enumerate(nhDirectionCosines):
+            vectorsDfcopy.loc[ix, columns[i]] = nhDirectionCosines[i]
+    return vectorsDfcopy
+
 
 def _calculateDirectionCosinesByVectors(vectorsDict, tensor):
     """
     Used in Fully anisotropic rotational diffusion model.
     Calculate the Direction Cosines x,y,z for each NH vector to the tensor eigenVectors.
+    Directional cosines describe the orientation of a vector in relation to a set of coordinate axes.
+    They are the cosines of the angles between the vector and each of the coordinate axes (x, y, and z in a 3D space).
     """
     NH_cosCoordsByResidue = {}
     for residue_id, vectors in vectorsDict.items():
@@ -378,6 +499,7 @@ if __name__ == "__main__":
     parser = PDBParser(QUIET=True,)
     structure = parser.get_structure("protein", str(gb1))
    # structure = getStructure(ensemble)
+    df = calculateNHVectorsToDataFrame(structure)
 
     coords = _getCoords(structure)
     com = _getCOM(coords)

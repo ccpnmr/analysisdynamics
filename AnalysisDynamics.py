@@ -53,7 +53,7 @@ class Dynamics(Assign):
                         ("ETA Analysis... ", self._showNotImplemented, [('enabled', False)]),
                         ("Rates Report... ", self._showNotImplemented, [('enabled', False)]),
                         (),
-                        ("Tensor Analysis...", self._showNotImplemented, [('enabled', False)]),
+                        ("Gyration Tensor Analysis...", self._showRunGyrationTensorAnalysisPopup, [('enabled', True)]),
                         ("Consistency Tests...", self._showRunConsistencyTestPopup, [('enabled', True)]),
                         ("Models Analysis...", self._showRunModelAnalysisPopup, [('shortcut', 'ma'), ('enabled', True)]),
                         (),
@@ -71,6 +71,12 @@ class Dynamics(Assign):
         """
         from ccpn.ui.gui.widgets.MessageDialog import showWarning
         showWarning('Not implemented yet!',  'This function has not been implemented in the current version')
+
+    def _showRunGyrationTensorAnalysisPopup(self, *args):
+        from ccpn.AnalysisDynamics.ui.gui.popups.TensorAnalysisRunPopup import RunTensorAnalysisPopup
+        popup = RunTensorAnalysisPopup(parent=self.ui.mainWindow)
+        popup.show()
+        popup.raise_()
 
     def _showRunModelAnalysisPopup(self, *args):
         from ccpn.AnalysisDynamics.ui.gui.popups.ModelAnalysisRunPopup import RunModelAnalysisPopup

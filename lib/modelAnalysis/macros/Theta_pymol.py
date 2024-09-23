@@ -84,13 +84,16 @@ def visualize_diffusion_axis(pdb_file, coordinates, principal_axis):
             cgo.CYLINDER, *n_coord, *(n_coord + nh_vector), 0.05, 1, 1, 1, 1, 1, 1
             ]
         # cmd.load_cgo(nh_axis, f'nh_axis_{residue_num}')
-
+        # Label the angle theta
+        print('n_coord:',n_coord, type(n_coord))
+        print('nh_axis',nh_axis, type(nh_axis))
         cgo_name = f'nh_axis_{residue_num}'
         cmd.load_cgo(nh_axis, cgo_name)
         cmd.group(NH_vectors_group, cgo_name, 'add')
 
         # Label the angle theta
         label_position = (n_coord + nh_vector).tolist()
+        print('label_position', label_position)
         # cmd.pseudoatom(f'label_{chain_id}_{residue_num}', pos=label_position)
         t = f'{theta:.2f}'
         print(f'Residue {residue_num} -- NH Theta: {t}°')
@@ -114,6 +117,40 @@ def visualize_diffusion_axis(pdb_file, coordinates, principal_axis):
         ]
     cmd.load_cgo(principal_axis_cgo, 'principal_axis')
 
+
+def __runMacro_(pdb_file, axes):
+    # Load the PDB file in PyMOL
+    cmd.reinitialize()
+    cmd.load(pdb_file)
+    parser = PDB.PDBParser()
+    structure = parser.get_structure("protein", pdb_file)
+    coordinates = np.array([atom.get_coord() for atom in structure.get_atoms()])
+    NH_vectors_group = 'NH_Vectors_Group'
+    cmd.group(NH_vectors_group, 'none')  # Initialize the NH group
+
+    for model in structure:
+        for chain in model:
+            for residue in chain:
+                try:
+                    n_atom = residue['N']
+                    h_atom = residue['H']
+                    n_coord = n_atom.get_coord()
+                    h_coord = h_atom.get_coord()
+                    residue_id =  residue.get_id()[1] # (chain ID, residue number)
+                except:
+                    print(f'Error in {residue} retrieving H-N atoms')
+                    continue
+                # Draw the NH axis
+                createNhArrow(n_coord, h_coord, residue_id=residue_id, group_name=NH_vectors_group)
+
+    center_of_mass = np.mean(coordinates, axis=0)
+    drawPrincipalAxes(axes, center_of_mass)
+    # Select the backbone N and H atoms
+    backbone_NH = 'backbone_NH'
+    cmd.select(backbone_NH, "backbone and (name N or name H)")
+    cmd.show("sticks", backbone_NH)
+
+
 # Example usage
 cmd.reinitialize()
 pdb_file = gb1 = '/Users/luca/Documents/NMR-Data/Relaxation/Fred_Musket/GB1/FWM_analysis_gb1_relax/gb1.pdb'
@@ -129,3 +166,5 @@ principal_axis = principal_axis_of_diffusion(gyration_tensor)
 print('principal_axis', principal_axis)
 
 visualize_diffusion_axis(pdb_file, coordinates, principal_axis)
+
+# run /Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/lib/modelAnalysis/macros/Theta_pymol.py

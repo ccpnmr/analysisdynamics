@@ -22,6 +22,8 @@ __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 __author__ = "$Author: Luca Mureddu $"
 __date__ = "$Date: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
+
+import pandas as pd
 #=========================================================================================
 # Start of code
 #=========================================================================================
@@ -37,7 +39,7 @@ from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandl
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
 from ccpn.util.Logging import getLogger
-from ccpn.framework.PathsAndUrls import testProjectsPath
+from ccpn.framework.PathsAndUrls import testProjectsPath, analysisDynamicsPath
 import datetime
 
 
@@ -158,9 +160,15 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         pdbfile = self.pdbInputWidget.getText()
         aPathPdbFile = aPath(pdbfile)
         fileName = aPathPdbFile.stem
-
-        self._resultPath = _resultPath / f'{self.runName}_{fileName}_{runTime}.txt'
-
+        logFileName = f'{self.runName}_{fileName}_{runTime}'
+        self._vectorFileName = _resultPath /  f'Vectors_{fileName}_{runTime}.csv'
+        self._thetaFileName = _resultPath /  f'Thetas_{fileName}_{runTime}.csv'
+        self._cosFileName = _resultPath /  f'Directional_Cosines_{fileName}_{runTime}.csv'
+        self._axesFileName = _resultPath /  f'Axes_{fileName}_{runTime}.csv'
+        baseResultPath = _resultPath / f'{logFileName}'
+        self._resultPath = f'{baseResultPath}.txt'
+        ensembleN = int(self.ensambleNumW.getValue())
+        ensembleN = structureLib._convertEnsembleSelection(ensembleN)
         structure = structureLib.getStructure(pdbfile)
         pdbSummary = structureLib.getPdbSummary(structure)
         chainSequences = structureLib.getChainSequences(structure)
@@ -180,6 +188,20 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             structureAxiallySymmetric = structureLib._isStructureAxiallySymmetric(eigenvalues)
         structureFullyAnisotropic = structureLib._isStructureFullyAnisotropic(eigenvalues)
         vectorsDict = structureLib._calculate_NH_vectors(structure)
+
+        # NHVectors
+        df = structureLib.calculateNHVectorsToDataFrame(structure)
+        if not df.empty:
+            df = df[df[structureLib.MODEL_ID]==ensembleN] # export only the selected ensemble
+            df.to_csv(self._vectorFileName)
+
+            cosAnglesDf = structureLib._calculateDirectionCosinesFromVectorsDf(df, gyrationTensor)
+            cosAnglesDf.to_csv(self._cosFileName)
+
+            if structureAxiallySymmetric:
+                pa = structureLib._getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
+                thetaDf = structureLib._calculateThetaAnglesFromVectorDf(df, pa)
+                thetaDf.to_csv(self._thetaFileName)
 
         with open(self._resultPath, 'w') as resultFile:
             writeResult = resultFile.write
@@ -228,48 +250,109 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             writeResult(f'Is the Molecule (approximately) Axially-Symmetric? {"Yes" if structureAxiallySymmetric else "No"}\n')
             writeResult(f'Is the Molecule (approximately) Anisotropic? {"Yes" if structureFullyAnisotropic else "No"}\n')
 
-            # if structureIsotropic:
-            #     writeResult(returnLine)
-            #     writeResult('\n ---Isotropic Summary --- \n')
-            #     writeResult(returnLine)
+            if structureIsotropic:
+                writeResult(returnLine)
+                writeResult('\n --- Isotropic Summary --- \n')
+                writeResult(returnLine)
+                principalAxis = structureLib.getPrincipalAxisDiffusionIsotropic(eigenvalues, eigenvectors).get_array()
+                v = f'''{''.join(f'{item:8.4f}' for item in principalAxis)}\n'''
+                writeResult(f'Diffusion Axes:\n')
+                for i in range(3):
+                    writeResult(f'{v}')
+                writeResult(returnLine)
 
             if structureAxiallySymmetric:
                 writeResult(returnLine)
                 writeResult('\n --- Axially-Symmetric Summary --- \n')
                 writeResult(returnLine)
                 shape = structureLib._determineSpheroidShape(eigenvalues)
-                writeResult(f'The Overall Shape is {shape}\n')
                 Rperpendicular, Rparallel = structureLib._calculateRperpendicularRparallelEigenvalues(eigenvalues)
+                principalAxis = structureLib._getPrincipalAxisDiffusion(eigenvalues, eigenvectors).get_array()
+                writeResult(f'The Overall Shape is {shape}\n')
                 writeResult(f'R Perpendicular {PERPENDICULAR_SYMBOL} ({A_SQUARED}) : {Rperpendicular}\n')
                 writeResult(f'R Parallel {PARALLEL_SYMBOL} ({A_SQUARED}): {Rparallel}\n')
                 writeResult(f'Ratio {PARALLEL_SYMBOL}/{PERPENDICULAR_SYMBOL}: {Rparallel / Rperpendicular}\n')
-                
+                v = f'''{''.join(f'{item:8.4f}' for item in principalAxis)}\n'''
+                writeResult(f'Principal Axis of Diffusion  {v}\n')
                 writeResult(returnLine)
 
-                writeResult(f'\n~~~~ Theta Angles ({CAPITAL_THETA_SYMBOL}) in {DEGREE_SYMBOL} ~~~~ \n')
-                pa = structureLib._getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
-                anglesByRes = structureLib._calculateThetaAnglesByVectors(vectorsDict, pa)
-                for residue_id, angleValues in anglesByRes.items():
-                    angle, std = angleValues
-                    writeResult(f'Residue {residue_id} Theta angle: {angle}\n')
-                
+            if structureFullyAnisotropic:
+                writeResult(returnLine)
+                writeResult('\n --- Anisotropic Summary --- \n')
+                writeResult(returnLine)
+                principalAxisVectors = structureLib.getPrincipalAxesDiffusionAnisotropic(eigenvalues, eigenvectors)
+                writeResult(f'Principal Axes of Diffusion: \n')
+                principalAxis = [v.get_array() for v in principalAxisVectors]
+                for ax in principalAxis:
+                    v = f'''{''.join(f'{item:8.4f}' for item in ax)}\n'''
+                    writeResult(f'{v}')
                 writeResult(returnLine)
 
-            # if structureFullyAnisotropic:
-            #     writeResult(returnLine)
-            #     writeResult('\n --- Anisotropic Summary --- \n')
-            #     writeResult(returnLine)
+            axesDf = pd.DataFrame(principalAxis)
+            axesDf.to_csv(self._axesFileName, index=False, header=False)
 
+            writeResult(f'\n~~~~ Other Files ~~~~ \n')
             writeResult(returnLine)
-            writeResult('\n~~~~ Direction Cosine Angles (x, y, z) ~~~~\n')
+            writeResult(f'Axes Exported in : {self._axesFileName}')
             writeResult(returnLine)
-
-            cosines = structureLib._calculateDirectionCosinesByVectors(vectorsDict, gyrationTensor)
-            for residue_id, angleValues in cosines.items():
-                angle = angleValues
-                writeResult(f'Residue {residue_id}: {" ".join(f"{item:8.4f}" for item in angle)}\n')
+            writeResult(returnLine)
+            writeResult(f'Vectors Exported in : {self._vectorFileName}')
+            writeResult(returnLine)
+            writeResult(f'Directional Cosines Exported in : {self._cosFileName}')
+            writeResult(returnLine)
+            if structureAxiallySymmetric:
+                writeResult(f'Theta angles Exported in : {self._thetaFileName}')
 
             writeResult(f'\n~~~~ End Results ~~~~ \n')
+
+    def _runOnPymol(self):
+        from ccpn.framework.Application import getApplication
+        import os
+        import subprocess
+
+        application = getApplication()
+        if application is None:
+            MessageDialog.showMessage('Cannot run pymol', 'Run this popup from within the main CcpNmr Application')
+            return
+        pymolPath = application.preferences.externalPrograms.pymol
+        if not os.path.exists(pymolPath):
+            ok = MessageDialog.showOkCancelWarning('Molecular Viewer not Set', 'Select the executable file on preferences')
+            if ok:
+                from ccpn.ui.gui.popups.PreferencesPopup import PreferencesPopup
+                pp = PreferencesPopup(parent=self.mainWindow, mainWindow=self.mainWindow)
+                pp.tabWidget.setCurrentIndex(pp.tabWidget.count() - 1)
+                pp.exec_()
+                return
+        pymolTensorPath = aPath('macros/pymol_GyrationTensorMacro.py')
+        pymol_script = analysisDynamicsPath / pymolTensorPath
+        pdb_file = self.pdbInputWidget.getText()
+        axes_file = self._axesFileName
+
+        try:
+            # Build the command
+            cmd = [
+                str(pymolPath),  # PyMOL executable
+                # '-cq',  # Command-line mode (-c) and quiet mode (-q)
+                '-r', str(pymol_script),  # Run the PyMOL Python script
+                '--', str(pdb_file), str(axes_file)  # Script arguments: PDB and axes CSV
+                ]
+
+            # Start PyMOL asynchronously
+            print('CMD,', cmd)
+            process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            # Capture stdout and stderr asynchronously
+            stdout, stderr = process.communicate()
+            # Log output and error
+            if stdout:
+                getLogger().info(f"PyMOL Output: {stdout.decode()}")
+            if stderr:
+                getLogger().warn(f"PyMOL Error: {stderr.decode()}")
+
+            return process
+
+        except Exception as e:
+            getLogger().warn(f"Failed to run PyMOL script: {e}")
+            return None
 
     def _okCallback(self):
 
@@ -279,6 +362,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         getLogger().info(f'Output in directory: {self.runOutputDirPath} ')
 
         self._runScript()
+        self._runOnPymol()
         self._okButton.setEnabled(False)
         self.accept()
         # MessageDialog.showMessage('Minimisation Started', f'Process running on the background. \nResults in {str(runOutputDirPath)}')

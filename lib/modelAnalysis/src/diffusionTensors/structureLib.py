@@ -195,24 +195,26 @@ def _getPrincipalAxisDiffusion(eigenvalues, eigenvectors):
     principalAxis = eigenvectors[:, np.argmax(eigenvalues)]
     return Vector(principalAxis)
 
-def _calculateDperpendicularDparallelEigenvalues(eigenvalues):
+def _calculateRperpendicularRparallelEigenvalues(eigenvalues):
     """
-    Calculate the parallel and perpendicular elements from the eigenvalues
+    Calculate the parallel and perpendicular elements from the eigenvalues.
+    R_{\parallel} : Describes the molecule’s largest extension along a principal axis (largest eigenvalue).
+	R_{\perp} : Describes the spread perpendicular to the largest axis (average of the other two eigenvalues).
     :param eigenvalues: 1D array
-    :return: tuple, Dperpendicular, Dparallel
+    :return: tuple, Rperpendicular, Rparallel
     """
     # Sort eigenvalues in descending order
     eigenvalues_sorted = np.sort(eigenvalues)[::-1]
     # Extract the parallel (largest eigenvalue) and the perpendicular (average of the two smaller eigenvalues)
-    Dparallel = eigenvalues_sorted[0] # Largest eigenvalue corresponds to the longest diffusion axis. Parallel
-    Dperpendicular = np.mean(eigenvalues_sorted[1:]) # Average of the other two eigenvalues to get the perpendicular
-    return Dperpendicular, Dparallel
+    Rparallel = eigenvalues_sorted[0] # Largest eigenvalue corresponds to the longest diffusion axis. Parallel
+    Rperpendicular = np.mean(eigenvalues_sorted[1:]) # Average of the other two eigenvalues to get the perpendicular
+    return Rperpendicular, Rparallel
 
 def getDiffusionCoefficientsForSpheroid(eigenvalues):
     """    Calculate diffusion coefficients D_par and D_per from eigenvalues.
     """
-    Iperpendicular, Iparallel =  _calculateDperpendicularDparallelEigenvalues(eigenvalues)
-    Dperpendicular, Dparallel = 1/Iperpendicular, 1/Iparallel
+    Rperpendicular, Rparallel =  _calculateRperpendicularRparallelEigenvalues(eigenvalues)
+    Dperpendicular, Dparallel = 1/Rperpendicular, 1/Rparallel
     return Dperpendicular, Dparallel
 
 
@@ -227,7 +229,7 @@ def _determineSpheroidShape(eigenvalues):
     :return: 'Prolate' if prolate spheroid, 'Oblate' if oblate spheroid
     """
     # Calculate diffusion coefficients
-    Dperpendicular, Dparallel = _calculateDperpendicularDparallelEigenvalues(eigenvalues)
+    Dperpendicular, Dparallel = _calculateRperpendicularRparallelEigenvalues(eigenvalues)
     # Determine the shape based on diffusion coefficients
     if Dparallel > Dperpendicular:
         return 'Prolate'
@@ -400,7 +402,7 @@ if __name__ == "__main__":
 
     # Example usage Axially symmetric rotational diffusion. :
     print('=='*10, 'ANGLES: ')
-    Dperpendicular, Dparallel = _calculateDperpendicularDparallelEigenvalues(eigenvalues)
+    Dperpendicular, Dparallel = _calculateRperpendicularRparallelEigenvalues(eigenvalues)
     print(f"_|_D_perpendicular:  {Dperpendicular};  // D_parallel : {Dparallel}")
     print(f"RATIO D_parallel/ D_perpendicular : {Dparallel/Dperpendicular}")
     pa = _getPrincipalAxisDiffusion(eigenvalues, eigenvectors)

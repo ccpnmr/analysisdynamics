@@ -56,7 +56,7 @@ CAPITAL_THETA_SYMBOL = '\u0398'
 ANGSTROM_SYMBOL = '\u00C5'
 SUPERSCRIPT  = '\u00B2'
 DEGREE_SYMBOL = '\u00B0'
-
+A_SQUARED = f'{ANGSTROM_SYMBOL}{SUPERSCRIPT}'
 class RunTensorAnalysisPopup(CcpnDialogMainWidget):
     """
 
@@ -64,7 +64,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
     FIXEDWIDTH = True
     FIXEDHEIGHT = False
 
-    title = 'Run Tensor Analysis (Alpha)'
+    title = 'Run Gyration Tensor Analysis (Alpha)'
     def __init__(self, parent=None, title=title,  **kwds):
         super().__init__(parent, setLayout=True, windowTitle=title,
                          size=(315, 300), minimumSize=None, **kwds)
@@ -157,13 +157,14 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         _resultPath = aPath(self.runOutputDirPath)
         runTime = datetime.datetime.now().strftime("%d-%m-%y_%H-%M")
 
-        self._loggerPath = _resultPath / f'Tensor_Analysis_results_{runTime}.txt'
+        self._resultPath = _resultPath / f'{self.runName}_{runTime}.txt'
         pdbfile = self.pdbInputWidget.getText()
         aPathPdbFile = aPath(pdbfile)
         fileName = aPathPdbFile.name
         structure = structureLib.getStructure(pdbfile)
         pdbSummary = structureLib.getPdbSummary(structure)
         chainSequences = structureLib.getChainSequences(structure)
+        chainNames = ({", ".join(pdbSummary["chainNames"])})
 
         coords = structureLib._getCoords(structure)
         com = structureLib._getCOM(coords)
@@ -177,10 +178,10 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         structureFullyAnisotropic = structureLib._isStructureFullyAnisotropic(eigenvalues)
         vectorsDict = structureLib._calculate_NH_vectors(structure)
 
-        with open(self._loggerPath, 'w') as resultFile:
+        with open(self._resultPath, 'w') as resultFile:
             writeResult = resultFile.write
             returnLine = '\n'
-
+            writeResult('Gyration Tensor Analysis Results')
             writeResult(returnLine)
             writeResult(f'\n~~~~ PDB Summary ~~~~\n')
             writeResult(returnLine)
@@ -188,8 +189,8 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             writeResult(f'File Path: {pdbfile}\n')
             writeResult(f'File name: {fileName}\n')
             writeResult(f'Structure ID: {pdbSummary["structureId"]}\n')
-            writeResult(f'Number of Models: {pdbSummary["numModels"]}\n')
-            writeResult(f'Number of Chains: {pdbSummary["numChains"]} ({", ".join(pdbSummary["chainNames"])})\n')
+            writeResult(f'Number of Models (Ensemble): {pdbSummary["numModels"]}\n')
+            writeResult(f'Number of Chains: {pdbSummary["numChains"]} \n')
             writeResult(f'Number of Residues: {pdbSummary["numResidues"]}\n')
             writeResult(f'Number of Atoms: {pdbSummary["numAtoms"]}\n')
 
@@ -197,15 +198,15 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             writeResult(f'\n~~~~ Chain Sequences ~~~~\n')
             writeResult(returnLine)
 
-            for chainId, sequence in chainSequences.items():
-                writeResult(f'Chain {chainId} sequence: {sequence}\n')
+            for chainNum, (chainId, sequence) in enumerate(chainSequences.items()):
+                writeResult(f'Chain {chainNum+1} sequence: {sequence}\n')
 
             writeResult(returnLine)
             writeResult(f'\n~~~~ Tensor Summary ~~~~\n')
             writeResult(returnLine)
             writeResult(f'Radius of Gyration ({ANGSTROM_SYMBOL}): {gyrationRadius}\n')
             writeResult(f'Centre of Mass (COM) ({ANGSTROM_SYMBOL}): {" ".join(f"{item:8.4f}" for item in com)} \n')
-            writeResult(f'Eigenvalues ({ANGSTROM_SYMBOL}{SUPERSCRIPT}): {" ".join(f"{item:8.4f}" for item in eigenvalues)} \n')
+            writeResult(f'Eigenvalues ({A_SQUARED}): {" ".join(f"{item:8.4f}" for item in eigenvalues)} \n')
             writeResult(returnLine)
 
             writeResult('Eigenvectors (unitless):\n')
@@ -213,7 +214,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 writeResult(f'''{''.join(f'{item:8.4f}' for item in row)}\n''')
             writeResult(returnLine)
 
-            writeResult(f'Tensor ({ANGSTROM_SYMBOL}{SUPERSCRIPT}): \n')
+            writeResult(f'Tensor ({A_SQUARED}): \n')
             for row in tensor:
                 writeResult(f'''{''.join(f'{item:8.4f}' for item in row)}\n''')
             
@@ -225,12 +226,15 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             writeResult(f'Is the Molecule (approximately) Anisotropic? {"Yes" if structureFullyAnisotropic else "No"}\n')
 
             if structureAxiallySymmetric:
+                writeResult(returnLine)
+                writeResult('\n --- Axially-Symmetric Summary --- \n')
+                writeResult(returnLine)
                 shape = structureLib._determineSpheroidShape(eigenvalues)
-                writeResult(f'The Overall Axially-Symmetric Shape is {shape}\n')
-                Dperpendicular, Dparallel = structureLib._calculateDperpendicularDparallelEigenvalues(eigenvalues)
-                writeResult(f'D Perpendicular ({PERPENDICULAR_SYMBOL}): {Dperpendicular}\n')
-                writeResult(f'D Parallel ({PARALLEL_SYMBOL}): {Dparallel}\n')
-                writeResult(f'Ratio {PARALLEL_SYMBOL}/{PERPENDICULAR_SYMBOL}: {Dparallel / Dperpendicular}\n')
+                writeResult(f'The Overall Shape is {shape}\n')
+                Rperpendicular, Rparallel = structureLib._calculateRperpendicularRparallelEigenvalues(eigenvalues)
+                writeResult(f'R Perpendicular {PERPENDICULAR_SYMBOL} ({A_SQUARED}) : {Rperpendicular}\n')
+                writeResult(f'R Parallel {PARALLEL_SYMBOL} ({A_SQUARED}): {Rparallel}\n')
+                writeResult(f'Ratio {PARALLEL_SYMBOL}/{PERPENDICULAR_SYMBOL}: {Rparallel / Rperpendicular}\n')
                 
                 writeResult(returnLine)
 
@@ -244,6 +248,9 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 writeResult(returnLine)
 
             if structureFullyAnisotropic:
+                writeResult(returnLine)
+                writeResult('\n --- Anisotropic Summary --- \n')
+                writeResult(returnLine)
                 writeResult(f'\n~~~~ Cosine Angles in {DEGREE_SYMBOL} ~~~~ \n')
                 cosines = structureLib._calculateDirectionCosinesByVectors(vectorsDict, tensor)
                 for residue_id, angleValues in cosines.items():
@@ -256,8 +263,8 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
     def _okCallback(self):
 
         outputDirPath = self.dirOutputWidget.getText()
-        runName = self.runNameWidget.getText()
-        self.runOutputDirPath = self._runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
+        self.runName = self.runNameWidget.getText()
+        self.runOutputDirPath = self._runOutputDirPath = aPath(fetchDir(outputDirPath, self.runName))
         getLogger().info(f'Output in directory: {self.runOutputDirPath} ')
 
         self._runScript()

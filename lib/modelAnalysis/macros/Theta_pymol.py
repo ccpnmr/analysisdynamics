@@ -117,7 +117,7 @@ def visualize_diffusion_axis(pdb_file, coordinates, principal_axis):
 # Example usage
 cmd.reinitialize()
 pdb_file = gb1 = '/Users/luca/Documents/NMR-Data/Relaxation/Fred_Musket/GB1/FWM_analysis_gb1_relax/gb1.pdb'
-pdb_file  = '/Users/luca/Documents/NMR-Data/Relaxation/bmrb/15445/2jnb_offset_trunc.pdb'
+# pdb_file  = '/Users/luca/Documents/NMR-Data/Relaxation/bmrb/15445/2jnb_offset_trunc.pdb'
 
 nh_vectors, residue_ids = calculate_nh_vectors(pdb_file)
 parser = PDB.PDBParser()

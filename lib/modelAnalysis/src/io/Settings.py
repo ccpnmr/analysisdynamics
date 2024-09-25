@@ -42,7 +42,8 @@ class SettingsHandler(CcpNmrJson):
     _JSON_FILE = None
     classVersion = 3.1
     saveAllTraitsToJson = True
-    _availableDiffusionModels = [sv.ISOTROPIC, sv.AXIALLY_SYMMETRIC, sv.ANISOTROPIC, sv.ALL_MODELS]
+    # _availableDiffusionModels = [sv.ISOTROPIC, sv.AXIALLY_SYMMETRIC, sv.ANISOTROPIC, sv.ALL_MODELS]
+    _availableDiffusionModels = [sv.ISOTROPIC, sv.AXIALLY_SYMMETRIC, sv.ALL_MODELS]
 
     # calculation settings
     errorCalculationMethod = Unicode(allow_none=False, default_value='MonteCarlo').tag(info='The name of the error Calculation Method. Allowed: MonteCarlo, BootStrapping')

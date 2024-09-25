@@ -77,7 +77,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
 
         self._createWidgets()
         # enable the buttons
-        self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
+        self.setOkButton(callback=self._okCallback, text='Run ', enabled=True)
         self.setCloseButton(callback=self.reject, tipText='Close')
         self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
 

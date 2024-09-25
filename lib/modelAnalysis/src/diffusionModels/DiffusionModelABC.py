@@ -856,6 +856,6 @@ class FullyAnisotropicModel(LipariSzaboModel):
 
 DiffusionModelHandler.register(IsotropicModel)
 DiffusionModelHandler.register(AxialSymmetricModel)
-DiffusionModelHandler.register(FullyAnisotropicModel)
+# DiffusionModelHandler.register(FullyAnisotropicModel)
 
 

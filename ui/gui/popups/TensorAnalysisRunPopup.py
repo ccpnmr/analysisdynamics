@@ -23,7 +23,6 @@ __version__ = "$Revision: 3.2.2 $"
 __author__ = "$Author: Luca Mureddu $"
 __date__ = "$Date: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
 
-import pandas as pd
 #=========================================================================================
 # Start of code
 #=========================================================================================
@@ -31,6 +30,7 @@ import pandas as pd
 
 
 # import ccpn.core #this is needed it to avoid circular imports
+import pandas as pd
 from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.util.Path import aPath, fetchDir
@@ -158,7 +158,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         self._vectorFileName = _resultPath /  f'Vectors_{fileName}_{runTime}.csv'
         self._thetaFileName = _resultPath /  f'Thetas_{fileName}_{runTime}.csv'
         self._cosFileName = _resultPath /  f'Directional_Cosines_{fileName}_{runTime}.csv'
-        self._axesFileName = _resultPath /  f'Axes_{fileName}_{runTime}.csv'
+        self._eigenDataFileName = _resultPath / f'EigenData_{fileName}_{runTime}.csv'
         baseResultPath = _resultPath / f'{logFileName}'
         self._resultPath = f'{baseResultPath}.txt'
         ensembleN = int(self.ensambleNumW.getValue())
@@ -282,12 +282,19 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                     writeResult(f'{v}')
                 writeResult(returnLine)
 
-            axesDf = pd.DataFrame(principalAxis)
-            axesDf.to_csv(self._axesFileName, index=False, header=False)
+            eigenData = {
+                'Eigenvalues'   : eigenvalues,
+                'Eigenvector_X': eigenvectors[:, 0],
+                'Eigenvector_Y': eigenvectors[:, 1],
+                'Eigenvector_Z': eigenvectors[:, 2]
+                }
+
+            eigenDataDf = pd.DataFrame(eigenData)
+            eigenDataDf.to_csv(self._eigenDataFileName, index=False)
 
             writeResult(f'\n~~~~ Other Files ~~~~ \n')
             writeResult(returnLine)
-            writeResult(f'Axes Exported in: {self._axesFileName}')
+            writeResult(f'EigenData Exported in: {self._eigenDataFileName}')
             writeResult(returnLine)
             writeResult(returnLine)
             writeResult(f'Vectors Exported in: {self._vectorFileName}')
@@ -320,7 +327,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         pymolTensorPath = aPath('macros/pymol_GyrationTensorMacro.py')
         pymol_script = analysisDynamicsPath / pymolTensorPath
         pdb_file = self.pdbInputWidget.getText()
-        axes_file = self._axesFileName
+        axes_file = self._eigenDataFileName
 
         try:
             # Build the command

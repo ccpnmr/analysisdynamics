@@ -9,32 +9,38 @@ from Bio.PDB.PDBExceptions import PDBConstructionWarning
 warnings.simplefilter('ignore', PDBConstructionWarning)
 
 
-def drawPrincipalAxes(axes, center_of_mass, axis_lengths=(10, 10, 10)):
+def drawPrincipalAxes(eigenvalues, eigenvectors, center_of_mass):
     """
-    Draws three principal axes from the given axes and center of mass in PyMOL.
+    Draws principal axes from the given axes and center of mass in PyMOL.
+    Each axis is drawn in the x, y, and z directions, scaled according to the eigenvalues.
 
-    :param axes: 3x3 array or list of principal axes (each row represents an axis)
+    :param eigenvalues: A list or array of eigenvalues corresponding to each principal axis
+    :param eigenvectors: 3x3 array or list of principal axes (each row represents an axis)
     :param center_of_mass: The center of mass coordinates (array-like)
-    :param axis_lengths: The length of the axes to be drawn in both directions
     """
-    colors = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]  # Colors: red, green, blue for the three axes
-    axesLabels = [f'{i+1}' for i,k in enumerate(axes) ]
-    if len(axes) == 3:
-        axesLabels = ['X', 'Y', 'Z']
-    if len(axes) == 1:
-        axesLabels = ['Principal']
+    colors = [(1, 0, 0), (1, 0.5, 0), (0, 0, 1)]  # Colors: red, orange, blue for the three axes
+    axesLabels = ['X', 'Y', 'Z']
 
-    for i, axis in enumerate(axes):
-        principal_axis = Vector(axis).normalized()
-        start_point = center_of_mass - principal_axis.get_array() * axis_lengths[i]  # Extend in both directions
-        end_point = center_of_mass + principal_axis.get_array() * axis_lengths[i]
+    # Calculate axis lengths by taking the square root of the eigenvalues
+    axis_lengths = np.sqrt(eigenvalues)
+
+    # Iterate over each axis
+    for i in range(3):
+        # Use the eigenvector corresponding to the i-th principal axis
+        principal_axis = eigenvectors[:, i]  # Use eigenvectors directly
+
+        # Scale the principal axis direction using the square root of the eigenvalues
+        scaled_axis = principal_axis * axis_lengths[i]
+
+        start_point = center_of_mass - scaled_axis  # Extend in negative direction
+        end_point = center_of_mass + scaled_axis  # Extend in positive direction
 
         # Create CGO object for each principal axis (cylinder and cones at both ends)
         axisCGO = [
             cgo.CYLINDER, *start_point, *end_point, 0.2, *colors[i], *colors[i],
-            cgo.CONE, *end_point, *(end_point + principal_axis.get_array() * 2), 0.4, 0.0, *colors[i], *colors[i],
-            cgo.CONE, *start_point, *(start_point - principal_axis.get_array() * 2), 0.4, 0.0, *colors[i], *colors[i]
-            ]
+            cgo.CONE, *end_point, *(end_point + scaled_axis * 0.5), 0.4, 0.0, *colors[i], *colors[i],
+            cgo.CONE, *start_point, *(start_point - scaled_axis * 0.5), 0.4, 0.0, *colors[i], *colors[i]
+        ]
 
         # Load the CGO object into PyMOL with a unique name
         cmd.load_cgo(axisCGO, f'{axesLabels[i]}_Axis')
@@ -69,14 +75,17 @@ def createNhArrow(n_coord, h_coord, residue_id, group_name, scale=5, shaft_radiu
         ]
 
     # Load the CGO object into PyMOL
-    cgo_name = f'nh_axis_{residue_id}'
-    cmd.load_cgo(nh_axis_cgo, cgo_name)
+    try:
+        cgo_name = f'nh_axis_{residue_id}'
+        cmd.load_cgo(nh_axis_cgo, cgo_name)
 
-    # Add the CGO object to the specified group
-    cmd.group(group_name, cgo_name, 'add')
+        # Add the CGO object to the specified group
+        cmd.group(group_name, cgo_name, 'add')
+    except Exception as err:
+        pass
 
 
-def runMacro(pdb_file, axes):
+def runMacro(pdb_file, eigenvalues, eigenvectors):
     # Load the PDB file in PyMOL
     cmd.reinitialize()
     cmd.load(pdb_file)
@@ -110,7 +119,7 @@ def runMacro(pdb_file, axes):
     center_of_mass = np.mean(coordinates, axis=0)
 
     # Draw principal axes
-    drawPrincipalAxes(axes, center_of_mass)
+    drawPrincipalAxes(eigenvalues, eigenvectors, center_of_mass)
 
     # Select the backbone N and H atoms
     backbone_NH = 'backbone_NH'
@@ -118,12 +127,15 @@ def runMacro(pdb_file, axes):
     cmd.show("sticks", backbone_NH)
     cmd.deselect()
 
-def csv2arrayList(filename):
-    data = np.loadtxt(filename, delimiter=',')
-    if data.ndim == 1:
-        return [data]
-    else:
-        return [data[i, :] for i in range(data.shape[0])]
+def loadEigenData(filename):
+    """A csv with 4 columns: Eigenvalues,Eigenvector_X,Eigenvector_Y,Eigenvector_Z """
+
+    data = np.loadtxt(filename, delimiter=',', skiprows=1)
+    eigenvalues = data[:, 0]  # First column
+    eigenvectors = data[:, 1:]  # Remaining columns
+    return eigenvalues, eigenvectors
+
+
 
 
 if __name__ == "__main__":
@@ -132,13 +144,13 @@ if __name__ == "__main__":
 
     # Add arguments
     parser.add_argument('pdb_file', type=str, help='Path to the PDB file')
-    parser.add_argument('axes_file', type=str, help='Path to the csv file containing the axes, 1X3  or 3X3 (columnsXrows) no header, no index.')
+    parser.add_argument('eigenData_file', type=str, help='Path to the csv file containing the axes, 1X3  or 3X3 (columnsXrows) no header, no index.')
 
     # Parse the arguments
     args = parser.parse_args()
-    axes = csv2arrayList(args.axes_file)
+    eigenvalues, eigenvectors = loadEigenData(args.eigenData_file)
     # Run the macro with the parsed arguments
-    runMacro(args.pdb_file, axes)
+    runMacro(args.pdb_file, eigenvalues, eigenvectors)
 
 
 # pdb_file = gb1 = '/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/GyrationTensorAnalysis/2juy.pdb'
@@ -150,6 +162,6 @@ if __name__ == "__main__":
 # run /Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/lib/modelAnalysis/macros/pymol_GyrationTensorMacro.py
 
 '''
-/Applications/PyMOL.app/Contents/MacOS/MacPyMOL  -r /Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/macros/pymol_GyrationTensorMacro.py -- /Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/GyrationTensorAnalysis/gb1.pdb  /Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/GyrationTensorAnalysis/TensorAnalysis/Axes_gb1_23-09-24_19-22.csv
+/Applications/PyMOL.app/Contents/MacOS/MacPyMOL  -r  AnalysisDynamics/macros/pymol_GyrationTensorMacro.py -- GyrationTensorAnalysis/gb1.pdb  GyrationTensorAnalysis/Axes_gb1_23-09-24_19-22.csv
 
 '''

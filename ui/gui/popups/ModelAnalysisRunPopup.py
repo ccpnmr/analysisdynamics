@@ -46,8 +46,9 @@ from ccpn.framework.Application import getApplication
 from ccpn.framework.PathsAndUrls import testProjectsPath
 # Pre-populate Examples while in alpha testing
 
-EXAMPLES_DIR_PATH = testProjectsPath / 'CcpnModelAnalysisTutorial'
-EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1')
+EXAMPLES_DIR_PATH = testProjectsPath / aPath('CcpnModelAnalysisTutorial/ModelAnalysisData')
+EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('outputExample')
+
 EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1/inputs/')
 _RATESPATH = aPath('GB1_rates.xlsx')
 _PDBPATH = aPath('gb1.pdb')
@@ -125,7 +126,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                         )
         row += 1
         self.ensambleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
-                                                      labelText='Ensamble',
+                                                      labelText='Ensemble Model',
                                                       grid=(row, 0), gridSpan=(1, 1),
                                                       value=1,
                                                       minimum=-1,

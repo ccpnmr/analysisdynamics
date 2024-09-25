@@ -48,7 +48,7 @@ TA_log_NAME = 'TA_log'
 # Pre-populate Examples while in alpha testing
 EXAMPLES_DIR_PATH = testProjectsPath / 'CcpnModelAnalysisTutorial'
 EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH
-EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('GyrationTensorAnalysis/')
+EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('GyrationTensorAnalysisData/')
 _PDBPATH = aPath('gb1.pdb')
 
 PARALLEL_SYMBOL = '\u2225'
@@ -58,6 +58,7 @@ ANGSTROM_SYMBOL = '\u00C5'
 SUPERSCRIPT  = '\u00B2'
 DEGREE_SYMBOL = '\u00B0'
 A_SQUARED = f'{ANGSTROM_SYMBOL}{SUPERSCRIPT}'
+
 class RunTensorAnalysisPopup(CcpnDialogMainWidget):
     """
 
@@ -68,7 +69,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
     title = 'Run Gyration Tensor Analysis (Alpha)'
     def __init__(self, parent=None, title=title,  **kwds):
         super().__init__(parent, setLayout=True, windowTitle=title,
-                         size=(315, 300), minimumSize=None, **kwds)
+                         size=(215, 100), minimumSize=None, **kwds)
 
         self.settingsHandler = SettingsHandler(None)
         self._initialDirectory = EXAMPLES_DIR_PATH # Just a starting point instead of the user home directory
@@ -88,7 +89,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
 
         row = 0
         self.runNameWidget = EntryCompoundWidget(self.mainWidget, labelText='New Run Name',
-                                                 entryText='TensorAnalysis',
+                                                 entryText='GyrationTensorAnalysis',
                                                  maximumWidths=(200, 200),
                                                  grid=(row, 0), gridSpan=(1, 1))
         row += 1
@@ -108,7 +109,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         row += 1
 
         self.ensambleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
-                                                      labelText='Ensamble',
+                                                      labelText='Ensemble Model',
                                                       grid=(row, 0), gridSpan=(1, 1),
                                                       value=1,
                                                       minimum=-1,
@@ -147,13 +148,6 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             self.ensambleNumW.setValue(int(ensambleCount))
     
     def _runScript(self):
-        # load the pdb
-        # calculate any values
-        #  put in a log file
-        #
-        #  calculate angles
-        # export tables
-        # run pymol
 
         _resultPath = aPath(self.runOutputDirPath)
         runTime = datetime.datetime.now().strftime("%d-%m-%y_%H-%M")
@@ -212,7 +206,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             writeResult(returnLine)
 
             writeResult(f'File Path: {pdbfile}\n')
-            writeResult(f'File name: {fileName}\n')
+            writeResult(f'Molecule ID: {fileName}\n')
             writeResult(f'Structure ID: {pdbSummary["structureId"]}\n')
             writeResult(f'Number of Models (Ensemble): {pdbSummary["numModels"]}\n')
             writeResult(f'Number of Chains: {pdbSummary["numChains"]} \n')
@@ -246,9 +240,9 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             writeResult(returnLine)
             writeResult('\n~~~~ General Molecular Shape ~~~~\n')
             writeResult(returnLine)
-            writeResult(f'Is the Molecule (approximately) Isotropic? {"Yes" if structureIsotropic else "No"}\n')
-            writeResult(f'Is the Molecule (approximately) Axially-Symmetric? {"Yes" if structureAxiallySymmetric else "No"}\n')
-            writeResult(f'Is the Molecule (approximately) Anisotropic? {"Yes" if structureFullyAnisotropic else "No"}\n')
+            writeResult(f'Molecule (approximately) Isotropic: {"Yes" if structureIsotropic else "No"}\n')
+            writeResult(f'Molecule (approximately) Axially-Symmetric: {"Yes" if structureAxiallySymmetric else "No"}\n')
+            writeResult(f'Molecule (approximately) Anisotropic: {"Yes" if structureFullyAnisotropic else "No"}\n')
 
             if structureIsotropic:
                 writeResult(returnLine)
@@ -268,12 +262,12 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 shape = structureLib._determineSpheroidShape(eigenvalues)
                 Rperpendicular, Rparallel = structureLib._calculateRperpendicularRparallelEigenvalues(eigenvalues)
                 principalAxis = structureLib._getPrincipalAxisDiffusion(eigenvalues, eigenvectors).get_array()
-                writeResult(f'The Overall Shape is {shape}\n')
+                writeResult(f'Overall Shape: {shape}\n')
                 writeResult(f'R Perpendicular {PERPENDICULAR_SYMBOL} ({A_SQUARED}) : {Rperpendicular}\n')
                 writeResult(f'R Parallel {PARALLEL_SYMBOL} ({A_SQUARED}): {Rparallel}\n')
                 writeResult(f'Ratio {PARALLEL_SYMBOL}/{PERPENDICULAR_SYMBOL}: {Rparallel / Rperpendicular}\n')
                 v = f'''{''.join(f'{item:8.4f}' for item in principalAxis)}\n'''
-                writeResult(f'Principal Axis of Diffusion  {v}\n')
+                writeResult(f'Principal Axis of Diffusion:  {v}\n')
                 writeResult(returnLine)
 
             if structureFullyAnisotropic:
@@ -293,15 +287,15 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
 
             writeResult(f'\n~~~~ Other Files ~~~~ \n')
             writeResult(returnLine)
-            writeResult(f'Axes Exported in : {self._axesFileName}')
+            writeResult(f'Axes Exported in: {self._axesFileName}')
             writeResult(returnLine)
             writeResult(returnLine)
-            writeResult(f'Vectors Exported in : {self._vectorFileName}')
+            writeResult(f'Vectors Exported in: {self._vectorFileName}')
             writeResult(returnLine)
-            writeResult(f'Directional Cosines Exported in : {self._cosFileName}')
+            writeResult(f'Directional Cosines Exported in: {self._cosFileName}')
             writeResult(returnLine)
             if structureAxiallySymmetric:
-                writeResult(f'Theta angles Exported in : {self._thetaFileName}')
+                writeResult(f'Theta angles Exported in: {self._thetaFileName}')
 
             writeResult(f'\n~~~~ End Results ~~~~ \n')
 
@@ -338,7 +332,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 ]
 
             # Start PyMOL asynchronously
-            print('CMD,', cmd)
+            getLogger().info(f'Running PyMol Script:\n{cmd}')
             process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
             # Capture stdout and stderr asynchronously
             stdout, stderr = process.communicate()

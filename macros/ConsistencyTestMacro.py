@@ -28,20 +28,20 @@ __date__ = "$Date: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
 
 
 
+import pandas as pd
+import datetime
 # import ccpn.core #this is needed it to avoid circular imports
 from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget,)
 from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler
-
-# get From Demo Data
 from ccpn.framework.PathsAndUrls import testProjectsPath
 # Pre-populate Examples while in alpha testing
 
 EXAMPLES_DIR_PATH = testProjectsPath / 'CcpnModelAnalysisTutorial'
-EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1')
-EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('gb1/inputs/')
+EXAMPLE_OUTPUT_DIR_PATH = EXAMPLES_DIR_PATH / aPath('ConsistencyTestData/')
+EXAMPLE_DIR_PATH = EXAMPLES_DIR_PATH / aPath('ConsistencyTestData/')
 _RATESPATH = aPath('GB1_rates.xlsx')
 _PDBPATH = aPath('gb1.pdb')
 
@@ -113,7 +113,7 @@ class RunConsistencyTestPopup(CcpnDialogMainWidget):
         ratesPath = self.rateInputWidget.getText()
         outputDirPath = self.dirOutputWidget.getText()
         runName = self.runNameWidget.getText()
-        runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
+        self._runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
         self._plotData(ratesPath)
         self.accept()
 
@@ -130,6 +130,11 @@ class RunConsistencyTestPopup(CcpnDialogMainWidget):
         import itertools
 
         plt.close('all')
+        runTime = datetime.datetime.now().strftime("%d-%m-%y_%H-%M")
+        joDf = pd.DataFrame()
+        pcaDf = pd.DataFrame()
+        qScoresDf = pd.DataFrame()
+
         _path = aPath(dataPath)
         filename = _path.stem
         loader = Rates_Excel_DataLoader(dataPath)
@@ -151,12 +156,18 @@ class RunConsistencyTestPopup(CcpnDialogMainWidget):
             D1 = sdl.calculate_d_factor()
             j0 = sdl.calculateJ0(NOE, R1, R2, D1, C1, N15gyromagneticRatio, HgyromagneticRatio)
             arrays.append(j0 * scalingFactor)
+            joDf[f'J0_{sf}'] = j0 * scalingFactor
+            joDf[f'J0_{sf}'] = j0 * scalingFactor
 
         resCodes = df[sv.NMRRESIDUECODE]
         resCodes = resCodes.astype(int)
         resCodes = resCodes.values
         arrayCount = len(arrays)
         items = list(range(arrayCount))
+        joDf[sv.NMRRESIDUECODE] = resCodes
+        joDf = joDf[[joDf.columns[-1]] + joDf.columns[:-1].tolist()] #reorder columns
+        joDataFilePath = self._runOutputDirPath / f'j0_{filename}_{runTime}.csv'
+        joDf.to_csv(joDataFilePath)
 
         ## Perform PCA
         data = np.vstack(arrays).T
@@ -253,20 +264,36 @@ class RunConsistencyTestPopup(CcpnDialogMainWidget):
         axs[1, 0].axhline(0, color='black', linestyle='--', linewidth=0.5)
         axs[1, 0].axvline(0, color='black', linestyle='--', linewidth=0.5)
 
+        # Export PCA
+        pcaDf[sv.NMRRESIDUECODE] = resCodes
+        pcaDf[f'PC1'] = principal_components[:, 0]
+        pcaDf[f'PC2'] = principal_components[:, 1]
+        pcaDataFilePath = self._runOutputDirPath / f'PCA_{filename}_{runTime}.csv'
+        pcaDf.to_csv(pcaDataFilePath)
+
         # Q-score
         percentileValue = 90
         qdata = q_scores_standardized
         percentileData = np.percentile(qdata, percentileValue)
-
         axs[1, 1].plot(resCodes, qdata, 'o', color='blue')
-        axs[1, 1].axhline(y=percentileData, color='red', linestyle='--', linewidth=0.5, label=f'f{percentileValue}th percentile')
+        axs[1, 1].axhline(y=percentileData, color='red', linestyle='--', linewidth=0.5, label=f'{percentileValue}th percentile')
 
         axs[1, 1].set_xlabel('Residue Code')
         axs[1, 1].set_ylabel('Q-score (Standardised)')
         axs[1, 1].set_title('Q-scores for PCA')
         axs[1, 1].legend()
 
+        # export  Q-scores
+
+        qScoresDf[sv.NMRRESIDUECODE] = resCodes
+        qScoresDf[f'Q-scores'] = qdata
+        qScoresDf[f'{percentileValue}th percentile'] = [percentileData]*len(qdata)
+        qScoresDataFilePath = self._runOutputDirPath / f'Q-scores_{filename}_{runTime}.csv'
+        qScoresDf.to_csv(qScoresDataFilePath)
+
         plt.tight_layout()
+        plotFilePath = self._runOutputDirPath / f'ConsistencyTests_{filename}_{runTime}.pdf'
+        plt.savefig(plotFilePath, format='pdf')
         plt.show(block=False)
 
 

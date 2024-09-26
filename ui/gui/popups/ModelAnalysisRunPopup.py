@@ -118,7 +118,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                         entryText=str(EXAMPLE_DIR_PATH / _PDBPATH),
                                         compoundKwds={
                                             'directory': str(initialDirectory),
-                                         'fileFilter': '.pdb',
+                                         'fileFilter': '*.pdb',
                                          },
                                         grid=(row, 0), gridSpan=(1, 1),
                                         maximumWidths=(200, 200),

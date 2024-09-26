@@ -100,7 +100,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                                         entryText=str(EXAMPLE_DIR_PATH / _PDBPATH),
                                         compoundKwds={
                                             'directory': str(self._initialDirectory),
-                                         'fileFilter': '.pdb',
+                                         'fileFilter': '*.pdb',
                                          },
                                         grid=(row, 0), gridSpan=(1, 1),
                                         maximumWidths=(200, 200),
@@ -131,6 +131,16 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                                                           maximumWidths=(200, 200),
                                                           sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                         )
+
+        row += 1
+        self.openPymolW = CheckBoxCompoundWidget(parent=self.mainWidget,
+                                                       labelText='Open PyMOL',
+                                                        checked=True,
+                                                       grid=(row, 0), gridSpan=(1, 1),
+                                                       maximumWidths=(200, 200),
+                                                       sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                       )
+
 
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
 
@@ -328,7 +338,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         pymol_script = analysisDynamicsPath / pymolTensorPath
         pdb_file = self.pdbInputWidget.getText()
         axes_file = self._eigenDataFileName
-
+        import sys
         try:
             # Build the command
             cmd = [
@@ -338,16 +348,14 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                 '--', str(pdb_file), str(axes_file)  # Script arguments: PDB and axes CSV
                 ]
 
+            if sys.platform == 'win32':
+                process = subprocess.Popen(cmd, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            else:
+                process = subprocess.Popen(cmd, start_new_session=True)
+
             # Start PyMOL asynchronously
             getLogger().info(f'Running PyMol Script:\n{cmd}')
-            process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            # Capture stdout and stderr asynchronously
-            stdout, stderr = process.communicate()
-            # Log output and error
-            if stdout:
-                getLogger().info(f"PyMOL Output: {stdout.decode()}")
-            if stderr:
-                getLogger().warn(f"PyMOL Error: {stderr.decode()}")
+
 
             return process
 
@@ -363,7 +371,8 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         getLogger().info(f'Output in directory: {self.runOutputDirPath} ')
 
         self._runScript()
-        self._runOnPymol()
+        if self.openPymolW.get():
+            self._runOnPymol()
         self._okButton.setEnabled(False)
         self.accept()
         # MessageDialog.showMessage('Minimisation Started', f'Process running on the background. \nResults in {str(runOutputDirPath)}')

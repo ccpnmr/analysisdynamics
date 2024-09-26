@@ -1,8 +1,5 @@
-import pandas as pd
 from pymol import cmd, cgo
 import numpy as np
-from Bio import PDB
-from Bio.PDB.vectors import Vector
 import warnings
 # Suppress all warnings
 from Bio.PDB.PDBExceptions import PDBConstructionWarning
@@ -151,17 +148,3 @@ if __name__ == "__main__":
     eigenvalues, eigenvectors = loadEigenData(args.eigenData_file)
     # Run the macro with the parsed arguments
     runMacro(args.pdb_file, eigenvalues, eigenvectors)
-
-
-# pdb_file = gb1 = '/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/GyrationTensorAnalysis/2juy.pdb'
-# axesFile = '/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/GyrationTensorAnalysis/TensorAnalysisi/Axes_2juy_23-09-24_17-30.csv'
-
-
-
-# Run: Open Pymol and
-# run /Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/lib/modelAnalysis/macros/pymol_GyrationTensorMacro.py
-
-'''
-/Applications/PyMOL.app/Contents/MacOS/MacPyMOL  -r  AnalysisDynamics/macros/pymol_GyrationTensorMacro.py -- GyrationTensorAnalysis/gb1.pdb  GyrationTensorAnalysis/Axes_gb1_23-09-24_19-22.csv
-
-'''

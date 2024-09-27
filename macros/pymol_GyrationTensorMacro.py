@@ -33,11 +33,19 @@ def drawPrincipalAxes(eigenvalues, eigenvectors, center_of_mass):
         end_point = center_of_mass + scaled_axis  # Extend in positive direction
 
         # Create CGO object for each principal axis (cylinder and cones at both ends)
+        # axisCGO = [
+        #     cgo.CYLINDER, *start_point, *end_point, 0.2, *colors[i], *colors[i],
+        #     cgo.CONE, *end_point, *(end_point + scaled_axis * 0.5), 0.4, 0.0, *colors[i], *colors[i],
+        #     cgo.CONE, *start_point, *(start_point - scaled_axis * 0.5), 0.4, 0.0, *colors[i], *colors[i]
+        # ]
+
         axisCGO = [
-            cgo.CYLINDER, *start_point, *end_point, 0.2, *colors[i], *colors[i],
-            cgo.CONE, *end_point, *(end_point + scaled_axis * 0.5), 0.4, 0.0, *colors[i], *colors[i],
-            cgo.CONE, *start_point, *(start_point - scaled_axis * 0.5), 0.4, 0.0, *colors[i], *colors[i]
-        ]
+                      cgo.CYLINDER
+                      ] + list(start_point) + list(end_point) + [0.2] + list(colors[i]) + list(colors[i]) + [
+                      cgo.CONE
+                      ] + list(end_point) + list(end_point + scaled_axis * 0.5) + [0.4, 0.0] + list(colors[i]) + list(colors[i]) + [
+                      cgo.CONE
+                      ] + list(start_point) + list(start_point - scaled_axis * 0.5) + [0.4, 0.0] + list(colors[i]) + list(colors[i])
 
         # Load the CGO object into PyMOL with a unique name
         cmd.load_cgo(axisCGO, f'{axesLabels[i]}_Axis')

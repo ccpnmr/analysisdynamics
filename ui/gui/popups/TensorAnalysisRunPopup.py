@@ -320,6 +320,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         from ccpn.framework.Application import getApplication
         import os
         import subprocess
+        from ccpn.util.Common import copyToClipboard
 
         application = getApplication()
         if application is None:
@@ -343,18 +344,37 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
             # Build the command
             cmd = [
                 str(pymolPath),  # PyMOL executable
-                # '-cq',  # Command-line mode (-c) and quiet mode (-q)
                 '-r', str(pymol_script),  # Run the PyMOL Python script
                 '--', str(pdb_file), str(axes_file)  # Script arguments: PDB and axes CSV
                 ]
 
+
             if sys.platform == 'win32':
                 process = subprocess.Popen(cmd, creationflags=subprocess.CREATE_NEW_CONSOLE)
             else:
-                process = subprocess.Popen(cmd, start_new_session=True)
+                cmd = f"""
+                export PYTHONHOME=/usr/
+                {str(pymolPath)} -r {str(pymol_script)} -- {str(pdb_file)} {str(axes_file)}
+                """
+
+                process = subprocess.Popen(['bash', '-c', cmd], start_new_session=True)
 
             # Start PyMOL asynchronously
-            getLogger().info(f'Running PyMol Script:\n{cmd}')
+            cmdTorun = ' '.join(cmd)
+            getLogger().info(f'Running PyMol Script:\n {cmdTorun}')
+
+
+            COPY = 'Copy Path to Clipboard'
+            COPYPYMOLEXEC = 'Copy PyMOL Script to Clipboard'
+            reply = MessageDialog.showMulti('Gyration Tensor Analysis', f'Check log and results in {str(self._runOutputDirPath)}',
+                                            texts=['Close', COPY, COPYPYMOLEXEC],
+                                            iconPath='icons/dialog-ok',
+                                            parent=self)
+            if reply == COPY:
+                copyToClipboard([str(self._runOutputDirPath)])
+
+            if reply == COPYPYMOLEXEC:
+                copyToClipboard([cmdTorun])
 
 
             return process

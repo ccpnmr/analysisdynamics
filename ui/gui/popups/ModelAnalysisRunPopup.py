@@ -216,7 +216,6 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.minimisationAccuracyW = PulldownListCompoundWidget(advContentsFrame, labelText='Minimisation Accuracy',
                                                                  texts=['Low', 'Medium', 'High'],
                                                                 default=0,
-                                                                callback=self._accuracyChangeCallback,
                                                                  maximumWidths=(200, 200),
                                                                 enabled=True,
                                                                  grid=(advRow, 0), gridSpan=(1, 1))

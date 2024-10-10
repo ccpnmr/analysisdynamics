@@ -22,11 +22,12 @@ __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 __author__ = "$Author: Luca Mureddu $"
 __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
+
 #=========================================================================================
 # Start of code
 #=========================================================================================
 
-import pandas as pd
+import numpy as np
 from ccpn.util.traits.CcpNmrJson import Constants, update, CcpNmrJson
 from ccpn.util.traits.CcpNmrTraits import Unicode, Dict, List, Bool, Int, Float
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
@@ -42,13 +43,13 @@ class SettingsHandler(CcpNmrJson):
     _JSON_FILE = None
     classVersion = 3.1
     saveAllTraitsToJson = True
-    # _availableDiffusionModels = [sv.ISOTROPIC, sv.AXIALLY_SYMMETRIC, sv.ANISOTROPIC, sv.ALL_MODELS]
-    _availableDiffusionModels = [sv.ISOTROPIC, sv.AXIALLY_SYMMETRIC, sv.ALL_MODELS]
+    _availableDiffusionModels = [sv.ISOTROPIC, sv.AXIALLY_SYMMETRIC, sv.ANISOTROPIC, sv.ALL_MODELS]
 
-    # calculation settings
+    ## calculation settings
     errorCalculationMethod = Unicode(allow_none=False, default_value='MonteCarlo').tag(info='The name of the error Calculation Method. Allowed: MonteCarlo, BootStrapping')
     errorCalculationIterations = Int(allow_none=False, default_value=2, min=1).tag(info='The number of iterations to compute for the error Calculation Method')
     spectralDensityFuncModels = List(allow_none=False, default_value=[1,2,3,4]).tag(info='The Spectral density function models to be evaluated. See docs.')
+    optimiseAllModels = Bool(allow_none=False, default_value=False).tag(info='Set to True to optimise All spectral density models or just the best model.')
     minimisationAccuracy = Unicode(allow_none=False, default_value='high').tag(info='The level of minimisation accuracy to reach the convergence. Allowed: low, medium, high')
     modelSelectionMethod = Unicode(allow_none=False, default_value='bic').tag(info='The name of the (Spectral Density Functions) model selection method. Allowed: aic, aicc, bic, bicc')
     useExtendedSpectralDensityFuncModels = Bool(allow_none=False, default_value=False).tag(info='Include the Extended Spectral density function models. See docs.')
@@ -57,6 +58,16 @@ class SettingsHandler(CcpNmrJson):
     computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(info='The default rates to use in the calculations.')
     computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(info='The default rates to use in the calculations.')
     ensambleNumber = Int(allow_none=False, default_value=1, min=-1).tag(info='The ensamble number to use in the calculation. -1 for last. 0 or 1 for the first. ')
+
+    ## Advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom.
+    tol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    atol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    max_nfev = Int(allow_none=False, default_value=int(1e-6), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    popsize = Int(allow_none=False, default_value=int(1e2), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    workers = Int(allow_none=False, default_value=1, min=-1, max=np.inf).tag(info='See MinimiserSettingsPreset')
+      ## ~~ Other avaliable options but not included yet:  strategy, mutation, recombination, seed, polish, updating
+
+    ## Initial values and constraints for the minimisations (to be added)
 
     generatePlots = Bool(default_value=True).tag(info='Flag to create plots using the output results.')
 

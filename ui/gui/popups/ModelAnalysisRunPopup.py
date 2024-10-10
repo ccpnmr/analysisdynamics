@@ -36,8 +36,8 @@ from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, structureLib, getModelAnalysisLogger
-from ccpn.ui.gui.widgets.CompoundWidgets import (EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
-                                                 ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget)
+from ccpn.ui.gui.widgets.CompoundWidgets import (FrameCompoundWidget, EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
+                                                 ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget, RadioButtonsCompoundWidget)
 from ccpn.util.Logging import getLogger as getCcpnLogger
 from ccpn.framework.Preferences import getPreferences
 from ccpn.framework.Application import getApplication
@@ -202,12 +202,21 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                      },
                                                  callback=self._sdmodelCallback,
                                                  )
+        advRow += 1
+        self.optimiseModelsW = CheckBoxCompoundWidget(advContentsFrame, labelText='Optimise All Models',
+                                                     checked=False,
+                                                     enabled=True,
+                                                    maximumWidths=(200, 200),
+                                                     grid=(advRow, 0), gridSpan=(1, 1),
+                                                     callback=None,
+                                                     )
 
         advRow += 1
 
         self.minimisationAccuracyW = PulldownListCompoundWidget(advContentsFrame, labelText='Minimisation Accuracy',
                                                                  texts=['Low', 'Medium', 'High'],
-                                                                default=1,
+                                                                default=0,
+                                                                callback=self._accuracyChangeCallback,
                                                                  maximumWidths=(200, 200),
                                                                 enabled=True,
                                                                  grid=(advRow, 0), gridSpan=(1, 1))
@@ -222,7 +231,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         advRow += 1
         self.errorCalculationIterationsWidget = ScientificSpinBoxCompoundWidget(advContentsFrame, labelText='Error Calculation Iterations',
-                                                                        value=20, minimum=1,
+                                                                        value=2, minimum=1,
                                                                         maximumWidths=(200, 200),
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1
@@ -336,6 +345,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.spectralDensityFuncModels =models
         self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
         self.settingsHandler.ensambleNumber = int(self.ensambleNumW.getValue())
+        self.settingsHandler.optimiseAllModels = bool(self. optimiseModelsW.get())
 
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)

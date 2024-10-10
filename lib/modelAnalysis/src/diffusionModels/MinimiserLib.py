@@ -29,6 +29,9 @@ from ccpn.framework.lib.experimentAnalysis import SeriesAnalysisVariables as sv
 from ccpn.util.DataEnum import DataEnum
 import numpy as np
 
+
+_custom = 'custom'
+
 class MinimiserSettingsPreset(DataEnum):
 
     """
@@ -58,47 +61,96 @@ class MinimiserSettingsPreset(DataEnum):
 
 
     """
-    LOW_ACCURACY = 0, 'low', {
-        'ftol'    : 1e-5,
-        'xtol'    : 1e-5,
-        'gtol'    : 1e-5,
-        'max_nfev': int(1e4), # make it at least 10'000
-        'popsize' : 20,
-        'workers' : 1
-        }
+    DEFAULT = -1, 'default', {
+                                            'strategy'                : 'best1bin',  # Differential evolution strategy to use for mutation
+                                            'max_nfev'                : 6000,         # Maximum number of generations/iterations
+                                            'popsize'               : 15,             # Population size (number of candidate solutions)
+                                            'tol'                        : 0.01,          # Relative tolerance for convergence (stopping criteria)
+                                            'atol'                      : 0,               # Absolute tolerance for convergence (used with tol)
+                                            'mutation'              : (0.5, 1),     # Mutation factor range for creating variations in population
+                                            'recombination'     : 0.7,            #  Probability of crossover between individuals (crossover rate)
+                                            'seed'                    : None,         # Seed for random number generation (controls reproducibility)
+                                            'polish'                  : True,          # If True, use a local optimizer to improve final solution
+                                            'callback'              : None,         # Optional callback function to monitor convergence
+                                            'disp'                     : False,         # If True, display status messages during optimization
+                                            'init'                      : 'latinhypercube',  # Initialization strategy for the population (Latin Hypercube sampling)
+                                            'updating'            : 'immediate',  # Method for updating population: 'immediate' or 'deferred'
+                                            'workers'            : 1,                   # Number of parallel workers (set -1 for using all cores)
+                                            'constraints'       : (),                   # Constraints to apply on the optimization (e.g., bounds)
+                                            'x0'                     : None,            # Initial guess for the solution (optional)
+                                            'integrality'          : None,          # Specify any integer constraints (for integer-based optimization)
+                                            'vectorized'        : False            # Whether the objective function is vectorized for efficiency
+                                            }
+
+    LOW_ACCURACY = 0, 'low',  {
+                                            'strategy'                : 'best1bin',  # Differential evolution strategy to use for mutation
+                                            'max_nfev'              : 6000, # it needs > 6000 to converge
+                                            'popsize'               : 15,
+                                            'tol'                        : 1e-5,
+                                            'atol'                      : 1e-12,
+                                            'mutation'              : (0.5, 1),
+                                            'recombination'     : 0.7,
+                                            'seed'                    : None,
+                                            'polish'                  : True,
+                                            'callback'              : None,
+                                            'disp'                     : False,
+                                            'init'                      : 'latinhypercube',
+                                            'updating'            : 'immediate',
+                                            'workers'            : 1,
+                                            }
+
 
     MEDIUM_ACCURACY = 1, 'medium', {
-        'ftol'    : 1e-7,
-        'xtol'    : 1e-7,
-        'gtol'    : 1e-7,
-        'max_nfev': int(1e6),
-        'popsize' : 50,
-        'workers' : 1
-        }
+                                                                    'strategy'     : 'best1bin',
+                                                                    'max_nfev'     : 10000,
+                                                                    'popsize'      : 100,
+                                                                    'tol'          : 1e-5,
+                                                                    'atol'         : 1e-12,
+                                                                    'mutation'     : (0.5, 1),
+                                                                    'recombination': 0.7,
+                                                                    'seed'         : None,
+                                                                    'polish'       : True,
+                                                                    'callback'     : None,
+                                                                    'disp'         : False,
+                                                                    'init'         : 'latinhypercube',
+                                                                    'updating'     : 'immediate',
+                                                                    'workers'      : 1,
+                                                                     }
 
     HIGH_ACCURACY = 2, 'high', {
-        'ftol'    : 1e-9,
-        'xtol'    : 1e-9,
-        'gtol'    : 1e-9,
-        'max_nfev': int(1e9),
-        'popsize' : 100,
+                                            'strategy':'best1bin',           # Best individual mutation strategy (often works well for precise solutions)
+                                            'max_nfev':150000,                 # Increase max iterations for even more generations and better convergence
+                                            'popsize':2000,                   # Increase population size to explore more of the parameter space
+                                            'tol':1e-9,                      # Decrease tolerance for finer convergence criteria
+                                            'mutation':(0.7, 1.2),           # Increase mutation range to encourage more diversity in candidate solutions
+                                            'recombination':0.85,            # Increase recombination rate to allow better mixing of candidates
+                                            'polish':True,                   # Polish will use a local optimizer to refine the final solution
+                                            'callback':None,                 # No callback unless you want to monitor intermediate progress
+                                            'init':'latinhypercube',          # Latin Hypercube to maintain diverse population initialization
+                                            'atol':1e-14,                    # Decrease absolute tolerance for smaller-scale changes
+                                            'updating':'immediate',           # Deferred updates are better for parallelization in larger problems
+                                            'workers':1                     # Use all available cores for parallel processing to speed up computation
+                                            }
+
+    CUSTOM = 3, _custom, {  # built on-the-fly from Settings. Do not edit here.
+        'ftol'    : 1e-6, 
+        'xtol'    : 1e-6,
+        'gtol'    : 1e-6,
+        'max_nfev': int(1e4),
+        'popsize' : 1000,
         'workers' : 1
         }
 
-    MULTI_PROCESS = -1, 'multi_process', {
-        'ftol'    : 1e-8,
-        'xtol'    : 1e-8,
-        'gtol'    : 1e-8,
-        'max_nfev': 1e9,
-        'popsize' : 1e2,
-        'workers' : -1 #-1 to set the multiprocess
-        }
+
     @staticmethod
-    def getPreset(key):
+    def getPreset(key, settingsHandler=None):
         """
         :param key: string or int, one of 'low_accuracy', 'medium_accuracy', 'high_accuracy' or 0-2
         :return: dict of preset values
         """
+        if key in [_custom, 3, MinimiserSettingsPreset.CUSTOM] and settingsHandler is not None:
+            return MinimiserSettingsPreset.getCustomFromSettings(settingsHandler)
+
         if isinstance(key, str):
             if key.islower():
                 available = MinimiserSettingsPreset.descriptions()
@@ -115,6 +167,15 @@ class MinimiserSettingsPreset(DataEnum):
                 raise ValueError(f'Invalid key. Use one of between 0-{len(available)}.')
         else:
             raise ValueError("Invalid key type. Use string or integer.")
+
+    @staticmethod
+    def getCustomFromSettings(settingsHandler):
+        """Get the values from settings handler """
+        optionKeys =  [ 'ftol' , 'xtol', 'gtol', 'max_nfev' ,  'popsize' ,  'workers' ,]
+        _newDict = {}
+        for key in optionKeys:
+            _newDict[key] = getattr(settingsHandler, key)
+        return _newDict
 
 
 class _DefaultParameters(Parameters):
@@ -141,7 +202,7 @@ class _DefaultParameters(Parameters):
         self.add(name=sv.S2f, value=0.6, min=0.5, max=0.9, vary=True)
         self.add(name=sv.S2s, value=0.6, min=0.5, max=0.9, vary=True)
 
-        # Ti add the Tau parameter based on the diffusion model.
+        # Ti add the Tau parameter based on the diffusion model.  Here they are only initialised.
         tval, tmin, tmax = 1e-8, 1e-9, 1e-8
         for i in range(1, TiCount+1):
 
@@ -156,9 +217,9 @@ class _DefaultParameters(Parameters):
             self.add(name=f'{sv.Di}_{i}', value=dval, min=dmin, max=dmax, vary=True)
 
         # Te
-        self.add(name=sv.TE, value=2e-11, min=1e-14, max=1e-10, vary=True)
-        self.add(name=sv.Ts, value=2e-11, min=1e-14, max=1e-10, vary=True)
-        self.add(name=sv.Tf, value=2e-11, min=1e-14, max=1e-10, vary=True)
+        self.add(name=sv.TE, value=2e-10, min=1e-12, max=1e-9, vary=True)
+        self.add(name=sv.Ts, value=2e-10, min=1e-12, max=1e-9, vary=True)
+        self.add(name=sv.Tf, value=2e-10, min=1e-12, max=1e-9, vary=True)
 
         # Rex
         self.add(name=sv.REX, value=0, min=-1, max=1e3, vary=True)

@@ -380,7 +380,7 @@ def _makeIntermediatePlots(topDir, fields=[600.053, 800.19]):
         axs[0,0].set_ylabel('R1 sec$^{-1}$', fontsize=10,  va='center', ha='center')
         axs[1,0].set_ylabel('R2 sec$^{-1}$', fontsize=10,  va='center',ha='center')
         axs[2,0].set_ylabel('HetNoe', fontsize=10,  va='center', ha='center')
-        # axs[0,0].legend(fontsize=8)
+        axs[0,0].legend(fontsize=8)
         fig.suptitle(f'Residue {resName} - Experimental vs Computed rates')
         fig.subplots_adjust(left=0.15, right=0.95, bottom=0.05, top=0.85, wspace=0.05, hspace=0.05)
         figures.append(fig)
@@ -475,9 +475,9 @@ if __name__ == '__main__':
     # /Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/5/outputs/ccpn_mf_29-05-24_09-05
     fields = [600.053]
     fields = [600.053, 800.19]
-    # fields = [800.19]
+    fields = [800.19]
     p = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{exnum}/outputs/ccpn_mf_{t}/{model}/tables'
-    p =f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/lib/modelFreeAnalysis/examples/ModelAnalysis/ModelAnalysis_20-09-24_09-41/Anisotropic/tables'
+    p =f'/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/ModelAnalysisData/outputExample/ModelAnalysis/ModelAnalysis_09-10-24_16-45/Isotropic/tables'
     _makeIntermediatePlots(f'{p}/minimiserProgress',  fields=fields)
     resultPath = f'{p}/Step_3_finalOptimisation.csv'
     pt = aPath(resultPath)

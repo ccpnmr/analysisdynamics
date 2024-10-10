@@ -94,8 +94,6 @@ _FUNDICT = {
 # @singleton
 class _ModelSelection(object):
 
-
-
     def __init__(self, methodName, evaluationDataFrame=None, storeEvaluations=False):
 
         if methodName not in _FUNDICT:
@@ -143,7 +141,10 @@ class _ModelSelection(object):
         _resultParams['iterationCount'] = iterationCount
         _resultParams['converged'] = hasConverged
         for funcName, func in _FUNDICT.items():
-            score = func(model.model_id, n, chisqr)
+            try:
+                score = func(model.model_id, n, chisqr)
+            except Exception as err:
+                score = np.nan
             _resultParams[funcName] = score
 
         for paramName, param in minimiserResult.params.items():

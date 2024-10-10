@@ -145,7 +145,6 @@ class DiffusionModelHandler(object):
                     self.parent.producePlots()
 
 
-
 class LipariSzaboModel(ABC):
     name = 'generic'
     model_id = -1
@@ -288,7 +287,6 @@ class LipariSzaboModel(ABC):
             # Perform the optimisation
             try:
                 result = minimizer.minimize(method='differential_evolution', **self._minimiserSettings)
-
                 result.model_id = model_id
                 usedModels.append(sdModel)
                 hasConverged = result.success
@@ -338,7 +336,7 @@ class LipariSzaboModel(ABC):
         dataGroupedByResidue = ratesData.groupby(sv.NMRRESIDUECODE)
         ## ~~~~~~~ Step 1): Initial Ti, Di, S^2  estimation (analyitical) ~~~~~~~~~~~~ #
         stepCount = 1
-        self._initialTc = tc = 4.2e-9 #self._getInitialTc()
+        self._initialTc = tc = self._getInitialTc()
         self._estimatedS2  = self._getInitialS2()
         self._estimateTeValues = self._getInitialTe(tc, teDropFoldFromTc=30, minTeDropFoldFromTc=1000, maxTeDropFoldFromTc=20)
         self._initialDi = DiValues =  self._getInitialDiEstimatesFromTc(tc)  # just the initial values prior to minimisation (model dependent)

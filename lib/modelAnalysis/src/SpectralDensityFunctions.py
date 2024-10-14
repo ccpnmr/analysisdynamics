@@ -9,7 +9,6 @@ Module containing implementation functions for calculating  the spectral density
 
     ~~ Function Signature, Parameters ~~
 
-        Functions can be used with or without the tensor information.
         Functions are of the same construction regardless the rotational diffusion model: e.g.: Isotropic, Axially Symmetric, Fully anisotropic.
         Models with the Flag plusRex are the same as the  parent model, except that when evoked to calculate the rate of interest that requires the Rex term, e.g.: R2 , then Rex is added to the
         rate calculation ant NOT in the spectralFunction
@@ -287,7 +286,6 @@ class _Model7(_Jmod):
         """See module above"""
         return _Model5.calculate(**kwargs)
 
-
 class _Model8(_Jmod):
     name = 'model 8'
     model_id = 8
@@ -318,8 +316,14 @@ class _Model9(_Jmod):
              ' + \frac{ (1-S^2_s)(\tau_s+\tau_i) \tau_s} {(\tau_s+\tau_i)^2 +(\tau_s\tau_i\omega)^2}  \biggr]')
 
     @staticmethod
-    def calculate(ti, ci, w,  te, s2f, s2s,  ts, tf, *args, **kwargs):
+    def calculate(**kwargs):
         """See module above"""
+        ti = kwargs.get(sv.Ti)
+        ci = kwargs.get(sv.Ci)
+        w = kwargs.get(sv.W)
+        s2f = kwargs.get(sv.S2f)
+        s2s = kwargs.get(sv.S2s)
+        ts = kwargs.get(sv.Ts)
         s = s2f*s2s
         term1 = _Jmod._jwTerm(ci, ti, w)
         term2num = ((1-s2s) * (ts + ti)) * ts
@@ -340,8 +344,15 @@ class _Model10(_Jmod):
       + \frac{ (1-S^2_s)(\tau_s+\tau_i)S^2_f\tau_s} {(\tau_s+\tau_i)^2 +(\tau_s\tau_i\omega)^2} \biggr]'''
 
     @staticmethod
-    def calculate(ti, ci, w,  te, s2f, s2s,  ts, tf, *args, **kwargs):
+    def calculate(**kwargs):
         """See module above"""
+        ti = kwargs.get(sv.Ti)
+        ci = kwargs.get(sv.Ci)
+        w = kwargs.get(sv.W)
+        s2f = kwargs.get(sv.S2f)
+        s2s = kwargs.get(sv.S2s)
+        ts = kwargs.get(sv.Ts)
+        tf = kwargs.get(sv.Tf)
         s = s2f*s2s
         term1 = _Jmod._jwTerm(ci, ti, w)
         term2num = ((1-s2f) * (tf + ti)) * tf
@@ -351,7 +362,6 @@ class _Model10(_Jmod):
         term3den= (ts + ti)**2 + (ts*ti*w)**2
         term3 = term3num/term3den
         return (2 / 5) * (s* term1 + term2 + term3)
-
 
 class _Model11(_Jmod):
     name = 'model 11'
@@ -368,7 +378,7 @@ class _Model11(_Jmod):
     @staticmethod
     def calculate(ti, ci, w,  te, s2f, s2s,  ts, tf, *args, **kwargs):
         """See module above"""
-        return _Model9.calculate(ti, ci, w,  te, s2f, s2s,  ts, tf, *args, **kwargs)
+        return _Model9.calculate(**kwargs)
 
 class _Model12(_Jmod):
     name = 'model 12'
@@ -386,7 +396,7 @@ class _Model12(_Jmod):
     @staticmethod
     def calculate(ti, ci, w,  te, s2f, s2s,  ts, tf, *args, **kwargs):
         """See module above"""
-        return _Model10.calculate(ti, ci, w,  te, s2f, s2s,  ts, tf, *args, **kwargs)
+        return _Model10.calculate(**kwargs)
 
 
 # -------  Register the models -------- #

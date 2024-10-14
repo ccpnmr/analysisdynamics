@@ -38,7 +38,7 @@ def _defineProgramArguments():
     """
 
     parser = argparse.ArgumentParser(
-            description='This script runs ModelAnalysis fittings based on the provided JSON input files and settings.'
+            description='This script performs ModelAnalysis fittings using the specified JSON input file and configuration settings.'
             )
 
     parser.add_argument(
@@ -61,15 +61,11 @@ def _defineProgramArguments():
             version=f'{MODELANALYSISVERSION}',
             help='Echo the current version identifier', )
 
-    parser.add_argument(
-            '--demo',
-            '-d',
-            help='Run a demo version', )
 
     return parser
 
 
-def main(demo=True):
+def main():
     """
     Entry point, defines the command-line arguments and starts the machinery based on the input settings.
     """
@@ -78,7 +74,7 @@ def main(demo=True):
     args = parser.parse_args()
 
 
-    if not (args.input and args.settings) and not demo:
+    if not (args.input and args.settings):
         parser.print_help()
         parser.error('The following arguments are required: --input, --settings')
 

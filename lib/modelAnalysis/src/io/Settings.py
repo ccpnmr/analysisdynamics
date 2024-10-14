@@ -67,7 +67,17 @@ class SettingsHandler(CcpNmrJson):
     workers = Int(allow_none=False, default_value=1, min=-1, max=np.inf).tag(info='See MinimiserSettingsPreset')
       ## ~~ Other avaliable options but not included yet:  strategy, mutation, recombination, seed, polish, updating
 
-    ## Initial values and constraints for the minimisations (to be added)
+    ## Initial values and constraints for the minimisations (Placeholders - to be added to the code - not in use yet)
+    Tc = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    TcSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    TcFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    Te = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    TeSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    TeFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    S2 = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
+    S2Slow = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
+    S2Fast = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
+    Rex = Float(allow_none=True, default_value=None, min=-np.inf, max=np.inf).tag(info='')
 
     generatePlots = Bool(default_value=True).tag(info='Flag to create plots using the output results.')
 

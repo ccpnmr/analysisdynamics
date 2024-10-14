@@ -66,10 +66,12 @@ class StructureHandler(object):
         self._gyrationTensor = None
         self._eigenvalues = None
         self._eigenvectors = None
-
-        if self._structureFilePath:
-            self._structureObj = self._parseStructure()
-            self._setEigenProperties()
+        if self.settingsHandler._isStructureFileRequired():
+            self._structureObj, isValid, errorMsg = self._parseStructure()
+            if self._structureObj and isValid:
+                self._setEigenProperties()
+            else:
+                raise RuntimeError(f'Cannot compute the ModelAnalysis without a valid structure. Aborted with error: {errorMsg}')
 
     @property
     def structureObj(self):
@@ -136,8 +138,10 @@ class StructureHandler(object):
          :return: dict {str : tuple(mean, std)} --> {residue_id : (mean angle in degrees, std of all angles)}"""
 
         principalAxis = lib._getPrincipalAxisDiffusion(self._eigenvalues, self._eigenvectors)
-        vectorsByResidueDict = lib._calculate_NH_vectors(self._structureObj)
-        anglesByResidueDict = lib._calculateThetaAnglesByVectors(vectorsByResidueDict, principalAxis, ensembleN=ensembleN)
+        df = lib.calculateNHVectorsToDataFrame(self._structureObj)
+        # df = df[df[lib.MODEL_ID] == ensembleN]  # filter by the selected ensemble
+        thetaDf = lib._calculateThetaAnglesFromVectorDf(df, principalAxis)
+        anglesByResidueDict = {row['Residue_ID']: (row[lib.THETA], np.nan) for _, row in thetaDf.iterrows()}
         return anglesByResidueDict
 
     def get_NH_cosineAnglesByResidueDict(self):
@@ -147,7 +151,6 @@ class StructureHandler(object):
         tensor = self.getGyrationTensor()
         cosinesByResidueDict = lib._calculateDirectionCosinesByVectors(vectorsDict, tensor)
         return cosinesByResidueDict
-
 
     def _setParser(self):
         """ Get the parser from filePath.
@@ -166,6 +169,34 @@ class StructureHandler(object):
         """ Use the parser to load a file and initiate the structure object"""
         parser = self._parser
         structure = None
+        valid = False
+        error = f''
         if parser is not None:
-            structure = parser.get_structure(self._structureId, str(self._structureFilePath))
-        return structure
+            # Ensure the FilePath is not None
+            if self._structureFilePath is None:
+                valid, error = False, f'The Molecular file provided cannot be None.'
+            else:
+                structure = parser.get_structure(self._structureId, str(self._structureFilePath))
+                valid, error = self._isSturctureValidForModelAnalysis(structure)
+
+        return structure, valid, error
+
+    def _isSturctureValidForModelAnalysis(self, structure):
+        """ Check if the molecular Structure exists and contains all information necessary for computing the modelAnalysis"""
+        isValid, errorMsg = True, ''
+        if not list(structure.get_chains()):
+            isValid, errorMsg = False, 'Structure has no chains.'
+        if not list(structure.get_residues()):
+            isValid, errorMsg = False, 'Structure has no residues.'
+        if not list(structure.get_atoms()):
+            isValid, errorMsg = False, 'Structure has no atoms.'
+        chain_ids = [chain.id for chain in structure.get_chains()]
+        if len(chain_ids) != len(set(chain_ids)):
+            isValid, errorMsg = False, 'Duplicate chain IDs found in structure.'
+        ## Check we have protons
+        if not any(atom.get_id().startswith('H') for atom in structure.get_atoms()):
+            isValid, errorMsg = False, 'Structure does not contain protons.'
+
+        return isValid, errorMsg
+
+

@@ -329,28 +329,66 @@ def calculateNHVectorsToDataFrame(structure):
         modelId = model.get_id()  # Get the model ID
         for chain in model:
             chainId = chain.get_id()  # Get the chain ID
-            for residue in chain:
+            residues = list(chain)  # Convert chain to list of residues for easier indexing
+
+            for i, residue in enumerate(residues):
                 residueId = residue.get_id()[1]  # Get the residue number
+                # Check if the residue is Proline or an unusual residue with no backbone N atom
+                if residue.get_resname() == 'PRO' or 'N' not in residue:
+                    warnings.warn(f"Residue {residue.get_resname()} {residueId} does not have a backbone NH group.")
+                    continue
+
                 try:
-                    # Get N and H atoms, calculate the NH vector
+                    # Get the N atom and its coordinates
                     N_atom = residue['N']
-                    H_atom = residue['H']
                     N_coord = Vector(N_atom.get_coord())
+
+                    # First, handle the N-terminus (first residue in the chain)
+                    if i == 0:
+                        # Look for a potential terminal hydrogen (e.g., H3 or H2)
+                        H_atom = None
+                        for atom in residue:
+                            if atom.get_id().startswith('H') and (Vector(atom.get_coord()) - N_coord).norm() <= 1.2:
+                                H_atom = atom
+                                break
+                        if H_atom is None:
+                            warnings.warn(f"No valid H atom found for N-terminus residue {residueId}.")
+                            continue
+
+                    # Handle non-terminal residues
+                    else:
+                        # Check for 'H' atom first
+                        if 'H' in residue:
+                            H_atom = residue['H']
+                        else:
+                            # Search for another hydrogen atom within 1.2Å of N
+                            H_atom = None
+                            for atom in residue:
+                                if atom.get_id().startswith('H'):
+                                    H_coord = Vector(atom.get_coord())
+                                    if (H_coord - N_coord).norm() <= 1.2:
+                                        H_atom = atom
+                                        break
+
+                            if H_atom is None:
+                                warnings.warn(f"No valid H atom found for residue {residueId}.")
+                                continue
+
+                    # Calculate the NH vector
                     H_coord = Vector(H_atom.get_coord())
                     NH_vector = H_coord - N_coord
 
                     # Append values to defaultdict
-                    data[MODEL_ID].append(modelId)
-                    data[CHAIN_ID].append(chainId)
-                    data[RESIDUE_ID].append(residueId)
-                    data[ATOM_IDS].append("N,H")
-                    data[VECTOR_X].append(NH_vector[0])
-                    data[VECTOR_Y].append(NH_vector[1])
-                    data[VECTOR_Z].append(NH_vector[2])
+                    data['Model_ID'].append(modelId)
+                    data['Chain_ID'].append(chainId)
+                    data['Residue_ID'].append(residueId)
+                    data['Atom_IDs'].append(f"{N_atom.get_id()},{H_atom.get_id()}")
+                    data['Vector_X'].append(NH_vector[0])
+                    data['Vector_Y'].append(NH_vector[1])
+                    data['Vector_Z'].append(NH_vector[2])
 
                 except KeyError:
-                    # logger = getModelAnalysisLogger(MA_INTERNAL_LOGGER)
-                    warnings.warn(f"Error in residue {residue.get_id()} for model {modelId}, chain {chainId}. Could be missing atoms.")
+                    warnings.warn(f"Error in residue {residue.get_resname()} {residueId}. Could be missing atoms.")
                     continue
 
     # Convert defaultdict to DataFrame
@@ -374,38 +412,6 @@ def _calculateNHAngle(nhVector, principalAxis):
 
 def _radiansToDegree(value):
     return np.degrees(value)
-
-def _calculateThetaAnglesByVectors(vectorsDict, principalAxis, ensembleN:int=1, ensembleUseAll=False):
-    """
-    Used in the Axially-Symmetric diffusion model.
-    Calculate the angle between the NH vector and the principal axis. Note Could be an ensemble.
-    :param vectorsDict: {residue_id : [NH_vector, ...] }
-    :param ensemble: int. the ensemble to use. 1 for the first, -1 to use last.
-    :param ensembleUseAll: consider all ensemble. Calculate the angles for all and return the mean and std
-    :return:  dict.  {residue_id : (mean angle in degree, std) }
-    """
-    NH_anglesByResidue = {}
-    N = _convertEnsembleSelection(ensembleN)
-    for residue_id, vectors in vectorsDict.items():
-        if len(vectors) == 0:
-            # getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. No Vectors found ')
-            return NH_anglesByResidue
-        if ensembleUseAll:
-            angles = []
-            for vector in vectors:
-                angle = _calculateNHAngle(vector, principalAxis)
-                angles.append(angle)
-            _mean, _std = np.mean(angles), np.std(angles, ddof=1) #for a single structure (not an ensemble), the std is nan.
-            NH_anglesByResidue[residue_id] = (_mean, _std)
-        else:
-            if len(vectors) > N:
-                vector = vectors[N]
-                angle = _calculateNHAngle(vector, principalAxis)
-                NH_anglesByResidue[residue_id] = (angle, np.nan)
-            else:
-                # getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Could not use ensemble {ensembleN} ({N}) for calculating Theta angles. ')
-                continue
-    return NH_anglesByResidue
 
 
 def _calculateThetaAnglesFromVectorDf(vectorsDf, principalAxis) -> pd.DataFrame:
@@ -468,8 +474,8 @@ def _calculateDirectionCosinesByVectors(vectorsDict, tensor):
 def _getEnsembleCount(path):
     parser = PDBParser(QUIET=True)
     structure = parser.get_structure("protein", str(path))
-    ensambleCount = len(structure)
-    return ensambleCount
+    ensembleCount = len(structure)
+    return ensembleCount
 
 def _shapeFromPdb(path):
     import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
@@ -495,9 +501,10 @@ if __name__ == "__main__":
     il17f = '/Users/luca/Downloads/6hgo_s.pdb'
     ensemble = '/Users/luca/Downloads/6qf8_ensemble.pdb'
     ensemble_pep = '/Users/luca/Downloads/2juy.pdb'
-
+    ubiquitin = '/Users/luca/Documents/NMR-Data/Relaxation/bmrb/6470-ubiquitin/ubiquitinH.pdb'
+    gb1_h = '/Users/luca/Downloads/gb1_o.pdb'
     parser = PDBParser(QUIET=True,)
-    structure = parser.get_structure("protein", str(gb1))
+    structure = parser.get_structure("protein", str(ubiquitin))
    # structure = getStructure(ensemble)
     df = calculateNHVectorsToDataFrame(structure)
 
@@ -529,10 +536,9 @@ if __name__ == "__main__":
     print(f"RATIO D_parallel/ D_perpendicular : {Dparallel/Dperpendicular}")
     pa = _getPrincipalAxisDiffusion(eigenvalues, eigenvectors)
     vectorsDict = _calculate_NH_vectors(structure)
-    anglesByRes = _calculateThetaAnglesByVectors(vectorsDict, pa)
-    for residue_id, angleValues in anglesByRes.items():
-        angle, std = angleValues
-        # print(f'Residue {residue_id} angle: {angle}')
+    thetaDf = _calculateThetaAnglesFromVectorDf(df, pa)
+    print('Theta-->',thetaDf['Theta'])
+
 
     cosines = _calculateDirectionCosinesByVectors(vectorsDict, tensor)
 

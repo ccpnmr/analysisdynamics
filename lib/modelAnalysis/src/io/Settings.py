@@ -89,5 +89,12 @@ class SettingsHandler(CcpNmrJson):
         self.save(filePath)
         return filePath
 
+    def _isStructureFileRequired(self):
+        """ Given the selected diffusionModel, instruct the StructureHandler to load or not the file."""
+        diffusionModel = self.diffusionModel
+        if diffusionModel == sv.ISOTROPIC:
+            return False
+        return True
+
 SettingsHandler.register()
 

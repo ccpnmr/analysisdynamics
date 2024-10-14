@@ -92,6 +92,11 @@ class DiffusionModelHandler(object):
         if model.model_id in cls.models:
             cls.models.pop(model.model_id, None)
 
+    @classmethod
+    def _isStructureFileRequired(cls):
+        """ Given the selected diffusionModel, instruct the StructureHandler to load or not the file."""
+        return any([m.molecularStructureNeeded for k, m in cls.models.items()])
+
     def __init__(self, parent):
         self.parent = parent
         self.settingsHandler = self.parent.settingsHandler
@@ -171,9 +176,10 @@ class LipariSzaboModel(ABC):
         self.resultDataFrames = {}
         self._finalDataFrame = None
         self._initialDi = np.full(self.DiCount, np.nan) # array of nans
-        self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict(self._settingsHandler.ensambleNumber)
-        self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
         self._minimiserSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset, self._settingsHandler)
+        if self.molecularStructureNeeded:
+            self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict(self._settingsHandler.ensambleNumber)
+            self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
 
     @staticmethod
     def _calculateRatesFromParams(paramDict, sdModel, neededRates, constantsDict):
@@ -285,7 +291,8 @@ class LipariSzaboModel(ABC):
                 minimizer = Minimizer(self._localObjectiveFunction, params, fcn_args=(self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode), method='differential_evolution', )
 
             # Perform the optimisation
-            try:
+            try :
+            # if True:
                 result = minimizer.minimize(method='differential_evolution', **self._minimiserSettings)
                 result.model_id = model_id
                 usedModels.append(sdModel)
@@ -396,9 +403,10 @@ class LipariSzaboModel(ABC):
                     sdModels.append(self._diffusionModelHandler.sdfHandler.getById(model_id))
             else:
                 sdModels = [bestModel]
-
             for sdModel in sdModels:
                 _mcRowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=False, addRates=False)
+                if sdModel is None:
+                    continue
                 neededParams = sdModel.optimisedParams
                 params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
                 if self._estimatedS2 is not None:
@@ -808,7 +816,8 @@ class AxialSymmetricModel(LipariSzaboModel):
             C = \frac{3}{4}(x^2 -1)^2
             where theta is the angle between the N-H vector and the unique axis of the diffusion tensor
         """
-
+        if residueCode not in self._NH_anglesDict:
+            return np.array([np.nan, np.nan, np.nan])
         theta, thetaStd = self._NH_anglesDict.get(residueCode)
         x = np.cos(theta)
         A = (1/4) * (3 * (x**2) - 1)**2
@@ -938,7 +947,54 @@ class FullyAnisotropicModel(LipariSzaboModel):
         tauMinus = 6 * (R - np.sqrt(R**2 - L2))
         return 1 / np.array([tau1, tau2, tau3, tauPlus, tauMinus])
 
+    ## Other  implementations of same equations
+
+    @staticmethod
+    def _getTiFromDi(Di):
+        """  Convert the Di to Ti for the Anisotropic model"""
+        Dx, Dy, Dz = Di
+        d1 = 4*Dx + Dy + Dz
+        d2 = Dx + 4 * Dy + Dz
+        d3 = Dx + Dy + 4*Dz
+        k1 = Dy - Dx
+        k2 = Dz - Dx
+        k3 = np.mean(Di)
+        k4 = np.sqrt(k1**2 - k1*k2 + k2**2)
+        d4 = 6 * k3 + 2 * k4
+        d5 = 6 * k3 - 2 * k4
+        return 1 / np.array([d1, d2, d3, d4, d5])
+
     def _getCiValues(self, DiValues, residueCode):
+        """
+        Get the Spectral density Coefficients (weights) depending on the Model's Di values
+        Subclassed in the various model.
+        :param Di: 1D array.  length  of 5 for the Anisotropic model.
+        :return: 1D array.
+        """
+        # DiValues = self._initialDi
+        x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode)
+        Dx, Dy, Dz = DiValues
+        k1 = Dy - Dx
+        k2 = Dz - Dx
+        k4 = np.sqrt(k1**2 - k1 * k2 + k2**2)
+        delta1 = (-k1 - k2) / k4
+        delta2 = (2*k1 - k2) / k4
+        delta3 = (2*k2 - k1) / k4
+
+        v1, v2 , v3 = x, y, z
+        a1 = 3 * ((v2**2) * (v3**2))
+        a2 = 3 * ((v1**2) * (v3**2))
+        a3 = 3 * ((v1**2) * (v2**2))
+        p1 = 1/4 * ((3 *(v1**4 + v2**4 + v3**4)) -1)
+        p2 = 1/12 * ((delta1*(3*(v1**4) +( 2*a1) -1) )+( delta2*(3*(v2**4) + (2*a2) -1)) + (delta3*(3*(v3**4)+(2*a3)-1)))
+        a4 = p1 - p2
+        a5 = p1 + p2
+
+        return np.array([a1,a2,a3,a4,a5])
+
+
+
+    def _getCiValues_Rx(self, DiValues, residueCode):
         """
         Get the Spectral density Coefficients (weights) depending on the Model's Di values
         Subclassed in the various model.
@@ -960,9 +1016,8 @@ class FullyAnisotropicModel(LipariSzaboModel):
         c2 = 1/4 *(d+e)
         return np.array([cm2, cm1, c0, c1, c2])
 
-
     @staticmethod
-    def _getTiFromDi(Di):
+    def _getTiFromDi_Rx(Di):
         """  Convert the Di to Ti for the Anisotropic model"""
         Dx, Dy, Dz = Di
         Diso = np.mean(Di)

@@ -62,7 +62,7 @@ class InputsHandler(CcpNmrJson):
     rates_path = Unicode(allow_none=True, default_value='inputs/rates.xlsx').tag(info='The relative file Path (from the input json file) for the file containing the rates')
     # molecules
     molecularStructure_path = Unicode(allow_none=True, default_value='inputs/molecule.pdb').tag(info='The relative file Path (from the input json file) for the file containing the molecular structure information.')
-    outputDir_path = Unicode(allow_none=True, default_value='outputs').tag(info='The relative file Path (from the input json file) or abs Path for the directory where to save the results.')
+    outputDir_path = Unicode(allow_none=True, default_value='/Users/luca/Downloads').tag(info='The relative file Path (from the input json file) or abs Path for the directory where to save the results.')
 
     def __init__(self, inputsPath=None):
         super().__init__()
@@ -119,8 +119,8 @@ class InputsHandler(CcpNmrJson):
         else:
             fullPath = _path
         if not fullPath.exists():
-            getModelAnalysisLogger().warn(f'The given path is not valid: {path}')
-            return None
+            raise RuntimeError(f'The given path is not valid: {path}')
+            # return None
         return fullPath
 
     def _loadRates(self):
@@ -130,7 +130,6 @@ class InputsHandler(CcpNmrJson):
             reader = Rates_Excel_DataLoader(ratesPath)
             data = reader.load()
             self._ratesData = data
-
 
     def getOutputDirPath(self):
         return self._validatePath(self.outputDir_path)

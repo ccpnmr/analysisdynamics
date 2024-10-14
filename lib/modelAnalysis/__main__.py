@@ -61,10 +61,15 @@ def _defineProgramArguments():
             version=f'{MODELANALYSISVERSION}',
             help='Echo the current version identifier', )
 
+    parser.add_argument(
+            '--demo',
+            '-d',
+            help='Run a demo version', )
+
     return parser
 
 
-def main():
+def main(demo=True):
     """
     Entry point, defines the command-line arguments and starts the machinery based on the input settings.
     """
@@ -73,7 +78,7 @@ def main():
     args = parser.parse_args()
 
 
-    if not (args.input and args.settings):
+    if not (args.input and args.settings) and not demo:
         parser.print_help()
         parser.error('The following arguments are required: --input, --settings')
 

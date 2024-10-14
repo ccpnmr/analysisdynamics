@@ -63,7 +63,7 @@ class MinimiserSettingsPreset(DataEnum):
     """
     DEFAULT = -1, 'default', {
                                             'strategy'                : 'best1bin',  # Differential evolution strategy to use for mutation
-                                            'max_nfev'                : 6000,         # Maximum number of generations/iterations
+                                            'max_nfev'             : 6000,         # Maximum number of generations/iterations
                                             'popsize'               : 15,             # Population size (number of candidate solutions)
                                             'tol'                        : 0.01,          # Relative tolerance for convergence (stopping criteria)
                                             'atol'                      : 0,               # Absolute tolerance for convergence (used with tol)
@@ -119,8 +119,8 @@ class MinimiserSettingsPreset(DataEnum):
 
     HIGH_ACCURACY = 2, 'high', {
                                             'strategy':'best1bin',           # Best individual mutation strategy (often works well for precise solutions)
-                                            'max_nfev':150000,                 # Increase max iterations for even more generations and better convergence
-                                            'popsize':2000,                   # Increase population size to explore more of the parameter space
+                                            'max_nfev':100000,                 # Increase max iterations for even more generations and better convergence
+                                            'popsize':1000,                   # Increase population size to explore more of the parameter space
                                             'tol':1e-9,                      # Decrease tolerance for finer convergence criteria
                                             'mutation':(0.7, 1.2),           # Increase mutation range to encourage more diversity in candidate solutions
                                             'recombination':0.85,            # Increase recombination rate to allow better mixing of candidates
@@ -133,13 +133,19 @@ class MinimiserSettingsPreset(DataEnum):
                                             }
 
     CUSTOM = 3, _custom, {  # built on-the-fly from Settings. Do not edit here.
-        'ftol'    : 1e-6, 
-        'xtol'    : 1e-6,
-        'gtol'    : 1e-6,
-        'max_nfev': int(1e4),
-        'popsize' : 1000,
-        'workers' : 1
-        }
+                                        'strategy'     : 'best1bin',
+                                        'max_nfev'     : 100000,
+                                        'popsize'      : 1000,
+                                        'tol'          : 1e-9,
+                                        'mutation'     : (0.7, 1.2),
+                                        'recombination': 0.85,
+                                        'polish'       : True,
+                                        'callback'     : None,
+                                        'init'         : 'latinhypercube',
+                                        'atol'         : 1e-14,
+                                        'updating'     : 'immediate',
+                                        'workers'      : 1
+                                     }
 
 
     @staticmethod

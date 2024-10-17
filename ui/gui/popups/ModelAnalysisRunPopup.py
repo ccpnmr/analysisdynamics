@@ -235,9 +235,9 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1
         self.saveMinimisationProgressW = CheckBoxCompoundWidget(advContentsFrame, labelText='Save Minimisation Progress',
-                                                           tipText = 'Save each residue minimisation in a different file. This option will slower down the process',
+                                                           tipText = 'Save the minimisation progress for each residue during the model selection phase to a dedicated file. Note that enabling this option will significantly slow down the process.',
                                                            checked=False,
-                                                           enabled=False,
+                                                           # enabled=False,
                                                            maximumWidths=(200, 200),
                                                            grid=(advRow, 0), gridSpan=(1, 1))
 
@@ -345,6 +345,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
         self.settingsHandler.ensambleNumber = int(self.ensambleNumW.getValue())
         self.settingsHandler.optimiseAllModels = bool(self. optimiseModelsW.get())
+        self.settingsHandler.storeModelSelectionMinimisationProgress = bool(self.saveMinimisationProgressW.get())
 
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)

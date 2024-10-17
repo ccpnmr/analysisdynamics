@@ -58,26 +58,27 @@ class SettingsHandler(CcpNmrJson):
     computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(info='The default rates to use in the calculations.')
     computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(info='The default rates to use in the calculations.')
     ensambleNumber = Int(allow_none=False, default_value=1, min=-1).tag(info='The ensamble number to use in the calculation. -1 for last. 0 or 1 for the first. ')
+    storeModelSelectionMinimisationProgress =  Bool(allow_none=False, default_value=False).tag(info='Set to True to store every single minimisation iteration step during the model selection phase. Note: very slow.')
 
-    ## Advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom.
-    tol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    atol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    max_nfev = Int(allow_none=False, default_value=int(1e-6), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    popsize = Int(allow_none=False, default_value=int(1e2), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    workers = Int(allow_none=False, default_value=1, min=-1, max=np.inf).tag(info='See MinimiserSettingsPreset')
-      ## ~~ Other avaliable options but not included yet:  strategy, mutation, recombination, seed, polish, updating
-
-    ## Initial values and constraints for the minimisations (Placeholders - to be added to the code - not in use yet)
-    Tc = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    TcSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    TcFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    Te = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    TeSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    TeFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    S2 = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
-    S2Slow = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
-    S2Fast = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
-    Rex = Float(allow_none=True, default_value=None, min=-np.inf, max=np.inf).tag(info='')
+    # ## Advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom.
+    # tol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    # atol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    # max_nfev = Int(allow_none=False, default_value=int(1e-6), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    # popsize = Int(allow_none=False, default_value=int(1e2), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    # workers = Int(allow_none=False, default_value=1, min=-1, max=np.inf).tag(info='See MinimiserSettingsPreset')
+    #   ## ~~ Other avaliable options but not included yet:  strategy, mutation, recombination, seed, polish, updating
+    #
+    # ## Initial values and constraints for the minimisations (Placeholders - to be added to the code - not in use yet)
+    # Tc = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    # TcSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    # TcFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    # Te = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    # TeSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    # TeFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
+    # S2 = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
+    # S2Slow = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
+    # S2Fast = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
+    # Rex = Float(allow_none=True, default_value=None, min=-np.inf, max=np.inf).tag(info='')
 
     generatePlots = Bool(default_value=True).tag(info='Flag to create plots using the output results.')
 

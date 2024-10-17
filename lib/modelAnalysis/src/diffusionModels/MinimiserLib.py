@@ -119,9 +119,9 @@ class MinimiserSettingsPreset(DataEnum):
 
     HIGH_ACCURACY = 2, 'high', {
                                             'strategy':'best1bin',           # Best individual mutation strategy (often works well for precise solutions)
-                                            'max_nfev':100000,                 # Increase max iterations for even more generations and better convergence
-                                            'popsize':1000,                   # Increase population size to explore more of the parameter space
-                                            'tol':1e-9,                      # Decrease tolerance for finer convergence criteria
+                                            'max_nfev':20000,                 # Increase max iterations for even more generations and better convergence
+                                            'popsize':500,                   # Increase population size to explore more of the parameter space
+                                            'tol':1e-7,                      # Decrease tolerance for finer convergence criteria
                                             'mutation':(0.7, 1.2),           # Increase mutation range to encourage more diversity in candidate solutions
                                             'recombination':0.85,            # Increase recombination rate to allow better mixing of candidates
                                             'polish':True,                   # Polish will use a local optimizer to refine the final solution

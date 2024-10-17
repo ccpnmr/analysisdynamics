@@ -168,7 +168,7 @@ class LipariSzaboModel(ABC):
         self._errIter = self._settingsHandler.errorCalculationIterations
         self._optimiseAllModels = self._settingsHandler.optimiseAllModels
         self._defaultMinimiserParams = _DefaultParameters(self.TiCount , self.DiCount)
-        self._storeMinimiserProgress = False # store each evaluation result in a separate file. (use only for testing)
+        self._storeModelSelectionMinimisationProgress = self._settingsHandler.storeModelSelectionMinimisationProgress # store each evaluation result in a separate file. (use only for testing)
         self._progressData = {} #this will be a dict of dict of DataFrames! {residueCode1: {model_1: data, model_2: data}}
         self._minimiserAccuracyPreset = self._settingsHandler.minimisationAccuracy
         self._modelSelectionMethod = self._settingsHandler.modelSelectionMethod
@@ -258,7 +258,7 @@ class LipariSzaboModel(ABC):
         # calculate the predicted values at each field and make the same array construct as per the ExpRates.
         results = []
         usedModels = []
-        if self._storeMinimiserProgress:
+        if self._storeModelSelectionMinimisationProgress:
             self._progressData[residueCode] = {}
         for model_id in sdfModels:
             sdModel = sdfHandler.getById(model_id)
@@ -282,7 +282,7 @@ class LipariSzaboModel(ABC):
                 params[f'{sv.Di}_{i+1}'].set(value=DiValue, vary=varyTensorParams)
 
             getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
-            if self._storeMinimiserProgress:
+            if self._storeModelSelectionMinimisationProgress:
                 progressDict = self._progressData[residueCode]
                 progressDict[model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
                 minimizer = Minimizer(self._localObjectiveFunction, params, fcn_args=(self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode),
@@ -319,6 +319,7 @@ class LipariSzaboModel(ABC):
         rowDict[sv.MODEL_ID] = None
         rowDict[sv.MODEL_SCORE] = np.nan
         rowDict[sv.MODEL_SELECTION_METHOD] = self._modelSelectionMethod
+        rowDict[sv.FAILED] = np.nan
         rowDict[sv.CHISQR] = np.nan
         for i in range(self.TiCount):
             rowDict[f'{sv.Ti}_{i + 1}'] = np.nan
@@ -436,9 +437,20 @@ class LipariSzaboModel(ABC):
                 _mcRowRes[sv.MODEL_ID] = sdModel.model_id
 
                 _mcRowRes[sv.NMRRESIDUECODE] = residueCode
+                # When the minimiser fails to converge and a parameter’s result hits its boundary (min or max), it often indicates that the minimisation process couldn’t find an optimal solution for that parameter.
+                failed = any(
+                        param.value == param.min or
+                        param.value == param.max or
+                        param.value is None or
+                        np.isnan(param.value) for param in mcParams.values()
+                        )
+                _mcRowRes[sv.FAILED] = failed  # Add a flag column to indicate if the fit had issues. We could add another step to go back to these '"failed" residues and re-minimise
+
                 for i, (paramName, param) in enumerate(mcParams.items()):
                     _mcRowRes[paramName] = param.value
-                    _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr
+                    _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr if not failed else np.nan
+
+
                 Dis = self._defaultMinimiserParams._getDiValuesFromParams(mcParams)
                 DiErrs = self._defaultMinimiserParams._getDiErrValuesFromParams(mcParams)
                 tiValues = self._getTiFromDi(Dis)
@@ -737,7 +749,7 @@ class LipariSzaboModel(ABC):
             self._modelSelectionObj._save(outputPath)
             getModelAnalysisLogger().info(f'Exported Model Selection Evaluations to {outputPath}')
 
-        if self._storeMinimiserProgress:
+        if self._storeModelSelectionMinimisationProgress:
             for residueCode, _progressData in self._progressData.items():
                 interimDir =  aPath(fetchDir(outputdir, 'minimiserProgress'))
                 outputDir = aPath(fetchDir(interimDir, str(residueCode)))
@@ -833,7 +845,6 @@ class AxialSymmetricModel(LipariSzaboModel):
         tb = 1/(D_parallel+(5*D_perpendicular))
         tc = 1/((4*D_parallel )+ (2*D_perpendicular))
         return np.array([ta, tb, tc])
-    
 
     def _getInitialDiEstimatesFromTc(self, Tc):
         """The initial Tis,
@@ -858,18 +869,6 @@ class AxialSymmetricModel(LipariSzaboModel):
             Dx = Dparallel = 0.75 * Diso
         return np.array([Dperpendicular, Dparallel])
 
-    def _calculateTiFromStructure(self):
-        """
-        :return: array of Ta, Tb, Tc
-        """
-        structureHandler = self._diffusionModelHandler.structureHandler
-        shape = structureHandler.getSpheroidShape()
-        # insert the shape information
-        D_perp, D_parallel = structureHandler.getDiffusionCoefficientsForSpheroid()
-        Di = np.array([D_perp, D_parallel])
-        ta, tb, tc = self._getTiFromDi(Di)
-        return np.array([ta, tb, tc])
-
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -893,61 +892,6 @@ class FullyAnisotropicModel(LipariSzaboModel):
         Dz = 1.25 * Diso
         Dis = np.array([Dx, Dy, Dz])
         return Dis
-
-    @staticmethod
-    def _calculateAnisotropicEnergy(xyz, deltas):
-        """A Vectorised function to calculate the Anisotropy Energy.
-        Note this is equal to a more explicit version as:
-            _et1 = delta1 * ((3 * x**4) + (6 * (y**2 * z**2)) - 1)
-            _et2 = delta2 * ((3 * y**4) + (6 * (x**2 * z**2)) - 1)
-            _et3 = delta3 * ((3 * z**4) + (6 * (x**2 * y**2)) - 1)
-            energy = (_et1 + _et2 + _et3) / 6
-        """
-        prodTerms = 6 * np.prod(xyz**2, axis=0) / xyz**2
-        energy = deltas * (3 * xyz**4 + prodTerms - 1)
-        return np.sum(energy) / 6
-
-    def _getCiValues_(self, DiValues, residueCode):
-        """
-        Get the Spectral density Coefficients (weights) depending on the Model's Di values
-        Subclassed in the various model.
-        :param Di: 1D array.  length  of 5 for the Anisotropic model.
-        :return: 1D array.
-        """
-        # DiValues = self._initialDi
-        x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode)
-        D1, D2, D3 = DiValues
-        ## Calculate R and L^2
-        R = np.mean(DiValues)
-        L2 = np.mean([D1*D2, D1*D3, D2*D3])
-        # ## Calculate deltas
-        deltas = (DiValues - R) / np.sqrt(R**2 - L2)
-        ## Calculate C1, C2, C3
-        C1 = 6 * y**2 * z**2
-        C2 = 6 * x**2 * z**2
-        C3 = 6 * x**2 * y**2
-        ## Calculate e and d
-        e = self._calculateAnisotropicEnergy(xyz, deltas)
-        d = 0.5 * (3 * (x**4 + y**4 + z**4) - 1)
-        ## Calculate C+, C-
-        Cplus = d + e
-        Cminus = d - e
-        return np.array([C1, C2, C3, Cplus, Cminus])
-
-    @staticmethod
-    def _getTiFromDi_(Di):
-        """  Convert the Di to Ti for the Anisotropic model"""
-        D1, D2, D3 = Di
-        R = np.mean([D1, D2, D3])
-        L2 = np.mean([D1 * D2, D1 * D3, D2 * D3])
-        tau1 = (4 * D1) + D2 + D3
-        tau2 = D1 + (4 * D2) + D3
-        tau3 = D1 + D2 + (4 * D3)
-        tauPlus = 6 * (R + np.sqrt(R**2 - L2))
-        tauMinus = 6 * (R - np.sqrt(R**2 - L2))
-        return 1 / np.array([tau1, tau2, tau3, tauPlus, tauMinus])
-
-    ## Other  implementations of same equations
 
     @staticmethod
     def _getTiFromDi(Di):
@@ -992,45 +936,60 @@ class FullyAnisotropicModel(LipariSzaboModel):
 
         return np.array([a1,a2,a3,a4,a5])
 
+    ### Other implementations of same equations but ** they don't converge / minimise **
 
+    # @staticmethod
+    # def _calculateAnisotropicEnergy(xyz, deltas):
+    #     """A Vectorised function to calculate the Anisotropy Energy.
+    #     Note this is equal to a more explicit version as:
+    #         _et1 = delta1 * ((3 * x**4) + (6 * (y**2 * z**2)) - 1)
+    #         _et2 = delta2 * ((3 * y**4) + (6 * (x**2 * z**2)) - 1)
+    #         _et3 = delta3 * ((3 * z**4) + (6 * (x**2 * y**2)) - 1)
+    #         energy = (_et1 + _et2 + _et3) / 6
+    #     """
+    #     prodTerms = 6 * np.prod(xyz**2, axis=0) / xyz**2
+    #     energy = deltas * (3 * xyz**4 + prodTerms - 1)
+    #     return np.sum(energy) / 6
 
-    def _getCiValues_Rx(self, DiValues, residueCode):
-        """
-        Get the Spectral density Coefficients (weights) depending on the Model's Di values
-        Subclassed in the various model.
-        :param Di: 1D array.  length  of 5 for the Anisotropic model.
-        :return: 1D array.
-        """
-        # DiValues = self._initialDi
-        x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode)
-        Dx, Dy, Dz = DiValues
-        Da = Dz - 1/2*(Dx + Dy)
-        Dr = (Dy - Dx) / 2*Da
-        R = np.sqrt(1+(3*(Dr**2)))
-        d = (3 * (x**4 + y**4 + z**4)) -1
-        e = 1/R * ((1+(3*Dr))*((x**4) + 2*(y**2)*(z**2)) + (1-3*Dr)*((y**4) + 2*(x**2)*(z**2)) - 2*((z**4) + 2*(x**2)*(y**2)))
-        cm2 = 1/4 *(d-e)
-        cm1 = 3*(y**2)*(z**2)
-        c0 = 3*(x**2)*(z**2)
-        c1 = 3*(x**2)*(y**2)
-        c2 = 1/4 *(d+e)
-        return np.array([cm2, cm1, c0, c1, c2])
-
-    @staticmethod
-    def _getTiFromDi_Rx(Di):
-        """  Convert the Di to Ti for the Anisotropic model"""
-        Dx, Dy, Dz = Di
-        Diso = np.mean(Di)
-        Da = Dz - 1/2*(Dx + Dy)
-        Dr = (Dy - Dx) / 2*Da
-        R = np.sqrt(1+(3*(Dr**2)))
-        Dm2 = 6*Diso - 2*Da*R
-        Dm1 = 6*Diso - Da * (1 + (3*Dr))
-        D0 = 6*Diso - Da * (1 - (3*Dr))
-        D1 = 6*Diso + 2*Da
-        D2 = 6*Diso + 2*Da*R
-        return 1 / np.array([Dm2, Dm1, D0, D1, D2])
-
+    # def _getCiValues_(self, DiValues, residueCode):
+    #     """
+    #     Get the Spectral density Coefficients (weights) depending on the Model's Di values
+    #     Subclassed in the various model.
+    #     :param Di: 1D array.  length  of 5 for the Anisotropic model.
+    #     :return: 1D array.
+    #     """
+    #     # DiValues = self._initialDi
+    #     x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode)
+    #     D1, D2, D3 = DiValues
+    #     ## Calculate R and L^2
+    #     R = np.mean(DiValues)
+    #     L2 = np.mean([D1*D2, D1*D3, D2*D3])
+    #     # ## Calculate deltas
+    #     deltas = (DiValues - R) / np.sqrt(R**2 - L2)
+    #     ## Calculate C1, C2, C3
+    #     C1 = 6 * y**2 * z**2
+    #     C2 = 6 * x**2 * z**2
+    #     C3 = 6 * x**2 * y**2
+    #     ## Calculate e and d
+    #     e = self._calculateAnisotropicEnergy(xyz, deltas)
+    #     d = 0.5 * (3 * (x**4 + y**4 + z**4) - 1)
+    #     ## Calculate C+, C-
+    #     Cplus = d + e
+    #     Cminus = d - e
+    #     return np.array([C1, C2, C3, Cplus, Cminus])
+    #
+    # @staticmethod
+    # def _getTiFromDi_(Di):
+    #     """  Convert the Di to Ti for the Anisotropic model"""
+    #     D1, D2, D3 = Di
+    #     R = np.mean([D1, D2, D3])
+    #     L2 = np.mean([D1 * D2, D1 * D3, D2 * D3])
+    #     tau1 = (4 * D1) + D2 + D3
+    #     tau2 = D1 + (4 * D2) + D3
+    #     tau3 = D1 + D2 + (4 * D3)
+    #     tauPlus = 6 * (R + np.sqrt(R**2 - L2))
+    #     tauMinus = 6 * (R - np.sqrt(R**2 - L2))
+    #     return 1 / np.array([tau1, tau2, tau3, tauPlus, tauMinus])
 
 # ~~~~~~~~~ Register the Models ~~~~~~~~~~ #
 

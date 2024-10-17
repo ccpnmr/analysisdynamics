@@ -474,12 +474,12 @@ if __name__ == '__main__':
     t = '29-05-24_11-04'
     # /Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/5/outputs/ccpn_mf_29-05-24_09-05
     fields = [600.053]
-    # fields = [600.053, 800.19]
+    fields = [600.053, 800.19]
     # fields = [800.19]
-    fields = [600.0]
+    # fields = [500.130]
     p = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{exnum}/outputs/ccpn_mf_{t}/{model}/tables'
     p =f'/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/ModelAnalysisData/outputExample/ModelAnalysisU/ModelAnalysisU_10-10-24_23-01/Isotropic/tables'
-    p = f'/Users/luca/Documents/V3-testings/ModelAnalysis/ModelAnalysis_11-10-24_18-26/Axially-Symmetric/tables'
+    p = f'/Users/luca/Documents/V3-testings/ModelAnalysis-OtherEquation-2fields-ax-low-progress/ModelAnalysis-OtherEquation-2fields-ax-low-progress_17-10-24_10-12/Axially-Symmetric/tables'
     _makeIntermediatePlots(f'{p}/minimiserProgress',  fields=fields)
     resultPath = f'{p}/Step_3_finalOptimisation.csv'
     pt = aPath(resultPath)

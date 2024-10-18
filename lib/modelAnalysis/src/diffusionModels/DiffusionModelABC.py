@@ -390,7 +390,6 @@ class LipariSzaboModel(ABC):
         ##  Get the median Tc  as the initial value, keep it fix and do a model selection.
         getModelAnalysisLogger().info('Computing step 3....')
 
-
         finalResultRows = defaultdict(list)
         finalResultRowsByBestModel = []
         getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {tc} ...')
@@ -433,6 +432,7 @@ class LipariSzaboModel(ABC):
                 constantsDict = self._getConstantsDict()
                 minimiserKwargs = {'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)}
                 mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod='differential_evolution', nSamples=self._errIter, **minimiserKwargs)
+                mc.minimiseOptions = self._minimiserSettings
                 mcParams = mc.estimateUncertainties(prefixMessage=f'Computing ResidueCode {residueCode}. Model Id {sdModel.model_id}. ')
                 _mcRowRes[sv.MODEL_ID] = sdModel.model_id
 
@@ -619,6 +619,7 @@ class LipariSzaboModel(ABC):
 
         Returns: np.array: Te, minTe, and maxTe in nanoseconds, constrained between the minimum threshold and Tc.
             For Example a Tc of 4ns:  Tc=4, teDropFoldFromTc=20, minTeDropFoldFromTc=1000, maxTeDropFoldFromTc=2
+            will give a Te estimate of 0.2 ns and the boundary between  0.004 ns and 2 ns
                 Te = 0.2 (ns) or 200 ps
                 minTe = 0.004
                 maxTe = 2
@@ -764,14 +765,12 @@ class LipariSzaboModel(ABC):
 # ~~~~~~~~~~~~~~~~~~~~        Isotropic Model           ~~~~~~~~~~~~~~~~~~~
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-
 class IsotropicModel(LipariSzaboModel):
     name = sv.ISOTROPIC
     model_id = 1
     TiCount = 1  # described total rotational correlation time count
     DiCount = 1
     molecularStructureNeeded = False
-
 
     def _getCiValues(self, DiValues, residueCode):
         """ In the isotropic model the single weight is equal to 1"""
@@ -869,8 +868,6 @@ class AxialSymmetricModel(LipariSzaboModel):
             Dx = Dparallel = 0.75 * Diso
         return np.array([Dperpendicular, Dparallel])
 
-
-
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # ~~~~~~~~~~~~~~~~~         Fully Anisotropic Model           ~~~~~~~~~~~~~~~~
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -933,63 +930,7 @@ class FullyAnisotropicModel(LipariSzaboModel):
         p2 = 1/12 * ((delta1*(3*(v1**4) +( 2*a1) -1) )+( delta2*(3*(v2**4) + (2*a2) -1)) + (delta3*(3*(v3**4)+(2*a3)-1)))
         a4 = p1 - p2
         a5 = p1 + p2
-
         return np.array([a1,a2,a3,a4,a5])
-
-    ### Other implementations of same equations but ** they don't converge / minimise **
-
-    # @staticmethod
-    # def _calculateAnisotropicEnergy(xyz, deltas):
-    #     """A Vectorised function to calculate the Anisotropy Energy.
-    #     Note this is equal to a more explicit version as:
-    #         _et1 = delta1 * ((3 * x**4) + (6 * (y**2 * z**2)) - 1)
-    #         _et2 = delta2 * ((3 * y**4) + (6 * (x**2 * z**2)) - 1)
-    #         _et3 = delta3 * ((3 * z**4) + (6 * (x**2 * y**2)) - 1)
-    #         energy = (_et1 + _et2 + _et3) / 6
-    #     """
-    #     prodTerms = 6 * np.prod(xyz**2, axis=0) / xyz**2
-    #     energy = deltas * (3 * xyz**4 + prodTerms - 1)
-    #     return np.sum(energy) / 6
-
-    # def _getCiValues_(self, DiValues, residueCode):
-    #     """
-    #     Get the Spectral density Coefficients (weights) depending on the Model's Di values
-    #     Subclassed in the various model.
-    #     :param Di: 1D array.  length  of 5 for the Anisotropic model.
-    #     :return: 1D array.
-    #     """
-    #     # DiValues = self._initialDi
-    #     x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode)
-    #     D1, D2, D3 = DiValues
-    #     ## Calculate R and L^2
-    #     R = np.mean(DiValues)
-    #     L2 = np.mean([D1*D2, D1*D3, D2*D3])
-    #     # ## Calculate deltas
-    #     deltas = (DiValues - R) / np.sqrt(R**2 - L2)
-    #     ## Calculate C1, C2, C3
-    #     C1 = 6 * y**2 * z**2
-    #     C2 = 6 * x**2 * z**2
-    #     C3 = 6 * x**2 * y**2
-    #     ## Calculate e and d
-    #     e = self._calculateAnisotropicEnergy(xyz, deltas)
-    #     d = 0.5 * (3 * (x**4 + y**4 + z**4) - 1)
-    #     ## Calculate C+, C-
-    #     Cplus = d + e
-    #     Cminus = d - e
-    #     return np.array([C1, C2, C3, Cplus, Cminus])
-    #
-    # @staticmethod
-    # def _getTiFromDi_(Di):
-    #     """  Convert the Di to Ti for the Anisotropic model"""
-    #     D1, D2, D3 = Di
-    #     R = np.mean([D1, D2, D3])
-    #     L2 = np.mean([D1 * D2, D1 * D3, D2 * D3])
-    #     tau1 = (4 * D1) + D2 + D3
-    #     tau2 = D1 + (4 * D2) + D3
-    #     tau3 = D1 + D2 + (4 * D3)
-    #     tauPlus = 6 * (R + np.sqrt(R**2 - L2))
-    #     tauMinus = 6 * (R - np.sqrt(R**2 - L2))
-    #     return 1 / np.array([tau1, tau2, tau3, tauPlus, tauMinus])
 
 # ~~~~~~~~~ Register the Models ~~~~~~~~~~ #
 

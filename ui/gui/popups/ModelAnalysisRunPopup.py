@@ -215,7 +215,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         self.minimisationAccuracyW = PulldownListCompoundWidget(advContentsFrame, labelText='Minimisation Accuracy',
                                                                  texts=['Low', 'Medium', 'High'],
-                                                                default=0,
+                                                                default=1,
                                                                  maximumWidths=(200, 200),
                                                                 enabled=True,
                                                                  grid=(advRow, 0), gridSpan=(1, 1))
@@ -230,7 +230,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         advRow += 1
         self.errorCalculationIterationsWidget = ScientificSpinBoxCompoundWidget(advContentsFrame, labelText='Error Calculation Iterations',
-                                                                        value=2, minimum=1,
+                                                                        value=20, minimum=1,
                                                                         maximumWidths=(200, 200),
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1

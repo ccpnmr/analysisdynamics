@@ -57,7 +57,7 @@ class SettingsHandler(CcpNmrJson):
     minimisationAlgorithm = Unicode(allow_none=False, default_value='differential_evolution').tag(info='The name of the minimisation Algorithm. Allowed: Differential_evolution, grid_search')
     computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(info='The default rates to use in the calculations.')
     computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(info='The default rates to use in the calculations.')
-    ensambleNumber = Int(allow_none=False, default_value=1, min=-1).tag(info='The ensamble number to use in the calculation. -1 for last. 0 or 1 for the first. ')
+    ensembleNumber = Int(allow_none=False, default_value=1, min=-1).tag(info='The ensemble number to use in the calculation. -1 for last. 0 or 1 for the first. ')
     storeModelSelectionMinimisationProgress =  Bool(allow_none=False, default_value=False).tag(info='Set to True to store every single minimisation iteration step during the model selection phase. Note: very slow.')
 
     # ## Advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom.

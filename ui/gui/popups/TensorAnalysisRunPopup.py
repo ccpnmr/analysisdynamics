@@ -108,7 +108,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
                                         )
         row += 1
 
-        self.ensambleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
+        self.ensembleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
                                                       labelText='Ensemble Model',
                                                       grid=(row, 0), gridSpan=(1, 1),
                                                       value=1,
@@ -152,10 +152,10 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         if not path:
             showWarning('File Not Found', 'Select a molecular structure file first.')
             return
-        ensambleCount = _getEnsembleCount(path)
-        if v > ensambleCount:
-            showWarning('Cannot select', f'The provided molecular structure contains only {ensambleCount} ensembles.')
-            self.ensambleNumW.setValue(int(ensambleCount))
+        ensembleCount = _getEnsembleCount(path)
+        if v > ensembleCount:
+            showWarning('Cannot select', f'The provided molecular structure contains only {ensembleCount} ensembles.')
+            self.ensembleNumW.setValue(int(ensembleCount))
     
     def _runScript(self):
 
@@ -171,7 +171,7 @@ class RunTensorAnalysisPopup(CcpnDialogMainWidget):
         self._eigenDataFileName = _resultPath / f'EigenData_{fileName}_{runTime}.csv'
         baseResultPath = _resultPath / f'{logFileName}'
         self._resultPath = f'{baseResultPath}.txt'
-        ensembleN = int(self.ensambleNumW.getValue())
+        ensembleN = int(self.ensembleNumW.getValue())
         ensembleN = structureLib._convertEnsembleSelection(ensembleN)
         structure = structureLib.getStructure(pdbfile)
         pdbSummary = structureLib.getPdbSummary(structure)

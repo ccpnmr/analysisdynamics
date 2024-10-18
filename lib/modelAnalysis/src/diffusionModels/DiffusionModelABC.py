@@ -178,7 +178,7 @@ class LipariSzaboModel(ABC):
         self._initialDi = np.full(self.DiCount, np.nan) # array of nans
         self._minimiserSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset, self._settingsHandler)
         if self.molecularStructureNeeded:
-            self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict(self._settingsHandler.ensambleNumber)
+            self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict(self._settingsHandler.ensembleNumber)
             self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
 
     @staticmethod

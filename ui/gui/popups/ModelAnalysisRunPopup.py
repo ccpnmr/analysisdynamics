@@ -125,7 +125,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                         sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                         )
         row += 1
-        self.ensambleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
+        self.ensembleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
                                                       labelText='Ensemble Model',
                                                       grid=(row, 0), gridSpan=(1, 1),
                                                       value=1,
@@ -276,10 +276,10 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         if not path:
             showWarning('File Not Found', 'Select a molecular structure file first.')
             return
-        ensambleCount = _getEnsembleCount(path)
-        if v > ensambleCount:
-            showWarning('Cannot select', f'The provided molecular structure contains only {ensambleCount} ensembles.')
-            self.ensambleNumW.setValue(int(ensambleCount))
+        ensembleCount = _getEnsembleCount(path)
+        if v > ensembleCount:
+            showWarning('Cannot select', f'The provided molecular structure contains only {ensembleCount} ensembles.')
+            self.ensembleNumW.setValue(int(ensembleCount))
 
 
     def _runScript(self):
@@ -343,7 +343,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         models = [int(v) for v in self.sdModelsW.get()]
         self.settingsHandler.spectralDensityFuncModels =models
         self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
-        self.settingsHandler.ensambleNumber = int(self.ensambleNumW.getValue())
+        self.settingsHandler.ensembleNumber = int(self.ensembleNumW.getValue())
         self.settingsHandler.optimiseAllModels = bool(self. optimiseModelsW.get())
         self.settingsHandler.storeModelSelectionMinimisationProgress = bool(self.saveMinimisationProgressW.get())
 

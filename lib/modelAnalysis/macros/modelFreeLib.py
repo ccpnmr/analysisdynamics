@@ -33,7 +33,8 @@ from numba import jit
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 import ccpn.framework.lib.experimentAnalysis.ExperimentConstants as constants
 import ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib as sdl
-from ccpn.AnalysisDynamics.lib.modelAnalysis.modelFuncs import _jwTerm
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.SpectralDensityFunctions import _Jmod
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.RateModels import _calculateR1, _calculateR2 , _calculateHetNoe
 from random import random, randint
 from math import sqrt, exp
 import pandas as pd
@@ -41,7 +42,7 @@ import pandas as pd
 
 
 
-# ~~~ calculate the Ssquared, Te and Exchange from T1 T2 NOE using the original model-free z ~~~
+# ~~~ calculate the Ssquared, Te and Exchange from T1 T2 NOE using the original model-free  ~~~
 
 # -----------   Original Isotropic model  ----------- #
 
@@ -73,8 +74,8 @@ def calculate_Jw_isotropic(S_square, tau_c, tau, omega):
     """
 
     tPrime = t = 1 / ( 1 /tau_c + 1/ tau)
-    aTerm = _jwTerm(S_square, tau_c, omega)
-    bTerm = _jwTerm((1 - S_square), tPrime, omega)
+    aTerm = _Jmod._jwTerm(S_square, tau_c, omega)
+    bTerm = _Jmod._jwTerm((1 - S_square), tPrime, omega)
     Jw = (2 / 5) * (aTerm + bTerm)
     return Jw
 
@@ -120,8 +121,10 @@ def calculateSpectralDensityContourLines(spectrometerFrequency=600.130,
             jHpN = calculate_Jw_isotropic(s2, rctB, ict, omegaH + omegaN)
             jHmN = calculate_Jw_isotropic(s2, rctB, ict, omegaH - omegaN)
             j0 = calculate_Jw_isotropic(s2, rctB, ict, 0.0)
-            r1 = _calculateR1(A, jN, jHpN, jHmN, C)
+
+            r1 = _calculateR1(A, C, j0, jH, jHmN, jHpN, jN)
             r2 = _calculateR2(A, C, j0, jH, jHmN, jHpN, jN)
+
             t1 = 1e3 / r1  # ms
             t2 = 1e3 / r2  # ms
             line.append([t1, t2])
@@ -140,7 +143,7 @@ def calculateSpectralDensityContourLines(spectrometerFrequency=600.130,
             jHpN = calculate_Jw_isotropic(s2, rctB, ict, omegaH + omegaN)
             jHmN = calculate_Jw_isotropic(s2, rctB, ict, omegaH - omegaN)
             j0 = calculate_Jw_isotropic(s2, rctB, ict, 0.0)
-            r1 = _calculateR1(A, jN, jHpN, jHmN, C)
+            r1 = _calculateR1(A, C, j0, jH, jHmN, jHpN, jN)
             r2 = _calculateR2(A, C, j0, jH, jHmN, jHpN, jN)
             t1 = 1e3 / r1  # ms
             t2 = 1e3 / r2  # ms
@@ -213,7 +216,7 @@ def fitIsotropicModel(t1, t2, noe, sf=600, tmFix=None, teFix=None, s2Fix=None,
         jHmN = calculate_Jw_isotropic(s2, tm, te, omegaH - omegaN)
         j0 = calculate_Jw_isotropic(s2, tm, te, 0.0)
 
-        r1 = _calculateR1(A, jN, jHpN, jHmN, C )
+        r1 = _calculateR1(A, C, j0, jH, jHmN, jHpN, jN)
         r2 = _calculateR2(A, C, j0, jH, jHmN, jHpN, jN, rex)
 
         t1p = 1.0 / r1
@@ -228,7 +231,7 @@ def fitIsotropicModel(t1, t2, noe, sf=600, tmFix=None, teFix=None, s2Fix=None,
             noep = 0.0
 
         else:
-            noep = _calculateNOEp(A, gammaHN, t1, jHpN, jHmN)
+            noep = _calculateHetNoe(A, C, j0, jH, jHmN, jHpN, jN)
             dn = (noep - noe) / 2.0
             score += (dn * dn)
 
@@ -274,7 +277,7 @@ def fitIsotropicModel(t1, t2, noe, sf=600, tmFix=None, teFix=None, s2Fix=None,
         jHmN = calculate_Jw_isotropic(s2, tm, te, omegaH - omegaN)
         j0 = calculate_Jw_isotropic(s2, tm, te, 0.0)
 
-        r1 = _calculateR1(A, jN, jHpN, jHmN, C)
+        r1 = _calculateR1(A, C, j0, jH, jHmN, jHpN, jN)
         r2 = _calculateR2(A, C, j0, jH, jHmN, jHpN, jN, rex)
 
         t1p = 1.0 / r1
@@ -287,7 +290,8 @@ def fitIsotropicModel(t1, t2, noe, sf=600, tmFix=None, teFix=None, s2Fix=None,
         if noe is None:
             noep = 0.0
         else:
-            noep = _calculateNOEp(A, gammaHN, t1, jHpN, jHmN)
+            noep = _calculateHetNoe(A, C, j0, jH, jHmN, jHpN, jN)
+
             dn = (noep - noe) / 2.0
             score += (dn * dn)
 

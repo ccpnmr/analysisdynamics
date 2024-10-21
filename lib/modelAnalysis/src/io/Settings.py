@@ -91,11 +91,6 @@ class SettingsHandler(CcpNmrJson):
     rNH = Float(allow_none=False, default_value=1.015).tag(category='Molecular Structure', info='The N-H distance between atoms in an amide group. In Angstroms.')
     N15_CSA = Float(allow_none=False, default_value=-160).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
 
-
-
-    # GAMMA_H = Float(allow_none=False, default_value=160).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
-    # GAMMA_N = Float(allow_none=False, default_value=160).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
-
     ## ~~ UI ~~
     generatePlots = Bool(default_value=True).tag(category='GUI', info='Flag to create plots using the output results.')
 

@@ -34,17 +34,27 @@ class SDMConstants:
     Note, spectrometerFrequency is necessary as some factors are field-dependent.
     """
 
-    def __init__(self, spectrometerFrequency=600.05):
+    def __init__(self, spectrometerFrequency=600.05,
+                 rNH=1.015,
+                 N15_CSA=160,
+                 GAMMA_H=constants.GAMMA_H,
+                 GAMMA_N=constants.GAMMA_N):
+
         self._spectrometerFrequency = spectrometerFrequency
+        self.rNH = rNH
+        self._SDM_scalingFactor = 1e6
+        self.N15_CSA = N15_CSA * 1/self._SDM_scalingFactor
+        self.GAMMA_H = GAMMA_H
+        self.GAMMA_N = GAMMA_N
         self._calculate_factors()
 
     def _calculate_factors(self):
-        self.omegaH = sdl.calculateOmegaH(self._spectrometerFrequency, scalingFactor=1e6)
-        self.omegaN = sdl.calculateOmegaN(self._spectrometerFrequency, scalingFactor=1e6)
-        self.omegaC = sdl.calculateOmegaC(self._spectrometerFrequency, scalingFactor=1e6)
-        self.gammaHN = constants.GAMMA_H / constants.GAMMA_N
-        self.dFactor = sdl.calculate_d_factor(constants.rNH)
-        self.cFactor = sdl.calculate_c_factor(self.omegaN, constants.N15_CSA)
+        self.omegaH = sdl.calculateOmegaH(self._spectrometerFrequency, scalingFactor=self._SDM_scalingFactor)
+        self.omegaN = sdl.calculateOmegaN(self._spectrometerFrequency, scalingFactor=self._SDM_scalingFactor)
+        self.omegaC = sdl.calculateOmegaC(self._spectrometerFrequency, scalingFactor=self._SDM_scalingFactor)
+        self.gammaHN = self.GAMMA_H / self.GAMMA_N
+        self.dFactor = sdl.calculate_d_factor(self.rNH)
+        self.cFactor = sdl.calculate_c_factor(self.omegaN, self.N15_CSA)
 
     def __iter__(self):
         for key, value in vars(self).items():

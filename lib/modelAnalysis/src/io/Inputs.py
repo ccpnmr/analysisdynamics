@@ -133,3 +133,10 @@ class InputsHandler(CcpNmrJson):
 
     def getOutputDirPath(self):
         return self._validatePath(self.outputDir_path)
+
+    @property
+    def asDataFrame(self):
+        """Return a DataFrame representation of the trait values."""
+        df = pd.DataFrame.from_dict(self.asDict(), orient='index', columns=[self])
+        return df
+

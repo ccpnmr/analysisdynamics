@@ -31,7 +31,8 @@ import numpy as np
 from ccpn.util.traits.CcpNmrJson import Constants, update, CcpNmrJson
 from ccpn.util.traits.CcpNmrTraits import Unicode, Dict, List, Bool, Int, Float
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
-
+from collections import defaultdict
+import pandas as pd
 
 
 class SettingsHandler(CcpNmrJson):
@@ -43,49 +44,68 @@ class SettingsHandler(CcpNmrJson):
     _JSON_FILE = None
     classVersion = 3.1
     saveAllTraitsToJson = True
-    _availableDiffusionModels = [sv.ISOTROPIC, sv.AXIALLY_SYMMETRIC, sv.ANISOTROPIC, sv.ALL_MODELS]
+    ## ~~ General and Model Selection ~~
+    modelSelectionMethod = Unicode(allow_none=False, default_value='bic').tag(category='General', info='The name of the (Spectral Density Functions) model selection method. Allowed: aic, aicc, bic, bicc')
+    optimiseAllModels = Bool(allow_none=False, default_value=False).tag(category='General', info='Set to True to optimise all spectral density models or just the best model.')
+    spectralDensityFuncModels = List(allow_none=False, default_value=[1, 2, 3, 4]).tag(category='General', info='The Spectral density function models to be evaluated. See docs.')
+    useExtendedSpectralDensityFuncModels = Bool(allow_none=False, default_value=False).tag(category='General', info='Include the Extended Spectral density function models. See docs.')
+    diffusionModel = Unicode(allow_none=False, default_value=sv.ISOTROPIC).tag(category='General', info=f'''The name of the diffusion Model to be evaluated.  Allowed: {sv.ISOTROPIC}, {sv.AXIALLY_SYMMETRIC}, {sv.ANISOTROPIC}, {sv.ALL_MODELS}''')
+    computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(category='General', info='The default rates to use in the calculations.')
+    computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(category='General', info='The default rates to use in the calculations.')
+    storeModelSelectionMinimisationProgress = Bool(allow_none=False, default_value=False).tag(category='General', info='Set to True to store every single minimisation iteration step during the model selection phase. Note: very slow.')
+    _lowNoeThreshold = Float(allow_none=False, default_value=0.65, min=0.01, max=0.99).tag(category='General', info='A cut-off value for filtering out values with NOE less than the defined threshold when performing the initial estimation')
 
-    ## calculation settings
-    errorCalculationMethod = Unicode(allow_none=False, default_value='MonteCarlo').tag(info='The name of the error Calculation Method. Allowed: MonteCarlo, BootStrapping')
-    errorCalculationIterations = Int(allow_none=False, default_value=2, min=1).tag(info='The number of iterations to compute for the error Calculation Method')
-    spectralDensityFuncModels = List(allow_none=False, default_value=[1,2,3,4]).tag(info='The Spectral density function models to be evaluated. See docs.')
-    optimiseAllModels = Bool(allow_none=False, default_value=False).tag(info='Set to True to optimise All spectral density models or just the best model.')
-    minimisationAccuracy = Unicode(allow_none=False, default_value='high').tag(info='The level of minimisation accuracy to reach the convergence. Allowed: low, medium, high')
-    modelSelectionMethod = Unicode(allow_none=False, default_value='bic').tag(info='The name of the (Spectral Density Functions) model selection method. Allowed: aic, aicc, bic, bicc')
-    useExtendedSpectralDensityFuncModels = Bool(allow_none=False, default_value=False).tag(info='Include the Extended Spectral density function models. See docs.')
-    diffusionModel = Unicode(allow_none=False, default_value=sv.ISOTROPIC).tag(info=f'''The name of the diffusion Model to be evaluated.  Allowed: {sv.ISOTROPIC}, {sv.AXIALLY_SYMMETRIC}, {sv.ANISOTROPIC}, {sv.ALL_MODELS}''')
-    minimisationAlgorithm = Unicode(allow_none=False, default_value='differential_evolution').tag(info='The name of the minimisation Algorithm. Allowed: Differential_evolution, grid_search')
-    computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(info='The default rates to use in the calculations.')
-    computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(info='The default rates to use in the calculations.')
-    ensembleNumber = Int(allow_none=False, default_value=1, min=-1).tag(info='The ensemble number to use in the calculation. -1 for last. 0 or 1 for the first. ')
-    storeModelSelectionMinimisationProgress =  Bool(allow_none=False, default_value=False).tag(info='Set to True to store every single minimisation iteration step during the model selection phase. Note: very slow.')
+    ## ~~ Minimiser ~~
+    minimisationAlgorithm = Unicode(allow_none=False, default_value=sv.DIFFERENTIAL_EVOLUTION).tag(category='Minimiser Settings', info='The name of the minimisation Algorithm. Allowed: Differential_evolution')
+    minimisationAccuracy = Unicode(allow_none=False, default_value='high').tag(category='Minimiser Settings', info='The level of minimisation accuracy to reach the convergence. Allowed: low, medium, high')
 
-    # ## Advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom.
-    # tol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    # atol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    # max_nfev = Int(allow_none=False, default_value=int(1e-6), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    # popsize = Int(allow_none=False, default_value=int(1e2), min=-np.inf, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    # workers = Int(allow_none=False, default_value=1, min=-1, max=np.inf).tag(info='See MinimiserSettingsPreset')
-    #   ## ~~ Other avaliable options but not included yet:  strategy, mutation, recombination, seed, polish, updating
-    #
-    # ## Initial values and constraints for the minimisations (Placeholders - to be added to the code - not in use yet)
-    # Tc = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    # TcSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    # TcFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    # Te = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    # TeSlow = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    # TeFast = Float(allow_none=True, default_value=None, min=1e-9, max=1e-10).tag(info='')
-    # S2 = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
-    # S2Slow = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
-    # S2Fast = Float(allow_none=True, default_value=None, min=0.5, max=0.999).tag(info='')
-    # Rex = Float(allow_none=True, default_value=None, min=-np.inf, max=np.inf).tag(info='')
+    ## -- Below, advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom, otherwise they are taken from the MinimiserSettingsPreset definitions. Which will overwrite these.
+    ## Variable names are hardcoded: prefix minimiser_ + variable;  variable must be EXACTLY as the Scipy Solver. See MinimiserSettingsPreset for full documentation --
+    minimiser_tol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(category='Minimiser SettingsSettings', info='See MinimiserSettingsPreset')
+    minimiser_atol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_max_nfev = Int(allow_none=False, default_value=10000, min=-np.inf, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_popsize = Int(allow_none=False, default_value=100, min=-np.inf, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_workers = Int(allow_none=False, default_value=1, min=-1, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_seed = Int(allow_none=True, default_value=42, min=1, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_strategy = Unicode(allow_none=False, default_value='best1bin').tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_recombination = Float(allow_none=False, default_value=0.7, min=0, max=1).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_init = Unicode(allow_none=False, default_value='latinhypercube').tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_updating = Unicode(allow_none=False, default_value='immediate').tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
 
-    generatePlots = Bool(default_value=True).tag(info='Flag to create plots using the output results.')
+    ## ~~ Minimisation Parameters: Initial values and constraints  ~~
+    S2 = Float(allow_none=False, default_value=0.85, min=0.5, max=0.999).tag(category='Minimisation', info='Set the lower and upper limits for the Order Parameter S^2 during the minimisation. Min-max should be set depending on the system. See docs')
+    S2s = Float(allow_none=False, default_value=0.85, min=0.5, max=0.999).tag(category='Minimisation', info='Set the lower and upper limits for the S^2 slow during the minimisation')
+    S2f = Float(allow_none=False, default_value=0.85, min=0.5, max=0.999).tag(category='Minimisation', info='Set the lower and upper limits for the S^2 fast during the minimisation')
+    ## -- Te is back-calculated from Tc so that is never larger than Tc --
+    teDropFoldFromTc = Int(allow_none=False, default_value=30).tag(category='Minimisation', info='Fraction drop from Tc to estimate the initial Te. E.g.: a Tc of 4ns with a teDropFoldFromTc set to 20 will give a Te estimate of 0.2 ns (200ps)')
+    minTeDropFoldFromTc = Int(allow_none=False, default_value=1000).tag(category='Minimisation', info='The dropping fold factor from Tc to set the Te lower bound. E.g.: a Tc of 4ns with a  minTeDropFoldFromTc=1000 will give a lower boundary of 0.004ns (4ps)')
+    maxTeDropFoldFromTc = Int(allow_none=False, default_value=20).tag(category='Minimisation', info='The dropping fold factor from Tc to set the Te upper bound. E.g.: a Tc of 4ns with a  maxTeDropFoldFromTc=2 will give a upper boundary of 2 ns')
+    REX = Float(allow_none=False, default_value=0, min=-np.inf, max=np.inf).tag(category='Minimisation', info='')
+
+    ## ~~ Error Estimation ~~
+    errorCalculationMethod = Unicode(allow_none=False, default_value='MonteCarlo').tag(category='Error Estimation', info='The name of the error Calculation Method. Allowed: MonteCarlo, BootStrapping')
+    errorCalculationIterations = Int(allow_none=False, default_value=2, min=1).tag(category='Error Estimation', info='The number of iterations to compute for the error Calculation Method')
+
+    ## ~~ Molecular Structure ~~
+    ensembleNumber = Int(allow_none=False, default_value=1, min=-1).tag(category='Molecular Structure', info='The ensemble number to use in the calculation. -1 for last. 0 or 1 for the first.')
+    rNH = Float(allow_none=False, default_value=1.015).tag(category='Molecular Structure', info='The N-H distance between atoms in an amide group. In Angstroms.')
+    N15_CSA = Float(allow_none=False, default_value=-160).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
+
+
+
+    # GAMMA_H = Float(allow_none=False, default_value=160).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
+    # GAMMA_N = Float(allow_none=False, default_value=160).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
+
+    ## ~~ UI ~~
+    generatePlots = Bool(default_value=True).tag(category='GUI', info='Flag to create plots using the output results.')
+
 
     def __init__(self, settingsPath):
         super().__init__()
-        self._JSON_FILE = settingsPath
-        self.loadFromFile(self._JSON_FILE )
+        if settingsPath is not None:
+            self._JSON_FILE = settingsPath
+            self.loadFromFile(self._JSON_FILE)
+            self._updateMinimiserSettingsFromPreset()
 
     def loadFromFile(self, filePath):
         if filePath is None:
@@ -100,12 +120,43 @@ class SettingsHandler(CcpNmrJson):
         self.save(filePath)
         return filePath
 
+    @property
+    def asDataFrame(self):
+        """Return a DataFrame representation of the trait values."""
+        valueDict = defaultdict(list)
+        for traitName in self.keys():
+            trait = self.getTrait(traitName)
+            valueDict['Category'].append(trait.metadata.get('category', ''))
+            valueDict['Name'].append(traitName)
+            valueDict['Value'].append(str(trait.default_value) if not isinstance(trait.default_value, (int, float, str, bool)) else trait.default_value)
+            # valueDict['Info'].append(trait.metadata.get('info', ''))
+            valueDict['Min'].append(getattr(trait, 'min', ''))
+            valueDict['Max'].append(getattr(trait, 'max', ''))
+        df = pd.DataFrame(valueDict).sort_values(by=['Category', 'Name'])  # Sort by Category and then by Name alphabetically
+        return df
+
     def _isStructureFileRequired(self):
         """ Given the selected diffusionModel, instruct the StructureHandler to load or not the file."""
         diffusionModel = self.diffusionModel
         if diffusionModel == sv.ISOTROPIC:
             return False
         return True
+
+    def _updateMinimiserSettingsFromPreset(self):
+        """
+        Update the minimiserSettings from the Preset Selection
+        """
+        if self.minimisationAccuracy == sv._custom:
+            return
+        from ..diffusionModels.MinimiserLib import MinimiserSettingsPreset
+        dictValues = MinimiserSettingsPreset.getPreset(self.minimisationAccuracy, self)
+        for keyP, valueP in dictValues.items():
+            settingsVariable = f'{sv.MINIMISERPREFIX}{keyP}'
+            if hasattr(self, settingsVariable):
+                setattr(self, settingsVariable, valueP)
+
+
+
 
 SettingsHandler.register()
 

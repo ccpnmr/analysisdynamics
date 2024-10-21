@@ -35,13 +35,13 @@ from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, structureLib, getModelAnalysisLogger
+from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, structureLib, getModelAnalysisLogger, DiffusionModelHandler
 from ccpn.ui.gui.widgets.CompoundWidgets import (FrameCompoundWidget, EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget, RadioButtonsCompoundWidget)
 from ccpn.util.Logging import getLogger as getCcpnLogger
 from ccpn.framework.Preferences import getPreferences
 from ccpn.framework.Application import getApplication
-
+import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 # get From Demo Data
 from ccpn.framework.PathsAndUrls import testProjectsPath
 # Pre-populate Examples while in alpha testing
@@ -153,8 +153,9 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                       )
         self.moleculeShapeW.hide()
         row += 1
+        _availableDiffusionModelNames = DiffusionModelHandler._availableDiffusionModelNames() + [sv.ALL_MODELS]
         self.diffusionModelWidget = PulldownListCompoundWidget(self.mainWidget, labelText='Diffusion Model',
-                                                           texts=self.settingsHandler._availableDiffusionModels,
+                                                           texts=_availableDiffusionModelNames,
                                                             maximumWidths=(200, 200),
                                                             enable=False,
                                                             grid=(row, 0), gridSpan=(1, 1))
@@ -343,6 +344,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         models = [int(v) for v in self.sdModelsW.get()]
         self.settingsHandler.spectralDensityFuncModels =models
         self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
+        self.settingsHandler._updateMinimiserSettingsFromPreset()
         self.settingsHandler.ensembleNumber = int(self.ensembleNumW.getValue())
         self.settingsHandler.optimiseAllModels = bool(self. optimiseModelsW.get())
         self.settingsHandler.storeModelSelectionMinimisationProgress = bool(self.saveMinimisationProgressW.get())

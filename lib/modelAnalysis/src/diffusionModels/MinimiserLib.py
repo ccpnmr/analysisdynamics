@@ -40,25 +40,134 @@ class MinimiserSettingsPreset(DataEnum):
 
     These settings are specific for a Differential Evolution minimisation algorithm.
 
-    'ftol': specifies the tolerance for convergence based on the relative change in the objective function value.  ftol determines how much the objective function value must change
-            between iterations before the optimisation process considers the solution to have converged.
-            A lower ftol value indicates that a smaller change in the objective function value is required for convergence,
-            leading to higher precision but potentially requiring more iterations for convergence.
-            Example values:  1e-4 for low accuracy;  use 1e-8 for high accuracy, provides a good balance between precision and computational efficiency.
+     ** copied from Scipy - optimize - DifferentialEvolutionSolver **
+    strategy : str, optional
+        The differential evolution strategy to use. Should be one of:
+            - 'best1bin'
+            - 'best1exp'
+            - 'rand1exp'
+            - 'randtobest1exp'
+            - 'currenttobest1exp'
+            - 'best2exp'
+            - 'rand2exp'
+            - 'randtobest1bin'
+            - 'currenttobest1bin'
+            - 'best2bin'
+            - 'rand2bin'
+            - 'rand1bin'
 
-    'xtol': specifies the tolerance for convergence based on the relative change in the parameter values.  In short, xtol determines how much the parameter
-            values must change between iterations before the optimisation process considers the solution to have converged.
-            A lower xtol value indicates that a smaller change in the parameter values is required for convergence,
-            leading to higher precision but potentially requiring more iterations for convergence.
+        The default is 'best1bin'
 
-    'max_nfev':  short for "maximum number of function evaluations," specifies the maximum number of times the objective function
-                    is evaluated during the optimisation process.
+    maxiter : int, optional
+        The maximum number of generations over which the entire population is
+        evolved. The maximum number of function evaluations (with no polishing)
+        is: ``(maxiter + 1) * popsize * N``
+    popsize : int, optional
+        A multiplier for setting the total population size. The population has
+        ``popsize * N`` individuals. This keyword is overridden if an
+        initial population is supplied via the `init` keyword. When using
+        ``init='sobol'`` the population size is calculated as the next power
+        of 2 after ``popsize * N``.
+    tol : float, optional
+        Relative tolerance for convergence, the solving stops when
+        ``np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))``,
+        where and `atol` and `tol` are the absolute and relative tolerance
+        respectively.
+    mutation : float or tuple(float, float), optional
+        The mutation constant. In the literature this is also known as
+        differential weight, being denoted by F.
+        If specified as a float it should be in the range [0, 2].
+        If specified as a tuple ``(min, max)`` dithering is employed. Dithering
+        randomly changes the mutation constant on a generation by generation
+        basis. The mutation constant for that generation is taken from
+        U[min, max). Dithering can help speed convergence significantly.
+        Increasing the mutation constant increases the search radius, but will
+        slow down convergence.
+    recombination : float, optional
+        The recombination constant, should be in the range [0, 1]. In the
+        literature this is also known as the crossover probability, being
+        denoted by CR. Increasing this value allows a larger number of mutants
+        to progress into the next generation, but at the risk of population
+        stability.
+    seed : {None, int, `numpy.random.Generator`, `numpy.random.RandomState`}, optional
+        If `seed` is None (or `np.random`), the `numpy.random.RandomState`
+        singleton is used.
+        If `seed` is an int, a new ``RandomState`` instance is used,
+        seeded with `seed`.
+        If `seed` is already a ``Generator`` or ``RandomState`` instance then
+        that instance is used.
+        Specify `seed` for repeatable minimizations.
+    disp : bool, optional
+        Prints the evaluated `func` at every iteration.
+    callback : callable, `callback(xk, convergence=val)`, optional
+        A function to follow the progress of the minimization. ``xk`` is
+        the current value of ``x0``. ``val`` represents the fractional
+        value of the population convergence. When ``val`` is greater than one
+        the function halts. If callback returns `True`, then the minimization
+        is halted (any polishing is still carried out).
+    polish : bool, optional
+        If True (default), then `scipy.optimize.minimize` with the `L-BFGS-B`
+        method is used to polish the best population member at the end, which
+        can improve the minimization slightly. If a constrained problem is
+        being studied then the `trust-constr` method is used instead. For large
+        problems with many constraints, polishing can take a long time due to
+        the Jacobian computations.
+    maxfun : int, optional
+        Set the maximum number of function evaluations. However, it probably
+        makes more sense to set `maxiter` instead.
+    init : str or array-like, optional
+        Specify which type of population initialization is performed. Should be
+        one of:
 
-    'popsize': determines the population size, i.e., the number of candidate solutions (individuals) in each generation of the optimisation process.
-                   the algorithm maintains a population of candidate solutions (individuals), where each individual represents a possible solution to the optimisation problem.
-                   These individuals are evolved over successive generations through mutation, crossover, and selection operations. A larger population size can sometimes lead to better
-                   exploration of the search space and may help to find better solutions, but it also increases the computational cost of each generation.
+            - 'latinhypercube'
+            - 'sobol'
+            - 'halton'
+            - 'random'
+            - array specifying the initial population. The array should have
+              shape ``(S, N)``, where S is the total population size and
+              N is the number of parameters.
+              `init` is clipped to `bounds` before use.
 
+        The default is 'latinhypercube'. Latin Hypercube sampling tries to
+        maximize coverage of the available parameter space.
+
+        'sobol' and 'halton' are superior alternatives and maximize even more
+        the parameter space. 'sobol' will enforce an initial population
+        size which is calculated as the next power of 2 after
+        ``popsize * N``. 'halton' has no requirements but is a bit less
+        efficient. See `scipy.stats.qmc` for more details.
+
+        'random' initializes the population randomly - this has the drawback
+        that clustering can occur, preventing the whole of parameter space
+        being covered. Use of an array to specify a population could be used,
+        for example, to create a tight bunch of initial guesses in an location
+        where the solution is known to exist, thereby reducing time for
+        convergence.
+    atol : float, optional
+        Absolute tolerance for convergence, the solving stops when
+        ``np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))``,
+        where and `atol` and `tol` are the absolute and relative tolerance
+        respectively.
+    updating : {'immediate', 'deferred'}, optional
+        If ``'immediate'``, the best solution vector is continuously updated
+        within a single generation [4]_. This can lead to faster convergence as
+        trial vectors can take advantage of continuous improvements in the best
+        solution.
+        With ``'deferred'``, the best solution vector is updated once per
+        generation. Only ``'deferred'`` is compatible with parallelization or
+        vectorization, and the `workers` and `vectorized` keywords can
+        over-ride this option.
+    workers : int or map-like callable, optional
+        If `workers` is an int the population is subdivided into `workers`
+        sections and evaluated in parallel
+        (uses `multiprocessing.Pool <multiprocessing>`).
+        Supply `-1` to use all cores available to the Process.
+        Alternatively supply a map-like callable, such as
+        `multiprocessing.Pool.map` for evaluating the population in parallel.
+        This evaluation is carried out as ``workers(func, iterable)``.
+        This option will override the `updating` keyword to
+        `updating='deferred'` if `workers != 1`.
+        Requires that `func` be pickleable.
 
     """
     DEFAULT = -1, 'default', {
@@ -90,7 +199,7 @@ class MinimiserSettingsPreset(DataEnum):
                                             'atol'                      : 1e-12,
                                             'mutation'              : (0.5, 1),
                                             'recombination'     : 0.7,
-                                            'seed'                    : None,
+                                            'seed'                    : 42,
                                             'polish'                  : True,
                                             'callback'              : None,
                                             'disp'                     : False,
@@ -108,7 +217,7 @@ class MinimiserSettingsPreset(DataEnum):
                                                                     'atol'         : 1e-12,
                                                                     'mutation'     : (0.5, 1),
                                                                     'recombination': 0.7,
-                                                                    'seed'         : None,
+                                                                    'seed'         : 42,
                                                                     'polish'       : True,
                                                                     'callback'     : None,
                                                                     'disp'         : False,
@@ -129,7 +238,8 @@ class MinimiserSettingsPreset(DataEnum):
                                             'init':'latinhypercube',          # Latin Hypercube to maintain diverse population initialization
                                             'atol':1e-14,                    # Decrease absolute tolerance for smaller-scale changes
                                             'updating':'immediate',           # Deferred updates are better for parallelization in larger problems
-                                            'workers':1                     # Use all available cores for parallel processing to speed up computation
+                                            'workers':1,                     # Use all available cores for parallel processing to speed up computation
+                                            'seed': 42,
                                             }
 
     CUSTOM = 3, _custom, {  # built on-the-fly from Settings. Do not edit here.
@@ -144,7 +254,8 @@ class MinimiserSettingsPreset(DataEnum):
                                         'init'         : 'latinhypercube',
                                         'atol'         : 1e-14,
                                         'updating'     : 'immediate',
-                                        'workers'      : 1
+                                        'workers'      : 1,
+                                        'seed': 42
                                      }
 
 
@@ -177,20 +288,21 @@ class MinimiserSettingsPreset(DataEnum):
     @staticmethod
     def getCustomFromSettings(settingsHandler):
         """Get the values from settings handler """
-        optionKeys =  [ 'ftol' , 'xtol', 'gtol', 'max_nfev' ,  'popsize' ,  'workers' ,]
+        optionKeys =  ['_tol' , '_atol',  '_max_nfev',  '_popsize' ,  '_workers',]
         _newDict = {}
         for key in optionKeys:
-            _newDict[key] = getattr(settingsHandler, key)
+            if key.startswith(sv.MINIMISERPREFIX):
+                _newDict[key.lstrip(sv.MINIMISERPREFIX)] = getattr(settingsHandler, key)
         return _newDict
 
 
 class _DefaultParameters(Parameters):
     """
     A class to contain all the default minimisation parameters that are needed during the various models.
-    Note, this is a container only, not all parameters are need at each minimisation.
+    Note, this is a container only, not all parameters are needed at each minimisation and most of them are overridden on-the-fly .
     """
 
-    def __init__(self, TiCount=1, DiCount=1):
+    def __init__(self, settingsHandler, TiCount=1, DiCount=1):
         """
         :param TiCount: int. the total number of required Tau per diffusion model needed to calculate the j(w) in the density function models.
                 Note this is only needed to initiate the parameter place-holder in the Minimiser.
@@ -202,33 +314,37 @@ class _DefaultParameters(Parameters):
 
         """
         super().__init__()
+        self._settingsHandler = settingsHandler
+        
+        # S2 (initial value set on-the-fly based on data)
+        _s2 = self._settingsHandler.getTrait(sv.S2)
+        _s2f = self._settingsHandler.getTrait(sv.S2f)
+        _s2s = self._settingsHandler.getTrait(sv.S2s)
+        self.add(name=sv.S2, value=_s2.default_value, min=_s2.min, max=_s2.max, vary=True)
+        self.add(name=sv.S2f, value=_s2f.default_value, min=_s2f.min, max=_s2f.max, vary=True)
+        self.add(name=sv.S2s,value=_s2s.default_value, min=_s2s.min, max=_s2s.max, vary=True)
 
-        # S2
-        self.add(name=sv.S2, value=0.6, min=0.5, max=1, vary=True)
-        self.add(name=sv.S2f, value=0.6, min=0.5, max=0.9, vary=True)
-        self.add(name=sv.S2s, value=0.6, min=0.5, max=0.9, vary=True)
+        # Rex
+        _rex = self._settingsHandler.getTrait(sv.REX)
+        self.add(name=sv.REX,  value=_rex.default_value, min=_rex.min, max=_rex.max, vary=True)
 
-        # Ti add the Tau parameter based on the diffusion model.  Here they are only initialised.
+        # Te (set entirely on-the-fly based on the Tc and user drop factors)
+        self.add(name=sv.TE, value=2e-10, min=1e-12, max=1e-9, vary=True)
+        self.add(name=sv.Ts, value=2e-10, min=1e-12, max=1e-9, vary=True)
+        self.add(name=sv.Tf, value=2e-10, min=1e-12, max=1e-9, vary=True)
+
+        # Ti add the Tau parameter based on the diffusion model.   (set entirely on-the-fly, here is only a placeholder)
         tval, tmin, tmax = 1e-8, 1e-9, 1e-8
         for i in range(1, TiCount+1):
-
             self.add(name=f'{sv.Ti}_{i}', value=tval, min=tmin, max=tmax, vary=True)
             # Ci # the Coefficient C is never set to vary=True.
             tiny = 1e-10
             self.add(name=f'{sv.Ci}_{i}', value=1, min=1-tiny, max=1+tiny, vary=False)
 
-        for i in range(1, DiCount + 1):
+        for i in range(1, DiCount + 1): # (set entirely on-the-fly, here is only a placeholder )
             # add the D params for the tensor.
             dval, dmin, dmax = 1/(6*tval), 1/(6*tmin), 1/(6*tmax)
             self.add(name=f'{sv.Di}_{i}', value=dval, min=dmin, max=dmax, vary=True)
-
-        # Te
-        self.add(name=sv.TE, value=2e-10, min=1e-12, max=1e-9, vary=True)
-        self.add(name=sv.Ts, value=2e-10, min=1e-12, max=1e-9, vary=True)
-        self.add(name=sv.Tf, value=2e-10, min=1e-12, max=1e-9, vary=True)
-
-        # Rex
-        self.add(name=sv.REX, value=0, min=-1, max=1e3, vary=True)
 
     @property
     def asDict(self):

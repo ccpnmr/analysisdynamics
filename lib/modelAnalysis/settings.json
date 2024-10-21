@@ -3,40 +3,20 @@
     "_metadata",
     {
       "jsonVersion": 3.0,
-      "className": "InputsHandler",
+      "className": "SettingsHandler",
       "classVersion": 3.1,
       "user": "luca",
-      "lastPath": "../../settings.json",
-      "timestamp": "Wed Apr 10 17:23:31 2024"
+      "lastPath": "/Users/luca/Projects/AnalysisV3/src/python/ccpn/AnalysisDynamics/lib/modelAnalysis/settings.json",
+      "timestamp": "Fri Oct 18 20:06:01 2024"
     }
   ],
   [
-    "runName",
-    "ccpn_mf"
+    "modelSelectionMethod",
+    "bic"
   ],
   [
-    "useTimeStamp",
-    true
-  ],
-  [
-    "timeStampFormat",
-    "%d-%m-%y_%H:%M"
-  ],
-  [
-    "_timeStamp",
-    null
-  ],
-  [
-    "errorCalculationMethod",
-    "MonteCarlo"
-  ],
-  [
-    "errorCalculationIterations",
-    20
-  ],
-  [
-    "initialFittingIterations",
-    2
+    "optimiseAllModels",
+    false
   ],
   [
     "spectralDensityFuncModels",
@@ -53,10 +33,122 @@
   ],
   [
     "diffusionModel",
-    "auto"
+    "Isotropic"
+  ],
+  [
+    "computingRates",
+    [
+      "R1",
+      "R2",
+      "HetNoe"
+    ]
+  ],
+  [
+    "computingRateErrors",
+    [
+      "R1_err",
+      "R2_err",
+      "HetNoe_err"
+    ]
+  ],
+  [
+    "storeModelSelectionMinimisationProgress",
+    false
+  ],
+  [
+    "_lowNoeThreshold",
+    0.65
   ],
   [
     "minimisationAlgorithm",
     "differential_evolution"
+  ],
+  [
+    "minimisationAccuracy",
+    "high"
+  ],
+  [
+    "minimiser_tol",
+    1e-06
+  ],
+  [
+    "minimiser_atol",
+    1e-06
+  ],
+  [
+    "minimiser_max_nfev",
+    0
+  ],
+  [
+    "minimiser_popsize",
+    100
+  ],
+  [
+    "minimiser_workers",
+    1
+  ],
+  [
+    "minimiser_seed",
+    42
+  ],
+  [
+    "minimiser_strategy",
+    "best1bin"
+  ],
+  [
+    "minimiser_recombination",
+    0.7
+  ],
+  [
+    "minimiser_init",
+    "latinhypercube"
+  ],
+  [
+    "minimiser_updating",
+    "immediate"
+  ],
+  [
+    "S2",
+    0.85
+  ],
+  [
+    "S2s",
+    0.85
+  ],
+  [
+    "S2f",
+    0.85
+  ],
+  [
+    "teDropFoldFromTc",
+    30
+  ],
+  [
+    "minTeDropFoldFromTc",
+    1000
+  ],
+  [
+    "maxTeDropFoldFromTc",
+    20
+  ],
+  [
+    "REX",
+    0.0
+  ],
+  [
+    "errorCalculationMethod",
+    "MonteCarlo"
+  ],
+  [
+    "errorCalculationIterations",
+    2
+  ],
+  [
+    "ensembleNumber",
+    1
+  ],
+  [
+    "generatePlots",
+    true
   ]
 ]

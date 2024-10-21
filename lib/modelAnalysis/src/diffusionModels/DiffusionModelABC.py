@@ -97,6 +97,11 @@ class DiffusionModelHandler(object):
         """ Given the selected diffusionModel, instruct the StructureHandler to load or not the file."""
         return any([m.molecularStructureNeeded for k, m in cls.models.items()])
 
+    @classmethod
+    def _availableDiffusionModelNames(cls):
+        """ Given the selected diffusionModel, instruct the StructureHandler to load or not the file."""
+        return [m.name for k, m in cls.models.items()]
+
     def __init__(self, parent):
         self.parent = parent
         self.settingsHandler = self.parent.settingsHandler
@@ -135,7 +140,7 @@ class DiffusionModelHandler(object):
         self._runModels = []
         self._initModelFromSettings()
         if self.activeModel:
-            self.activeModel.startMinimisation()
+            self.activeModel.startComputation()
             self.activeModel.writeResults()
             if self.settingsHandler.generatePlots:
                 self.parent.producePlots()
@@ -143,7 +148,7 @@ class DiffusionModelHandler(object):
             # Run all diffusion models
             for model_id, model in self.models.items():
                 self.activeModel = model(self)
-                self.activeModel.startMinimisation()
+                self.activeModel.startComputation()
                 self._runModels.append(self.activeModel)
                 self.activeModel.writeResults()
                 if self.settingsHandler.generatePlots:
@@ -163,23 +168,160 @@ class LipariSzaboModel(ABC):
         self._settingsHandler = self._diffusionModelHandler.settingsHandler
         self._outputsHandler = self._diffusionModelHandler.outputsHandler
         self._structureHandler = self._diffusionModelHandler.structureHandler
+
+        ## Get the required values from Settings (User's Json file)
         self.rateColumns = self._settingsHandler.computingRates
         self.rateErrColumns = self._settingsHandler.computingRateErrors
         self._errIter = self._settingsHandler.errorCalculationIterations
         self._optimiseAllModels = self._settingsHandler.optimiseAllModels
-        self._defaultMinimiserParams = _DefaultParameters(self.TiCount , self.DiCount)
-        self._storeModelSelectionMinimisationProgress = self._settingsHandler.storeModelSelectionMinimisationProgress # store each evaluation result in a separate file. (use only for testing)
-        self._progressData = {} #this will be a dict of dict of DataFrames! {residueCode1: {model_1: data, model_2: data}}
+        self._lowNoeThreshold = self._settingsHandler._lowNoeThreshold
         self._minimiserAccuracyPreset = self._settingsHandler.minimisationAccuracy
         self._modelSelectionMethod = self._settingsHandler.modelSelectionMethod
+        self._storeModelSelectionMinimisationProgress = self._settingsHandler.storeModelSelectionMinimisationProgress # store each evaluation result in a separate file. (use only for testing)
+        self._defaultMinimiserParams = _DefaultParameters(self._settingsHandler, self.TiCount , self.DiCount)
+        self._initialDi = np.full(self.DiCount, np.nan) # array of nans
+        self._minimiserSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset, self._settingsHandler)
+        self._teDropFoldFromTc = self._settingsHandler.teDropFoldFromTc
+        self._minTeDropFoldFromTc = self._settingsHandler.minTeDropFoldFromTc
+        self._maxTeDropFoldFromTc = self._settingsHandler.maxTeDropFoldFromTc
+
+        ## On-the-fly storage
+        self._progressData = {} #this will be a dict of dict of DataFrames! {residueCode1: {model_1: data, model_2: data}}
         self._modelSelectionObj = _ModelSelection(methodName=self._modelSelectionMethod, evaluationDataFrame=None, storeEvaluations=True)
         self.resultDataFrames = {}
         self._finalDataFrame = None
-        self._initialDi = np.full(self.DiCount, np.nan) # array of nans
-        self._minimiserSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset, self._settingsHandler)
+
         if self.molecularStructureNeeded:
             self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict(self._settingsHandler.ensembleNumber)
             self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
+
+    def startComputation(self):
+        """
+            Executes the main computation process of the Model Analysis Minimisation.
+            The computation consists of three main steps:
+            1. **Initial Estimation**:
+                - Performs an analytical estimation for correlation times (Ti), diffusion coefficients (Di),
+                  and the order parameter (S²) for each residue using initial estimates.
+            2. **Model Selection**:
+                - During this step, the Di parameters remain fixed, and the best diffusion model for each residue is selected based on local minimization.
+            3. **Final Optimisation**:
+                - Uses the results from the model selection step to further optimize individual residues, allowing Di to vary.
+
+        """
+        getModelAnalysisLogger().info('--- Minimisation started ---')
+        startTime = time.time()
+        dataGroupedByResidue = self._diffusionModelHandler.getRatesData().groupby(sv.NMRRESIDUECODE)
+        self._initialEstimates(stepCount=1)                                                                   # Step 1) Initial analytical estimation for Ti, Di, S^2
+        df = self._localModelSelection(dataGroupedByResidue, stepCount=2)           # Step 2) Model selection. Local Minimisation for each residue data at Di fixed
+        self._finalOptimisation(df, stepCount=3)                                                           # Step 3) Final Optimisation for individual residues with Di variable
+        elapsedTime = formatElapsedTime(startTime, time.time())
+        getModelAnalysisLogger().info(f'--- Minimisation completed in {elapsedTime} ---')
+
+    # ~~~~~~ Base Calculation Routines (Subclassed) ~~~~~~~ #
+
+    def _getCiValues(self, DiValues, residueCode):
+        """
+        Get the Spectral density Coefficients (weights) depending on the Model's Di values
+        Subclassed in the various model.
+        :param Di: 1D array. different length  based on the diffusional model. (1-3-5 for Iso, Axially-Symmetric, Anisotropic)
+        :return: 1D array.
+        """
+        return np.array([])
+
+    @staticmethod
+    def _getDiFromTi(Ti):
+        """
+        Convert the  Tau Values  to the Diffusional Tensor value depending on the Model
+        Subclassed in the various model.
+        :param Ti: 1D array. Tau_is. Different length  based on the diffusional model. (1-3-5 for Isotropic, Axially-Symmetric, Anisotropic)
+        :return: 1D array.
+        """
+        return np.array([])
+
+    @staticmethod
+    def _getTiFromDi(Di):
+        """
+        Convert the Diffusional Tensor value to the Tau Values depending on the Model
+        Subclassed in the various model. See docs there.
+        :param Di: 1D array. different length  based on the diffusional model. (1-3-5 for Iso, Axially-Symmetric, Anisotropic)
+        :return: 1D array.
+        """
+        return np.array([])
+
+    @staticmethod
+    def _getDisoFromTc(Tc):
+        """
+        Convert the Isotropic single global Correlation time Tc to the single Diffusion parameter Diso.
+        :param Tc: float. in s
+        :return: Diso: float
+        """
+        Diso = 1 / (6 * Tc)
+        return Diso
+
+    # ~~~~~~ Initial Estimates ~~~~~~~ #
+
+    def _getInitialDiEstimatesFromTc(self, Tc):
+        """Subclassed in the various model.  """
+        return np.array([self._getDisoFromTc(Tc)])
+
+    def _getInitialTc(self):
+        """Get the initial TauC, overall correlation time, from the rates, filtering-out values with NOE < 0.65 which are indicative of fast internal mobility.
+         We could add filter To allow the anisotropic tumbling effect as
+          - values of [(<R2 > - Rei)/<R2 >) - (<R1 > - R1i )/<R1 >)] > 1.5 x the std of this difference to be filtered out
+         """
+        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
+        taucFields = []
+        for sf, df in ratesDataBySF.items():
+            r1 = df[sv.R1].values
+            r2 = df[sv.R2].values
+            noe = df[sv.HETNOE].values
+            fR1, fR2 = _filterLowNoeFromR1R2(r1, r2, noe, noeExclusionLimit=self._lowNoeThreshold)  # filter-out values with NOE <0.65 indicative of fast internal mobility.
+            localTcs = estimateOverallCorrelationTimeFromR1R2(fR1, fR2, spectrometerFrequency=float(sf))
+            fieldTc = np.median(localTcs)
+            taucFields.append(fieldTc)
+        tc = np.mean(taucFields)
+        return tc
+
+    def _getInitialS2(self):
+        """Get the initial estimate of S2 based on the R2/R1 ratio.  See spectralDensityLib.estimateAverageS2 for documentation and references."""
+
+        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
+        s2Fields = []
+        for sf, df in ratesDataBySF.items():
+            r1 = df[sv.R1].values
+            r2 = df[sv.R2].values
+            noe = df[sv.HETNOE].values
+            s2 = estimateAverageS2(r1, r2, noe=noe, noeExclusionLimit=self._lowNoeThreshold, method='median', proportiontocut=.1)
+            s2Fields.append(s2)
+        s2 = np.mean(s2Fields)
+        return s2
+
+    def _getInitialTe(self, tc, teDropFoldFromTc=20, minTeDropFoldFromTc=1000, maxTeDropFoldFromTc=2):
+        """
+        Estimate Te, minTe, and maxTe based on fraction drops from Tc, ensuring no values exceed Tc.
+        Parameters:
+        :param tc: total correlation time
+        :param teDropFoldFromTc (float): Fraction drop from Tc to estimate the initial Te.
+        :param minTeDropFoldFromTc (float): a dropping fold factor from Tc to set the Te lower bound
+        :param dropMaxTeFraction (float): a dropping fold factor from Tc to set the Te upper bound
+        These are user customisable from Settings.
+        Returns: np.array: Te, minTe, and maxTe in nanoseconds, constrained between the minimum threshold and Tc.
+            For Example a Tc of 4ns:  Tc=4, teDropFoldFromTc=20, minTeDropFoldFromTc=1000, maxTeDropFoldFromTc=2
+            will give a Te estimate of 0.2 ns and the boundary between  0.004 ns and 2 ns
+                Te = 0.2 (ns) or 200 ps,  minTe = 0.004, maxTe = 2
+        """
+        # Calculate Te, minTe, and maxTe
+        te = tc / teDropFoldFromTc
+        minTe = tc / minTeDropFoldFromTc
+        maxTe = tc / maxTeDropFoldFromTc
+        # Ensure values do not exceed Tc
+        teConstrained = np.minimum(te, tc)
+        maxTeConstrained = np.minimum(maxTe, tc)
+        # Ensure minTe is less than maxTe, Te, and Tc
+        minTeConstrained = np.minimum(minTe, tc)
+        minTeConstrained = np.minimum(minTeConstrained, maxTeConstrained)  # Ensure minTe < maxTe
+        minTeConstrained = np.minimum(minTeConstrained, teConstrained)  # Ensure minTe < Te
+        return np.array([teConstrained, minTeConstrained, maxTeConstrained])
 
     @staticmethod
     def _calculateRatesFromParams(paramDict, sdModel, neededRates, constantsDict):
@@ -195,16 +337,18 @@ class LipariSzaboModel(ABC):
         """
         predictedRates = []
         for sf, _ in constantsDict.items():
-            omegas = [0.0, _.omegaH, _.omegaH - _.omegaN,  _.omegaH + _.omegaN,  _.omegaN] # Order is important !!! It mirrors the args signature in the RatesHandler methods.
-            jws = [sdModel.calculate(**{**paramDict, sv.W: w}) for w in omegas] # update the omega in the ParamDict and calculate the j(w)s:  j0, jH, jHmN, jHpN, jN at field
-            for rateDef in neededRates: # loop over the required rate definition, e.g.: R1, R2 etc and compute the predicted rates value given the various j(w)
-                if rateDef == sv.R2 and sdModel.plusRex: # update Rex kwarg if R2 calculation.
+            omegas = [0.0, _.omegaH, _.omegaH - _.omegaN, _.omegaH + _.omegaN, _.omegaN]  # Order is important !!! It mirrors the args signature in the RatesHandler methods.
+            jws = [sdModel.calculate(**{**paramDict, sv.W: w}) for w in omegas]  # update the omega in the ParamDict and calculate the j(w)s:  j0, jH, jHmN, jHpN, jN at field
+            for rateDef in neededRates:  # loop over the required rate definition, e.g.: R1, R2 etc and compute the predicted rates value given the various j(w)
+                if rateDef == sv.R2 and sdModel.plusRex:  # update Rex kwarg if R2 calculation.
                     rex = paramDict.get(sv.REX, 0)
                     _rateArgs = (rateDef, _.dFactor, _.cFactor, *jws, rex)
                 else:
                     _rateArgs = (rateDef, _.dFactor, _.cFactor, *jws)
-                predictedRates.append(RatesHandler.calculate(*_rateArgs)) # signature: *(rateName, d2, c2, j0, jH, jHmN, jHpN, jN, ^rex^) ^rex->R2-only^
+                predictedRates.append(RatesHandler.calculate(*_rateArgs))  # signature: *(rateName, d2, c2, j0, jH, jHmN, jHpN, jN, ^rex^) ^rex->R2-only^
         return np.array(predictedRates)
+
+    # ~~~~~~ Main Processing  Routines ~~~~~~~ #
 
     @staticmethod
     def _localObjectiveFunction(params, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode):
@@ -222,142 +366,25 @@ class LipariSzaboModel(ABC):
         paramDict = params.valuesdict()  # these are the optimised params from the minimiser: tm, te, rex etc. as a dict
         Dis = _DefaultParameters._getDiValuesFromParams(params)
         ## get Ti and Ci to params to calculate the theoretical rates and scores based on the Diffusion Model
-        paramDict[sv.Ci] =  diffusionModel._getCiValues(Dis, residueCode)
-        paramDict[sv.Ti] =  diffusionModel._getTiFromDi(Dis)
+        paramDict[sv.Ci] = diffusionModel._getCiValues(Dis, residueCode)
+        paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis)
         predictions = diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates, constantsDict)
         score = calculateChiSquared(expRates, predictions, expErrors)
         return score
 
-    def _getConstantsDict(self):
-        """
-        Get the various constants field dependent based on the Rates dataFrame
-        :return: {field:{'dFactor': float,  'cFactor': float,  'omegaH': float, ...  }}
-        """
-        ratesData = self._diffusionModelHandler.getRatesData()
-        frequencies = ratesData[sv.SF].unique()
-        SDMdict = {}
-        for sf in frequencies:
-            SDM = SDMConstants(sf)
-            SDMdict[sf] = SDM
-        return SDMdict
-
-    def _minimiseResidue(self, residueData, DiValues, varyTensorParams=True, iterationCount=1, sdfModels=None):
-        """Minimise the optimisation params based on the setting models for a residue.
-         :param: ResidueData: pandas dataFrame for one residue at single/ multiple field rates
-         """
-        sdfHandler = self._diffusionModelHandler.sdfHandler
-        constantsDict = self._getConstantsDict()
-        if sdfModels is None:
-            sdfModels = self._diffusionModelHandler._getSDFmodel_ids()
-        # we expect rates at multiple fields.  sort by ascending (low->high) the spectrometerFrequency value
-        residueData.sort_values(by=sv.SF, inplace=True)
-        # create a 1D array of rates at different fields. e.g.: R1s, R2s, NOEs in ascending field strength  (r1_600, r2_600, hetNoe_600,  r1_800, r2_800, hetNoe_800,  etc...)
-        ratesExp = residueData[self.rateColumns].values.flatten()
-        errorsExp = residueData[self.rateErrColumns].values.flatten()
-        residueCode =  residueData[sv.NMRRESIDUECODE].values[0]
-        # calculate the predicted values at each field and make the same array construct as per the ExpRates.
-        results = []
-        usedModels = []
-        if self._storeModelSelectionMinimisationProgress:
-            self._progressData[residueCode] = {}
-        for model_id in sdfModels:
-            sdModel = sdfHandler.getById(model_id)
-            neededParams = sdModel.optimisedParams
-            ## create the minimisation param as needed
-            params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
-            if self._estimatedS2 is not None:
-                if sv.S2 in params:
-                    params[sv.S2].value = self._estimatedS2 #stariting point only
-            ## we minimise the Diffusion Tensor  Di (not directly the Ti)
-            for i in range(self.DiCount):
-                i+=1
-                diParam = self._defaultMinimiserParams.get(f'{sv.Di}_{i}')
-                params.add(diParam)
-
-            if sv.TE in params:
-                initialTe, minTe, maxTe = self._estimateTeValues
-                params[sv.TE].set(value=initialTe, vary=True, min=minTe, max=maxTe)
-
-            for i, DiValue in enumerate(DiValues):
-                params[f'{sv.Di}_{i+1}'].set(value=DiValue, vary=varyTensorParams)
-
-            getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
-            if self._storeModelSelectionMinimisationProgress:
-                progressDict = self._progressData[residueCode]
-                progressDict[model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
-                minimizer = Minimizer(self._localObjectiveFunction, params, fcn_args=(self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode),
-                                      method='differential_evolution', iter_cb=self._storeMinimiserIterationProgress)  #this is a callback for each minimisation step sent by the minimiser
-            else:
-                minimizer = Minimizer(self._localObjectiveFunction, params, fcn_args=(self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode), method='differential_evolution', )
-
-            # Perform the optimisation
-            try :
-            # if True:
-                result = minimizer.minimize(method='differential_evolution', **self._minimiserSettings)
-                result.model_id = model_id
-                usedModels.append(sdModel)
-                hasConverged = result.success
-                if hasConverged: #keep the model for the selection only if it has converged
-                    results.append(result)
-                else:
-                    getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Minimisation not converged for residueCode: {residueCode}. Model id: {model_id}. settings: {self._minimiserSettings} ')
-            except Exception as error:
-                getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. Exit with error {error} ')
-
-        n = len(ratesExp)
-        bestMinimiserResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount=iterationCount)
-        if bestMinimiserResult is None:
-            getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
-            getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}. ')
-            return
-        getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestMinimiserResult.model_id}. {bestMinimiserResult.params.valuesdict()}. _modelSelectionScore: {bestMinimiserResult._modelSelectionScore} ')
-        return bestMinimiserResult
-    
-    def _initialiseOutputDataStructure(self, residueCode, addMinimiserObj=False, addRates=False ):
-        rowDict = dict()
-        rowDict[sv.NMRRESIDUECODE] = residueCode
-        rowDict[sv.MODEL_ID] = None
-        rowDict[sv.MODEL_SCORE] = np.nan
-        rowDict[sv.MODEL_SELECTION_METHOD] = self._modelSelectionMethod
-        rowDict[sv.FAILED] = np.nan
-        rowDict[sv.CHISQR] = np.nan
-        for i in range(self.TiCount):
-            rowDict[f'{sv.Ti}_{i + 1}'] = np.nan
-            rowDict[f'{sv.Ti}_{i + 1}{sv._ERR}'] = np.nan
-            rowDict[f'{sv.Ci}_{i + 1}'] = np.nan
-        rowDict[sv.TC] = np.nan
-
-        rowDict.update(self._defaultMinimiserParams._getAsEmptyDict(True))
-        if addMinimiserObj:
-            rowDict[sv.MINIMISER_OBJ] = None
-        if addRates:
-            rowDict['rates'] = []
-            rowDict[f'rates{sv._ERR}'] = []
-        return rowDict
-
-    def startMinimisation(self):
-
-        getModelAnalysisLogger().info('Minimisation started.')
-        getModelAnalysisLogger().info(f'Active model: {self.name}')
-        startTime = time.time()
-        ratesData = self._diffusionModelHandler.getRatesData()
-        dataGroupedByResidue = ratesData.groupby(sv.NMRRESIDUECODE)
-        ## ~~~~~~~ Step 1): Initial Ti, Di, S^2  estimation (analyitical) ~~~~~~~~~~~~ #
-        stepCount = 1
-        self._initialTc = tc = self._getInitialTc()
-        self._estimatedS2  = self._getInitialS2()
-        self._estimateTeValues = self._getInitialTe(tc, teDropFoldFromTc=30, minTeDropFoldFromTc=1000, maxTeDropFoldFromTc=20)
-        self._initialDi = DiValues =  self._getInitialDiEstimatesFromTc(tc)  # just the initial values prior to minimisation (model dependent)
+    def _initialEstimates(self, stepCount=1):
+        self._initialTc = self._getInitialTc()
+        self._estimatedS2 = self._getInitialS2()
+        self._estimateTeValues = self._getInitialTe(self._initialTc, self._teDropFoldFromTc, self._minTeDropFoldFromTc, self._maxTeDropFoldFromTc)
+        self._initialDi = self._getInitialDiEstimatesFromTc(self._initialTc)
         self._logInitialEstimates()
-        stepCount += 1
+        self._saveToFrameInitialEstimates(stepCount=stepCount)
 
-        ## ~~~~ Step 2): Local Minimisation for the Model selection.  ~~~~ #
-        ##  Using the estimated Di, keep the param fix and do a model selection.
-
+    def _localModelSelection(self, dataGroupedByResidue, stepCount):
         resultRows = []
-        getModelAnalysisLogger().info(f'Starting model Selection with initial Tc (s): {tc} ...')
+        getModelAnalysisLogger().info(f'Starting model Selection with initial Tc (s): {self._initialTc} ...')
         for residueCode, residueData in dataGroupedByResidue:
-            minimiserResult = self._minimiseResidue(residueData, DiValues=DiValues, varyTensorParams=False,  iterationCount=stepCount)
+            minimiserResult = self._minimiseResidue(residueData, DiValues=self._initialDi, varyTensorParams=False, iterationCount=stepCount)
             _rowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=True, addRates=True)
             if minimiserResult is not None:
                 _rowRes[sv.MODEL_ID] = minimiserResult.model_id
@@ -384,15 +411,12 @@ class LipariSzaboModel(ABC):
         globalDataFrame[sv.TC_ERR] = tcErrMedian
         dataFrameName = f'Step_{stepCount}_Model_Selection'
         self.resultDataFrames[dataFrameName] = globalDataFrame
+        return globalDataFrame
 
-        stepCount += 1
-        # ~~~~ Step 3) individual residues with Tc variable, global X2~~~~ #
-        ##  Get the median Tc  as the initial value, keep it fix and do a model selection.
-        getModelAnalysisLogger().info('Computing step 3....')
-
+    def _finalOptimisation(self, globalDataFrame, stepCount):
         finalResultRows = defaultdict(list)
         finalResultRowsByBestModel = []
-        getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {tc} ...')
+        getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {self._initialTc} ...')
         for ix, row in globalDataFrame.iterrows():
             residueCode = row[sv.NMRRESIDUECODE]
             # Optimise only the best model based on the previous model selection or optimise all models.
@@ -425,13 +449,13 @@ class LipariSzaboModel(ABC):
                     params[f'{sv.Di}_{i + 1}'].set(value=DiValue, vary=True)
 
                 for i in range(self.DiCount):
-                    params[f'{sv.Di}_{i + 1}'].set(value=DiValues[i], vary=True)
+                    params[f'{sv.Di}_{i + 1}'].set(value=self._initialDi[i], vary=True)
 
                 ratesExp = row['rates']
                 errorsExp = row[f'rates{sv._ERR}']
                 constantsDict = self._getConstantsDict()
                 minimiserKwargs = {'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)}
-                mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod='differential_evolution', nSamples=self._errIter, **minimiserKwargs)
+                mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod=sv.DIFFERENTIAL_EVOLUTION, nSamples=self._errIter, **minimiserKwargs)
                 mc.minimiseOptions = self._minimiserSettings
                 mcParams = mc.estimateUncertainties(prefixMessage=f'Computing ResidueCode {residueCode}. Model Id {sdModel.model_id}. ')
                 _mcRowRes[sv.MODEL_ID] = sdModel.model_id
@@ -450,7 +474,6 @@ class LipariSzaboModel(ABC):
                     _mcRowRes[paramName] = param.value
                     _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr if not failed else np.nan
 
-
                 Dis = self._defaultMinimiserParams._getDiValuesFromParams(mcParams)
                 DiErrs = self._defaultMinimiserParams._getDiErrValuesFromParams(mcParams)
                 tiValues = self._getTiFromDi(Dis)
@@ -459,17 +482,17 @@ class LipariSzaboModel(ABC):
                 paramDict = params.valuesdict()
                 paramDict[sv.Ci] = ciValues
                 paramDict[sv.Ti] = tiValues
-                predictions =  self._calculateRatesFromParams(paramDict, sdModel, neededRates=self.rateColumns, constantsDict=constantsDict)
+                predictions = self._calculateRatesFromParams(paramDict, sdModel, neededRates=self.rateColumns, constantsDict=constantsDict)
                 x2 = calculateChiSquared(ratesExp, predictions, errorsExp)
                 _mcRowRes[sv.CHISQR] = x2
                 for i, value in enumerate(tiValues):
-                    _mcRowRes[f'{sv.Ti}_{i+1}'] = tiValues[i]
-                    _mcRowRes[f'{sv.Ti}_{i+1}{sv._ERR}'] = tiErrs[i]
-                    _mcRowRes[f'{sv.Ci}_{i+1}'] = ciValues[i]
+                    _mcRowRes[f'{sv.Ti}_{i + 1}'] = tiValues[i]
+                    _mcRowRes[f'{sv.Ti}_{i + 1}{sv._ERR}'] = tiErrs[i]
+                    _mcRowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
                 finalResultRows[sdModel.model_id].append(_mcRowRes)
                 if sdModel == bestModel:
                     finalResultRowsByBestModel.append(_mcRowRes)
-        if self._optimiseAllModels: # create the dataFrame only if necessary
+        if self._optimiseAllModels:  # create the dataFrame only if necessary
             for modId, rows in finalResultRows.items():
                 _mcResult = pd.DataFrame(rows)
                 tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
@@ -477,7 +500,6 @@ class LipariSzaboModel(ABC):
                 _mcResult[sv.TC_ERR] = tcErrMedian
                 dataFrameName = f'Step_{stepCount}_sdModel-{modId}_Final_Optimisation'
                 self.resultDataFrames[dataFrameName] = _mcResult
-
         bestModelDataFrame = pd.DataFrame(finalResultRowsByBestModel)
         tcMedian, tcErrMedian = self._getFinalTc(bestModelDataFrame)
         bestModelDataFrame[sv.TC] = tcMedian
@@ -486,226 +508,90 @@ class LipariSzaboModel(ABC):
         self.resultDataFrames[dataFrameName] = bestModelDataFrame
         self._finalDataFrame = bestModelDataFrame
 
-        endTime = time.time()
-        elapsedTime = formatElapsedTime(startTime, endTime)
-        getModelAnalysisLogger().info(f'--- Minimisation completed in {elapsedTime} ---')
+    # ~~~~~~ Processing Sub Routines ~~~~~~~ #
 
+    def _minimiseResidue(self, residueData, DiValues, varyTensorParams=True, iterationCount=1, sdfModels=None):
+        sdfHandler = self._diffusionModelHandler.sdfHandler
+        constantsDict = self._getConstantsDict()
+        sdfModels = sdfModels or self._diffusionModelHandler._getSDFmodel_ids()
+        residueData.sort_values(by=sv.SF, inplace=True)
+        ratesExp, errorsExp = self._getRatesAndErrors(residueData)
+        residueCode = residueData[sv.NMRRESIDUECODE].values[0]
+        results, usedModels = [], []
+        if self._storeModelSelectionMinimisationProgress:
+            self._progressData[residueCode] = {}
+        for model_id in sdfModels:
+            result, sdModel = self._runMinimisationForModel(model_id, sdfHandler, DiValues, varyTensorParams, ratesExp, errorsExp, constantsDict, residueCode)
+            if result:
+                results.append(result)
+            usedModels.append(sdModel)
+        return self._processMinimisationResults(residueCode, usedModels, results, len(ratesExp), iterationCount)
 
-    def _logInitialEstimates(self):
-        _teFactor = 1e12 # convert to ps
-        _tcFactor = 1e9 # convert to ns
-        _initialTcScaled = self._initialTc*_tcFactor
-        _estimateTeValuesScaled = self._estimateTeValues*_teFactor
-        getModelAnalysisLogger().info(f'Estimating the starting values for the minimisation...')
-        getModelAnalysisLogger().info(f'Estimate Tc (ns): {_initialTcScaled }')
-        getModelAnalysisLogger().info(f'Estimate Di: {self._initialDi}')
-        getModelAnalysisLogger().info(f'Estimate Global S2: {self._estimatedS2}')
-        getModelAnalysisLogger().info(f'Estimate Global Te (ps): {_estimateTeValuesScaled[0]}; Constraints:  {_estimateTeValuesScaled[1]},  {_estimateTeValuesScaled[2]} ')
-        getModelAnalysisLogger().info('--- Minimisation started ---')
-
-    def _getFinalTc(self, df):
-        """Given the Ti and Ti_Errs do the mean per residue, and the median of all residues to get the global Tc """
-        tcMedian = np.nan
-        tcErrMedian = np.nan
-        tiColumns = [f'{sv.Ti}_{i + 1}' for i in range(self.TiCount)]
-        tiErrColumns = [f'{sv.Ti}_{i + 1}{sv._ERR}' for i in range(self.TiCount)]
-        tiValues = df[tiColumns].values
-        tiErrValues = df[tiErrColumns].values
-        means = []
-        meanErrs = []
-        for tiRow, tiErrRow in zip(tiValues, tiErrValues):
-            rowValues = [v for v in tiRow if v not in [None, np.nan]]
-            rowErrValues = [v for v in tiErrRow if v not in [None, np.nan]]
-            m = np.nanmean(rowValues)
-            mE = np.nanmean(rowErrValues)
-            if m is not None:
-                means.append(m)
-                if mE is not None:
-                    meanErrs.append(mE)
-        if len(means)>0:
-            tcMedian = np.nanmedian(np.array(means))
-            if len(meanErrs) > 0:
-                tcErrMedian = np.nanmedian(np.array(meanErrs))
-        #### vectorising this was problematic for nan/Nones
-        # tiValues[tiValues == None] = np.nan
-        # tiErrValues[tiErrValues == None] = np.nan
-        # tcMean = np.nanmean(tiValues, axis=1)
-        # tcErrMean =np.nanmean(tiErrValues, axis=1)
-        # tcMedian = np.nanmedian(tcMean)
-        # tcErrMedian = np.nanmedian(tcErrMean)
-        return tcMedian, tcErrMedian
-
-    def _getTotalModelScore(self, df):
-        """
-        Get the total model Selection score
-        :param df:
-        :return:
-        """
-
-    def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel , sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
-        """Internal to the minimiser. This is a special callback function to store the progress in a Pandas DataFrame and is only called from within the minimiser iter_cb argument.
-        It has a specific defined signature. """
+    def _runMinimisationForModel(self, model_id, sdfHandler, DiValues, varyTensorParams, ratesExp, errorsExp, constantsDict, residueCode):
+        sdModel = sdfHandler.getById(model_id)
+        params = self._setupMinimiserParams(sdModel.optimisedParams, DiValues, varyTensorParams)
+        getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
         try:
-            paramDict = params.valuesdict()  # these are the optimised params from the minimiser: tm, te, rex etc. as a dict
-            Dis = _DefaultParameters._getDiValuesFromParams(params)
-            ## get Ti and Ci to params to calculate the theoretical rates and scores based on the Diffusion Model
-            paramDict[sv.Ci] = diffusionModel._getCiValues(Dis, residueCode)
-            paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis)
-            predictions =  diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates=neededRates, constantsDict=constantsDict)
-            dfDict = self._progressData[residueCode]
-            df = dfDict[sdModel.model_id]
-            x2 = calculateChiSquared(expRates, predictions, expErrors)
-            scoreFunc = self._modelSelectionObj.methodFunc
-            score = scoreFunc(sdModel.model_id, len(expRates), x2)
-            df.loc[iter, sv.CHISQR] = x2
-            df.loc[iter, self._modelSelectionMethod] = score
-            for paramName, param in params.items():
-                df.loc[iter,paramName] = param.value
-            for i, field in enumerate(constantsDict):
-                for j, rate in enumerate(neededRates):
-                    ix = i * len(neededRates) + j
-                    expValue = expRates[ix]
-                    expError = expErrors[ix]
-                    pValue = predictions[ix]
-                    df.loc[iter, f'{rate}_{field}'] = expValue
-                    df.loc[iter, f'{rate}{sv._ERR}_{field}'] = expError
-                    df.loc[iter, f'{rate}_{field}_p'] = pValue
-                    df.loc[iter, sv.MODEL_ID] = sdModel.model_id
-            # getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Progress stored for residue {residueCode}')
-        except Exception as e:
-            getModelAnalysisLogger().warn(f'Cannot store progress. {e}')
+            minimizer = self._createLocalMinimiser(params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id)
+            result = minimizer.minimize(method=sv.DIFFERENTIAL_EVOLUTION, **self._minimiserSettings)
+            result.model_id = model_id
+            return (result if result.success else None, sdModel)
+        except Exception as error:
+            getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. Exit with error {error}')
+            return None, None
 
-    def _getInitialTc(self):
-        """Get the initial TauC, overall correlation time, from the rates, filtering-out values with NOE < 0.65 which are indicative of fast internal mobility.
-         We could add filter To allow the anisotropic tumbling effect as
-          - values of [(<R2 > - Rei)/<R2 >) - (<R1 > - R1i )/<R1 >)] > 1.5 x the std of this difference to be filtered out
-         """
-        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
-        taucFields = []
-        for sf, df in ratesDataBySF.items():
-            r1 = df[sv.R1].values
-            r2 = df[sv.R2].values
-            noe = df[sv.HETNOE].values
-            fR1, fR2 = _filterLowNoeFromR1R2(r1, r2, noe, 0.65) # filter-out values with NOE <0.65 indicative of fast internal mobility.
-            localTcs = estimateOverallCorrelationTimeFromR1R2(fR1, fR2, spectrometerFrequency=float(sf))
-            fieldTc = np.median(localTcs)
-            taucFields.append(fieldTc)
-        tc = np.mean(taucFields)
-        return tc
+    def _createLocalMinimiser(self, params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id):
+        minimiserArgs = (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)
+        if self._storeModelSelectionMinimisationProgress:
+            self._progressData[residueCode][model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
+            return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION, iter_cb=self._storeMinimiserIterationProgress)
+        return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION)
 
-    def _getInitialS2(self):
-        """Get the initial estimate of S2 based on the R2/R1 ratio.  See spectralDensityLib.estimateAverageS2 for documentation and references."""
+    def _processMinimisationResults(self, residueCode, usedModels, results, n, iterationCount):
+        bestResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount)
+        if bestResult:
+            getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestResult.model_id}. {bestResult.params.valuesdict()}. _modelSelectionScore: {bestResult._modelSelectionScore}')
+            return bestResult
+        getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}.')
+        return None
 
-        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
-        s2Fields = []
-        for sf, df in ratesDataBySF.items():
-            r1 = df[sv.R1].values
-            r2 = df[sv.R2].values
-            noe = df[sv.HETNOE].values
-            s2 = estimateAverageS2(r1, r2, noe=noe, noeExclusionLimit=0.65, method='median', proportiontocut=.1)
-            s2Fields.append(s2)
-        s2 = np.mean(s2Fields)
-        return s2
+    # ~~~~~~ Frame  Routines ~~~~~~~ #
 
-    def _getInitialTe(self, tc, teDropFoldFromTc=20, minTeDropFoldFromTc=1000, maxTeDropFoldFromTc=2):
-        """
-        Estimate Te, minTe, and maxTe based on fraction drops from Tc, ensuring no values exceed Tc.
+    def _getRatesAndErrors(self, residueData):
+        ratesExp = residueData[self.rateColumns].values.flatten()
+        errorsExp = residueData[self.rateErrColumns].values.flatten()
+        return ratesExp, errorsExp
 
-        Parameters:
-        :param tc: total correlation time
-        :param teDropFoldFromTc (float): Fraction drop from Tc to estimate the initial Te.
-        :param minTeDropFoldFromTc (float): a dropping fold factor from Tc to set the Te lower bound
-        :param dropMaxTeFraction (float): a dropping fold factor from Tc to set the Te upper bound
+    def _initialiseOutputDataStructure(self, residueCode, addMinimiserObj=False, addRates=False ):
+        rowDict = dict()
+        rowDict[sv.NMRRESIDUECODE] = residueCode
+        rowDict[sv.MODEL_ID] = None
+        rowDict[sv.MODEL_SCORE] = np.nan
+        rowDict[sv.MODEL_SELECTION_METHOD] = self._modelSelectionMethod
+        rowDict[sv.FAILED] = np.nan
+        rowDict[sv.CHISQR] = np.nan
+        for i in range(self.TiCount):
+            rowDict[f'{sv.Ti}_{i + 1}'] = np.nan
+            rowDict[f'{sv.Ti}_{i + 1}{sv._ERR}'] = np.nan
+            rowDict[f'{sv.Ci}_{i + 1}'] = np.nan
+        rowDict[sv.TC] = np.nan
+        rowDict.update(self._defaultMinimiserParams._getAsEmptyDict(True))
+        if addMinimiserObj:
+            rowDict[sv.MINIMISER_OBJ] = None
+        if addRates:
+            rowDict['rates'] = []
+            rowDict[f'rates{sv._ERR}'] = []
+        return rowDict
 
-        Returns: np.array: Te, minTe, and maxTe in nanoseconds, constrained between the minimum threshold and Tc.
-            For Example a Tc of 4ns:  Tc=4, teDropFoldFromTc=20, minTeDropFoldFromTc=1000, maxTeDropFoldFromTc=2
-            will give a Te estimate of 0.2 ns and the boundary between  0.004 ns and 2 ns
-                Te = 0.2 (ns) or 200 ps
-                minTe = 0.004
-                maxTe = 2
-        Typical ranges of internal correlation times (Te) for proteins, DNA, and RNA.
-        te_summary = {
-            "Proteins": {
-                            "Globular Proteins"                : "100 ps to 1 ns",
-                            "Membrane Proteins"                : "200 ps to several ns",
-                            "Intrinsically Disordered Proteins": "50 ps to 300 ps",
-                            "Protein Complexes"                : "1 ns to 10 ns or more"
-                            },
-            "DNA"     : {
-                            "Double-Stranded DNA (dsDNA)": "100 ps to 2 ns",
-                            "Single-Stranded DNA (ssDNA)": "50 ps to 200 ps"
-                            },
-            "RNA"     : {
-                            "Messenger RNA (mRNA)"                : "100 ps to 1 ns",
-                            "Ribosomal RNA (rRNA)"                : "200 ps to several ns",
-                            "Transfer RNA (tRNA)"                 : "200 ps to 1 ns",
-                            "Intrinsically Disordered RNA Regions": "50 ps to 300 ps"
-                            }
-                        }
-
-        """
-
-        # Calculate Tc from DiValues
-        # tc = np.nanmean(self._getTiFromDi(DiValues))
-
-        # Calculate Te, minTe, and maxTe
-        te = tc / teDropFoldFromTc
-        minTe = tc / minTeDropFoldFromTc
-        maxTe = tc / maxTeDropFoldFromTc
-
-        # Ensure values do not exceed Tc
-        teConstrained = np.minimum(te, tc)
-        maxTeConstrained = np.minimum(maxTe, tc)
-
-        # Ensure minTe is less than maxTe, Te, and Tc
-        minTeConstrained = np.minimum(minTe, tc)
-        minTeConstrained = np.minimum(minTeConstrained, maxTeConstrained)  # Ensure minTe < maxTe
-        minTeConstrained = np.minimum(minTeConstrained, teConstrained)  # Ensure minTe < Te
-
-        return np.array([teConstrained, minTeConstrained, maxTeConstrained])
-
-    def _getCiValues(self, DiValues, residueCode):
-        """
-        Get the Spectral density Coefficients (weights) depending on the Model's Di values
-        Subclassed in the various model.
-        :param Di: 1D array. different length  based on the diffusional model. (1-3-5 for Iso, Axially-Symmetric, Anisotropic)
-        :return: 1D array.
-        """
-        return np.array([])
-
-    @staticmethod
-    def _getDiFromTi(Ti):
-        """
-        Convert the  Tau Values  to the Diffusional Tensor value depending on the Model
-        Subclassed in the various model.
-        :param Ti: 1D array. Tau_is. Different length  based on the diffusional model. (1-3-5 for Iso, Axially-Symmetric, Anisotropic)
-        :return: 1D array.
-        """
-        return np.array([])
-
-    @staticmethod
-    def _getTiFromDi(Di):
-        """
-        Convert the Diffusional Tensor value to the Tau Values depending on the Model
-        Subclassed in the various model. See docs there.
-        :param Di: 1D array. different length  based on the diffusional model. (1-3-5 for Iso, Axially-Symmetric, Anisotropic)
-        :return: 1D array.
-        """
-        return np.array([])
-
-    @staticmethod
-    def _getDisoFromTc(Tc):
-        """
-        Convert the Isotropic single global Correlation time Tc to the single Diffusion parameter Diso.
-        :param Tc: float. in s
-        :return: Diso: float
-        """
-        Diso = 1 / (6*Tc)
-        return Diso
-
-    def _getInitialDiEstimatesFromTc(self, Tc):
-        """Subclassed in the various model.  """
-        return np.array([self._getDisoFromTc(Tc)])
+    def _saveToFrameInitialEstimates(self, stepCount=1):
+        dataFrameName = f'Step_{stepCount}_InitialEstimates'
+        initialEstimatesDf = pd.DataFrame()
+        initialEstimatesDf.loc[0, sv.TC] = self._initialTc
+        initialEstimatesDf.loc[0, sv.S2] = self._estimatedS2
+        initialEstimatesDf.loc[0, sv.TE] = self._estimateTeValues[0]
+        for i, di in enumerate(self._initialDi):
+            initialEstimatesDf.loc[0, f'{sv.Di}_{i}'] = self._initialDi[i]
+        self.resultDataFrames[dataFrameName] = initialEstimatesDf
 
     @staticmethod
     def _reorderColumns(df):
@@ -759,6 +645,114 @@ class LipariSzaboModel(ABC):
                     dataFrame = self._reorderColumns(dataFrame)
                     dataFrame.to_csv(outputPath)
                     getModelAnalysisLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
+
+    def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel , sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
+        """Internal to the minimiser. This is a special callback function to store the progress in a Pandas DataFrame and is only called from within the minimiser iter_cb argument.
+        It has a specific defined signature. """
+        try:
+            paramDict = params.valuesdict()  # these are the optimised params from the minimiser: tm, te, rex etc. as a dict
+            Dis = _DefaultParameters._getDiValuesFromParams(params)
+            ## get Ti and Ci to params to calculate the theoretical rates and scores based on the Diffusion Model
+            paramDict[sv.Ci] = diffusionModel._getCiValues(Dis, residueCode)
+            paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis)
+            predictions =  diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates=neededRates, constantsDict=constantsDict)
+            dfDict = self._progressData[residueCode]
+            df = dfDict[sdModel.model_id]
+            x2 = calculateChiSquared(expRates, predictions, expErrors)
+            scoreFunc = self._modelSelectionObj.methodFunc
+            score = scoreFunc(sdModel.model_id, len(expRates), x2)
+            df.loc[iter, sv.CHISQR] = x2
+            df.loc[iter, self._modelSelectionMethod] = score
+            for paramName, param in params.items():
+                df.loc[iter,paramName] = param.value
+            for i, field in enumerate(constantsDict):
+                for j, rate in enumerate(neededRates):
+                    ix = i * len(neededRates) + j
+                    expValue = expRates[ix]
+                    expError = expErrors[ix]
+                    pValue = predictions[ix]
+                    df.loc[iter, f'{rate}_{field}'] = expValue
+                    df.loc[iter, f'{rate}{sv._ERR}_{field}'] = expError
+                    df.loc[iter, f'{rate}_{field}_p'] = pValue
+                    df.loc[iter, sv.MODEL_ID] = sdModel.model_id
+            # getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Progress stored for residue {residueCode}')
+        except Exception as e:
+            getModelAnalysisLogger().warn(f'Cannot store progress. {e}')
+
+    # ~~~~~~ Helper  Routines ~~~~~~~ #
+
+    def _getConstantsDict(self):
+        """
+        Get the various constants field dependent based on the Rates dataFrame
+        :return: {field:{'dFactor': float,  'cFactor': float,  'omegaH': float, ...  }}
+        """
+        ratesData = self._diffusionModelHandler.getRatesData()
+        frequencies = ratesData[sv.SF].unique()
+        SDMdict = {}
+        for sf in frequencies:
+            SDM = SDMConstants(sf, rNH=self._settingsHandler.rNH, N15_CSA=self._settingsHandler.N15_CSA )
+            SDMdict[sf] = SDM
+        return SDMdict
+
+    def _getFinalTc(self, df):
+        """Given the Ti and Ti_Errs do the mean per residue, and the median of all residues to get the global Tc.
+             Note. Vectorising this was problematic for nan/Nones"""
+        tcMedian = np.nan
+        tcErrMedian = np.nan
+        tiColumns = [f'{sv.Ti}_{i + 1}' for i in range(self.TiCount)]
+        tiErrColumns = [f'{sv.Ti}_{i + 1}{sv._ERR}' for i in range(self.TiCount)]
+        tiValues = df[tiColumns].values
+        tiErrValues = df[tiErrColumns].values
+        means = []
+        meanErrs = []
+        for tiRow, tiErrRow in zip(tiValues, tiErrValues):
+            rowValues = [v for v in tiRow if v not in [None, np.nan]]
+            rowErrValues = [v for v in tiErrRow if v not in [None, np.nan]]
+            m = np.nanmean(rowValues)
+            mE = np.nanmean(rowErrValues)
+            if m is not None:
+                means.append(m)
+                if mE is not None:
+                    meanErrs.append(mE)
+        if len(means)>0:
+            tcMedian = np.nanmedian(np.array(means))
+            if len(meanErrs) > 0:
+                tcErrMedian = np.nanmedian(np.array(meanErrs))
+        return tcMedian, tcErrMedian
+
+    # ~~~~ Parameters Setup ~~~~~~~ #
+
+    def _setupMinimiserParams(self, neededParams, DiValues, varyTensorParams):
+        params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
+        if self._estimatedS2 and sv.S2 in params:
+            params[sv.S2].value = self._estimatedS2
+        self._addDiParams(params, DiValues, varyTensorParams)
+        self._addTeParam(params)
+        return params
+
+    def _addDiParams(self, params, DiValues, varyTensorParams):
+        for i, DiValue in enumerate(DiValues):
+            params.add(self._defaultMinimiserParams.get(f'{sv.Di}_{i + 1}'))
+            params[f'{sv.Di}_{i + 1}'].set(value=DiValue, vary=varyTensorParams)
+
+    def _addTeParam(self, params):
+        if sv.TE in params:
+            params[sv.TE].set(value=self._estimateTeValues[0], vary=True, min=self._estimateTeValues[1], max=self._estimateTeValues[2])
+
+    # ~~~~~~~ Logging ~~~~~~ #
+
+    def _logInitialEstimates(self,):
+        _teFactor = 1e12 # convert to ps
+        _tcFactor = 1e9 # convert to ns
+        _initialTcScaled = self._initialTc*_tcFactor
+        _estimateTeValuesScaled = self._estimateTeValues*_teFactor
+        getModelAnalysisLogger().info(f'Estimating the starting values for the minimisation...')
+        getModelAnalysisLogger().info(f'Estimate Tc (ns): {_initialTcScaled }')
+        getModelAnalysisLogger().info(f'Estimate Di: {self._initialDi}')
+        getModelAnalysisLogger().info(f'Estimate Global S2: {self._estimatedS2}')
+        getModelAnalysisLogger().info(f'Estimate Global Te (ps): {_estimateTeValuesScaled[0]}; Constraints:  {_estimateTeValuesScaled[1]},  {_estimateTeValuesScaled[2]} ')
+        getModelAnalysisLogger().info('--- Minimisation started ---')
+
 
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

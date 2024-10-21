@@ -37,6 +37,7 @@ from .Logger import (MALogger,
                      LOG_NAME_INTERNAL,
                      getModelAnalysisLogger)
 from .plots import plotS2TeRexResults
+import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 
 @singleton
 class OutputContainer():
@@ -132,8 +133,8 @@ class OutputsHandler(object):
         :param handler: A traitLet obj for Settings or Inputs Handler
         :return: str. A table representation of the handler for the logger
         """
-        df = pd.DataFrame.from_dict(handler.asDict(), orient='index', columns=[self])
-        table = df.to_string(index=True, header=False)
+        df = handler.asDataFrame
+        table = df.to_string(index=False, header=True)
         strTable = '\n'.join([' ' * 3 + row for row in table.split('\n')])  #This will add a space character before each row in the logger output, providing some separation from the left margin of the log file.
         return strTable
 
@@ -164,6 +165,8 @@ class OutputsHandler(object):
         outputdir = self._fetchPlotsDirPath(model.name)
         dataFrames = []
         for dataFrameName, dataFrame in model.resultDataFrames.items():
+            if sv.NMRRESIDUECODE not in dataFrame:
+                continue
             dataFrame.name = dataFrameName
             outputPath = f'{outputdir}/{dataFrameName}.pdf'
             dataFrames.append(dataFrame)

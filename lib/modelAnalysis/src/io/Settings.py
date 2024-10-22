@@ -53,7 +53,7 @@ class SettingsHandler(CcpNmrJson):
     computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(category='General', info='The default rates to use in the calculations.')
     computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(category='General', info='The default rates to use in the calculations.')
     storeModelSelectionMinimisationProgress = Bool(allow_none=False, default_value=False).tag(category='General', info='Set to True to store every single minimisation iteration step during the model selection phase. Note: very slow.')
-    _lowNoeThreshold = Float(allow_none=False, default_value=0.65, min=0.01, max=0.99).tag(category='General', info='A cut-off value for filtering out values with NOE less than the defined threshold when performing the initial estimation')
+    _lowNoeThreshold = Float(allow_none=False, default_value=0.65, ).tag(category='General', info='A cut-off value for filtering out values with NOE less than the defined threshold when performing the initial estimation')
 
     ## ~~ Minimiser ~~
     minimisationAlgorithm = Unicode(allow_none=False, default_value=sv.DIFFERENTIAL_EVOLUTION).tag(category='Minimiser Settings', info='The name of the minimisation Algorithm. Allowed: Differential_evolution')
@@ -61,14 +61,14 @@ class SettingsHandler(CcpNmrJson):
 
     ## -- Below, advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom, otherwise they are taken from the MinimiserSettingsPreset definitions. Which will overwrite these.
     ## Variable names are hardcoded: prefix minimiser_ + variable;  variable must be EXACTLY as the Scipy Solver. See MinimiserSettingsPreset for full documentation --
-    minimiser_tol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(category='Minimiser SettingsSettings', info='See MinimiserSettingsPreset')
-    minimiser_atol = Float(allow_none=False, default_value=1e-6, min=-np.inf, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
-    minimiser_max_nfev = Int(allow_none=False, default_value=10000, min=-np.inf, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
-    minimiser_popsize = Int(allow_none=False, default_value=100, min=-np.inf, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
-    minimiser_workers = Int(allow_none=False, default_value=1, min=-1, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
-    minimiser_seed = Int(allow_none=True, default_value=42, min=1, max=np.inf).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_tol = Float(allow_none=False, default_value=1e-6,).tag(category='Minimiser SettingsSettings', info='See MinimiserSettingsPreset')
+    minimiser_atol = Float(allow_none=False, default_value=1e-6,).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_max_nfev = Int(allow_none=False, default_value=10000).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_popsize = Int(allow_none=False, default_value=100).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_workers = Int(allow_none=False, default_value=1).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_seed = Int(allow_none=True, default_value=42).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
     minimiser_strategy = Unicode(allow_none=False, default_value='best1bin').tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
-    minimiser_recombination = Float(allow_none=False, default_value=0.7, min=0, max=1).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
+    minimiser_recombination = Float(allow_none=False, default_value=0.7).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
     minimiser_init = Unicode(allow_none=False, default_value='latinhypercube').tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
     minimiser_updating = Unicode(allow_none=False, default_value='immediate').tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
 
@@ -80,14 +80,14 @@ class SettingsHandler(CcpNmrJson):
     teDropFoldFromTc = Int(allow_none=False, default_value=30).tag(category='Minimisation', info='Fraction drop from Tc to estimate the initial Te. E.g.: a Tc of 4ns with a teDropFoldFromTc set to 20 will give a Te estimate of 0.2 ns (200ps)')
     minTeDropFoldFromTc = Int(allow_none=False, default_value=1000).tag(category='Minimisation', info='The dropping fold factor from Tc to set the Te lower bound. E.g.: a Tc of 4ns with a  minTeDropFoldFromTc=1000 will give a lower boundary of 0.004ns (4ps)')
     maxTeDropFoldFromTc = Int(allow_none=False, default_value=20).tag(category='Minimisation', info='The dropping fold factor from Tc to set the Te upper bound. E.g.: a Tc of 4ns with a  maxTeDropFoldFromTc=2 will give a upper boundary of 2 ns')
-    REX = Float(allow_none=False, default_value=0, min=-np.inf, max=np.inf).tag(category='Minimisation', info='')
+    REX = Float(allow_none=False, default_value=0.0, min=-1.0, max=1e3).tag(category='Minimisation', info='')
 
     ## ~~ Error Estimation ~~
     errorCalculationMethod = Unicode(allow_none=False, default_value='MonteCarlo').tag(category='Error Estimation', info='The name of the error Calculation Method. Allowed: MonteCarlo, BootStrapping')
-    errorCalculationIterations = Int(allow_none=False, default_value=2, min=1).tag(category='Error Estimation', info='The number of iterations to compute for the error Calculation Method')
+    errorCalculationIterations = Int(allow_none=False, default_value=2).tag(category='Error Estimation', info='The number of iterations to compute for the error Calculation Method')
 
     ## ~~ Molecular Structure ~~
-    ensembleNumber = Int(allow_none=False, default_value=1, min=-1).tag(category='Molecular Structure', info='The ensemble number to use in the calculation. -1 for last. 0 or 1 for the first.')
+    ensembleNumber = Int(allow_none=False, default_value=1).tag(category='Molecular Structure', info='The ensemble number to use in the calculation. -1 for last. 0 or 1 for the first.')
     rNH = Float(allow_none=False, default_value=1.015).tag(category='Molecular Structure', info='The N-H distance between atoms in an amide group. In Angstroms.')
     N15_CSA = Float(allow_none=False, default_value=-160).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
 

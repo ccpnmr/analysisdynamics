@@ -123,9 +123,8 @@ class SettingsHandler(CcpNmrJson):
             valueDict['Category'].append(trait.metadata.get('category', ''))
             valueDict['Name'].append(traitName)
             valueDict['Value'].append(str(trait.default_value) if not isinstance(trait.default_value, (int, float, str, bool)) else trait.default_value)
-            # valueDict['Info'].append(trait.metadata.get('info', ''))
-            valueDict['Min'].append(getattr(trait, 'min', ''))
-            valueDict['Max'].append(getattr(trait, 'max', ''))
+            valueDict['Min'].append(getattr(trait, 'min', '') or '')
+            valueDict['Max'].append(getattr(trait, 'max', '') or '')
         df = pd.DataFrame(valueDict).sort_values(by=['Category', 'Name'])  # Sort by Category and then by Name alphabetically
         return df
 

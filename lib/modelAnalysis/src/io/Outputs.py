@@ -134,19 +134,18 @@ class OutputsHandler(object):
         :return: str. A table representation of the handler for the logger
         """
         df = handler.asDataFrame
-        table = df.to_string(index=False, header=True)
-        strTable = '\n'.join([' ' * 3 + row for row in table.split('\n')])  #This will add a space character before each row in the logger output, providing some separation from the left margin of the log file.
-        return strTable
+        out = df.to_markdown(index=False, tablefmt='pipe', colalign=['center'] * len(df.columns))
+        return out
 
     def _writeSettingsToLog(self):
         """Write the initial lines of the log, include input, output and calculation settings."""
 
-        msg = '''User's Inputs:\n'''
+        msg = '''\nUser's Inputs:\n\n'''
         msg += self._getHandlerRepr(self._inputsHandler)
         msg += '\n'
         getModelAnalysisLogger().info(msg)
 
-        msg = '''User's Settings:\n'''
+        msg = '''\nUser's Settings:\n\n'''
         msg += self._getHandlerRepr(self._settingsHandler)
         msg += '\n'
         getModelAnalysisLogger(name=MA_USR_LOGGER).info(msg)

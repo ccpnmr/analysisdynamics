@@ -29,6 +29,7 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 
 from ccpn.util.Path import aPath
 import pandas as pd
+from collections import defaultdict
 from ccpn.util.traits.CcpNmrJson import Constants, update, CcpNmrJson
 from ccpn.util.traits.CcpNmrTraits import Unicode, Int, Float, Bool, List, RecursiveDict, Dict, RecursiveList, CTuple, CString
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
@@ -54,15 +55,15 @@ class InputsHandler(CcpNmrJson):
     saveAllTraitsToJson = True
 
     # general settings
-    runName = Unicode(allow_none=False, default_value='ccpn_mf').tag(info='The name of the calculation run')
-    comment = Unicode(allow_none=False, default_value='A text comment').tag(info='A text comment')
-    useTimeStamp = Bool(default_value=True).tag(info='flag to indicate if a timestamp should be used in generating the run directory')
-    timeStampFormat = Unicode(allow_none=True, default_value="%d-%m-%y_%H-%M").tag(info='The timestamp format. Default day-month-year_hour:minute')
+    runName = Unicode(allow_none=False, default_value='ccpn_mf').tag(category='General', info='The name of the calculation run')
+    comment = Unicode(allow_none=False, default_value='A text comment').tag(category='General', info='A text comment')
+    useTimeStamp = Bool(default_value=True).tag(category='General', info='flag to indicate if a timestamp should be used in generating the run directory')
+    timeStampFormat = Unicode(allow_none=True, default_value="%d-%m-%y_%H-%M").tag(category='General', info='The timestamp format. Default day-month-year_hour:minute')
+    outputDir_path = Unicode(allow_none=True, default_value='/Users/luca/Downloads').tag(category='General', info='The relative file Path (from the input json file) or abs Path for the directory where to save the results.')
     # rates settings
-    rates_path = Unicode(allow_none=True, default_value='inputs/rates.xlsx').tag(info='The relative file Path (from the input json file) for the file containing the rates')
+    rates_path = Unicode(allow_none=True, default_value='inputs/rates.xlsx').tag(category='Rates', info='The relative file Path (from the input json file) for the file containing the rates')
     # molecules
-    molecularStructure_path = Unicode(allow_none=True, default_value='inputs/molecule.pdb').tag(info='The relative file Path (from the input json file) for the file containing the molecular structure information.')
-    outputDir_path = Unicode(allow_none=True, default_value='/Users/luca/Downloads').tag(info='The relative file Path (from the input json file) or abs Path for the directory where to save the results.')
+    molecularStructure_path = Unicode(allow_none=True, default_value='inputs/molecule.pdb').tag(category='Molecular Structure', info='The relative file Path (from the input json file) for the file containing the molecular structure information.')
 
     def __init__(self, inputsPath=None):
         super().__init__()
@@ -137,6 +138,11 @@ class InputsHandler(CcpNmrJson):
     @property
     def asDataFrame(self):
         """Return a DataFrame representation of the trait values."""
-        df = pd.DataFrame.from_dict(self.asDict(), orient='index', columns=[self])
+        valueDict = defaultdict(list)
+        for traitName in self.keys():
+            trait = self.getTrait(traitName)
+            valueDict['Category'].append(trait.metadata.get('category', ''))
+            valueDict['Name'].append(traitName)
+            valueDict['Value'].append(str(trait.default_value) if not isinstance(trait.default_value, (int, float, str, bool)) else trait.default_value)
+        df = pd.DataFrame(valueDict)
         return df
-

@@ -1,6 +1,6 @@
 """
-This module defines the various calculation/fitting functions for
-Spectral density mapping  in the Series Analysis module.
+This module defines several library routines for generating contour lines based on a quick Isotropic diffusion model analysis, which can be overlaid on T1/T2 data.
+ Please note that the isotropic diffusion model analysis has been extensively rewritten in the ModelAnalysis package.
 
 """
 #=========================================================================================
@@ -29,20 +29,15 @@ __date__ = "$Date: 2022-02-02 14:08:56 +0000 (Wed, February 02, 2022) $"
 #=========================================================================================
 
 import numpy as np
-from numba import jit
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 import ccpn.framework.lib.experimentAnalysis.ExperimentConstants as constants
 import ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib as sdl
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.SpectralDensityFunctions import _Jmod
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.RateModels import _calculateR1, _calculateR2 , _calculateHetNoe
 from random import random, randint
-from math import sqrt, exp
+from math import exp
 import pandas as pd
 
-
-
-
-# ~~~ calculate the Ssquared, Te and Exchange from T1 T2 NOE using the original model-free  ~~~
 
 # -----------   Original Isotropic model  ----------- #
 

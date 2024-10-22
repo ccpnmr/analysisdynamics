@@ -61,7 +61,7 @@ class SettingsHandler(CcpNmrJson):
 
     ## -- Below, advanced Custom minimiser settings. Only used if minimisationAccuracy is set to custom, otherwise they are taken from the MinimiserSettingsPreset definitions. Which will overwrite these.
     ## Variable names are hardcoded: prefix minimiser_ + variable;  variable must be EXACTLY as the Scipy Solver. See MinimiserSettingsPreset for full documentation --
-    minimiser_tol = Float(allow_none=False, default_value=1e-6,).tag(category='Minimiser SettingsSettings', info='See MinimiserSettingsPreset')
+    minimiser_tol = Float(allow_none=False, default_value=1e-6,).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
     minimiser_atol = Float(allow_none=False, default_value=1e-6,).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
     minimiser_max_nfev = Int(allow_none=False, default_value=10000).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
     minimiser_popsize = Int(allow_none=False, default_value=100).tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
@@ -93,7 +93,6 @@ class SettingsHandler(CcpNmrJson):
 
     ## ~~ UI ~~
     generatePlots = Bool(default_value=True).tag(category='GUI', info='Flag to create plots using the output results.')
-
 
     def __init__(self, settingsPath):
         super().__init__()
@@ -149,8 +148,6 @@ class SettingsHandler(CcpNmrJson):
             settingsVariable = f'{sv.MINIMISERPREFIX}{keyP}'
             if hasattr(self, settingsVariable):
                 setattr(self, settingsVariable, valueP)
-
-
 
 
 SettingsHandler.register()

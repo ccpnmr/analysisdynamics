@@ -29,4 +29,5 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 
 
 MODEL_ANALYSIS_VERSION = '1.0.alpha'
+PROGRAM_NAME = 'CcpNmr ModelAnalysis'
 

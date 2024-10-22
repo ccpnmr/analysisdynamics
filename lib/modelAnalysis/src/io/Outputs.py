@@ -151,11 +151,12 @@ class OutputsHandler(object):
         getModelAnalysisLogger(name=MA_USR_LOGGER).info(msg)
 
     def _writeVersionToLog(self):
-
-        msg = f'''Version: {str(self._parent.version)}\n'''
+        from .credits import getCreditsText
+        msg = '\n'
+        msg += getCreditsText()
         msg += '\n'
         getModelAnalysisLogger(name=MA_INTERNAL_LOGGER).info(msg)
-
+        getModelAnalysisLogger().info(msg)
 
     def producePlots(self):
 

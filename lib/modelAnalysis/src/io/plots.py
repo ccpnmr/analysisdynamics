@@ -112,9 +112,10 @@ def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize
     axTe = plt.subplot(412)
     axRex = plt.subplot(413)
     axTm = plt.subplot(414)
-
+    xRes = []
     for i, df in enumerate(dfs):
         x = getX(df, sv.NMRRESIDUECODE)
+        xRes.extend(x)
         label = getattr(df, 'name', None)
         if colours is None or len(colours)!= len(dfs):
             colours = matplotlibColours
@@ -146,15 +147,17 @@ def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize
         # axTm.errorbar(x, y, ms=scatterSize, fmt='o', label=label, color=color)
         axTm.plot(x, [tcValues]*len(x),label=label, color=colour )
 
+
     axSe.set_ylim(ymin=0, ymax=1.2)
     axTe.set_ylim(ymin=0)
     axRex.set_ylim(ymin=0)
-    axTm.set_ylim(ymin=0, ymax=10)
-    axSe.set_xlim(xmin=18, xmax=70)
-    axTe.set_xlim(xmin=18, xmax=70)
-    axRex.set_xlim(xmin=18, xmax=70)
-    axTm.set_xlim(xmin=18, xmax=70)
-
+    axTm.set_ylim(ymin=0)
+    # set the xLim
+    xlim = [min(xRes),max(xRes)]
+    axSe.set_xlim(*xlim)
+    axTe.set_xlim(*xlim)
+    axRex.set_xlim(*xlim)
+    axTm.set_xlim(*xlim)
 
     axSe.set_title('$S^2$', fontsize=fontTitleSize, color=titleColor)
     axTe.set_title('T$_{e}$', fontsize=fontTitleSize, color='blue')
@@ -477,19 +480,14 @@ if __name__ == '__main__':
     fields = [600.053, 800.19]
     # fields = [800.19]
     # fields = [500.130]
-    p = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{exnum}/outputs/ccpn_mf_{t}/{model}/tables'
-    p =f'/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/ModelAnalysisData/outputExample/ModelAnalysisU/ModelAnalysisU_10-10-24_23-01/Isotropic/tables'
-    p = f'/Users/luca/Documents/V3-testings/ModelAnalysis-OtherEquation-2fields-ax-low-progress/ModelAnalysis-OtherEquation-2fields-ax-low-progress_17-10-24_10-12/Axially-Symmetric/tables'
-    _makeIntermediatePlots(f'{p}/minimiserProgress',  fields=fields)
-    resultPath = f'{p}/Step_3_finalOptimisation.csv'
-    pt = aPath(resultPath)
-    df = pd.read_csv(pt)
+    # p = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{exnum}/outputs/ccpn_mf_{t}/{model}/tables'
+    # p =f'/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/ModelAnalysisData/outputExample/ModelAnalysisU/ModelAnalysisU_10-10-24_23-01/Isotropic/tables'
+    inputS2Table = (f'/Users/luca/Documents/V3-testings/IL6/IL6_23-10-24_11-21/Anisotropic/tables/Step_3_bestModels_Final_Optimisation.csv')
+    # _makeIntermediatePlots(f'){p}/minimiserProgress',  fields=fields)
+    resultPath = f'/Users/luca/Documents/V3-testings/IL6/IL6_23-10-24_11-21/Anisotropic/plots/'
+    df = pd.read_csv(inputS2Table)
     df.name = 'Final Results'
-    resultPath2 = f'{p}/Isotropic_fitting_result_final.csv'
-    pt2 = aPath(resultPath2)
-    df2 = pd.read_csv(pt2)
-    df2.name = 'Isotropic_fitting_result_final'# 'Model selection Results'
 
-    plotS2TeRexResults([df], p, interactive=False)
+    plotS2TeRexResults([df], resultPath, interactive=False)
 
 

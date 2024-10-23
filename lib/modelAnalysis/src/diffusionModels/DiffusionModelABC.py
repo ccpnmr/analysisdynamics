@@ -435,7 +435,7 @@ class LipariSzaboModel(ABC):
                 params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
                 if self._estimatedS2 is not None:
                     if sv.S2 in params:
-                        params[sv.S2].value = self._estimatedS2  #stariting point only
+                        params[sv.S2].value = self._estimatedS2  #starting point only
                 for i in range(self.DiCount):
                     i += 1
                     diParam = self._defaultMinimiserParams.get(f'{sv.Di}_{i}')

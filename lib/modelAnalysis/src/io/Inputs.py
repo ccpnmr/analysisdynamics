@@ -70,7 +70,7 @@ class InputsHandler(CcpNmrJson):
         self._ratesData = None
         self._JSON_FILE = inputsPath
         if self._JSON_FILE:
-            self.loadFromFile(self._JSON_FILE )
+            self.loadFromFile(self._JSON_FILE)
             self._loadRates()
 
     def loadRatesFromFile(self):
@@ -135,14 +135,17 @@ class InputsHandler(CcpNmrJson):
     def getOutputDirPath(self):
         return self._validatePath(self.outputDir_path)
 
-    @property
+    def asDict(self, **metadata):
+        pass
+
     def asDataFrame(self):
         """Return a DataFrame representation of the trait values."""
         valueDict = defaultdict(list)
         for traitName in self.keys():
             trait = self.getTrait(traitName)
+            value = getattr(self, traitName)
             valueDict['Category'].append(trait.metadata.get('category', ''))
             valueDict['Name'].append(traitName)
-            valueDict['Value'].append(str(trait.default_value) if not isinstance(trait.default_value, (int, float, str, bool)) else trait.default_value)
+            valueDict['Value'].append(str(value) if not isinstance(value, (int, float, str, bool)) else value)
         df = pd.DataFrame(valueDict)
         return df

@@ -133,8 +133,8 @@ class OutputsHandler(object):
         :param handler: A traitLet obj for Settings or Inputs Handler
         :return: str. A table representation of the handler for the logger
         """
-        df = handler.asDataFrame
-        out = df.to_markdown(index=False, tablefmt='pipe', colalign=['center'] * len(df.columns))
+        df = handler.asDataFrame()
+        out = df.to_markdown(index=False, tablefmt='pipe', colalign=['left'] * len(df.columns))
         return out
 
     def _writeSettingsToLog(self):
@@ -142,6 +142,7 @@ class OutputsHandler(object):
 
         msg = '''\nUser's Inputs:\n\n'''
         msg += self._getHandlerRepr(self._inputsHandler)
+
         msg += '\n'
         getModelAnalysisLogger().info(msg)
 

@@ -30,7 +30,7 @@ from ccpn.framework.credits import _strList
 from ccpn.framework.PathsAndUrls import ccpnLicenceUrl, ccpnAboutUrl
 from ...__version__ import MODEL_ANALYSIS_VERSION, PROGRAM_NAME
 
-authors = ('Luca G. Mureddu', 'Frederik W. Muskett', 'Geerten W. Vuister')
+authors = ('Luca G. Mureddu', 'Frederick W. Muskett', 'Geerten W. Vuister')
 references = ('N/A. Manuscript in preparation',)
 
 def getCreditsText():

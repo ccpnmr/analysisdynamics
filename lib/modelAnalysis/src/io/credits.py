@@ -30,7 +30,7 @@ from ccpn.framework.credits import _strList
 from ccpn.framework.PathsAndUrls import ccpnLicenceUrl, ccpnAboutUrl
 from ...__version__ import MODEL_ANALYSIS_VERSION, PROGRAM_NAME
 
-authors = ('Luca G. Mureddu', 'Frederick W. Muskett', 'Geerten W. Vuister')
+creditNames = ('Luca G. Mureddu', 'Frederick W. Muskett', 'Geerten W. Vuister')
 references = ('N/A. Manuscript in preparation',)
 
 def getCreditsText():
@@ -46,9 +46,9 @@ def getCreditsText():
 
     # Authors section
     prefix = "Credits:      "
-    authorList = _strList(authors, maxlen=60)
-    lines.append(f"{prefix}{authorList[0]}")
-    lines.extend(f"{' ' * len(prefix)}{crLine}" for crLine in authorList[1:])
+    creditNamesList = _strList(creditNames, maxlen=60)
+    lines.append(f"{prefix}{creditNamesList[0]}")
+    lines.extend(f"{' ' * len(prefix)}{crLine}" for crLine in creditNamesList[1:])
     lines.append(" " * len(prefix) + f"See {ccpnAboutUrl} for more information about the main software and people")
 
     # Reference section

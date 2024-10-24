@@ -80,7 +80,8 @@ class SettingsHandler(CcpNmrJson):
     teDropFoldFromTc = Int(allow_none=False, default_value=30).tag(category='Minimisation', info='Fraction drop from Tc to estimate the initial Te. E.g.: a Tc of 4ns with a teDropFoldFromTc set to 20 will give a Te estimate of 0.2 ns (200ps)')
     minTeDropFoldFromTc = Int(allow_none=False, default_value=1000).tag(category='Minimisation', info='The dropping fold factor from Tc to set the Te lower bound. E.g.: a Tc of 4ns with a  minTeDropFoldFromTc=1000 will give a lower boundary of 0.004ns (4ps)')
     maxTeDropFoldFromTc = Int(allow_none=False, default_value=20).tag(category='Minimisation', info='The dropping fold factor from Tc to set the Te upper bound. E.g.: a Tc of 4ns with a  maxTeDropFoldFromTc=2 will give a upper boundary of 2 ns')
-    REX = Float(allow_none=False, default_value=0.0, min=-1.0, max=1e3).tag(category='Minimisation', info='')
+    REX = Float(allow_none=False, default_value=0.0, min=0, max=1e3).tag(category='Minimisation', info='')
+    tcVariabilityFromEstimate = Float(allow_none=False, default_value=0.10, min=None, max=None).tag(category='Minimisation', info='Variability of Tc value during optimisation from the initial estimates.')
 
     ## ~~ Error Estimation ~~
     errorCalculationMethod = Unicode(allow_none=False, default_value='MonteCarlo').tag(category='Error Estimation', info='The name of the error Calculation Method. Allowed: MonteCarlo, BootStrapping')

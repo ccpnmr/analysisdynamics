@@ -55,6 +55,7 @@ import time
 import pandas as pd
 from lmfit import Parameters, Minimizer
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
+from ccpn.util.Common import modifyByFraction
 from ccpn.framework.lib.experimentAnalysis.fittingModels.UncertaintyEstimationABC import MonteCarloSimulation
 from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib import estimateOverallCorrelationTimeFromR1R2, estimateAverageS2, _filterLowNoeFromR1R2, _filterByRateRelativeDeviation
 from .MinimiserLib import MinimiserSettingsPreset, _DefaultParameters
@@ -185,6 +186,7 @@ class LipariSzaboModel(ABC):
         self._defaultMinimiserParams = _DefaultParameters(self._settingsHandler, self.TiCount , self.DiCount)
         self._initialDi = np.full(self.DiCount, np.nan) # array of nans
         self._minimiserSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset, self._settingsHandler)
+        self._tcFractionVariabilityFromEstimate = self._settingsHandler.tcFractionVariabilityFromEstimate
         self._teDropFoldFromTc = self._settingsHandler.teDropFoldFromTc
         self._minTeDropFoldFromTc = self._settingsHandler.minTeDropFoldFromTc
         self._maxTeDropFoldFromTc = self._settingsHandler.maxTeDropFoldFromTc
@@ -475,7 +477,9 @@ class LipariSzaboModel(ABC):
                     params[sv.TE].set(value=initialTe, vary=True, min=minTe, max=maxTe)
 
                 for i, DiValue in enumerate(self._initialDi):
-                    params[f'{sv.Di}_{i + 1}'].set(value=DiValue, vary=True)
+                    minDi = modifyByFraction(DiValue, -self._tcFractionVariabilityFromEstimate)
+                    maxDi = modifyByFraction(DiValue, self._tcFractionVariabilityFromEstimate)
+                    params[f'{sv.Di}_{i + 1}'].set(value=DiValue, vary=True, min=minDi, max=maxDi)
 
                 for i in range(self.DiCount):
                     params[f'{sv.Di}_{i + 1}'].set(value=self._initialDi[i], vary=True)

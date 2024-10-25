@@ -56,7 +56,7 @@ import pandas as pd
 from lmfit import Parameters, Minimizer
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 from ccpn.framework.lib.experimentAnalysis.fittingModels.UncertaintyEstimationABC import MonteCarloSimulation
-from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib import estimateOverallCorrelationTimeFromR1R2, estimateAverageS2, _filterLowNoeFromR1R2
+from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib import estimateOverallCorrelationTimeFromR1R2, estimateAverageS2, _filterLowNoeFromR1R2, _filterByRateRelativeDeviation
 from .MinimiserLib import MinimiserSettingsPreset, _DefaultParameters
 from ..RateModels import RatesHandler
 from ..SpectralDensityFunctions import SDFHandler
@@ -154,7 +154,6 @@ class DiffusionModelHandler(object):
                 if self.settingsHandler.generatePlots:
                     self.parent.producePlots()
 
-
 class LipariSzaboModel(ABC):
     name = 'generic'
     model_id = -1
@@ -174,7 +173,12 @@ class LipariSzaboModel(ABC):
         self.rateErrColumns = self._settingsHandler.computingRateErrors
         self._errIter = self._settingsHandler.errorCalculationIterations
         self._optimiseAllModels = self._settingsHandler.optimiseAllModels
-        self._lowNoeThreshold = self._settingsHandler._lowNoeThreshold
+        self._estimateTc_applyLowNoeFilter = self._settingsHandler.estimateTc_applyLowNoeFilter
+        self._estimateTc_NoeThreshold = self._settingsHandler.estimateTc_NoeThreshold
+        self._estimateTc_excludedIndicesByNoeThresh = {} # key: spectrometerFreq, values: 1d Array indices
+        self._estimateTc_applyRateRelativeDeviationFilter = self._settingsHandler.estimateTc_applyRateRelativeDeviationFilter
+        self._estimateTc_rateRelativeDeviationStdThreshold = self._settingsHandler.estimateTc_rateRelativeDeviationStdThreshold
+        self._estimateTc_excludedIndicesByRRDThresh = {} # RRD => RateRelativeDeviation # key: spectrometerFreq, values: 1d Array indices
         self._minimiserAccuracyPreset = self._settingsHandler.minimisationAccuracy
         self._modelSelectionMethod = self._settingsHandler.modelSelectionMethod
         self._storeModelSelectionMinimisationProgress = self._settingsHandler.storeModelSelectionMinimisationProgress # store each evaluation result in a separate file. (use only for testing)
@@ -265,17 +269,26 @@ class LipariSzaboModel(ABC):
         return np.array([self._getDisoFromTc(Tc)])
 
     def _getInitialTc(self):
-        """Get the initial TauC, overall correlation time, from the rates, filtering-out values with NOE < 0.65 which are indicative of fast internal mobility.
-         We could add filter To allow the anisotropic tumbling effect as
-          - values of [(<R2 > - Rei)/<R2 >) - (<R1 > - R1i )/<R1 >)] > 1.5 x the std of this difference to be filtered out
+        """Get the initial TauC, overall correlation time, from the rates, filtering-out outliers based on the user selected options.
+            Exclusion filter available:
+                - residues showing NOE values below threshold (which are indicative of fast internal mobility)
+                - residues where their rates Relative Deviation is above threshold (which are indicative of significant R_ex contributions to R_2eff)
+
          """
         ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
         taucFields = []
         for sf, df in ratesDataBySF.items():
             r1 = df[sv.R1].values
             r2 = df[sv.R2].values
-            noe = df[sv.HETNOE].values
-            fR1, fR2 = _filterLowNoeFromR1R2(r1, r2, noe, noeExclusionLimit=self._lowNoeThreshold)  # filter-out values with NOE <0.65 indicative of fast internal mobility.
+            noe = df[sv.HETNOE].values #Note. Add a check that the NOE are actually in the data! Could be not present/missing
+            fR1, fR2 = r1, r2
+            if self._estimateTc_applyLowNoeFilter:
+                fR1, fR2, excludedNoeInd = _filterLowNoeFromR1R2(r1, r2, noe, noeExclusionLimit=self._estimateTc_NoeThreshold)
+                self._estimateTc_excludedIndicesByNoeThresh[sf] = excludedNoeInd
+            if self._estimateTc_applyRateRelativeDeviationFilter:
+                _, _, excludedByRRDInd = _filterByRateRelativeDeviation(r1, r2, stdevThreshold=self._estimateTc_rateRelativeDeviationStdThreshold, method='median', )  # we do the first time to get the excluded indices.
+                self._estimateTc_excludedIndicesByRRDThresh[sf] = excludedByRRDInd
+                fR1, fR2, _ = _filterByRateRelativeDeviation(fR1, fR2, stdevThreshold=self._estimateTc_rateRelativeDeviationStdThreshold, method='median')  # we do the second time to exclude previous filtered out values (if the NOE filter was applied).
             localTcs = estimateOverallCorrelationTimeFromR1R2(fR1, fR2, spectrometerFrequency=float(sf))
             fieldTc = np.median(localTcs)
             taucFields.append(fieldTc)
@@ -291,7 +304,7 @@ class LipariSzaboModel(ABC):
             r1 = df[sv.R1].values
             r2 = df[sv.R2].values
             noe = df[sv.HETNOE].values
-            s2 = estimateAverageS2(r1, r2, noe=noe, noeExclusionLimit=self._lowNoeThreshold, method='median', proportiontocut=.1)
+            s2 = estimateAverageS2(r1, r2, noe=noe, noeExclusionLimit=self._estimateTc_NoeThreshold, method='median', proportiontocut=.1)
             s2Fields.append(s2)
         s2 = np.mean(s2Fields)
         return s2
@@ -322,6 +335,22 @@ class LipariSzaboModel(ABC):
         minTeConstrained = np.minimum(minTeConstrained, maxTeConstrained)  # Ensure minTe < maxTe
         minTeConstrained = np.minimum(minTeConstrained, teConstrained)  # Ensure minTe < Te
         return np.array([teConstrained, minTeConstrained, maxTeConstrained])
+
+    def _getExcludedResiduesFromInitialTauCEstimate(self):
+        ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
+        excludedByField = {}
+        for sf, df in ratesDataBySF.items():
+            resCode = df[sv.NMRRESIDUECODE].values
+            noeInd = self._estimateTc_excludedIndicesByNoeThresh.get(sf)
+            rrdInd = self._estimateTc_excludedIndicesByRRDThresh.get(sf)
+            exclNoeResCodes  = resCode[noeInd]
+            exclRRDResCodes  = resCode[rrdInd]
+            excludedByField[sf] = [exclNoeResCodes, exclRRDResCodes]
+
+
+        return excludedByField
+
+    # ~~~~~~ Theoretical Rates ~~~~~~~ #
 
     @staticmethod
     def _calculateRatesFromParams(paramDict, sdModel, neededRates, constantsDict):
@@ -741,19 +770,38 @@ class LipariSzaboModel(ABC):
 
     # ~~~~~~~ Logging ~~~~~~ #
 
-    def _logInitialEstimates(self,):
+
+    def _logInitialEstimates(self):
         _teFactor = 1e12 # convert to ps
         _tcFactor = 1e9 # convert to ns
         _initialTcScaled = self._initialTc*_tcFactor
         _estimateTeValuesScaled = self._estimateTeValues*_teFactor
         getModelAnalysisLogger().info(f'Estimating the starting values for the minimisation...')
+        self._logExclusionFromInitialEstimates()
         getModelAnalysisLogger().info(f'Estimate Tc (ns): {_initialTcScaled }')
         getModelAnalysisLogger().info(f'Estimate Di: {self._initialDi}')
         getModelAnalysisLogger().info(f'Estimate Global S2: {self._estimatedS2}')
         getModelAnalysisLogger().info(f'Estimate Global Te (ps): {_estimateTeValuesScaled[0]}; Constraints:  {_estimateTeValuesScaled[1]},  {_estimateTeValuesScaled[2]} ')
         getModelAnalysisLogger().info('--- Minimisation started ---')
 
+    def _logExclusionFromInitialEstimates(self):
 
+        # log excluded residues from calculation
+        if any([self._estimateTc_applyLowNoeFilter, self._estimateTc_applyRateRelativeDeviationFilter]):
+            msg = f'''Excluded residues from initial estimations: \n'''
+            for sf, exclResidues in self._getExcludedResiduesFromInitialTauCEstimate().items():
+                msg += f''' ~Dataset {sf} MHz~\n'''
+                noeExcl, rrdExcl = exclResidues
+                if self._estimateTc_applyLowNoeFilter:
+                    if len(noeExcl)>0:
+                        noeExcl = np.sort(noeExcl)
+                        values = np.array2string(noeExcl, separator=', ')
+                        msg += f''' - NOE rates below the threshold ({self._estimateTc_NoeThreshold}): {values}.\n'''
+                if self._estimateTc_applyRateRelativeDeviationFilter:
+                    rrdExcl = np.sort(rrdExcl)
+                    values = np.array2string(rrdExcl, separator=', ')
+                    msg += f''' - Rate Relative Difference above threshold ({self._estimateTc_rateRelativeDeviationStdThreshold} stderr): {values}\n'''
+            getModelAnalysisLogger().info(msg)
 
 # ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 # ~~~~~~~~~~~~~~~~~~~~        Isotropic Model           ~~~~~~~~~~~~~~~~~~~

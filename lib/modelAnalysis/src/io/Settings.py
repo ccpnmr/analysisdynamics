@@ -53,7 +53,10 @@ class SettingsHandler(CcpNmrJson):
     computingRates = List(allow_none=False, default_value=[sv.R1, sv.R2, sv.HETNOE]).tag(category='General', info='The default rates to use in the calculations.')
     computingRateErrors = List(allow_none=False, default_value=[sv.R1_ERR, sv.R2_ERR, sv.HETNOE_ERR]).tag(category='General', info='The default rates to use in the calculations.')
     storeModelSelectionMinimisationProgress = Bool(allow_none=False, default_value=False).tag(category='General', info='Set to True to store every single minimisation iteration step during the model selection phase. Note: very slow.')
-    _lowNoeThreshold = Float(allow_none=False, default_value=0.65, min=None, max=None).tag(category='General', info='A cut-off value for filtering out values with NOE less than the defined threshold when performing the initial estimation')
+    estimateTc_NoeThreshold = Float(allow_none=False, default_value=0.65, min=None, max=None).tag(category='General', info='A cut-off value for filtering out residues with NOE less than the defined threshold when performing the initial Tc estimation')
+    estimateTc_rateRelativeDeviationStdThreshold = Float(allow_none=False, default_value=1.5, min=None, max=None).tag(category='General', info='A cut-off value for filtering out residues where the R1-R2 filter is greater than x std deviation.')
+    estimateTc_applyLowNoeFilter = Bool(allow_none=False, default_value=True).tag(category='General', info='Set to True to apply the Noe filter. Residues with Noe values lower than threshold will be excluded from the initial Tc estimation')
+    estimateTc_applyRateRelativeDeviationFilter = Bool(allow_none=False, default_value=True).tag(category='General', info='Set to True to apply the relative deviation comparison between rates values. Residues where the difference exceeds a certain threshold (1.5 std as default),  will be excluded from the initial Tc estimation')
 
     ## ~~ Minimiser ~~
     minimisationAlgorithm = Unicode(allow_none=False, default_value=sv.DIFFERENTIAL_EVOLUTION).tag(category='Minimiser Settings', info='The name of the minimisation Algorithm. Allowed: Differential_evolution')

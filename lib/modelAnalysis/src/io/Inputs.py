@@ -106,6 +106,14 @@ class InputsHandler(CcpNmrJson):
         ratesBySF = {name: group for name, group in sorted_df.groupby(sv.SF)}
         return ratesBySF
 
+    def _getUniqueChainCode(self):
+        """ Get the unique chain code from the rates if available"""
+        df = self.ratesData
+        if sv.NMRCHAINNAME not in df:
+            return None
+        chainCodes = df[sv.NMRCHAINNAME].unique()
+        return chainCodes[0] if len(chainCodes)>0 else None
+
     def _validatePath(self, path):
         """
         Check if is a relative or abs path and if exists

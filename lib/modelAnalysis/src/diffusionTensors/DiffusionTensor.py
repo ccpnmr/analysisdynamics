@@ -28,97 +28,62 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 #=========================================================================================
 
 import numpy as np
-from Bio.PDB import PDBParser
-from ccpn.util.Path import aPath
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 from ..io.Logger import getModelAnalysisLogger
-from . import structureLib as lib
-from decorator import decorator
+from .MolecularStructureParser import MolecularStructureDataParser, SEQUENCECODE
+from .MolecularShapeAnalyser import MolecularShapeAnalyser
+from .MolecularVectorsAnalyser import MolecularVectorAnalyser, THETARAD, DIRCOSATTR
 
-@decorator
-def isStructureAvailalble(func, self, *args, **kwargs):
-    _property = '_structureObj'  # Change this to the desired property name
-    if getattr(self, _property) is None:
-        getModelAnalysisLogger().warn(f'Cannot execute {func.__name__} without a valid {_property}. Returning None')
-        return
-    return func(self, *args, **kwargs)
 
 class StructureHandler(object):
     """
-    The object to handle the structural information from file.
-    Only PDB files are available at the moment, maybe CIF will be supported in the future.
-
+    The object to handle the molecular structure parsing and calculations.
+    This is a pointer to the specialised objects.
     """
     def __init__(self, parent):
         self.parent = parent
         self.settingsHandler = self.parent.settingsHandler
         self.inputsHandler = self.parent.inputsHandler
         self.outputsHandler = self.parent.outputsHandler
-        self._structureId = 'protein'  # the id that will be used for the structure object
-        self._parserType = 'pdb'
         self._structureFilePath = self.inputsHandler._validatePath(self.inputsHandler.molecularStructure_path)
-        self._parser = None
-        self._setParser()
-        self._structureObj = None
+        self._chainCode = self.inputsHandler._getUniqueChainCode()
+        self._ensembleModel_ID = self.settingsHandler.ensembleModel_ID
+        self._molStructureParser = None
+        self._shapeAnalyser = None
+        self._vectorAnalyser = None
 
-        ## store handles to data to avoid recalculating
-        self._coords = None
-        self._gyrationTensor = None
-        self._eigenvalues = None
-        self._eigenvectors = None
         if self.settingsHandler._isStructureFileRequired():
-            self._structureObj, isValid, errorMsg = self._parseStructure()
-            if self._structureObj and isValid:
-                self._setEigenProperties()
-            else:
+            self._molStructureParser = MolecularStructureDataParser(self._structureFilePath)
+
+            isValidForAnalysis, errorMsg = self._isStructureDataValidForModelAnalysis()
+            if not isValidForAnalysis:
                 raise RuntimeError(f'Cannot compute the ModelAnalysis without a valid structure. Aborted with error: {errorMsg}')
 
-    @property
-    def structureObj(self):
-        return self._structureObj
+            self._structureData = self._molStructureParser.dataFrame  # full data as read from file. No filters applied
+            self._dataByModel = self._molStructureParser.getDataByModel_ID(self._ensembleModel_ID) # used to get the overall shape, etc
+            self._dataByNHatoms = self._molStructureParser.filterDataByAtoms(chainCode=self._chainCode, model_Id=self._ensembleModel_ID) # used to get the angles and directional cosines
+            self._shapeAnalyser = MolecularShapeAnalyser(self._dataByModel)
+            self._vectorAnalyser = MolecularVectorAnalyser()
 
-    @isStructureAvailalble
-    def getCoords(self):
-        if self._coords is None:
-            self._coords = lib._getCoords(structure=self._structureObj)
-        return self._coords
-
-    def getGyrationTensor(self):
-        """The gyrationTensor for the structure
-          :return: nD array (3X3)
-          """
-        coords = self.getCoords()
-        if self._gyrationTensor is None:
-            com = lib._getCOM(coords)
-            self._gyrationTensor = lib._calculateGyrationTensor(coords, com)
-        return self._gyrationTensor
-
-    def _setEigenProperties(self):
-        """
-        Set the eigenvalues, eigenvectors  from a gyration Tensor
-        :return: tuple. Returns two objects, a 1-D array containing the eigenvalues, and
-        a matrix corresponding to the eigenvectors.
-        """
-        self._eigenvalues, self._eigenvectors = np.linalg.eigh(self.getGyrationTensor())
 
     def isIsotropic(self):
-        return lib._isStructureIsotropic(self._eigenvalues, tolerance=.2)
+        return self._shapeAnalyser.isStructureIsotropic(self._shapeAnalyser.eigenvalues)
 
     def isAxiallySymmetric(self):
-        return lib._isStructureAxiallySymmetric(self._eigenvalues, tolerance=.2)
+        return self._shapeAnalyser.isStructureAxiallySymmetric(self._shapeAnalyser.eigenvalues)
 
     def isFullyAnisotropic(self):
-        return lib._isStructureFullyAnisotropic(self._eigenvalues, tolerance=.2)
+        return self._shapeAnalyser.isStructureFullyAnisotropic(self._shapeAnalyser.eigenvalues)
 
     def getSpheroidShape(self):
         if self.isAxiallySymmetric():
-            return lib._determineSpheroidShape(self._eigenvalues)
+            return self._shapeAnalyser.determineSpheroidShape(self._shapeAnalyser.eigenvalues)
         else:
             getModelAnalysisLogger().warn('Cannot determine the Spheroid Shape for a non Axially-Symmetric structure')
 
     def getDiffusionCoefficientsForSpheroid(self):
         if self.isAxiallySymmetric():
-            Dperpendicular, Dparallel = lib.getDiffusionCoefficientsForSpheroid(self._eigenvalues)
+            Dperpendicular, Dparallel = self._shapeAnalyser.getDiffusionCoefficientsForSpheroid(self._shapeAnalyser.eigenvalues)
             return Dperpendicular, Dparallel
         else:
             return np.nan, np.nan
@@ -132,70 +97,61 @@ class StructureHandler(object):
         else:
             return sv.ANISOTROPIC
 
-    def get_NH_anglesByResidueDict(self, ensembleN=1):
-        """For each residue, get the angle between the NH vector and the principal axis.
-         Note it could be an ensemble, in that case we take the mean of all angles.
-         :return: dict {str : tuple(mean, std)} --> {residue_id : (mean angle in degrees, std of all angles)}"""
+    # ~~~ Angles ~~~
 
-        principalAxis = lib._getPrincipalAxisDiffusion(self._eigenvalues, self._eigenvectors)
-        df = lib.calculateNHVectorsToDataFrame(self._structureObj)
-        # df = df[df[lib.MODEL_ID] == ensembleN]  # filter by the selected ensemble
-        thetaDf = lib._calculateThetaAnglesFromVectorDf(df, principalAxis)
-        anglesByResidueDict = {row['Residue_ID']: (row[lib.THETA], np.nan) for _, row in thetaDf.iterrows()}
+    def getNHVectorsData(self):
+        return self._vectorAnalyser.getNHVectorsData(self._dataByNHatoms)
+
+    def getNHThetaData(self):
+        principalAxis = self._shapeAnalyser.getPrincipalAxisDiffusion(self._shapeAnalyser.eigenvalues, self._shapeAnalyser.eigenvectors)
+        thetaData = self._vectorAnalyser.getNHThetaData(self.getNHVectorsData(), principalAxis)
+        return thetaData
+
+    def getDirectionCosinesData(self):
+        return self._vectorAnalyser.getDirectionCosinesData(self.getNHVectorsData(), self._shapeAnalyser.gyration_tensor)
+
+    def _getNHThetaBySequenceCodeDict(self):
+        """For each residue, get the angle in radians between the NH vector and the principal axis."""
+        df = self.getNHThetaData()
+        anglesByResidueDict = dict(zip(df[SEQUENCECODE], df[THETARAD]))
         return anglesByResidueDict
 
     def get_NH_cosineAnglesByResidueDict(self):
         """For each residue, get the angles between the NH vector and the principal axis.
-         :return: dict {str : array(x,y,z)...}"""
-        vectorsDict = lib._calculate_NH_vectors(self._structureObj)
-        tensor = self.getGyrationTensor()
-        cosinesByResidueDict = lib._calculateDirectionCosinesByVectors(vectorsDict, tensor)
+         :return: dict {sequenceCode : array(x,y,z)...}"""
+        df = self.getDirectionCosinesData()
+        cosinesByResidueDict = dict(zip(df[SEQUENCECODE], df[DIRCOSATTR].values))
         return cosinesByResidueDict
 
-    def _setParser(self):
-        """ Get the parser from filePath.
-        Only PDB available at the moment"""
-        if self._parserType == 'pdb':
-            self._parser = PDBParser(QUIET=True)
-        else: #get from path
-            path = self._structureFilePath
-            if path.is_file() and len(path.suffixes) >= 1 and path.suffixes[-1] == '.pdb':
-                self._parser = PDBParser(QUIET=True)
-            else:
-                getModelAnalysisLogger().warn(f'Error loading file {path}. This file is not yet supported. Please use a .pdb file')
-        return self._parser
-
-    def _parseStructure(self):
-        """ Use the parser to load a file and initiate the structure object"""
-        parser = self._parser
-        structure = None
-        valid = False
-        error = f''
-        if parser is not None:
-            # Ensure the FilePath is not None
-            if self._structureFilePath is None:
-                valid, error = False, f'The Molecular file provided cannot be None.'
-            else:
-                structure = parser.get_structure(self._structureId, str(self._structureFilePath))
-                valid, error = self._isSturctureValidForModelAnalysis(structure)
-
-        return structure, valid, error
-
-    def _isSturctureValidForModelAnalysis(self, structure):
+    def _isStructureDataValidForModelAnalysis(self):
         """ Check if the molecular Structure exists and contains all information necessary for computing the modelAnalysis"""
+
         isValid, errorMsg = True, ''
-        if not list(structure.get_chains()):
+        data = self._molStructureParser.dataFrame
+
+        if data is None:
+            isValid, errorMsg = False, 'No structural data found.'
+            return isValid, errorMsg
+
+        if data.empty:
+            isValid, errorMsg = False, 'No structural data found.'
+            return isValid, errorMsg
+
+        if len(self._molStructureParser.getChainCodes())==0:
             isValid, errorMsg = False, 'Structure has no chains.'
-        if not list(structure.get_residues()):
+            return isValid, errorMsg
+
+        if len(self._molStructureParser.getSequenceNames(self._chainCode)) == 0:
             isValid, errorMsg = False, 'Structure has no residues.'
-        if not list(structure.get_atoms()):
-            isValid, errorMsg = False, 'Structure has no atoms.'
-        chain_ids = [chain.id for chain in structure.get_chains()]
-        if len(chain_ids) != len(set(chain_ids)):
-            isValid, errorMsg = False, 'Duplicate chain IDs found in structure.'
-        ## Check we have protons
-        if not any(atom.get_id().startswith('H') for atom in structure.get_atoms()):
-            isValid, errorMsg = False, 'Structure does not contain protons.'
+            return isValid, errorMsg
+
+        if not self._molStructureParser._hasRequiredAtoms(data, ['H']):
+            isValid, errorMsg = False, 'Structure has no H atoms.'
+            return isValid, errorMsg
+
+        if not self._molStructureParser._hasRequiredAtoms(data, ['N']):
+            isValid, errorMsg = False, 'Structure has no N atoms.'
+            return isValid, errorMsg
 
         return isValid, errorMsg
 

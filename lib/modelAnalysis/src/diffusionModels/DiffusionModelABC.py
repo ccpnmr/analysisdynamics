@@ -126,6 +126,9 @@ class DiffusionModelHandler(object):
         """get grouped by Spectrometer Frequency """
         return self.inputsHandler.getGroupedRatesDataByFrequency()
 
+    def _getUniqueChainCode(self):
+        return self.inputsHandler._getUniqueChainCode()
+
     def getModelByName(self, name):
         for model_id, model in self.models.items():
             if model.name == name:
@@ -198,7 +201,7 @@ class LipariSzaboModel(ABC):
         self._finalDataFrame = None
 
         if self.molecularStructureNeeded:
-            self._NH_anglesDict = self._structureHandler.get_NH_anglesByResidueDict(self._settingsHandler.ensembleNumber)
+            self._NH_anglesDict = self._structureHandler._getNHThetaBySequenceCodeDict()
             self. _NH_cosineAnglesDict =  self._structureHandler.get_NH_cosineAnglesByResidueDict()
 
     def startComputation(self):
@@ -564,14 +567,15 @@ class LipariSzaboModel(ABC):
         sdModel = sdfHandler.getById(model_id)
         params = self._setupMinimiserParams(sdModel.optimisedParams, DiValues, varyTensorParams)
         getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
-        try:
+        # try:
+        if True:
             minimizer = self._createLocalMinimiser(params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id)
             result = minimizer.minimize(method=sv.DIFFERENTIAL_EVOLUTION, **self._minimiserSettings)
             result.model_id = model_id
             return (result if result.success else None, sdModel)
-        except Exception as error:
-            getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. Exit with error {error}')
-            return None, None
+        # except Exception as error:
+        #     getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. Exit with error {error}')
+        #     return None, None
 
     def _createLocalMinimiser(self, params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id):
         minimiserArgs = (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)
@@ -875,7 +879,7 @@ class AxialSymmetricModel(LipariSzaboModel):
         """
         if residueCode not in self._NH_anglesDict:
             return np.array([np.nan, np.nan, np.nan])
-        theta, thetaStd = self._NH_anglesDict.get(residueCode)
+        theta = self._NH_anglesDict.get(residueCode)
         x = np.cos(theta)
         A = (1/4) * (3 * (x**2) - 1)**2
         B = 3*(x**2) * (1 - x**2)

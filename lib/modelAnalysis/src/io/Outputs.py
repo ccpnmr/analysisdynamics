@@ -139,12 +139,13 @@ class OutputsHandler(object):
 
     def _writeSettingsToLog(self):
         """Write the initial lines of the log, include input, output and calculation settings."""
-
+        # FIXME Remove print
         msg = '''\nUser's Inputs:\n\n'''
         msg += self._getHandlerRepr(self._inputsHandler)
 
         msg += '\n'
         getModelAnalysisLogger().info(msg)
+        print(f'Print statement Do be removed... \n {msg} \n')
 
         msg = '''\nUser's Settings:\n\n'''
         msg += self._getHandlerRepr(self._settingsHandler)

@@ -35,4 +35,7 @@ from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionModels.DiffusionModelA
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io.Logger import MALogger, MA_USR_LOGGER, MA_INTERNAL_LOGGER, getModelAnalysisLogger
 
 ##  ~~~  Structure lib  ~~~  ##
-from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors import structureLib
+
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors.MolecularStructureParser import MolecularStructureDataParser, ALLOWED_STRUCTURE_FILE_FORMATS
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors.MolecularShapeAnalyser import MolecularShapeAnalyser
+from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors.MolecularVectorsAnalyser import MolecularVectorAnalyser

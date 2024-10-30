@@ -35,7 +35,8 @@ from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
-from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, InputsHandler, structureLib, getModelAnalysisLogger, DiffusionModelHandler
+from ccpn.ui.gui.widgets.MessageDialog import showWarning
+from ccpn.AnalysisDynamics.lib.modelAnalysis import SettingsHandler, MolecularStructureDataParser, InputsHandler, DiffusionModelHandler, MolecularVectorAnalyser, MolecularShapeAnalyser, ALLOWED_STRUCTURE_FILE_FORMATS
 from ccpn.ui.gui.widgets.CompoundWidgets import (FrameCompoundWidget, EntryCompoundWidget, EntryPathCompoundWidget, PulldownListCompoundWidget, SpinBoxCompoundWidget,
                                                  ScientificSpinBoxCompoundWidget, CheckBoxCompoundWidget, CheckBoxesCompoundWidget, ButtonCompoundWidget, LabelCompoundWidget, RadioButtonsCompoundWidget)
 from ccpn.util.Logging import getLogger as getCcpnLogger
@@ -70,13 +71,14 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         try: # just in case of error while running detached from the main Ccpn application
             self._application = getApplication()
             if self._application is not None:
-                print(self._application)
                 self._preferences = getPreferences()
                 if (p := self._preferences) and (path := p.general.userWorkingPath):
                     self._runOutputDirPath = path
         except Exception as err:
             getCcpnLogger().warn(f'Cannot find CCPN preferences {err}')
 
+        self._structureParser = None
+        self._structureShapeAnalyser = None
         self._createWidgets()
         # enable the buttons
         self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
@@ -90,11 +92,10 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
     def _createWidgets(self):
 
-
         row = 0
         self.runNameWidget = EntryCompoundWidget(self.mainWidget, labelText='New Run Name',
                                                  entryText='ModelAnalysis',
-                                                 maximumWidths=(200, 200),
+                                                 maximumWidths=(300, 200),
                                                  grid=(row, 0), gridSpan=(1, 1))
         row += 1
         fType = 'XLSX (*.xlsx)'
@@ -109,46 +110,48 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                             grid=(row, 0), gridSpan=(1, 1),
                                             labelText='Rates Input File Path',
                                             entryText=str(EXAMPLE_DIR_PATH / _RATESPATH),
-                                            maximumWidths=(200, 200),
+                                            maximumWidths=(300, 200),
                                             sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                         )
         row += 1
-        self.pdbInputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
-                                        labelText='PDB Input File Path',
-                                        entryText=str(EXAMPLE_DIR_PATH / _PDBPATH),
-                                        compoundKwds={
-                                            'directory': str(initialDirectory),
-                                         'fileFilter': '*.pdb',
-                                         },
-                                        grid=(row, 0), gridSpan=(1, 1),
-                                        maximumWidths=(200, 200),
-                                        sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
-                                        )
+        self.molStructureFileInputWidget = EntryPathCompoundWidget(parent=self.mainWidget,
+                                                                   labelText='Molecular Structure File Path',
+                                                                   callback=self._parseMolStructureFile,
+                                                                   entryText=str(EXAMPLE_DIR_PATH / _PDBPATH),
+                                                                   compoundKwds={
+                                                                    'directory': str(initialDirectory),
+                                                                     'fileFilter': ".cif;; .pdb;;",
+                                                                     },
+                                                                   grid=(row, 0), gridSpan=(1, 1),
+                                                                   maximumWidths=(300, 200),
+                                                                   sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                                   )
         row += 1
-        self.ensembleNumW = SpinBoxCompoundWidget(parent=self.mainWidget,
-                                                      labelText='Ensemble Model',
-                                                      grid=(row, 0), gridSpan=(1, 1),
-                                                      value=1,
-                                                      minimum=-1,
-                                                      maximumWidths=(200, 200),
+        self.ensembleModel_IDw = SpinBoxCompoundWidget(parent=self.mainWidget,
+                                                       labelText='Ensemble Model ID',
+                                                       grid=(row, 0), gridSpan=(1, 1),
+                                                       value=0,
+                                                       minimum=0,
+                                                       maximumWidths=(300, 200),
                                                        enabled=True,
-                                                       callback=self._checkMaxEnsembleCount,
-                                                      sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
-                                                      )
+                                                       callback=self._checkMaxEnsembleModelCount,
+                                                       sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                       )
         row += 1
         self.checkMoleculePDBw = ButtonCompoundWidget(parent=self.mainWidget,
                                                       labelText='Inspect Molecular Shape',
                                                       callback=self._checkMoleculeShape,
+                                                      buttonAlignment='left',
                                                       icon=Icon('icons/showStructure'),
                                                       grid=(row, 0), gridSpan=(1, 1),
-                                                      # maximumWidths=(200, 50),
+                                                      minimumWidths=(300, 200),
 
                                                       )
         row += 1
         self.moleculeShapeW = LabelCompoundWidget(parent=self.mainWidget,
                                                       labelText='The Molecule Shape is',
                                                       grid=(row, 0), gridSpan=(1, 1),
-                                                      maximumWidths=(200, 200),
+                                                      maximumWidths=(300, 200),
                                                       sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                                       )
         self.moleculeShapeW.hide()
@@ -156,7 +159,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         _availableDiffusionModelNames = DiffusionModelHandler._availableDiffusionModelNames() + [sv.ALL_MODELS]
         self.diffusionModelWidget = PulldownListCompoundWidget(self.mainWidget, labelText='Diffusion Model',
                                                            texts=_availableDiffusionModelNames,
-                                                            maximumWidths=(200, 200),
+                                                            maximumWidths=(300, 200),
                                                             enable=False,
                                                             grid=(row, 0), gridSpan=(1, 1))
         row += 1
@@ -168,7 +171,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                               'fileMode': 'directory',
                                                           },
                                                           grid=(row, 0), gridSpan=(1, 1),
-                                                          maximumWidths=(200, 200),
+                                                          maximumWidths=(300, 200),
                                                           sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                         )
         row += 1
@@ -176,7 +179,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.commentWidget = EntryCompoundWidget(parent=self.mainWidget,
                                                           labelText='Comment',
                                                           grid=(row, 0), gridSpan=(1, 1),
-                                                          maximumWidths=(200, 200),
+                                                          maximumWidths=(300, 200),
                                                           sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                                           )
         row += 1
@@ -184,7 +187,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.makePlotsW = CheckBoxCompoundWidget(self.mainWidget, labelText='Make Plots',
                                                     checked=True,
                                                     enabled=True,
-                                                    maximumWidths=(200, 200),
+                                                    maximumWidths=(300, 200),
                                                     grid=(row, 0), gridSpan=(1, 1))
 
         row += 1
@@ -195,7 +198,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.sdModelsW = CheckBoxesCompoundWidget(advContentsFrame, labelText='Spectral Density Models',
                                                 texts='1234',
                                                 enabled=True,
-                                                maximumWidths=(200, 200),
+                                                maximumWidths=(300, 200),
                                                  grid=(advRow, 0), gridSpan=(1, 1),
                                                  compoundKwds={
                                                      'selectAll': True,
@@ -207,7 +210,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.optimiseModelsW = CheckBoxCompoundWidget(advContentsFrame, labelText='Optimise All Models',
                                                      checked=False,
                                                      enabled=True,
-                                                    maximumWidths=(200, 200),
+                                                    maximumWidths=(300, 200),
                                                      grid=(advRow, 0), gridSpan=(1, 1),
                                                      callback=None,
                                                      )
@@ -217,7 +220,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.minimisationAccuracyW = PulldownListCompoundWidget(advContentsFrame, labelText='Minimisation Accuracy',
                                                                  texts=['Low', 'Medium', 'High'],
                                                                 default=1,
-                                                                 maximumWidths=(200, 200),
+                                                                 maximumWidths=(300, 200),
                                                                 enabled=True,
                                                                  grid=(advRow, 0), gridSpan=(1, 1))
 
@@ -225,63 +228,87 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         self.errorCalculationMethod = PulldownListCompoundWidget(advContentsFrame, labelText='Error Calculation Method',
                                                             texts=['Monte Carlo'],
-                                                            maximumWidths=(200, 200),
+                                                            maximumWidths=(300, 200),
                                                             editable=False, enabled=False,
                                                             grid=(advRow, 0), gridSpan=(1, 1))
 
         advRow += 1
         self.errorCalculationIterationsWidget = ScientificSpinBoxCompoundWidget(advContentsFrame, labelText='Error Calculation Iterations',
                                                                         value=20, minimum=1,
-                                                                        maximumWidths=(200, 200),
+                                                                        maximumWidths=(300, 200),
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1
         self.saveMinimisationProgressW = CheckBoxCompoundWidget(advContentsFrame, labelText='Save Minimisation Progress',
                                                            tipText = 'Save the minimisation progress for each residue during the model selection phase to a dedicated file. Note that enabling this option will significantly slow down the process.',
                                                            checked=False,
                                                            # enabled=False,
-                                                           maximumWidths=(200, 200),
+                                                           maximumWidths=(300, 200),
                                                            grid=(advRow, 0), gridSpan=(1, 1))
 
         advRow += 1
 
-
         self.mainWidget.getLayout().setAlignment(QtCore.Qt.AlignTop)
+        preSelFile = self.molStructureFileInputWidget.getText()
+        if self._isStructurePathValid(preSelFile):
+            self._parseMolStructureFile(preSelFile)
+
+    def _isStructurePathValid(self, filePath):
+        fp = aPath(filePath)
+        if not fp.exists():
+            return False
+        if fp.suffix in ALLOWED_STRUCTURE_FILE_FORMATS:
+            return True
+
+    def _getMolFilePath(self):
+        return self.molStructureFileInputWidget.getText()
+
+    def _parseMolStructureFile(self, selectedFile, *args, **kwargs):
+        isOk = self._isStructurePathValid(selectedFile)
+        if isOk:
+            self._structureParser = MolecularStructureDataParser(selectedFile)
+            self._structureFilePath = selectedFile
+        else:
+            getCcpnLogger().debug(f'{self.__class__.__name__}. The given file is not valid.')
 
     def _createInputJson(self):
         """ create the inputsHandler given the user entries."""
         inputsHandler = InputsHandler()
         inputsHandler.rates_path = self.rateInputWidget.getText()
-        inputsHandler.molecularStructure_path = self.pdbInputWidget.getText()
+        inputsHandler.molecularStructure_path = self.molStructureFileInputWidget.getText()
         inputsHandler.comment = str(self.commentWidget.getText())
         inputsHandler.runName = str(self.runNameWidget.getText())
         return inputsHandler
 
+    def _checkFileIsOK(self):
+        selectedFile = self._getMolFilePath()
+        isOk = self._isStructurePathValid(selectedFile)
+        if not isOk:
+            showWarning('File Not Found', 'Select a molecular structure file first.')
+            return
+
     def _checkMoleculeShape(self, *args):
-        from ccpn.ui.gui.widgets.MessageDialog import showWarning
-        from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors.structureLib import _shapeFromPdb
-        path = self.pdbInputWidget.getText()
-        if not path:
+
+        self._checkFileIsOK()
+        if self._structureParser is not None:
+            moData = self._structureParser.dataFrame
+            self._structureShapeAnalyser = MolecularShapeAnalyser(moData)
+            shape = self._structureShapeAnalyser.getShape()
+            self.diffusionModelWidget.select(shape)
+            self.diffusionModelWidget.setEnabled(True)
+            self.moleculeShapeW.setText(shape)
+            self.moleculeShapeW.show()
+            return shape
+
+    def _checkMaxEnsembleModelCount(self, v):
+
+        if self._structureParser is None:
             showWarning('File Not Found', 'Select a molecular structure file first.')
             return
-        shape = _shapeFromPdb(path)
-        self.diffusionModelWidget.select(shape)
-        self.diffusionModelWidget.setEnabled(True)
-        self.moleculeShapeW.setText(shape)
-        self.moleculeShapeW.show()
-        return shape
 
-    def _checkMaxEnsembleCount(self, v):
-        from ccpn.ui.gui.widgets.MessageDialog import showWarning
-        from ccpn.AnalysisDynamics.lib.modelAnalysis.src.diffusionTensors.structureLib import _getEnsembleCount
-        path = self.pdbInputWidget.getText()
-        if not path:
-            showWarning('File Not Found', 'Select a molecular structure file first.')
-            return
-        ensembleCount = _getEnsembleCount(path)
-        if v > ensembleCount:
-            showWarning('Cannot select', f'The provided molecular structure contains only {ensembleCount} ensembles.')
-            self.ensembleNumW.setValue(int(ensembleCount))
-
+        maxModID = self._structureParser.getMaxModelID()
+        if v > maxModID:
+            showWarning('Cannot select', f'The largest Model ID in the selected molecular structure is {maxModID}')
+            self.ensembleModel_IDw.setValue(int(maxModID))
 
     def _runScript(self):
         # get the python  bash script path
@@ -345,7 +372,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.spectralDensityFuncModels =models
         self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
         self.settingsHandler._updateMinimiserSettingsFromPreset()
-        self.settingsHandler.ensembleNumber = int(self.ensembleNumW.getValue())
+        self.settingsHandler.ensembleModel_ID = int(self.ensembleModel_IDw.getValue())
         self.settingsHandler.optimiseAllModels = bool(self. optimiseModelsW.get())
         self.settingsHandler.storeModelSelectionMinimisationProgress = bool(self.saveMinimisationProgressW.get())
 

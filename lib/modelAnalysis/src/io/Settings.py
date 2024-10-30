@@ -91,7 +91,7 @@ class SettingsHandler(CcpNmrJson):
     errorCalculationIterations = Int(allow_none=False, default_value=2).tag(category='Error Estimation', info='The number of iterations to compute for the error Calculation Method')
 
     ## ~~ Molecular Structure ~~
-    ensembleNumber = Int(allow_none=False, default_value=1).tag(category='Molecular Structure', info='The ensemble number to use in the calculation. -1 for last. 0 or 1 for the first.')
+    ensembleModel_ID = Int(allow_none=False, default_value=0).tag(category='Molecular Structure', info='The ensemble model id to use in the calculation. ')
     rNH = Float(allow_none=False, default_value=1.015, min=None, max=None).tag(category='Molecular Structure', info='The N-H distance between atoms in an amide group. In Angstroms.')
     N15_CSA = Float(allow_none=False, default_value=-160, min=None, max=None).tag(category='Molecular Structure', info='Absolute value for the N15 chemical shift anisotropy. Value should be set depending on the system. See docs ')
 

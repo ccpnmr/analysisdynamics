@@ -398,11 +398,15 @@ class LipariSzaboModel(ABC):
         :return: the chi-squared value obtained between the experimental values and the theoretical values calculated by the selected model.
         """
         paramDict = params.valuesdict()  # these are the optimised params from the minimiser: tm, te, rex etc. as a dict
-        Dis = _DefaultParameters._getDiValuesFromParams(params)
+        Dis_local = _DefaultParameters._getDiValuesFromParams(params)
+        Dis_global = diffusionModel._initialDi
         ## get Ti and Ci to params to calculate the theoretical rates and scores based on the Diffusion Model
-        paramDict[sv.Ci] = diffusionModel._getCiValues(Dis, residueCode)
-        paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis)
+        paramDict[sv.Ci] = diffusionModel._getCiValues(Dis_global, residueCode)
+        paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis_local)
         predictions = diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates, constantsDict)
+        areSameShape = all(arr.shape == predictions.shape for arr in [expRates, expErrors])
+        if not areSameShape:
+            return np.nan
         score = calculateChiSquared(expRates, predictions, expErrors)
         return score
 
@@ -567,22 +571,22 @@ class LipariSzaboModel(ABC):
         sdModel = sdfHandler.getById(model_id)
         params = self._setupMinimiserParams(sdModel.optimisedParams, DiValues, varyTensorParams)
         getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
-        # try:
-        if True:
+        try:
+        # if True:
             minimizer = self._createLocalMinimiser(params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id)
-            result = minimizer.minimize(method=sv.DIFFERENTIAL_EVOLUTION, **self._minimiserSettings)
+            result = minimizer.minimize(method=sv.DIFFERENTIAL_EVOLUTION, **self._minimiserSettings,  nan_policy='propagate')
             result.model_id = model_id
             return (result if result.success else None, sdModel)
-        # except Exception as error:
-        #     getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. Exit with error {error}')
-        #     return None, None
+        except Exception as error:
+            getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. Exit with error {error}')
+            return None, None
 
     def _createLocalMinimiser(self, params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id):
         minimiserArgs = (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)
         if self._storeModelSelectionMinimisationProgress:
             self._progressData[residueCode][model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
-            return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION, iter_cb=self._storeMinimiserIterationProgress)
-        return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION)
+            return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION, iter_cb=self._storeMinimiserIterationProgress, nan_policy='propagate')
+        return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION,  nan_policy='propagate')
 
     def _processMinimisationResults(self, residueCode, usedModels, results, n, iterationCount):
         bestResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount)
@@ -738,6 +742,10 @@ class LipariSzaboModel(ABC):
         tcErrMedian = np.nan
         tiColumns = [f'{sv.Ti}_{i + 1}' for i in range(self.TiCount)]
         tiErrColumns = [f'{sv.Ti}_{i + 1}{sv._ERR}' for i in range(self.TiCount)]
+        allTiPresent = set(tiColumns).issubset(df.columns)
+        if not allTiPresent:
+            getModelAnalysisLogger().warn('Cannot compute the final Tc. No individual contributions found.')
+            return np.nan, np.nan
         tiValues = df[tiColumns].values
         tiErrValues = df[tiErrColumns].values
         means = []

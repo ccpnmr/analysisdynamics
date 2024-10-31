@@ -76,9 +76,9 @@ class SettingsHandler(CcpNmrJson):
     minimiser_updating = Unicode(allow_none=False, default_value='immediate').tag(category='Minimiser Settings', info='See MinimiserSettingsPreset')
 
     ## ~~ Minimisation Parameters: Initial values and constraints  ~~
-    S2 = Float(allow_none=False, default_value=0.85, min=0.5, max=0.999).tag(category='Minimisation', info='Set the lower and upper limits for the Order Parameter S^2 during the minimisation. Min-max should be set depending on the system. See docs')
-    S2s = Float(allow_none=False, default_value=0.85, min=0.5, max=0.999).tag(category='Minimisation', info='Set the lower and upper limits for the S^2 slow during the minimisation')
-    S2f = Float(allow_none=False, default_value=0.85, min=0.5, max=0.999).tag(category='Minimisation', info='Set the lower and upper limits for the S^2 fast during the minimisation')
+    S2 = Float(allow_none=False, default_value=0.85, min=0.75, max=0.98).tag(category='Minimisation', info='Set the lower and upper limits for the Order Parameter S^2 during the minimisation. Min-max should be set depending on the system. See docs')
+    S2s = Float(allow_none=False, default_value=0.85, min=0.75, max=0.98).tag(category='Minimisation', info='Set the lower and upper limits for the S^2 slow during the minimisation')
+    S2f = Float(allow_none=False, default_value=0.85, min=0.75, max=0.98).tag(category='Minimisation', info='Set the lower and upper limits for the S^2 fast during the minimisation')
     ## -- Te is back-calculated from Tc so that is never larger than Tc --
     teDropFoldFromTc = Int(allow_none=False, default_value=30).tag(category='Minimisation', info='Fraction drop from Tc to estimate the initial Te. E.g.: a Tc of 4ns with a teDropFoldFromTc set to 20 will give a Te estimate of 0.2 ns (200ps)')
     minTeDropFoldFromTc = Int(allow_none=False, default_value=1000).tag(category='Minimisation', info='The dropping fold factor from Tc to set the Te lower bound. E.g.: a Tc of 4ns with a  minTeDropFoldFromTc=1000 will give a lower boundary of 0.004ns (4ps)')
@@ -123,9 +123,10 @@ class SettingsHandler(CcpNmrJson):
         valueDict = defaultdict(list)
         for traitName in self.keys():
             trait = self.getTrait(traitName)
+            value = getattr(self, traitName)
             valueDict['Category'].append(trait.metadata.get('category', ''))
             valueDict['Name'].append(traitName)
-            valueDict['Value'].append(str(trait.default_value) if not isinstance(trait.default_value, (int, float, str, bool)) else trait.default_value)
+            valueDict['Value'].append(value)
             valueDict['Min'].append(getattr(trait, 'min', '') or '')
             valueDict['Max'].append(getattr(trait, 'max', '') or '')
         df = pd.DataFrame(valueDict).sort_values(by=['Category', 'Name'])  # Sort by Category and then by Name alphabetically

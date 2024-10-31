@@ -143,9 +143,6 @@ class InputsHandler(CcpNmrJson):
     def getOutputDirPath(self):
         return self._validatePath(self.outputDir_path)
 
-    def asDict(self, **metadata):
-        pass
-
     def asDataFrame(self):
         """Return a DataFrame representation of the trait values."""
         valueDict = defaultdict(list)

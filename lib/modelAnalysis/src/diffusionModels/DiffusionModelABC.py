@@ -532,6 +532,8 @@ class LipariSzaboModel(ABC):
                 finalResultRows[sdModel.model_id].append(_mcRowRes)
                 if sdModel == bestModel:
                     finalResultRowsByBestModel.append(_mcRowRes)
+                getModelAnalysisLogger(MA_USR_LOGGER).info(f'Optimisation completed for residueCode: {residueCode}. Model_ID: {sdModel.model_id}. {mcParams.valuesdict()}.')
+
         if self._optimiseAllModels:  # create the dataFrame only if necessary
             for modId, rows in finalResultRows.items():
                 _mcResult = pd.DataFrame(rows)

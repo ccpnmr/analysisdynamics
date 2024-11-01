@@ -195,7 +195,10 @@ class LipariSzaboModel(ABC):
         self._maxTeDropFoldFromTc = self._settingsHandler.maxTeDropFoldFromTc
 
         ## On-the-fly storage
-        self._progressData = {} #this will be a dict of dict of DataFrames! {residueCode1: {model_1: data, model_2: data}}
+        # Set up nested structure: residueCode -> group -> model_id -> list of iteration data
+        self._currentProgressGroup = '_progress_data_model_selection'
+        self._progressData = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+
         self._modelSelectionObj = _ModelSelection(methodName=self._modelSelectionMethod, evaluationDataFrame=None, storeEvaluations=True)
         self.resultDataFrames = {}
         self._finalDataFrame = None
@@ -443,15 +446,20 @@ class LipariSzaboModel(ABC):
             _rowRes['rates'] = ratesExp
             _rowRes[f'rates{sv._ERR}'] = errorsExp
             resultRows.append(_rowRes)
+            if self._storeModelSelectionMinimisationProgress:
+                self._writeMinimisationProgressData(residueCode=residueCode, removeDataAfterExport=True)
+
         globalDataFrame = pd.DataFrame(resultRows)
         tcMedian, tcErrMedian = self._getFinalTc(globalDataFrame)
         globalDataFrame[sv.TC] = tcMedian
         globalDataFrame[sv.TC_ERR] = tcErrMedian
         dataFrameName = f'Step_{stepCount}_Model_Selection'
         self.resultDataFrames[dataFrameName] = globalDataFrame
+
         return globalDataFrame
 
     def _finalOptimisation(self, globalDataFrame, stepCount):
+        self._currentProgressGroup = '_progress_data_final_optimisation'
         finalResultRows = defaultdict(list)
         finalResultRowsByBestModel = []
         getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {self._initialTc} ...')
@@ -494,7 +502,10 @@ class LipariSzaboModel(ABC):
                 ratesExp = row['rates']
                 errorsExp = row[f'rates{sv._ERR}']
                 constantsDict = self._getConstantsDict()
-                minimiserKwargs = {'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)}
+                minimiserKwargs = {
+                                    'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode),
+                                   'iter_cb':self._storeMinimiserIterationProgress
+                                   }
                 mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod=sv.DIFFERENTIAL_EVOLUTION, nSamples=self._errIter, **minimiserKwargs)
                 mc.minimiseOptions = self._minimiserSettings
                 mcParams = mc.estimateUncertainties(prefixMessage=f'Computing ResidueCode {residueCode}. Model Id {sdModel.model_id}. ')
@@ -534,6 +545,9 @@ class LipariSzaboModel(ABC):
                     finalResultRowsByBestModel.append(_mcRowRes)
                 getModelAnalysisLogger(MA_USR_LOGGER).info(f'Optimisation completed for residueCode: {residueCode}. Model_ID: {sdModel.model_id}. {mcParams.valuesdict()}.')
 
+            if self._storeModelSelectionMinimisationProgress:
+                self._writeMinimisationProgressData(residueCode=residueCode, removeDataAfterExport=True)
+
         if self._optimiseAllModels:  # create the dataFrame only if necessary
             for modId, rows in finalResultRows.items():
                 _mcResult = pd.DataFrame(rows)
@@ -560,8 +574,6 @@ class LipariSzaboModel(ABC):
         ratesExp, errorsExp = self._getRatesAndErrors(residueData)
         residueCode = residueData[sv.NMRRESIDUECODE].values[0]
         results, usedModels = [], []
-        if self._storeModelSelectionMinimisationProgress:
-            self._progressData[residueCode] = {}
         for model_id in sdfModels:
             result, sdModel = self._runMinimisationForModel(model_id, sdfHandler, DiValues, varyTensorParams, ratesExp, errorsExp, constantsDict, residueCode)
             if result:
@@ -586,7 +598,6 @@ class LipariSzaboModel(ABC):
     def _createLocalMinimiser(self, params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id):
         minimiserArgs = (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)
         if self._storeModelSelectionMinimisationProgress:
-            self._progressData[residueCode][model_id] = pd.DataFrame(columns=self._defaultMinimiserParams.names)
             return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION, iter_cb=self._storeMinimiserIterationProgress, nan_policy='propagate')
         return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION,  nan_policy='propagate')
 
@@ -665,6 +676,30 @@ class LipariSzaboModel(ABC):
         # Reorder the DataFrame based on the new column order
         return df[reorderedColumns]
 
+    def _writeMinimisationProgressData(self, residueCode=None, removeDataAfterExport=True):
+        """Write all data if residueCode is None """
+        outputdir = self._outputsHandler._fetchTablesDirPath(self.name)
+        interimDir = aPath(fetchDir(outputdir, self._currentProgressGroup))
+
+        residueCodes = list(self._progressData.keys())
+        if residueCode is not None and residueCode in residueCodes:
+            residueCodes = [residueCode]
+
+        for residueCode in residueCodes:
+            _progressData = self._progressData.get(residueCode)
+            outputDir = aPath(fetchDir(interimDir, str(residueCode)))
+            if not self._currentProgressGroup in _progressData:
+                continue
+            for modId, dataList in _progressData[self._currentProgressGroup].items():
+                outputPath = outputDir / f'{residueCode}_Model_{modId}.csv'
+                dataFrame = pd.DataFrame(dataList)
+                dataFrame = self._reorderColumns(dataFrame)
+                dataFrame.to_csv(outputPath)
+                del dataFrame # no need to keep in memory (can be 1000s!)
+                getModelAnalysisLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
+            if removeDataAfterExport:
+                self._progressData.pop(residueCode, None)
+
     def writeResults(self):
         """ Save the various frames."""
         outputdir = self._outputsHandler._fetchTablesDirPath(self.name)
@@ -679,46 +714,46 @@ class LipariSzaboModel(ABC):
             self._modelSelectionObj._save(outputPath)
             getModelAnalysisLogger().info(f'Exported Model Selection Evaluations to {outputPath}')
 
-        if self._storeModelSelectionMinimisationProgress:
-            for residueCode, _progressData in self._progressData.items():
-                interimDir =  aPath(fetchDir(outputdir, 'minimiserProgress'))
-                outputDir = aPath(fetchDir(interimDir, str(residueCode)))
-                for modId, dataFrame in _progressData.items():
-                    outputPath = outputDir / f'{residueCode}_Model_{modId}.csv'
-                    dataFrame = self._reorderColumns(dataFrame)
-                    dataFrame.to_csv(outputPath)
-                    getModelAnalysisLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
-
-    def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel , sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
-        """Internal to the minimiser. This is a special callback function to store the progress in a Pandas DataFrame and is only called from within the minimiser iter_cb argument.
-        It has a specific defined signature. """
+    def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
         try:
-            paramDict = params.valuesdict()  # these are the optimised params from the minimiser: tm, te, rex etc. as a dict
+            # Set up nested structure: residueCode -> group -> model_id -> list of iteration data
+            if residueCode not in self._progressData:
+                self._progressData[residueCode] = defaultdict(lambda: defaultdict(list))
+
+            # Assuming `model_id` is part of `sdModel`:
+            model_id = sdModel.model_id
+            # Collect iteration data (like before)
+            paramDict = params.valuesdict()
             Dis = _DefaultParameters._getDiValuesFromParams(params)
-            ## get Ti and Ci to params to calculate the theoretical rates and scores based on the Diffusion Model
             paramDict[sv.Ci] = diffusionModel._getCiValues(Dis, residueCode)
             paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis)
-            predictions =  diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates=neededRates, constantsDict=constantsDict)
-            dfDict = self._progressData[residueCode]
-            df = dfDict[sdModel.model_id]
+            predictions = diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates=neededRates, constantsDict=constantsDict)
+
             x2 = calculateChiSquared(expRates, predictions, expErrors)
             scoreFunc = self._modelSelectionObj.methodFunc
-            score = scoreFunc(sdModel.model_id, len(expRates), x2)
-            df.loc[iter, sv.CHISQR] = x2
-            df.loc[iter, self._modelSelectionMethod] = score
+            score = scoreFunc(model_id, len(expRates), x2)
+
+            # Define the iteration data dictionary
+            iteration_data = {
+                'iter'                    : iter,
+                sv.CHISQR                 : x2,
+                self._modelSelectionMethod: score,
+                sv.MODEL_ID               : model_id
+                }
+
+            # Populate parameters, rates, errors, etc., similar to before
             for paramName, param in params.items():
-                df.loc[iter,paramName] = param.value
+                iteration_data[paramName] = param.value
             for i, field in enumerate(constantsDict):
                 for j, rate in enumerate(neededRates):
                     ix = i * len(neededRates) + j
-                    expValue = expRates[ix]
-                    expError = expErrors[ix]
-                    pValue = predictions[ix]
-                    df.loc[iter, f'{rate}_{field}'] = expValue
-                    df.loc[iter, f'{rate}{sv._ERR}_{field}'] = expError
-                    df.loc[iter, f'{rate}_{field}_p'] = pValue
-                    df.loc[iter, sv.MODEL_ID] = sdModel.model_id
-            # getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Progress stored for residue {residueCode}')
+                    iteration_data[f'{rate}_{field}'] = expRates[ix]
+                    iteration_data[f'{rate}{sv._ERR}_{field}'] = expErrors[ix]
+                    iteration_data[f'{rate}_{field}_p'] = predictions[ix]
+
+            # Append iteration data to the relevant list within the nested structure
+            self._progressData[residueCode][self._currentProgressGroup][model_id].append(iteration_data)
+
         except Exception as e:
             getModelAnalysisLogger().warn(f'Cannot store progress. {e}')
 

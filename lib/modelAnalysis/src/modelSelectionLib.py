@@ -101,10 +101,11 @@ class _ModelSelection(object):
         self.methodName = methodName
         self._storeEvaluations = storeEvaluations
         self._evaluationDataFrame = evaluationDataFrame or pd.DataFrame(columns=[])
+        self._funcDict = _FUNDICT
 
     @property
     def methodFunc(self):
-        return _FUNDICT.get(self.methodName)
+        return self._funcDict.get(self.methodName)
 
 
     def _getBestModel(self, residueCode, models, minimiserResults, n, iterationCount=1):
@@ -140,7 +141,7 @@ class _ModelSelection(object):
         _resultParams['dataSize'] = n
         _resultParams['iterationCount'] = iterationCount
         _resultParams['converged'] = hasConverged
-        for funcName, func in _FUNDICT.items():
+        for funcName, func in self._funcDict.items():
             try:
                 score = func(model.model_id, n, chisqr)
             except Exception as err:

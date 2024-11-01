@@ -36,7 +36,7 @@ from .Logger import (MALogger,
                      LOG_NAME_USR,
                      LOG_NAME_INTERNAL,
                      getModelAnalysisLogger)
-from .plots import plotS2TeRexResults
+from .plots import plotS2TeRexResults, _plotProgressData
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 
 @singleton
@@ -62,6 +62,8 @@ class OutputsHandler(object):
     _sep = '_'
     TABLES = 'tables'
     PLOTS = 'plots'
+    _progress_data_model_selection = '_progress_data_model_selection'
+    _progress_data_final_optimisation = '_progress_data_final_optimisation'
 
     def __init__(self, parent):
         """
@@ -181,3 +183,21 @@ class OutputsHandler(object):
                            titlePdf='Combined Steps', windowTitle='',
                            scatterSize=3, modelColumnName='model_id', interactive=False)
         getModelAnalysisLogger().info(f'Exported PDF: "combinedSteps" to {outputPath}')
+
+        self._produceProgressPlots()
+
+    def _produceProgressPlots(self):
+        """Create the various pdfs by reading the output tables."""
+
+        diffusionModelHandler = self._parent.diffusionModelHandler
+        model = diffusionModelHandler.activeModel
+        outputdirPlot = aPath(self._fetchPlotsDirPath(model.name))
+        outputdirTable = aPath(self._fetchTablesDirPath(model.name))
+        progressDirNames = [self._progress_data_model_selection, self._progress_data_final_optimisation]
+        for progressDirName in progressDirNames:
+            progressTablesPath = outputdirTable / aPath(progressDirName)
+            outputdirPlotFileName = outputdirPlot / aPath(progressDirName)
+            outputdirPlotFileName = outputdirPlotFileName.assureSuffix('.pdf')
+            _plotProgressData(progressTablesPath, outputdirPlotFileName)
+            getModelAnalysisLogger().info(f'Exported progress data as PDF: {outputdirPlotFileName}')
+

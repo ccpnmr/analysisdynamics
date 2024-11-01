@@ -196,7 +196,9 @@ class LipariSzaboModel(ABC):
 
         ## On-the-fly storage
         # Set up nested structure: residueCode -> group -> model_id -> list of iteration data
-        self._currentProgressGroup = '_progress_data_model_selection'
+        self._progress_data_model_selection = self._outputsHandler._progress_data_model_selection
+        self._progress_data_final_optimisation = self._outputsHandler._progress_data_final_optimisation
+        self._currentProgressGroup =  self._progress_data_model_selection
         self._progressData = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
 
         self._modelSelectionObj = _ModelSelection(methodName=self._modelSelectionMethod, evaluationDataFrame=None, storeEvaluations=True)
@@ -459,7 +461,7 @@ class LipariSzaboModel(ABC):
         return globalDataFrame
 
     def _finalOptimisation(self, globalDataFrame, stepCount):
-        self._currentProgressGroup = '_progress_data_final_optimisation'
+        self._currentProgressGroup = self._progress_data_final_optimisation
         finalResultRows = defaultdict(list)
         finalResultRowsByBestModel = []
         getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {self._initialTc} ...')
@@ -709,10 +711,6 @@ class LipariSzaboModel(ABC):
             dataFrame.to_csv(outputPath)
             getModelAnalysisLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
 
-        if self._modelSelectionObj._storeEvaluations:
-            outputPath = f'{outputdir}/_modelSelectionEvaluations.csv'
-            self._modelSelectionObj._save(outputPath)
-            getModelAnalysisLogger().info(f'Exported Model Selection Evaluations to {outputPath}')
 
     def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
         try:
@@ -730,16 +728,20 @@ class LipariSzaboModel(ABC):
             predictions = diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates=neededRates, constantsDict=constantsDict)
 
             x2 = calculateChiSquared(expRates, predictions, expErrors)
-            scoreFunc = self._modelSelectionObj.methodFunc
-            score = scoreFunc(model_id, len(expRates), x2)
-
             # Define the iteration data dictionary
             iteration_data = {
-                'iter'                    : iter,
-                sv.CHISQR                 : x2,
-                self._modelSelectionMethod: score,
-                sv.MODEL_ID               : model_id
-                }
+                                    'iter'                    : iter,
+                                    sv.CHISQR                 : x2,
+                                    self._modelSelectionMethod: score,
+                                    sv.MODEL_ID               : model_id
+                                    }
+
+            for funcName, func in self._modelSelectionObj._funcDict.items():
+                try:
+                    score = func(model_id, len(expRates), x2)
+                except Exception as err:
+                    score = np.nan
+                iteration_data[funcName] = score
 
             # Populate parameters, rates, errors, etc., similar to before
             for paramName, param in params.items():

@@ -39,7 +39,7 @@ from matplotlib.ticker import MultipleLocator
 from matplotlib.backends.backend_pdf import PdfPages
 from ccpn.util.Path import aPath
 from ccpn.framework.lib.experimentAnalysis.fittingModels.relaxation.ExponentialDecayModels import _OnePhaseDecayPlateauMinimiser, _OnePhaseDecayMinimiser, onePhaseDecayPlateau_func
-# from .Logger import getLogger, MF_INTERNAL_LOGGER, MF_USR_LOGGER
+import re
 
 figureTitleFontSize = 8
 barErrorLW = 1
@@ -93,12 +93,11 @@ def _addModelLabels(ax, df, modelColum, xColumn, yColumn, colour):
         xPos = xs[i] + extraX
         ax.annotate(str(txt), xy=(xs[i], ys[i]), xytext=(xPos, yPos), fontsize=3.5, arrowprops=dict(facecolor=colour,arrowstyle="-",lw=0.3 ))
 
-def getX(df, column):
+def _getX(df, column):
     x = df[column]
     x = x.astype(int)
     x = x.values
     return x
-
 
 def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize = 3, colours=None, modelColumnName='model_id', interactive=False):
 
@@ -114,7 +113,7 @@ def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize
     axTm = plt.subplot(414)
     xRes = []
     for i, df in enumerate(dfs):
-        x = getX(df, sv.NMRRESIDUECODE)
+        x = _getX(df, sv.NMRRESIDUECODE)
         xRes.extend(x)
         label = getattr(df, 'name', None)
         if colours is None or len(colours)!= len(dfs):
@@ -201,293 +200,166 @@ def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize
     else:
         plt.close(fig)
 
-
-def plotExpRatesResults(dfs, outputPath, name, ratesLabels, fieldId, titlePdf='', windowTitle='', scatterSize = 3, colors=[], interactive=True):
-
-    plt.close('all')
-    fig = plt.figure(dpi=300)
-
-    axes = {}
-    for i, ratesLabel in enumerate(ratesLabels):
-        c = f'{len(ratesLabels)}1{i+1}'
-        ax = plt.subplot(int(c))
-        axes[ratesLabel] = ax
-
-    titleDict = {'Experimental':'green'}
-    for i, df in enumerate(dfs):
-        x = getX(df, sv.NMRRESIDUECODE)
-        label = getattr(df, 'name', None)
-        color = colors[i]
-        titleDict[label]= color
-        if not label:
-            label = f'Data_{i+1}'
-        ## plot S2
-
-
-        for res, row in df.iterrows():
-            x = row[sv.NMRRESIDUECODE]
-            ratesValues = np.fromstring(row['rates'][1:-1], sep=' ')
-            ratesErrValues = np.fromstring(row[f'rates{sv._ERR}'][1:-1], sep=' ')
-            predValues =  np.fromstring(row['predictions'][1:-1], sep=' ')
-
-            size = len(ratesLabels)
-            ratesValues = [ratesValues[i:i + size] for i in range(0, len(ratesValues), size)][fieldId]
-            ratesErrValues = [ratesErrValues[i:i + size] for i in range(0, len(ratesErrValues), size)][fieldId]
-            predValues = [predValues[i:i + size] for i in range(0, len(predValues), size)][fieldId]
-
-            for i, ratesLabel in enumerate(ratesLabels):
-                ax = axes[ratesLabel]
-
-                yExp = ratesValues[i]
-                yExpErr = ratesErrValues[i]
-                yPreErr = predValues[i]
-
-                ax.errorbar(x, yExp, yerr=yExpErr, ms=scatterSize, fmt='o', label=f'{ratesLabel} Experimental', color='green', )
-                ax.errorbar(x, yPreErr, yerr=None, ms=scatterSize, fmt='o', label=f'{ratesLabel} {df.name} Calculated', color=color, )
-
-                # ax.set_ylim(ymin=0, ymax=1)
-                ax.set_title(ratesLabel, fontsize=fontTitleSize, color=titleColor)
-                ax.set_ylabel(ratesLabel, fontsize=fontYSize)
-
-
-
-    ml = MultipleLocator(1)
-    for ax in axes.values() :
-        ax.spines[['right', 'top']].set_visible(False)
-        ax.minorticks_on()
-        ax.xaxis.set_minor_locator(ml)
-        ax.tick_params(axis='both', which='major', labelsize=labelMajorSize)
-        ax.tick_params(axis='both', which='minor', labelsize=labelMinorSize)
-        ax.yaxis.get_offset_text().set_x(-0.02)
-        ax.yaxis.get_offset_text().set_size(5)
-        ax.yaxis.set_label_coords(-0.05, 0.5)  # align the labels to vcenter and middle
-
-    plt.tight_layout()
-    # fig.suptitle(title, fontsize=5)
-    pos = [0.70, 0.80, 0.90, 1]
-    for i, (label, colour) in enumerate(titleDict.items()):
-
-        plt.text(0.90, pos[i], label, color=colour, ha='left', va='center', fontsize=5, transform=plt.gca().transAxes)
-
-    plt.subplots_adjust(hspace=hspace)
-    filePath = aPath(outputPath) / name
-    filePath = filePath.assureSuffix('.pdf')
-    with PdfPages(filePath) as pdf:
-        pdf.savefig()
-        # getLogger().info(f'Report saved in {filePath}')
-    if interactive:
-        plt.show()
-    else:
-        plt.close(fig)
-
-
-
-def _runATest():
-    d = 'results_24-04-24_19-35'
-    n = f'1'
-    o = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{n}/outputs/{d}/'
-    pts = [
-           f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{n}/outputs/{d}/fitting_result_Model_selection.csv',
-           # f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/{n}/outputs/{d}/fitting_result_TM_vary.csv',
-           # f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/{n}/outputs/{d}/fitting_result_TM_fixed_MC.csv'
-        ]
-    colors = ['red', 'black', 'pink']
-    dfs = []
-    for i, pt in enumerate(pts):
-        pt = aPath(pt)
-        df = pd.read_csv(pt)
-        name = pt.basename.split('.csv')[0]
-        name = name.strip('fitting_result_')
-        df.name =name
-        dfs.append(df)
-    plotS2TeRexResults(dfs,o, colors=colors )
-
-    # for df in dfs:
-    for i, field in enumerate([600,800]):
-        name = f'Rates_{field}' # f'{df.name}_{field}'
-        plotExpRatesResults(dfs, o, name, [sv.R1, sv.R2, sv.HETNOE], i, titlePdf=name, windowTitle=name, scatterSize = 3, colors=colors , interactive=False)
-
-def extract_integer(filename):
+def _extractInteger(filename):
     return int(filename.split('_')[-1].split('.')[0])
 
-def extract_res_from_path(filename):
+def _extractResCodeFromPath(filename):
     try:
         return int(filename.basename)
     except:
         return 0
 
-def _makeIntermediatePlots(topDir, fields=[600.053, 800.19]):
+def _extractFieldsByPrefixes(columns, prefixes):
+    """Given a set of columns containing the field and the rate Id, return the sorted unique fields. E.g.:
+    columns = ["R1_err_800.19", "R2_800.19", "R2_err_800.19", "HetNoe_800.19", "HetNoe_err_800.19"]
+    prefixes = ["R1", "R2", "HetNoe"]
+    fields = _extractFieldsByPrefixes(columns, prefixes)  >> 800.109
     """
-    make a pdf file with
-        For each residue make one page with models in each row, field in each column:
 
-    :param topDir:
-    :return:
+    pattern = re.compile(rf"({'|'.join(map(re.escape, prefixes))})(?:_err)?_(\d+\.\d+)")
+    values = {float(match.group(2)) for string in columns if (match := pattern.search(string))}
+    return sorted(values)
+
+def _getColumnsByPrefixes(df, prefixes):
+    matching_columns = [col for col in df.columns if any(col.startswith(prefix) for prefix in prefixes)]
+    return matching_columns
+
+def getLastElements(arr, count=100):
+    """
+    Returns the last x elements of the given array.
+    If the array has fewer than x elements, returns the entire array.
+    """
+    return arr[-count:] if len(arr) >= count else arr
+
+def _plotRates(ratesFiles, steps=None):
+
+    markers = ['.', '*', '+', 'o', 'x', 'D', ',', 's', 'd']
+    rates = [sv.R1, sv.R2, sv.HETNOE]
+    # ~~~~~ Plot Experimental vs Computed Rates ~~~~~
+    fig = plt.figure()
+    gs = fig.add_gridspec(3, 2, hspace=0, wspace=0.25)
+    axs = gs.subplots()  #sharex='col', sharey='row')
+
+    for row_index, modelDataPath in enumerate(ratesFiles):
+        modelDataPath = aPath(modelDataPath)
+        df = pd.read_csv(str(modelDataPath))
+        model_id = df['model_id'].values[0]
+        colour = list(colours.values())[row_index]
+        columns = _getColumnsByPrefixes(df, rates)
+        fields = _extractFieldsByPrefixes(columns, rates)
+        # if we have multiple runs, take only the last subset (e.g.: last montecarlo sampling)
+        x = df['iter'].max()
+        last_subset_start = df[df['iter'] == 1].index[-1]
+        last_subset = df.loc[last_subset_start:last_subset_start + x - 1]
+        for col_index, field in enumerate(fields):
+            for rateIndex, rate in enumerate(rates):
+                rateAx = axs[rateIndex, col_index]
+                expValues = last_subset[f'{rate}_{field}'].values
+                pValues = last_subset[f'{rate}_{field}_p'].values
+                if steps is not None:
+                    # Set major ticks only every 10 units
+                    major_ticks = np.arange(0, steps, 10)  # Ticks at 0, 10, 20, ..., 90
+                    rateAx.set_xticks(major_ticks)
+                    # Set the x-tick labels to be reversed from -100 to -1
+                    rateAx.set_xticklabels(np.arange(-steps, 0, 10))  # Labels at -100, -90, ..., -10
+                    expValues = getLastElements(expValues, steps)
+                    pValues = getLastElements(pValues, steps)
+                rateAx.plot(expValues, color='green', ms=2)
+                rateAx.plot(pValues, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
+
+                rateAx.set_xlabel('Iteration count', fontsize=7)
+                rateAx.tick_params(axis='x', labelsize=6)
+                rateAx.set_ylabel(f'{rate}', fontsize=7, va='center', ha='center')
+                rateAx.tick_params(axis='y', labelsize=6)
+    axs[0,0].legend(loc='upper right', fontsize=5)
+    return fig
+
+def _plotProgressData(progressDataPath, outputPdfPath):
+    """
+    topDir/ resultDir / model / tables / group dirs/ residue dirs / .csv
+    -  # loop over each file we have per residue and concat dataframes
+    fieldsData = [R1_600.053 R1_err_600.053 R1_600.053_p R2_600.053 R2_err_600.053 R2_600.053_p HetNoe_600.053 HetNoe_err_600.053 HetNoe_600.053 R1_800.19 R1_err_800.19  R2_800.19 R2_err_800.19 HetNoe_800.19 HetNoe_err_800.19]
     """
     plt.close('all')
-
-    markers = ['.', '*', '+', 'o', 'x', 'D', ',', 's' ,'d'] # '.' : Point ,  's' : Square, 'p' : Pentagon, '*' : Star, '+' : Plus, 'x' : Cross , 'D' : Diamond,  'd' : Thin Diamond
-    topDir = aPath(topDir)
-    figures = []
-    sorted_Residues = sorted(topDir.listdir(), key=extract_res_from_path, reverse=False)
-
-    for residueDirPath in sorted_Residues:
-        # getLogger().info(f'Processing residueDirPath: {residueDirPath}, files:', residueDirPath)
-        if not residueDirPath.is_dir():
-            continue
-        files = glob.glob(f'{residueDirPath}/*.csv')
-        sorted_files = sorted(files, key=extract_integer, reverse=True)
-        residueDirPath = aPath(residueDirPath)
-        resName = residueDirPath.name
-
-        # loop over each file we have per residue and concat dataframes
-        # fig, ax s = plt.subplots(nrows=3, ncols=len(fields), sharex='col', sharey='row', figsize=(10, 10))
-        fig = plt.figure()
-        gs = fig.add_gridspec(3, 2, hspace=0, wspace=0)
-        axs = gs.subplots(sharex='col', sharey='row')
-
-        for row_index, modelDataPath in enumerate(sorted_files):
-            modelDataPath = aPath(modelDataPath)
-            df = pd.read_csv(str(modelDataPath))
-            model_id = df['model_id'].values[0]
-            colour = list(colours.values())[row_index]
-
-            for col_index, field in enumerate(fields):
-                x = df.index.values
-                r1col = f'{sv.R1}_{field}'
-                r1pcol = f'{sv.R1}_{field}_p'
-                r2col = f'{sv.R2}_{field}'
-                r2pcol = f'{sv.R2}_{field}_p'
-                noeCol = f'{sv.HETNOE}_{field}'
-                noepCol = f'{sv.HETNOE}_{field}_p'
-                r1_ax = axs[0, col_index]
-                r1exp = df[r1col].values[-1]
-                r1_ax.plot(x, df[r1pcol].values, color= colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}')
-                r1_ax.plot(x,  df[r1col].values, color='green',)
-                # r1_ax.set_ylim(ymin=r1exp-(r1exp/4), ymax=r1exp+(r1exp/4))
-                r1_ax.set_title(f'{field}Mhz')
-
-                r2_ax = axs[1, col_index]
-                r2exp = df[r2col].values[-1]
-                r2_ax.plot(x, df[r2pcol].values, color= colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}')
-                r2_ax.plot(x, df[r2col].values, color='green')
-                r2_ax.set_ylim(ymin=-1.0, ymax=10.0)
-
-                noe_ax = axs[2, col_index]
-                noeExp = df[noeCol].values[-1]
-                noe_ax.plot(x, df[noepCol].values, color= colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}')
-                noe_ax.plot(x, df[noeCol].values, color='green')
-                # noe_ax.set_ylabel('HetNOE', fontsize=10)
-                noe_ax.set_ylim(ymin=0.5, ymax=1)
-
-        axs[0,0].set_ylabel('R1 sec$^{-1}$', fontsize=10,  va='center', ha='center')
-        axs[1,0].set_ylabel('R2 sec$^{-1}$', fontsize=10,  va='center',ha='center')
-        axs[2,0].set_ylabel('HetNoe', fontsize=10,  va='center', ha='center')
-        axs[0,0].legend(fontsize=8)
-        fig.suptitle(f'Residue {resName} - Experimental vs Computed rates')
-        fig.subplots_adjust(left=0.15, right=0.95, bottom=0.05, top=0.85, wspace=0.05, hspace=0.05)
-        figures.append(fig)
-        # plot STATS
-        fig, axs = plt.subplots(nrows=3, ncols=1)
-        fig.suptitle(f'{resName} Statistics')
-
-        biccs= []
-        for row_index, modelDataPath in enumerate(sorted_files):
-            colour = list(colours.values())[row_index]
-            modelDataPath = aPath(modelDataPath)
-            df = pd.read_csv(str(modelDataPath))
-            model_id = df['model_id'].values[0]
-            x = df.index.values
-            lastX2 = df[sv.CHISQR].values[-1]
-            x2_ax = axs[0]
-            x2_ax.plot(x, df[sv.CHISQR].values, color= colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id} ') #-> {round(lastX2,2)}
-            x2_ax.set_ylim(ymin=0, ymax=500)
-            x2_ax.legend(fontsize=8)
-            x2_ax.set_title(f'$\chi^2$',)
-            x2_ax.set_ylabel(f'$\chi^2$', fontsize=10)
-
-            #BICc
-
-            biccValues = df[sv.BIC].values
-            bicc_ax = axs[1]
-            lastBic = biccValues[-1]
-            bicc_ax.plot(x, biccValues, color= colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id} ') #--> BICc: {round(lastBic,3)}
-            bicc_ax.set_ylabel('BICc', fontsize=10)
-            bicc_ax.set_title('BICc',)
-            bicc_ax.legend(fontsize=8)
-            biccs.append((model_id,lastBic, colour))
-
-            # fit
-            if False:
-                biccFit_ax = axs[2]
-                minimiser = _OnePhaseDecayPlateauMinimiser()
-                params = minimiser.guess(biccValues, x=np.arange(len(biccValues)))
-                params[sv.PLATEAU].set(value=lastBic, vary=False)
-
-                result = minimiser.fit(biccValues, params, x=np.arange(len(biccValues)))
-                rate = result.params.get('rate').value
-                fitted_params = result.best_values
-                x_data = np.linspace(0, np.max(x), len(x))
-                y_fit = onePhaseDecayPlateau_func(x_data, **fitted_params)
-                biccFit_ax.plot(x_data, y_fit, 'r-', label=f'Fitted  model {model_id} -> rate: {round(rate,4)}', color= colour)
-                biccFit_ax.set_ylabel('BICc Convergence rate', fontsize=10)
-                biccFit_ax.set_title('BICc Convergence rate', )
-
-                biccFit_ax.legend(fontsize=8)
-                biccFit_ax.set_xlabel('iterations count', fontsize=10)
-
-        sortedBiccs = sorted(biccs, key=lambda x: x[0])
-        mods = np.array([i[0] for i in sortedBiccs])
-        biccs = np.array([i[1] for i in sortedBiccs])
-        _colours = np.array([i[2] for i in sortedBiccs])
-        ix = np.argmin(biccs)
-        lowMod = mods[ix]
-        minBicc = biccs[ix]
-        _colour = _colours[ix]
-
-        # text = f'Lowest BICc Model: {lowMod} - value: {round(minBicc,3)} '
-        # bicc_ax.set_title(text, color=_colour)
-        fig.subplots_adjust(right=0.95, bottom=0.05, top=0.85, wspace=0.05, hspace=0.05)
-        figures.append(fig)
-        # break
+    markers = ['.', '*', '+', 'o', 'x', 'D', ',', 's', 'd']
+    topDir = aPath(progressDataPath)
+    sorted_Residues = sorted(topDir.listdir(), key=_extractResCodeFromPath, reverse=False)
 
 
-    plt.minorticks_on()
-    plt.yticks(minor=True)
-    plt.tight_layout()
-    # plt.subplots_adjust(hspace=0.5)
-    # plt.show()
+    with PdfPages(outputPdfPath) as pdf:
+        for residueDirPath in sorted_Residues:
 
-    with PdfPages(f'{topDir}/multipage.pdf') as pdf:
-        # Save each figure to a separate page in the PDF
-        for fig in figures:
+            if not residueDirPath.is_dir():
+                continue
+            files = glob.glob(f'{residueDirPath}/*.csv')
+            sorted_files = sorted(files, key=_extractInteger, reverse=True)
+            residueDirPath = aPath(residueDirPath)
+            resName = residueDirPath.name
+            # print(f'Processing residue {resName} data')
+            fig = _plotRates(sorted_files)
+            fig.suptitle(f'Residue {resName} - Experimental vs Computed rates')
             pdf.savefig(fig)
-            plt.close(fig)  # Close the figure to free memory
+            plt.close(fig)
+            # ~~~~~ Plot last minimisation region ~~~~~
+            tail_iterCount = 100
+            fig = _plotRates(sorted_files, tail_iterCount)
+            fig.suptitle(f'Iteration tail for Residue {resName} - Experimental vs Computed rates')
+            pdf.savefig(fig)
+            plt.close(fig)
 
+            # ~~~~~ Plot Minimisation Statistics ~~~~~
+            stats = [sv.CHISQR, sv.BIC, sv.BICc, sv.AIC, sv.AICc]
+            fig = plt.figure()
+            gs = fig.add_gridspec(len(stats), 2, hspace=0, wspace=0.25)
+            axsStats = gs.subplots()  #sharex='col', sharey='row')
+            fig.suptitle(f'Residue {resName} - Minimisation Statistics')
+            for row_index, modelDataPath in enumerate(sorted_files):
+                modelDataPath = aPath(modelDataPath)
+                df = pd.read_csv(str(modelDataPath))
+                availableStats = [stat for stat in stats if stat in df]
+                maxIter = df['iter'].max()
+                last_subset_start = df[df['iter'] == 1].index[-1]
+                last_subset = df.loc[last_subset_start:last_subset_start + maxIter - 1]
+
+                colour = list(colours.values())[row_index]
+
+                model_id = last_subset['model_id'].values[0]
+                for istat, stat in enumerate(availableStats):
+                    values = last_subset[stat].values
+                    for col in [0,1]:
+                        if col == 0:
+                            ax = axsStats[istat, col]
+                            ax.plot(values, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
+                            lab = r'$\chi^2$' if stat == sv.CHISQR else stat
+                            ax.set_ylabel(f'{lab}', fontsize=7, va='center', ha='center')
+                            ax.set_xlabel('Iteration count', fontsize=7)
+                            ax.tick_params(axis='x', labelsize=6)
+                            ax.tick_params(axis='y', labelsize=6)
+                        else:
+                            #   show only the tail
+                            ax = axsStats[istat, col]
+                            values = getLastElements(values, tail_iterCount)
+                            major_ticks = np.arange(0, tail_iterCount, 10)
+                            ax.set_xticks(major_ticks)
+                            ax.set_xticklabels(np.arange(-tail_iterCount, 0, 10))  # Labels at -100, -90, ..., -10
+                            ax.plot(values, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
+                            lab = r'$\chi^2$' if stat == sv.CHISQR else stat
+                            ax.set_xlabel('Iteration count', fontsize=7)
+                            ax.tick_params(axis='x', labelsize=6)
+                            ax.set_ylabel(f'{lab}', fontsize=7, va='center', ha='center')
+                            ax.tick_params(axis='y', labelsize=6)
+            axsStats[0,0].legend(loc='upper right', fontsize=5)
+            pdf.savefig(fig)
+            plt.close(fig)
 
 
 
 
 if __name__ == '__main__':
-    # _runATest()
-    exnum = 5
-    model = 'isotropic'
-    model = 'Axially-Symmetric'
-    model = 'Fully-Anisotropic'
-    t = '29-05-24_11-04'
-    # /Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelAnalysis/examples/5/outputs/ccpn_mf_29-05-24_09-05
-    fields = [600.053]
-    fields = [600.053, 800.19]
-    # fields = [800.19]
-    # fields = [500.130]
-    # p = f'/Users/luca/Projects/AnalysisV3/src/python/ccpn/framework/lib/experimentAnalysis/calculationModels/relaxation/modelFreeAnalysis/examples/{exnum}/outputs/ccpn_mf_{t}/{model}/tables'
-    # p =f'/Users/luca/Projects/AnalysisV3/data/testProjects/CcpnModelAnalysisTutorial/ModelAnalysisData/outputExample/ModelAnalysisU/ModelAnalysisU_10-10-24_23-01/Isotropic/tables'
-    inputS2Table = (f'/Users/luca/Documents/V3-testings/IL6/IL6_23-10-24_11-21/Anisotropic/tables/Step_3_bestModels_Final_Optimisation.csv')
-    # _makeIntermediatePlots(f'){p}/minimiserProgress',  fields=fields)
-    resultPath = f'/Users/luca/Documents/V3-testings/IL6/IL6_23-10-24_11-21/Anisotropic/plots/'
-    df = pd.read_csv(inputS2Table)
-    df.name = 'Final Results'
 
-    plotS2TeRexResults([df], resultPath, interactive=False)
+    p =f'/Users/luca/Documents/V3-testings/ModelAnalysis86754/ModelAnalysis86754_01-11-24_14-56/Isotropic/tables/_progress_data_model_selection'
+    p2 =f'/Users/luca/Documents/V3-testings/ModelAnalysis86754/ModelAnalysis86754_01-11-24_14-56/Isotropic/tables/_progress_data_final_optimisation'
+    _plotProgressData(p, f'{p}/model_selection.pdf')
+    _plotProgressData(p2,  f'{p}/final_optimisation.pdf')
 
 

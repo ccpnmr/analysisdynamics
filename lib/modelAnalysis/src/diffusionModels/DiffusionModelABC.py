@@ -539,7 +539,7 @@ class LipariSzaboModel(ABC):
                 paramDict[sv.Ci] = ciValues
                 paramDict[sv.Ti] = tiValues
                 predictions = self._calculateRatesFromParams(paramDict, sdModel, neededRates=self.rateColumns, constantsDict=constantsDict)
-                x2 = calculateChiSquared(ratesExp, predictions, errorsExp)
+                x2 = self._getChiSquared(ratesExp, predictions, errorsExp)
                 _mcRowRes[sv.CHISQR] = x2
                 for i, value in enumerate(tiValues):
                     _mcRowRes[f'{sv.Ti}_{i + 1}'] = tiValues[i]
@@ -701,7 +701,6 @@ class LipariSzaboModel(ABC):
                 dataFrame = self._reorderColumns(dataFrame)
                 dataFrame.to_csv(outputPath)
                 del dataFrame # no need to keep in memory (can be 1000s!)
-                getModelAnalysisLogger().info(f'Exported Model ID: {modId} minimisation progress to {outputPath}')
             if removeDataAfterExport:
                 self._progressData.pop(residueCode, None)
 
@@ -713,7 +712,6 @@ class LipariSzaboModel(ABC):
             outputPath = f'{outputdir}/{dataFrameName}.csv'
             dataFrame.to_csv(outputPath)
             getModelAnalysisLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
-
 
     def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
         try:
@@ -730,7 +728,7 @@ class LipariSzaboModel(ABC):
             paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis)
             predictions = diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates=neededRates, constantsDict=constantsDict)
 
-            x2 = calculateChiSquared(expRates, predictions, expErrors)
+            x2 = self._getChiSquared(expRates, predictions, expErrors)
             # Define the iteration data dictionary
             iteration_data = {
                                     'iter'                    : iter,
@@ -763,6 +761,15 @@ class LipariSzaboModel(ABC):
             getModelAnalysisLogger().warn(f'Cannot store progress. {e}')
 
     # ~~~~~~ Helper  Routines ~~~~~~~ #
+
+    @staticmethod
+    def _getChiSquared(expRates, predictions, expErrors):
+        """ Calculate the X2 and handle misshapes"""
+        areSameShape = all(arr.shape == predictions.shape for arr in [expRates, expErrors])
+        if not areSameShape:
+            return np.nan
+        x2 = calculateChiSquared(expRates, predictions, expErrors)
+        return x2
 
     def _getConstantsDict(self):
         """

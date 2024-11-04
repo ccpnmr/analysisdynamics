@@ -310,6 +310,13 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
             showWarning('Cannot select', f'The largest Model ID in the selected molecular structure is {maxModID}')
             self.ensembleModel_IDw.setValue(int(maxModID))
 
+    def _sdmodelCallback(self, *args):
+        """Ensure at least one model is selected """
+        w = self.sdModelsW.checkBoxes
+        checked = w.getSelectedIndexes()
+        if len(checked) == 0:
+            MessageDialog.showWarning('Select at least one Model', 'Select another Model to disable the current')
+
     def _runScript(self):
         # get the python  bash script path
         from ccpn.util.Common import copyToClipboard
@@ -320,38 +327,30 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         args = [f'--input {self.inputsPath}',
                 f'--settings {self.settingsPath}',]
 
+        msg = f'Starting process: {ccpnRunModelAnalysis} {" ".join(args)}'
+        getCcpnLogger().info(msg)
+
         if sys.platform == 'win32':
             process = subprocess.Popen([ccpnRunModelAnalysis] + args, creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
             process = subprocess.Popen([ccpnRunModelAnalysis] + args, start_new_session=True)
 
-        msg = f'Running process: {ccpnRunModelAnalysis} {" ".join(args)}'
-        getCcpnLogger().info(msg)
+        pidProcess = process.pid
         COPY = 'Copy to clipboard'
-        reply = MessageDialog.showMulti('Minimisation running on the background',  f'Check log and results in {str(self._runOutputDirPath)}',
+        startMessage = f'Minimisation running on the background with pid: {pidProcess}'
+        getCcpnLogger().info(startMessage)
+
+        reply = MessageDialog.showMulti(startMessage,  f'Check log and results in {str(self._runOutputDirPath)}',
                                         texts=['Close', COPY],
                                         iconPath='icons/dialog-ok',
                                         parent=self)
         if reply == COPY:
             copyToClipboard([str(self._runOutputDirPath)])
             getCcpnLogger().info(f"Copied to clipboard: {str(self._runOutputDirPath)}")
-            return
 
-
-        # exit_code = process.wait()
-        # Check if the process completed successfully
-        # if exit_code == 0:
-        #     MessageDialog.showMessage('Minimisation Completed', f'Results in {str(self._runOutputDirPath)}')
-        # else:
-        #     MessageDialog.showMessage('Minimisation Terminated', f'Process finished with exit code {exit_code}.')
+        if process.returncode == 0:
+            MessageDialog.showMessage(f'Minimisation Completed for {pidProcess}', f'Results in {str(self._runOutputDirPath)}')
         return
-
-    def _sdmodelCallback(self, *args):
-        """Ensure at least one model is selected """
-        w = self.sdModelsW.checkBoxes
-        checked = w.getSelectedIndexes()
-        if len(checked) == 0:
-            MessageDialog.showWarning('Select at least one Model', 'Select another Model to disable the current')
 
 
     def _okCallback(self):

@@ -228,15 +228,15 @@ class MinimiserSettingsPreset(DataEnum):
 
     HIGH_ACCURACY = 2, 'high', {
                                             'strategy':'best1bin',           # Best individual mutation strategy (often works well for precise solutions)
-                                            'max_nfev':20000,                 # Increase max iterations for even more generations and better convergence
-                                            'popsize':500,                   # Increase population size to explore more of the parameter space
-                                            'tol':1e-7,                      # Decrease tolerance for finer convergence criteria
-                                            'mutation':(0.7, 1.2),           # Increase mutation range to encourage more diversity in candidate solutions
-                                            'recombination':0.85,            # Increase recombination rate to allow better mixing of candidates
+                                            'max_nfev':50000,                 # Increase max iterations for even more generations and better convergence
+                                            'popsize':120,                   # Increase population size to explore more of the parameter space
+                                            'tol':1e-5,
+                                            'mutation':(0.7, 1.0),
+                                            'recombination':0.75,            # Increase recombination rate to allow better mixing of candidates
                                             'polish':True,                   # Polish will use a local optimizer to refine the final solution
                                             'callback':None,                 # No callback unless you want to monitor intermediate progress
                                             'init':'latinhypercube',          # Latin Hypercube to maintain diverse population initialization
-                                            'atol':1e-14,                    # Decrease absolute tolerance for smaller-scale changes
+                                            'atol':1e-12,                    # Decrease absolute tolerance for smaller-scale changes
                                             'updating':'immediate',           # Deferred updates are better for parallelization in larger problems
                                             'workers':1,                     # Use all available cores for parallel processing to speed up computation
                                             'seed': 42,

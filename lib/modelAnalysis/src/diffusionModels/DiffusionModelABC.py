@@ -161,6 +161,21 @@ class DiffusionModelHandler(object):
 
         sys.stdout.write(f'Model Analysis completed.\n')
 
+class NestedDefaultDict(dict):
+    def __init__(self, depth, currentLevel=1):
+        super().__init__()
+        self.depth = depth
+        self.currentLevel = currentLevel
+
+    def __getitem__(self, key):
+        # Initialize nested structures based on depth
+        if key not in self:
+            if self.currentLevel < self.depth:
+                self[key] = NestedDefaultDict(self.depth, self.currentLevel + 1)
+            else:
+                self[key] = []
+        return super().__getitem__(key)
+
 class LipariSzaboModel(ABC):
     name = 'generic'
     model_id = -1
@@ -202,7 +217,7 @@ class LipariSzaboModel(ABC):
         self._progress_data_model_selection = self._outputsHandler._progress_data_model_selection
         self._progress_data_final_optimisation = self._outputsHandler._progress_data_final_optimisation
         self._currentProgressGroup =  self._progress_data_model_selection
-        self._progressData = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
+        self._progressData = NestedDefaultDict(3)
 
         self._modelSelectionObj = _ModelSelection(methodName=self._modelSelectionMethod, evaluationDataFrame=None, storeEvaluations=True)
         self.resultDataFrames = {}
@@ -439,7 +454,7 @@ class LipariSzaboModel(ABC):
                 for i, (paramName, param) in enumerate(minimiserResult.params.items()):
                     _rowRes[paramName] = param.value
                     _rowRes[f'{paramName}{sv._ERR}'] = np.nan
-                Dis = self._defaultMinimiserParams._getDiValuesFromParams(minimiserResult.params)  # Dis should be the same as DiValues they were fixed in the first minimisation step.
+                Dis = _DefaultParameters._getDiValuesFromParams(minimiserResult.params)  # Dis should be the same as DiValues they were fixed in the first minimisation step.
                 tiValues = self._getTiFromDi(Dis)
                 ciValues = self._getCiValues(Dis, residueCode)
                 for i, value in enumerate(tiValues):
@@ -530,8 +545,8 @@ class LipariSzaboModel(ABC):
                     _mcRowRes[paramName] = param.value
                     _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr if not failed else np.nan
 
-                Dis = self._defaultMinimiserParams._getDiValuesFromParams(mcParams)
-                DiErrs = self._defaultMinimiserParams._getDiErrValuesFromParams(mcParams)
+                Dis = _DefaultParameters._getDiValuesFromParams(mcParams)
+                DiErrs = _DefaultParameters._getDiErrValuesFromParams(mcParams)
                 tiValues = self._getTiFromDi(Dis)
                 tiErrs = self._getTiFromDi(DiErrs)
                 ciValues = self._getCiValues(Dis, residueCode)
@@ -715,10 +730,6 @@ class LipariSzaboModel(ABC):
 
     def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
         try:
-            # Set up nested structure: residueCode -> group -> model_id -> list of iteration data
-            if residueCode not in self._progressData:
-                self._progressData[residueCode] = defaultdict(lambda: defaultdict(list))
-
             # Assuming `model_id` is part of `sdModel`:
             model_id = sdModel.model_id
             # Collect iteration data (like before)

@@ -348,10 +348,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
             if reply:
                 self._killProcess(self._pidProcess)
                 self.reject()
-            else:
-                self.reject()
 
-        self.reject()
 
     def _killProcess(self, pid):
         try:

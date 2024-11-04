@@ -26,8 +26,6 @@ __date__ = "$Date: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
 # Start of code
 #=========================================================================================
 
-
-
 # import ccpn.core #this is needed it to avoid circular imports
 from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
@@ -83,7 +81,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         self._structureParser = None
         self._structureShapeAnalyser = None
-        self._isRunning = False
+        self._process = None
         self._pidProcess = None
         self._createWidgets()
         # enable the buttons
@@ -323,6 +321,9 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         if len(checked) == 0:
             MessageDialog.showWarning('Select at least one Model', 'Select another Model to disable the current')
 
+    def _getRunName(self):
+        return self.runNameWidget.getText()
+
     def _runScript(self):
         # get the python  bash script path
 
@@ -342,7 +343,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         return process
 
     def _closeCallback(self):
-        if self._isRunning:
+        if self._isProcessRunning():
             reply = MessageDialog.showOkCancelWarning(f'Process {self._pidProcess} running', 'Are you sure you want terminate this process?')
             if reply:
                 self._killProcess(self._pidProcess)
@@ -364,12 +365,10 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         except psutil.AccessDenied:
             getCcpnLogger().info(f"No permission to kill process {pid}.")
 
-
-
     def _okCallback(self):
         self._okButton.setEnabled(False)
         outputDirPath = self.dirOutputWidget.getText()
-        runName = self.runNameWidget.getText()
+        runName = self._getRunName()
         # create the output directory w.........................here to dump the settings and results
         runOutputDirPath = self._runOutputDirPath = aPath(fetchDir(outputDirPath, runName))
         # Create the input File
@@ -391,17 +390,31 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script
-        process = self._runScript()
-        self._isRunning = True
-        self._pidProcess = process.pid
-
+        self._process = self._runScript()
+        self._pidProcess = self._process.pid
         startMessage = f'{runName} is running in the background with Bash PID: {self._pidProcess}'
         getCcpnLogger().info(startMessage)
 
         self.setWindowTitle(startMessage)
         sys.stdout.write(f'{startMessage}.\n')
-        if process.returncode == 0:
-            MessageDialog.showMessage(f'Minimisation Completed for {self._pidProcess}', f'Results in {str(self._runOutputDirPath)}')
+        self._checkProcess()
+
+    def _isProcessRunning(self):
+        returnCode = self._process.poll()
+        if returnCode is None:  # Process is still running
+            return True
+        else:
+            return False
+
+    def _checkProcess(self):
+        # Check if the process is still running
+        isRunning = self._isProcessRunning()
+        if isRunning:  # Process is still running
+            self.setWindowTitle(f'Running in the background with PID: {self._pidProcess}')
+            QtCore.QTimer.singleShot(5000, self._checkProcess)  # Check again after 5 second
+        else:  # Process has finished
+            self.setWindowTitle(f'Process completed')
+            self._okButton.setEnabled(True) #allow to re-run with the same settings
 
 
 

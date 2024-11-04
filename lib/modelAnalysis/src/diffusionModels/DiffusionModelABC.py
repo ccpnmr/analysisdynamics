@@ -51,6 +51,7 @@ from abc import ABC
 from collections import defaultdict
 from ccpn.util.Path import aPath, fetchDir
 import numpy as np
+import sys
 import time
 import pandas as pd
 from lmfit import Parameters, Minimizer
@@ -157,6 +158,8 @@ class DiffusionModelHandler(object):
                 self.activeModel.writeResults()
                 if self.settingsHandler.generatePlots:
                     self.parent.producePlots()
+
+        sys.stdout.write(f'Model Analysis completed.\n')
 
 class LipariSzaboModel(ABC):
     name = 'generic'

@@ -23,13 +23,13 @@ __version__ = "$Revision: 3.2.2 $"
 #=========================================================================================
 __author__ = "$Author: Luca Mureddu $"
 __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
-
-import glob
-
 #=========================================================================================
 # Start of code
 #=========================================================================================
 
+import re
+import glob
+import sys
 import numpy as np
 import pandas as pd
 from ccpn.util.Common import percentage
@@ -38,8 +38,6 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MultipleLocator
 from matplotlib.backends.backend_pdf import PdfPages
 from ccpn.util.Path import aPath
-from ccpn.framework.lib.experimentAnalysis.fittingModels.relaxation.ExponentialDecayModels import _OnePhaseDecayPlateauMinimiser, _OnePhaseDecayMinimiser, onePhaseDecayPlateau_func
-import re
 
 figureTitleFontSize = 8
 barErrorLW = 1
@@ -264,8 +262,8 @@ def _plotRates(ratesFiles, steps=None):
                     rateAx.set_xticklabels(np.arange(-steps, 0, 10))  # Labels at -100, -90, ..., -10
                     expValues = getLastElements(expValues, steps)
                     pValues = getLastElements(pValues, steps)
-                rateAx.plot(expValues, color='green', ms=2)
                 rateAx.plot(pValues, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
+                rateAx.plot(expValues, color='green', ms=2)
 
                 rateAx.set_xlabel('Iteration count', fontsize=7)
                 rateAx.tick_params(axis='x', labelsize=6)
@@ -295,7 +293,9 @@ def _plotProgressData(progressDataPath, outputPdfPath):
             sorted_files = sorted(files, key=_extractInteger, reverse=True)
             residueDirPath = aPath(residueDirPath)
             resName = residueDirPath.name
-            # print(f'Processing residue {resName} data')
+            msg = f'Processing progress data for residue {resName}. Updating pdf report ({outputPdfPath})... \n'
+            sys.stdout.write(msg)
+
             fig = _plotRates(sorted_files)
             fig.suptitle(f'Residue {resName} - Experimental vs Computed rates')
             pdf.savefig(fig)
@@ -357,9 +357,9 @@ def _plotProgressData(progressDataPath, outputPdfPath):
 
 if __name__ == '__main__':
 
-    p =f'/Users/luca/Documents/V3-testings/ModelAnalysis86754/ModelAnalysis86754_01-11-24_14-56/Isotropic/tables/_progress_data_model_selection'
-    p2 =f'/Users/luca/Documents/V3-testings/ModelAnalysis86754/ModelAnalysis86754_01-11-24_14-56/Isotropic/tables/_progress_data_final_optimisation'
-    _plotProgressData(p, f'{p}/model_selection.pdf')
-    _plotProgressData(p2,  f'{p}/final_optimisation.pdf')
+    p =f'//Users/luca/Documents/V3-testings/ModelAnalysisil6/ModelAnalysisIL6_01-11-24_16-55/Axially-Symmetric/tables/_progress_data_model_selection'
+    p2 =f'/Users/luca/Documents/V3-testings/ModelAnalysis_kv11/ModelAnalysis_kv11_01-11-24_23-18/Anisotropic/tables/_progress_data_final_optimisation'
+    # _plotProgressData(p, f'{p}/model_selection.pdf')
+    _plotProgressData(p2,  f'{p2}/final_optimisation.pdf')
 
 

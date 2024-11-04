@@ -33,6 +33,9 @@ from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
+import psutil
+import subprocess
+import sys
 from ccpn.util.Common import copyToClipboard
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
@@ -80,10 +83,12 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
         self._structureParser = None
         self._structureShapeAnalyser = None
+        self._isRunning = False
+        self._pidProcess = None
         self._createWidgets()
         # enable the buttons
         self.setOkButton(callback=self._okCallback, text='Run', enabled=True)
-        self.setCloseButton(callback=self.reject, tipText='Close')
+        self.setCloseButton(callback=self._closeCallback, tipText='Close')
         self.setDefaultButton(CcpnDialogMainWidget.CLOSEBUTTON)
 
 
@@ -321,8 +326,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
     def _runScript(self):
         # get the python  bash script path
 
-        import subprocess
-        import sys
+
         from ccpn.framework.PathsAndUrls import ccpnRunModelAnalysis
 
         args = [f'--input {self.inputsPath}',
@@ -337,9 +341,33 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
             process = subprocess.Popen([ccpnRunModelAnalysis] + args, start_new_session=True)
         return process
 
+    def _closeCallback(self):
+        if self._isRunning:
+            reply = MessageDialog.showOkCancelWarning(f'Process {self._pidProcess} running', 'Are you sure you want terminate this process?')
+            if reply:
+                self._killProcess(self._pidProcess)
+                self.reject()
+            else:
+                self.reject()
+
+        self.reject()
+
+    def _killProcess(self, pid):
+        try:
+            process = psutil.Process(pid)
+            process.kill()  # or process.kill() for immediate termination
+            getCcpnLogger().info(f'Process {pid} has been terminated.')
+            sys.stdout.write(f'Process {pid} has been terminated.\n')
+        except psutil.NoSuchProcess:
+            getCcpnLogger().info(f"Process {pid} does not exist.")
+
+        except psutil.AccessDenied:
+            getCcpnLogger().info(f"No permission to kill process {pid}.")
+
+
 
     def _okCallback(self):
-
+        self._okButton.setEnabled(False)
         outputDirPath = self.dirOutputWidget.getText()
         runName = self.runNameWidget.getText()
         # create the output directory w.........................here to dump the settings and results
@@ -364,25 +392,17 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script
         process = self._runScript()
-        pidProcess = process.pid
-        COPY = 'Copy result path to clipboard'
-        COPYPID = 'Copy PID to clipboard'
-        startMessage = f'ModelAnalysis {runName} is running in the background with Bash PID: {pidProcess}'
+        self._isRunning = True
+        self._pidProcess = process.pid
+
+        startMessage = f'{runName} is running in the background with Bash PID: {self._pidProcess}'
         getCcpnLogger().info(startMessage)
 
-        reply = MessageDialog.showMulti(startMessage,  f'Please check the log and results in {str(self._runOutputDirPath)}.\nYou may now close this popup.',
-                                        texts=['Close', COPY, COPYPID],
-                                        iconPath='icons/dialog-ok',
-                                        parent=self)
-        if reply == COPY:
-            copyToClipboard([str(self._runOutputDirPath)])
-            getCcpnLogger().info(f"Copied to clipboard: {str(self._runOutputDirPath)}")
-        if reply == COPYPID:
-            copyToClipboard([str(pidProcess)])
-
+        self.setWindowTitle(startMessage)
+        sys.stdout.write(f'{startMessage}.\n')
         if process.returncode == 0:
-            MessageDialog.showMessage(f'Minimisation Completed for {pidProcess}', f'Results in {str(self._runOutputDirPath)}')
-        self.accept()
+            MessageDialog.showMessage(f'Minimisation Completed for {self._pidProcess}', f'Results in {str(self._runOutputDirPath)}')
+
 
 
 if __name__ == '__main__':

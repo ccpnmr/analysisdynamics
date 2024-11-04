@@ -183,8 +183,8 @@ class OutputsHandler(object):
                            titlePdf='Combined Steps', windowTitle='',
                            scatterSize=3, modelColumnName='model_id', interactive=False)
         getModelAnalysisLogger().info(f'Exported PDF: "combinedSteps" to {outputPath}')
-
-        self._produceProgressPlots()
+        if diffusionModelHandler._storeMinimisationProgress:
+            self._produceProgressPlots()
 
     def _produceProgressPlots(self):
         """Create the various pdfs by reading the output tables."""

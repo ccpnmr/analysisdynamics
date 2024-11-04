@@ -33,6 +33,7 @@ from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
 from ccpn.util.Path import aPath, fetchDir
+from ccpn.util.Common import copyToClipboard
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
 from ccpn.ui.gui.widgets.MessageDialog import showWarning
@@ -319,7 +320,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
     def _runScript(self):
         # get the python  bash script path
-        from ccpn.util.Common import copyToClipboard
+
         import subprocess
         import sys
         from ccpn.framework.PathsAndUrls import ccpnRunModelAnalysis
@@ -334,23 +335,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
             process = subprocess.Popen([ccpnRunModelAnalysis] + args, creationflags=subprocess.CREATE_NEW_CONSOLE)
         else:
             process = subprocess.Popen([ccpnRunModelAnalysis] + args, start_new_session=True)
-
-        pidProcess = process.pid
-        COPY = 'Copy to clipboard'
-        startMessage = f'Minimisation running on the background with pid: {pidProcess}'
-        getCcpnLogger().info(startMessage)
-
-        reply = MessageDialog.showMulti(startMessage,  f'Check log and results in {str(self._runOutputDirPath)}',
-                                        texts=['Close', COPY],
-                                        iconPath='icons/dialog-ok',
-                                        parent=self)
-        if reply == COPY:
-            copyToClipboard([str(self._runOutputDirPath)])
-            getCcpnLogger().info(f"Copied to clipboard: {str(self._runOutputDirPath)}")
-
-        if process.returncode == 0:
-            MessageDialog.showMessage(f'Minimisation Completed for {pidProcess}', f'Results in {str(self._runOutputDirPath)}')
-        return
+        return process
 
 
     def _okCallback(self):
@@ -378,11 +363,26 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsPath =  runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script
-        self._runScript()
-        self._okButton.setEnabled(False)
-        self.accept()
-        # MessageDialog.showMessage('Minimisation Started', f'Process running on the background. \nResults in {str(runOutputDirPath)}')
+        process = self._runScript()
+        pidProcess = process.pid
+        COPY = 'Copy result path to clipboard'
+        COPYPID = 'Copy PID to clipboard'
+        startMessage = f'ModelAnalysis {runName} is running in the background with Bash PID: {pidProcess}'
+        getCcpnLogger().info(startMessage)
 
+        reply = MessageDialog.showMulti(startMessage,  f'Please check the log and results in {str(self._runOutputDirPath)}.\nYou may now close this popup.',
+                                        texts=['Close', COPY, COPYPID],
+                                        iconPath='icons/dialog-ok',
+                                        parent=self)
+        if reply == COPY:
+            copyToClipboard([str(self._runOutputDirPath)])
+            getCcpnLogger().info(f"Copied to clipboard: {str(self._runOutputDirPath)}")
+        if reply == COPYPID:
+            copyToClipboard([str(pidProcess)])
+
+        if process.returncode == 0:
+            MessageDialog.showMessage(f'Minimisation Completed for {pidProcess}', f'Results in {str(self._runOutputDirPath)}')
+        self.accept()
 
 
 if __name__ == '__main__':

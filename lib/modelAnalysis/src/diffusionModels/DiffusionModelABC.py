@@ -188,7 +188,7 @@ class LipariSzaboModel(ABC):
         self._estimateTc_excludedIndicesByRRDThresh = {} # RRD => RateRelativeDeviation # key: spectrometerFreq, values: 1d Array indices
         self._minimiserAccuracyPreset = self._settingsHandler.minimisationAccuracy
         self._modelSelectionMethod = self._settingsHandler.modelSelectionMethod
-        self._storeModelSelectionMinimisationProgress = self._settingsHandler.storeModelSelectionMinimisationProgress # store each evaluation result in a separate file. (use only for testing)
+        self._storeMinimisationProgress = self._settingsHandler.storeModelSelectionMinimisationProgress # store each evaluation result in a separate file. (use only for testing)
         self._defaultMinimiserParams = _DefaultParameters(self._settingsHandler, self.TiCount , self.DiCount)
         self._initialDi = np.full(self.DiCount, np.nan) # array of nans
         self._minimiserSettings = MinimiserSettingsPreset.getPreset(self._minimiserAccuracyPreset, self._settingsHandler)
@@ -451,7 +451,7 @@ class LipariSzaboModel(ABC):
             _rowRes['rates'] = ratesExp
             _rowRes[f'rates{sv._ERR}'] = errorsExp
             resultRows.append(_rowRes)
-            if self._storeModelSelectionMinimisationProgress:
+            if self._storeMinimisationProgress:
                 self._writeMinimisationProgressData(residueCode=residueCode, removeDataAfterExport=True)
 
         globalDataFrame = pd.DataFrame(resultRows)
@@ -550,7 +550,7 @@ class LipariSzaboModel(ABC):
                     finalResultRowsByBestModel.append(_mcRowRes)
                 getModelAnalysisLogger(MA_USR_LOGGER).info(f'Optimisation completed for residueCode: {residueCode}. Model_ID: {sdModel.model_id}. {mcParams.valuesdict()}.')
 
-            if self._storeModelSelectionMinimisationProgress:
+            if self._storeMinimisationProgress:
                 self._writeMinimisationProgressData(residueCode=residueCode, removeDataAfterExport=True)
 
         if self._optimiseAllModels:  # create the dataFrame only if necessary
@@ -602,7 +602,7 @@ class LipariSzaboModel(ABC):
 
     def _createLocalMinimiser(self, params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id):
         minimiserArgs = (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)
-        if self._storeModelSelectionMinimisationProgress:
+        if self._storeMinimisationProgress:
             return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION, iter_cb=self._storeMinimiserIterationProgress, nan_policy='propagate')
         return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION,  nan_policy='propagate')
 

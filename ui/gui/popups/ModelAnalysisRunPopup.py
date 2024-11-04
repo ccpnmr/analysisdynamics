@@ -348,6 +348,8 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
             if reply:
                 self._killProcess(self._pidProcess)
                 self.reject()
+            return
+        self.reject()
 
 
     def _killProcess(self, pid):
@@ -384,7 +386,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.optimiseAllModels = bool(self. optimiseModelsW.get())
         self.settingsHandler.storeModelSelectionMinimisationProgress = bool(self.saveMinimisationProgressW.get())
 
-        self.settingsPath =  runOutputDirPath / aPath('settings.json')
+        self.settingsPath = runOutputDirPath / aPath('settings.json')
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script
         self._process = self._runScript()
@@ -397,6 +399,8 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self._checkProcess()
 
     def _isProcessRunning(self):
+        if self._process is None:
+            return False
         returnCode = self._process.poll()
         if returnCode is None:  # Process is still running
             return True

@@ -272,7 +272,7 @@ def _plotRates(ratesFiles, steps=None):
     axs[0,0].legend(loc='upper right', fontsize=5)
     return fig
 
-def _plotProgressData(progressDataPath, outputPdfPath):
+def _plotProgressData(progressDataPath, outputPdfPath, plotMinimisationStatistics =False, plotTail=False):
     """
     topDir/ resultDir / model / tables / group dirs/ residue dirs / .csv
     -  # loop over each file we have per residue and concat dataframes
@@ -300,57 +300,57 @@ def _plotProgressData(progressDataPath, outputPdfPath):
             fig.suptitle(f'Residue {resName} - Experimental vs Computed rates')
             pdf.savefig(fig)
             plt.close(fig)
-            # ~~~~~ Plot last minimisation region ~~~~~
-            tail_iterCount = 100
-            fig = _plotRates(sorted_files, tail_iterCount)
-            fig.suptitle(f'Iteration tail for Residue {resName} - Experimental vs Computed rates')
-            pdf.savefig(fig)
-            plt.close(fig)
+            # # ~~~~~ Plot last minimisation region ~~~~~
+            if plotTail:
+                tail_iterCount = 50
+                fig = _plotRates(sorted_files, tail_iterCount)
+                fig.suptitle(f'Iteration tail for Residue {resName} - Experimental vs Computed rates')
+                pdf.savefig(fig)
+                plt.close(fig)
 
             # ~~~~~ Plot Minimisation Statistics ~~~~~
-            stats = [sv.CHISQR, sv.BIC, sv.BICc, sv.AIC, sv.AICc]
-            fig = plt.figure()
-            gs = fig.add_gridspec(len(stats), 2, hspace=0, wspace=0.25)
-            axsStats = gs.subplots()  #sharex='col', sharey='row')
-            fig.suptitle(f'Residue {resName} - Minimisation Statistics')
-            for row_index, modelDataPath in enumerate(sorted_files):
-                modelDataPath = aPath(modelDataPath)
-                df = pd.read_csv(str(modelDataPath))
-                availableStats = [stat for stat in stats if stat in df]
-                maxIter = df['iter'].max()
-                last_subset_start = df[df['iter'] == 1].index[-1]
-                last_subset = df.loc[last_subset_start:last_subset_start + maxIter - 1]
-
-                colour = list(colours.values())[row_index]
-
-                model_id = last_subset['model_id'].values[0]
-                for istat, stat in enumerate(availableStats):
-                    values = last_subset[stat].values
-                    for col in [0,1]:
-                        if col == 0:
-                            ax = axsStats[istat, col]
-                            ax.plot(values, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
-                            lab = r'$\chi^2$' if stat == sv.CHISQR else stat
-                            ax.set_ylabel(f'{lab}', fontsize=7, va='center', ha='center')
-                            ax.set_xlabel('Iteration count', fontsize=7)
-                            ax.tick_params(axis='x', labelsize=6)
-                            ax.tick_params(axis='y', labelsize=6)
-                        else:
-                            #   show only the tail
-                            ax = axsStats[istat, col]
-                            values = getLastElements(values, tail_iterCount)
-                            major_ticks = np.arange(0, tail_iterCount, 10)
-                            ax.set_xticks(major_ticks)
-                            ax.set_xticklabels(np.arange(-tail_iterCount, 0, 10))  # Labels at -100, -90, ..., -10
-                            ax.plot(values, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
-                            lab = r'$\chi^2$' if stat == sv.CHISQR else stat
-                            ax.set_xlabel('Iteration count', fontsize=7)
-                            ax.tick_params(axis='x', labelsize=6)
-                            ax.set_ylabel(f'{lab}', fontsize=7, va='center', ha='center')
-                            ax.tick_params(axis='y', labelsize=6)
-            axsStats[0,0].legend(loc='upper right', fontsize=5)
-            pdf.savefig(fig)
-            plt.close(fig)
+            if plotMinimisationStatistics:
+                stats = [sv.CHISQR, sv.BIC, sv.BICc, sv.AIC, sv.AICc]
+                fig = plt.figure()
+                gs = fig.add_gridspec(len(stats), 2, hspace=0, wspace=0.25)
+                axsStats = gs.subplots()  #sharex='col', sharey='row')
+                fig.suptitle(f'Residue {resName} - Minimisation Statistics')
+                for row_index, modelDataPath in enumerate(sorted_files):
+                    modelDataPath = aPath(modelDataPath)
+                    df = pd.read_csv(str(modelDataPath))
+                    availableStats = [stat for stat in stats if stat in df]
+                    maxIter = df['iter'].max()
+                    last_subset_start = df[df['iter'] == 1].index[-1]
+                    last_subset = df.loc[last_subset_start:last_subset_start + maxIter - 1]
+                    colour = list(colours.values())[row_index]
+                    model_id = last_subset['model_id'].values[0]
+                    for istat, stat in enumerate(availableStats):
+                        values = last_subset[stat].values
+                        for col in [0,1]:
+                            if col == 0:
+                                ax = axsStats[istat, col]
+                                ax.plot(values, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
+                                lab = r'$\chi^2$' if stat == sv.CHISQR else stat
+                                ax.set_ylabel(f'{lab}', fontsize=7, va='center', ha='center')
+                                ax.set_xlabel('Iteration count', fontsize=7)
+                                ax.tick_params(axis='x', labelsize=6)
+                                ax.tick_params(axis='y', labelsize=6)
+                            else:
+                                #   show only the tail
+                                ax = axsStats[istat, col]
+                                values = getLastElements(values, tail_iterCount)
+                                major_ticks = np.arange(0, tail_iterCount, 10)
+                                ax.set_xticks(major_ticks)
+                                ax.set_xticklabels(np.arange(-tail_iterCount, 0, 10))  # Labels at -100, -90, ..., -10
+                                ax.plot(values, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
+                                lab = r'$\chi^2$' if stat == sv.CHISQR else stat
+                                ax.set_xlabel('Iteration count', fontsize=7)
+                                ax.tick_params(axis='x', labelsize=6)
+                                ax.set_ylabel(f'{lab}', fontsize=7, va='center', ha='center')
+                                ax.tick_params(axis='y', labelsize=6)
+                axsStats[0,0].legend(loc='upper right', fontsize=5)
+                pdf.savefig(fig)
+                plt.close(fig)
 
 
 

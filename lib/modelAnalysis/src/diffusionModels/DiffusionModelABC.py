@@ -21,6 +21,18 @@ This module contains the diffusion models  used in the Lipari-Szabo conventions:
         popsize (Population Size): The number of candidate solutions (individuals) in each generation of the evolutionary algorithm. Increasing popsize can help explore the parameter space more thoroughly but may also increase computation time.
         Note: There is no gradient in the DE  like the Grid-search.  therefore criteria like ftol, xtol, and gtol, are not applicable.
 
+
+    Note to my self:
+    Proposed Actions for Non-Converging Residues
+
+	1.	Increase Population Size (popsize) and max_nfev for longer exploration.
+	2.	Increase Mutation or Recombination for more exploration.
+	3.	Lower tol (e.g., tol = 1e-4) and Increase atol (e.g., atol = 1e-8) for looser convergence conditions.
+	4.	Boundary Penalization: Implement penalties for solutions near boundaries.
+	5.	Use Multi-Start Optimization: Restart optimization with different seeds or initial conditions.
+	6.	Hybrid Approach: Use DE to explore broadly and switch to a local optimization for fine-tuning.
+	7.	Increase Iterations (maxiter or max_nfev) to give the algorithm more time to explore.
+
 """
 #=========================================================================================
 # Licence, Reference and Credits
@@ -606,7 +618,6 @@ class LipariSzaboModel(ABC):
         params = self._setupMinimiserParams(sdModel.optimisedParams, DiValues, varyTensorParams)
         getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
         try:
-        # if True:
             minimizer = self._createLocalMinimiser(params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id)
             result = minimizer.minimize(method=sv.DIFFERENTIAL_EVOLUTION, **self._minimiserSettings,  nan_policy='propagate')
             result.model_id = model_id
@@ -728,7 +739,7 @@ class LipariSzaboModel(ABC):
             dataFrame.to_csv(outputPath)
             getModelAnalysisLogger().info(f'Exported result: {dataFrameName} to {outputPath}')
 
-    def _storeMinimiserIterationProgress(self, params, iter, score, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
+    def _storeMinimiserIterationProgress(self, params, iteration, score, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode, *args, **kwargs):
         try:
             # Assuming `model_id` is part of `sdModel`:
             model_id = sdModel.model_id
@@ -742,7 +753,7 @@ class LipariSzaboModel(ABC):
             x2 = self._getChiSquared(expRates, predictions, expErrors)
             # Define the iteration data dictionary
             iteration_data = {
-                                    'iter'                    : iter,
+                                    'iter'                    : iteration,
                                     sv.CHISQR                 : x2,
                                     self._modelSelectionMethod: score,
                                     sv.MODEL_ID               : model_id

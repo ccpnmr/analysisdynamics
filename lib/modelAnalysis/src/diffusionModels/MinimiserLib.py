@@ -55,24 +55,34 @@ class MinimiserSettingsPreset(DataEnum):
             - 'best2bin'
             - 'rand2bin'
             - 'rand1bin'
-
-        The default is 'best1bin'
+        The default is 'best1bin'. See below for more explanation.
 
     maxiter : int, optional
         The maximum number of generations over which the entire population is
         evolved. The maximum number of function evaluations (with no polishing)
         is: ``(maxiter + 1) * popsize * N``
+
     popsize : int, optional
         A multiplier for setting the total population size. The population has
         ``popsize * N`` individuals. This keyword is overridden if an
         initial population is supplied via the `init` keyword. When using
         ``init='sobol'`` the population size is calculated as the next power
         of 2 after ``popsize * N``.
+        See below for more explanation.
+
     tol : float, optional
         Relative tolerance for convergence, the solving stops when
         ``np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))``,
         where and `atol` and `tol` are the absolute and relative tolerance
         respectively.
+        In essence, this condition checks if the population’s diversity has reduced enough to indicate convergence.
+
+    atol : float, optional
+        Absolute tolerance for convergence, the solving stops when
+        ``np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))``,
+        where and `atol` and `tol` are the absolute and relative tolerance
+        respectively.
+
     mutation : float or tuple(float, float), optional
         The mutation constant. In the literature this is also known as
         differential weight, being denoted by F.
@@ -83,28 +93,26 @@ class MinimiserSettingsPreset(DataEnum):
         U[min, max). Dithering can help speed convergence significantly.
         Increasing the mutation constant increases the search radius, but will
         slow down convergence.
+
     recombination : float, optional
         The recombination constant, should be in the range [0, 1]. In the
         literature this is also known as the crossover probability, being
         denoted by CR. Increasing this value allows a larger number of mutants
         to progress into the next generation, but at the risk of population
         stability.
-    seed : {None, int, `numpy.random.Generator`, `numpy.random.RandomState`}, optional
-        If `seed` is None (or `np.random`), the `numpy.random.RandomState`
-        singleton is used.
-        If `seed` is an int, a new ``RandomState`` instance is used,
-        seeded with `seed`.
-        If `seed` is already a ``Generator`` or ``RandomState`` instance then
-        that instance is used.
-        Specify `seed` for repeatable minimizations.
+
+    seed : DO NOT USE! will break the MonteCarlo setup in the ModelAnalysis by recreating the same population over and over!
+
     disp : bool, optional
         Prints the evaluated `func` at every iteration.
+
     callback : callable, `callback(xk, convergence=val)`, optional
         A function to follow the progress of the minimization. ``xk`` is
         the current value of ``x0``. ``val`` represents the fractional
         value of the population convergence. When ``val`` is greater than one
         the function halts. If callback returns `True`, then the minimization
         is halted (any polishing is still carried out).
+
     polish : bool, optional
         If True (default), then `scipy.optimize.minimize` with the `L-BFGS-B`
         method is used to polish the best population member at the end, which
@@ -112,9 +120,11 @@ class MinimiserSettingsPreset(DataEnum):
         being studied then the `trust-constr` method is used instead. For large
         problems with many constraints, polishing can take a long time due to
         the Jacobian computations.
+
     maxfun : int, optional
         Set the maximum number of function evaluations. However, it probably
         makes more sense to set `maxiter` instead.
+
     init : str or array-like, optional
         Specify which type of population initialization is performed. Should be
         one of:
@@ -143,11 +153,7 @@ class MinimiserSettingsPreset(DataEnum):
         for example, to create a tight bunch of initial guesses in an location
         where the solution is known to exist, thereby reducing time for
         convergence.
-    atol : float, optional
-        Absolute tolerance for convergence, the solving stops when
-        ``np.std(pop) <= atol + tol * np.abs(np.mean(population_energies))``,
-        where and `atol` and `tol` are the absolute and relative tolerance
-        respectively.
+
     updating : {'immediate', 'deferred'}, optional
         If ``'immediate'``, the best solution vector is continuously updated
         within a single generation [4]_. This can lead to faster convergence as
@@ -157,6 +163,7 @@ class MinimiserSettingsPreset(DataEnum):
         generation. Only ``'deferred'`` is compatible with parallelization or
         vectorization, and the `workers` and `vectorized` keywords can
         over-ride this option.
+
     workers : int or map-like callable, optional
         If `workers` is an int the population is subdivided into `workers`
         sections and evaluated in parallel
@@ -169,8 +176,187 @@ class MinimiserSettingsPreset(DataEnum):
         `updating='deferred'` if `workers != 1`.
         Requires that `func` be pickleable.
 
+    ~~~~~~~~~~~~~~~~~~~ More Details ~~~~~~~~~~~~~~~~~
+
+    Strategies:
+        1.	best1bin
+            •	Mutant vector is created by taking the best solution in the population and adding the difference between two random population members to it.
+            •	Formula:  X_{\text{best}} + F \cdot (X_{r1} - X_{r2})
+            •	Binary crossover is used.
+        2.	best1exp
+            •	Same as best1bin, but uses exponential crossover instead of binary.
+            •	Crossover continues through consecutive genes until a random stopping point.
+        3.	rand1bin
+            •	A new vector is generated using three random vectors in the population.
+            •	Formula:  X_{r1} + F \cdot (X_{r2} - X_{r3})
+            •	Uses binary crossover.
+        4.	rand1exp
+            •	Same as rand1bin, but with exponential crossover.
+        5.	randtobest1bin
+            •	Combines the diversity of rand1bin with bias toward the best solution.
+            •	Formula:  X_{r1} + F \cdot (X_{\text{best}} - X_{r1}) + F \cdot (X_{r2} - X_{r3})
+            •	Uses binary crossover.
+        6.	randtobest1exp
+            •	Similar to randtobest1bin, but with exponential crossover.
+        7.	currenttobest1bin
+            •	Mutant vector is generated by moving each current vector towards the best solution, with an additional mutation based on two random population members.
+            •	Formula:  X_{\text{current}} + F \cdot (X_{\text{best}} - X_{\text{current}}) + F \cdot (X_{r1} - X_{r2})
+            •	Uses binary crossover.
+        8.	currenttobest1exp
+            •	Same as currenttobest1bin, but with exponential crossover.
+        9.	best2bin
+            •	Uses the best solution and four other random population members for mutation.
+            •	Formula:  X_{\text{best}} + F \cdot (X_{r1} - X_{r2}) + F \cdot (X_{r3} - X_{r4})
+            •	Uses binary crossover.
+        10.	best2exp
+            •	Same    as best2bin, but with exponential crossover.
+        11.	rand2bin
+            •	Uses five random population members to create the mutant vector, offering maximum diversity.
+            •	Formula:  X_{r1} + F \cdot (X_{r2} - X_{r3}) + F \cdot (X_{r4} - X_{r5})
+            •	Uses binary crossover.
+        12.	rand2exp
+            •	Same as rand2bin, but with exponential crossover.
+
+    Type of population initialization options:
+        1.	latinhypercube
+            •	Uses Latin Hypercube Sampling (LHS), which divides the parameter space into equal probability intervals.
+            •	Ensures that the entire range of each parameter is sampled, promoting diversity in the initial population without clustering.
+            •	Effective for high-dimensional spaces, as it provides broad coverage and balanced distribution across parameter ranges.
+        2. sobol
+            •	Uses a Sobol sequence, which is a quasi-random, low-discrepancy sequence.
+            •	Generates points that fill the space more evenly than purely random sampling, reducing gaps and clustering.
+            •	Useful for generating a uniform, highly structured population, which can be helpful in converging more smoothly.
+        3.	halton
+            •	Similar to sobol, the Halton sequence also provides a low-discrepancy, quasi-random sequence.
+            •	Works well for lower-dimensional spaces and provides better space-filling than random sampling.
+            •	Good for ensuring initially uniform coverage of the parameter space, especially for problems with fewer dimensions.
+        4.	random
+            •	Pure random sampling of initial values for each parameter, within their specified bounds.
+            •	Offers simplicity and full randomness but may have clustering or gaps in coverage, especially in higher dimensions.
+            •	Useful when you want maximum randomness in the initial population without structured sampling.
+
+    PopSize:
+        popsize determines the number of individuals in the population relative to the number of parameters being optimized. Specifically:
+            •	The total population size is calculated as popsize * num_parameters, where num_parameters is the number of free parameters in the model.
+            •	This means that popsize effectively controls the scale of the population rather than setting the absolute population count.
+        Impact of popsize:
+            •	Higher popsize values increase the population, which can improve the exploration of the parameter space and reduce the likelihood of premature convergence. However, this also increases the computation time per generation.
+            •	Lower popsize values reduce the population, making DE faster but potentially more prone to local minima, especially in complex or high-dimensional problems.
+        Typical Values:
+            •	Values between 5 and 15 are commonly used, but for challenging optimizations or high-dimensional problems, higher values (20+) may help improve results by diversifying the search.
+           NB>:  wrongly high can cause:
+               1.	Excessive Computation:
+                    •	Since popsize directly scales the total population size, setting it too high means each generation requires significantly more function evaluations. This slows down the convergence and may lead to excessive computation times without meaningful gains in solution quality.
+                    •	For example, if you have 10 parameters and set popsize to 200, you’d generate a population of 2000 individuals, which is typically unnecessary and computationally intensive.
+               2.	Diminished Returns in Diversity:
+                    •	A very high popsize can reach a point where additional individuals add little benefit because the search space is already well-covered by a smaller population. Once there is enough diversity to span the parameter space effectively, further increases do not significantly improve exploration or convergence quality.
+               3.	Risk of Overfitting to Noise:
+                    •	High populations may lead to the algorithm “overfitting” to minor variations in the objective function (especially if it is noisy), where it tries to fit small fluctuations rather than the broader pattern.
+               4.	Memory Usage:
+                    •	Each individual in the population requires memory for storing parameter values and objective evaluations. Very high population sizes can lead to large memory consumption, which may be problematic in memory-limited environments.
+
+    Tolerances: tol and atol
+        1. tol (Relative Tolerance)
+            •	Definition: tol is a relative convergence threshold based on the mean value of the population’s objective function energies.
+            •	Purpose: It scales the standard deviation of the population’s objective values, helping the algorithm decide if the solutions are close enough to stop.
+            •	Stopping Condition: DE will stop when:
+             \text{np.std(pop)} \leq \text{atol} + \text{tol} \times \left| \text{np.mean(population\_energies)} \right|
+            This means if the variation among population members is sufficiently low relative to the mean energy, the algorithm assumes it has converged.
+            Pros:
+                •	Dynamic Scaling: Because tol is multiplied by the mean population energy, it adapts to the scale of the problem, making it effective for large-scale or dynamically changing objectives.
+                •	Enhanced Control: Adjusting tol can refine convergence without impacting absolute precision, making it useful for precision tuning in complex problems
+            Cons:
+                •	Risk of Premature Convergence: A high tol value can cause the algorithm to converge prematurely, especially in problems with multiple local minima.
+                •	Longer Computation for Low Values: Low tol values require closer agreement among solutions, increasing runtime.
+            Suggested Values for Complex Optimization
+                •	tol = 1e-5 to 1e-6: Commonly used for most optimizations, offering a good balance between convergence speed and precision.
+                •	tol < 1e-6: Use for very high-precision tasks, though this can significantly increase runtime as it requires very similar solutions.
+
+        2. Absolute Tolerance (atol)
+            Definition: atol is a fixed threshold for the standard deviation of the population’s objective values, providing a baseline for convergence regardless of the mean population energy.
+	        •	Convergence Condition: If the population’s standard deviation falls below atol, DE stops, which is especially helpful in low or zero-centered objective functions
+            •	atol sets a fixed standard deviation cutoff, so even if the mean objective energy is near-zero (or if the problem scale varies widely), atol offers a consistent minimum precision requirement.
+            •	It can help prevent overly long runtimes by defining a hard stop when the population converges below a certain objective variation.
+
+            Pros
+                •	Stable Baseline for Convergence: atol prevents unnecessary iterations when the objective function values are near zero, as it doesn’t rely on scaling with the mean.
+                •	Prevents Endless Refinement: Ensures the DE solver does not continue indefinitely when high precision is unnecessary, especially in cases where tol alone would not be effective.
+            Cons
+                •	May Be Too Strict in High-Scale Problems: If set too low, atol could require excessive similarity among solutions, which can increase runtime, particularly in problems with a large range of objective values.
+                •	Risk of Premature Convergence if Set Too High: If atol is too high, DE might converge prematurely, especially in complex landscapes with small-scale features.
+             Suggested atol Values
+                •	atol = 1e-8 to 1e-12: Common values for complex problems where a moderate to high level of precision is needed.
+                •	atol < 1e-12: Useful for high-precision tasks, though may be computationally intensive.
+                •	atol > 1e-8: For problems where reaching an approximate solution is acceptable or where performance takes priority.
+
+
+
     """
-    DEFAULT = -1, 'default', {
+
+
+    LOW_ACCURACY = 0, 'low',  {
+                                            'strategy'                : 'rand1bin',
+                                            'max_nfev'              : 6000,
+                                            'popsize'               : 20,
+                                            'tol'                        : 1e-5,
+                                            'atol'                      : 1e-12,
+                                            'mutation'              : (0.5, 1),
+                                            'recombination'     : 0.7,
+                                            'polish'                  : True,
+                                            'callback'              : None,
+                                            'disp'                     : False,
+                                            'init'                      : 'sobol',
+                                            'updating'            : 'immediate',
+                                            'workers'            : 1,
+                                            }
+
+    MEDIUM_ACCURACY = 1, 'medium', {
+                                            'strategy'     : 'rand1bin',
+                                            'max_nfev'     : 10000,
+                                            'popsize'      : 50,
+                                            'tol'          : 1e-6,
+                                            'atol'         : 1e-13,
+                                            'mutation'     : (0.5, 1),
+                                            'recombination': 0.7,
+                                            'polish'       : True,
+                                            'callback'     : None,
+                                            'disp'         : False,
+                                            'init'         : 'sobol',
+                                            'updating'     : 'immediate',
+                                            'workers'      : 1,
+                                            }
+
+    HIGH_ACCURACY = 2, 'high', {
+                                            'strategy':'best1bin',
+                                            'max_nfev':100000,
+                                            'popsize':75,
+                                            'tol':1e-7,
+                                            'atol': 1e-12,
+                                            'mutation':(0.5, 1.0),
+                                            'recombination':0.7,
+                                            'polish':True,
+                                            'callback':None,
+                                            'init':'sobol',
+                                            'updating':'immediate',
+                                            'workers':1,
+                                            }
+
+    CUSTOM = 3, _custom, {  # built on-the-fly from Settings. Do not edit here.
+                                            'strategy'     : 'best1bin',
+                                            'max_nfev'     : 100000,
+                                            'popsize'      : 50,
+                                            'tol'          : 1e-9,
+                                            'mutation'     : (0.7, 1.2),
+                                            'recombination': 0.85,
+                                            'polish'       : True,
+                                            'callback'     : None,
+                                            'init'         : 'latinhypercube',
+                                            'atol'         : 1e-14,
+                                            'updating'     : 'immediate',
+                                            'workers'      : 1,
+                                            }
+
+    DEFAULT = -1, 'default', { # kept only for reference
                                             'strategy'                : 'best1bin',  # Differential evolution strategy to use for mutation
                                             'max_nfev'             : 6000,         # Maximum number of generations/iterations
                                             'popsize'               : 15,             # Population size (number of candidate solutions)
@@ -191,74 +377,11 @@ class MinimiserSettingsPreset(DataEnum):
                                             'vectorized'        : False            # Whether the objective function is vectorized for efficiency
                                             }
 
-    LOW_ACCURACY = 0, 'low',  {
-                                            'strategy'                : 'best1bin',  # Differential evolution strategy to use for mutation
-                                            'max_nfev'              : 6000, # it needs > 6000 to converge
-                                            'popsize'               : 15,
-                                            'tol'                        : 1e-5,
-                                            'atol'                      : 1e-12,
-                                            'mutation'              : (0.5, 1),
-                                            'recombination'     : 0.7,
-                                            'seed'                    : 42,
-                                            'polish'                  : True,
-                                            'callback'              : None,
-                                            'disp'                     : False,
-                                            'init'                      : 'latinhypercube',
-                                            'updating'            : 'immediate',
-                                            'workers'            : 1,
-                                            }
-
-
-    MEDIUM_ACCURACY = 1, 'medium', {
-                                                                    'strategy'     : 'best1bin',
-                                                                    'max_nfev'     : 10000,
-                                                                    'popsize'      : 100,
-                                                                    'tol'          : 1e-5,
-                                                                    'atol'         : 1e-12,
-                                                                    'mutation'     : (0.5, 1),
-                                                                    'recombination': 0.7,
-                                                                    'seed'         : 42,
-                                                                    'polish'       : True,
-                                                                    'callback'     : None,
-                                                                    'disp'         : False,
-                                                                    'init'         : 'latinhypercube',
-                                                                    'updating'     : 'immediate',
-                                                                    'workers'      : 1,
-                                                                     }
-
-    HIGH_ACCURACY = 2, 'high', {
-                                            'strategy':'best1bin',           # Best individual mutation strategy (often works well for precise solutions)
-                                            'max_nfev':50000,                 # Increase max iterations for even more generations and better convergence
-                                            'popsize':120,                   # Increase population size to explore more of the parameter space
-                                            'tol':1e-5,
-                                            'mutation':(0.7, 1.0),
-                                            'recombination':0.75,            # Increase recombination rate to allow better mixing of candidates
-                                            'polish':True,                   # Polish will use a local optimizer to refine the final solution
-                                            'callback':None,                 # No callback unless you want to monitor intermediate progress
-                                            'init':'latinhypercube',          # Latin Hypercube to maintain diverse population initialization
-                                            'atol':1e-12,                    # Decrease absolute tolerance for smaller-scale changes
-                                            'updating':'immediate',           # Deferred updates are better for parallelization in larger problems
-                                            'workers':1,                     # Use all available cores for parallel processing to speed up computation
-                                            'seed': 42,
-                                            }
-
-    CUSTOM = 3, _custom, {  # built on-the-fly from Settings. Do not edit here.
-                                        'strategy'     : 'best1bin',
-                                        'max_nfev'     : 100000,
-                                        'popsize'      : 1000,
-                                        'tol'          : 1e-9,
-                                        'mutation'     : (0.7, 1.2),
-                                        'recombination': 0.85,
-                                        'polish'       : True,
-                                        'callback'     : None,
-                                        'init'         : 'latinhypercube',
-                                        'atol'         : 1e-14,
-                                        'updating'     : 'immediate',
-                                        'workers'      : 1,
-                                        'seed': 42
-                                     }
-
-
+    @staticmethod
+    def _getStrategies():
+        return ['best1bin',  'best1exp',  'rand1exp',  'randtobest1exp',  'currenttobest1exp',  'best2exp',  'rand2exp',  'randtobest1bin',  'currenttobest1bin',  'best2bin',  'rand2bin',  'rand1bin']
+        
+        
     @staticmethod
     def getPreset(key, settingsHandler=None):
         """
@@ -302,7 +425,7 @@ class _DefaultParameters(Parameters):
     Note, this is a container only, not all parameters are needed at each minimisation and most of them are overridden on-the-fly .
     """
 
-    def __init__(self, settingsHandler, TiCount=1, DiCount=1):
+    def __init__(self, settingsHandler=None, TiCount=1, DiCount=1):
         """
         :param TiCount: int. the total number of required Tau per diffusion model needed to calculate the j(w) in the density function models.
                 Note this is only needed to initiate the parameter place-holder in the Minimiser.
@@ -315,36 +438,41 @@ class _DefaultParameters(Parameters):
         """
         super().__init__()
         self._settingsHandler = settingsHandler
-        
-        # S2 (initial value set on-the-fly based on data)
-        _s2 = self._settingsHandler.getTrait(sv.S2)
-        _s2f = self._settingsHandler.getTrait(sv.S2f)
-        _s2s = self._settingsHandler.getTrait(sv.S2s)
-        self.add(name=sv.S2, value=_s2.default_value, min=_s2.min, max=_s2.max, vary=True)
-        self.add(name=sv.S2f, value=_s2f.default_value, min=_s2f.min, max=_s2f.max, vary=True)
-        self.add(name=sv.S2s,value=_s2s.default_value, min=_s2s.min, max=_s2s.max, vary=True)
-
-        # Rex
-        _rex = self._settingsHandler.getTrait(sv.REX)
-        self.add(name=sv.REX,  value=_rex.default_value, min=_rex.min, max=_rex.max, vary=True)
-
-        # Te (set entirely on-the-fly based on the Tc and user drop factors)
-        self.add(name=sv.TE, value=2e-10, min=1e-12, max=1e-9, vary=True)
-        self.add(name=sv.Ts, value=2e-10, min=1e-12, max=1e-9, vary=True)
-        self.add(name=sv.Tf, value=2e-10, min=1e-12, max=1e-9, vary=True)
+        if self._settingsHandler is None: #if we don't have the user settings, then just initialised sensible values
+            self.add(name=sv.S2, value=0.85, min=0.75, max=1, vary=True)
+            self.add(name=sv.REX, value=1, min=0, max=5000, vary=True)
+            self.add(name=sv.TE, value=2e-10, min=1e-12, max=1e-9, vary=True)
 
         # Ti add the Tau parameter based on the diffusion model.   (set entirely on-the-fly, here is only a placeholder)
         tval, tmin, tmax = 1e-8, 1e-9, 1e-8
-        for i in range(1, TiCount+1):
+        for i in range(1, TiCount + 1):
             self.add(name=f'{sv.Ti}_{i}', value=tval, min=tmin, max=tmax, vary=True)
             # Ci # the Coefficient C is never set to vary=True.
             tiny = 1e-10
-            self.add(name=f'{sv.Ci}_{i}', value=1, min=1-tiny, max=1+tiny, vary=False)
+            self.add(name=f'{sv.Ci}_{i}', value=1, min=1 - tiny, max=1 + tiny, vary=False)
 
-        for i in range(1, DiCount + 1): # (set entirely on-the-fly, here is only a placeholder )
+        for i in range(1, DiCount + 1):  # (set entirely on-the-fly, here is only a placeholder )
             # add the D params for the tensor.
-            dval, dmin, dmax = 1/(6*tval), 1/(6*tmin), 1/(6*tmax)
+            dval, dmin, dmax = 1 / (6 * tval), 1 / (6 * tmin), 1 / (6 * tmax)
             self.add(name=f'{sv.Di}_{i}', value=dval, min=dmin, max=dmax, vary=True)
+
+        if self._settingsHandler is not None:
+            # S2 (initial value set on-the-fly based on data)
+            _s2 = self._settingsHandler.getTrait(sv.S2)
+            _s2f = self._settingsHandler.getTrait(sv.S2f)
+            _s2s = self._settingsHandler.getTrait(sv.S2s)
+            self.add(name=sv.S2, value=_s2.default_value, min=_s2.min, max=_s2.max, vary=True)
+            self.add(name=sv.S2f, value=_s2f.default_value, min=_s2f.min, max=_s2f.max, vary=True)
+            self.add(name=sv.S2s,value=_s2s.default_value, min=_s2s.min, max=_s2s.max, vary=True)
+
+            # Rex
+            _rex = self._settingsHandler.getTrait(sv.REX)
+            self.add(name=sv.REX,  value=_rex.default_value, min=_rex.min, max=_rex.max, vary=True)
+
+            # Te (set entirely on-the-fly based on the Tc and user drop factors)
+            self.add(name=sv.TE, value=2e-10, min=1e-12, max=1e-9, vary=True)
+            self.add(name=sv.Ts, value=2e-10, min=1e-12, max=1e-9, vary=True)
+            self.add(name=sv.Tf, value=2e-10, min=1e-12, max=1e-9, vary=True)
 
     @property
     def asDict(self):

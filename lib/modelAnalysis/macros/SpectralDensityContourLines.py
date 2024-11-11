@@ -30,7 +30,7 @@ __date__ = "$Date: 2022-02-02 14:08:56 +0000 (Wed, February 02, 2022) $"
 
 import numpy as np
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
-import ccpn.framework.lib.experimentAnalysis.ExperimentConstants as constants
+import ccpn.framework.lib.experimentAnalysis.experimentConstants as constants
 import ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib as sdl
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.SpectralDensityFunctions import _Jmod
 from ccpn.AnalysisDynamics.lib.modelAnalysis.src.RateModels import _calculateR1, _calculateR2 , _calculateHetNoe

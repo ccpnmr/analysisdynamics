@@ -124,7 +124,7 @@ class RunConsistencyTestPopup(CcpnDialogMainWidget):
         from ccpn.util.Path import aPath
         import ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib as sdl
         from ccpn.AnalysisDynamics.lib.modelAnalysis.src.io._inputDataLoader import Rates_Excel_DataLoader
-        from ccpn.framework.lib.experimentAnalysis.ExperimentConstants import N15gyromagneticRatio, HgyromagneticRatio
+        from ccpn.framework.lib.experimentAnalysis.experimentConstants import N15gyromagneticRatio, HgyromagneticRatio
         from sklearn.decomposition import PCA
         from sklearn.preprocessing import StandardScaler
         import itertools

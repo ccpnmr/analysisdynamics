@@ -24,7 +24,7 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 #=========================================================================================
 
 
-from ccpn.framework.lib.experimentAnalysis import ExperimentConstants as constants
+from ccpn.framework.lib.experimentAnalysis import experimentConstants as constants
 from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation import spectralDensityLib as sdl
 
 class SDMConstants:

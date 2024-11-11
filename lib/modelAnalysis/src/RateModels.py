@@ -33,7 +33,7 @@ import math
 import numpy as np
 from numba import jit
 from collections import OrderedDict
-from ccpn.framework.lib.experimentAnalysis.ExperimentConstants import GAMMA_HN
+from ccpn.framework.lib.experimentAnalysis.experimentConstants import GAMMA_HN
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 
 

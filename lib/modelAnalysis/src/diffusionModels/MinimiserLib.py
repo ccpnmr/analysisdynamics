@@ -297,9 +297,9 @@ class MinimiserSettingsPreset(DataEnum):
     LOW_ACCURACY = 0, 'low',  {
                                             'strategy'                : 'rand1bin',
                                             'max_nfev'              : 6000,
-                                            'popsize'               : 20,
+                                            'popsize'               : 15,
                                             'tol'                        : 1e-5,
-                                            'atol'                      : 1e-12,
+                                            'atol'                      : 1e-9,
                                             'mutation'              : (0.5, 1),
                                             'recombination'     : 0.7,
                                             'polish'                  : True,
@@ -311,7 +311,7 @@ class MinimiserSettingsPreset(DataEnum):
                                             }
 
     MEDIUM_ACCURACY = 1, 'medium', {
-                                            'strategy'     : 'rand1bin',
+                                            'strategy'     : 'best1bin',
                                             'max_nfev'     : 10000,
                                             'popsize'      : 50,
                                             'tol'          : 1e-6,
@@ -321,7 +321,7 @@ class MinimiserSettingsPreset(DataEnum):
                                             'polish'       : True,
                                             'callback'     : None,
                                             'disp'         : False,
-                                            'init'         : 'sobol',
+                                            'init'         : 'latinhypercube',
                                             'updating'     : 'immediate',
                                             'workers'      : 1,
                                             }

@@ -233,9 +233,21 @@ def _plotRates(ratesFiles, steps=None):
 
     markers = ['.', '*', '+', 'o', 'x', 'D', ',', 's', 'd']
     rates = [sv.R1, sv.R2, sv.HETNOE]
+
     # ~~~~~ Plot Experimental vs Computed Rates ~~~~~
+    # get the fields count
+    fieldsCounts = []
+    for row_index, modelDataPath in enumerate(ratesFiles):
+        modelDataPath = aPath(modelDataPath)
+        df = pd.read_csv(str(modelDataPath))
+        model_id = df['model_id'].values[0]
+        colour = list(colours.values())[row_index]
+        columns = _getColumnsByPrefixes(df, rates)
+        fields = _extractFieldsByPrefixes(columns, rates)
+        fieldsCounts.append(len(fields))
+    maxFieldCount = max(fieldsCounts)
     fig = plt.figure()
-    gs = fig.add_gridspec(3, 2, hspace=0, wspace=0.25)
+    gs = fig.add_gridspec(len(rates), maxFieldCount, hspace=0, wspace=0.25)
     axs = gs.subplots()  #sharex='col', sharey='row')
 
     for row_index, modelDataPath in enumerate(ratesFiles):
@@ -251,7 +263,11 @@ def _plotRates(ratesFiles, steps=None):
         last_subset = df.loc[last_subset_start:last_subset_start + x - 1]
         for col_index, field in enumerate(fields):
             for rateIndex, rate in enumerate(rates):
-                rateAx = axs[rateIndex, col_index]
+                if len(fields)>1:
+                    rateAx = axs[rateIndex, col_index]
+                else:
+                    rateAx = axs[rateIndex]
+
                 expValues = last_subset[f'{rate}_{field}'].values
                 pValues = last_subset[f'{rate}_{field}_p'].values
                 if steps is not None:
@@ -269,10 +285,48 @@ def _plotRates(ratesFiles, steps=None):
                 rateAx.tick_params(axis='x', labelsize=6)
                 rateAx.set_ylabel(f'{rate}', fontsize=7, va='center', ha='center')
                 rateAx.tick_params(axis='y', labelsize=6)
-    axs[0,0].legend(loc='upper right', fontsize=5)
+    # axs[0,0].legend(loc='upper right', fontsize=5)
     return fig
 
-def _plotProgressData(progressDataPath, outputPdfPath, plotMinimisationStatistics =False, plotTail=False):
+def _plotParamsProgress(ratesFiles, steps=None):
+
+    markers = ['.', '*', '+', 'o', 'x', 'D', ',', 's', 'd']
+    params = [sv.S2, sv.TE, sv.REX]
+    # ~~~~~ Plot Experimental vs Computed Rates ~~~~~
+    fig = plt.figure()
+    gs = fig.add_gridspec(3, 1)
+    axs = gs.subplots()  #sharex='col', sharey='row')
+
+    for row_index, modelDataPath in enumerate(ratesFiles):
+        modelDataPath = aPath(modelDataPath)
+        df = pd.read_csv(str(modelDataPath))
+        model_id = df['model_id'].values[0]
+        colour = list(colours.values())[row_index]
+        columns = _getColumnsByPrefixes(df, params)
+        # if we have multiple runs, take only the last subset (e.g.: last montecarlo sampling)
+        x = df['iter'].max()
+        last_subset_start = df[df['iter'] == 1].index[-1]
+        last_subset = df.loc[last_subset_start:last_subset_start + x - 1]
+
+        for columnIdx, column in enumerate(columns):
+            rateAx = axs[columnIdx]
+            paramValues = last_subset[column].values
+            if steps is not None:
+                # Set major ticks only every 10 units
+                major_ticks = np.arange(0, steps, 10)  # Ticks at 0, 10, 20, ..., 90
+                rateAx.set_xticks(major_ticks)
+                # Set the x-tick labels to be reversed from -100 to -1
+                rateAx.set_xticklabels(np.arange(-steps, 0, 10))  # Labels at -100, -90, ..., -10
+                paramValues = getLastElements(paramValues, steps)
+            rateAx.plot(paramValues, color=colour, linestyle=' ', marker=markers[row_index], label=f'Model {model_id}', ms=2)
+            rateAx.set_xlabel('Iteration count', fontsize=7)
+            rateAx.tick_params(axis='x', labelsize=6)
+            rateAx.set_ylabel(f'{column}', fontsize=7, va='center', ha='center')
+            rateAx.tick_params(axis='y', labelsize=6)
+    axs[0].legend(loc='upper right', fontsize=5)
+    return fig
+
+def _plotProgressData(progressDataPath, outputPdfPath, plotRates=True, plotMinimisationStatistics=False, plotTail=False, plotParams=False ):
     """
     topDir/ resultDir / model / tables / group dirs/ residue dirs / .csv
     -  # loop over each file we have per residue and concat dataframes
@@ -295,18 +349,31 @@ def _plotProgressData(progressDataPath, outputPdfPath, plotMinimisationStatistic
             resName = residueDirPath.name
             msg = f'Processing progress data for residue {resName}. Updating pdf report ({outputPdfPath})... \n'
             sys.stdout.write(msg)
-
-            fig = _plotRates(sorted_files)
-            fig.suptitle(f'Residue {resName} - Experimental vs Computed rates')
-            pdf.savefig(fig)
-            plt.close(fig)
-            # # ~~~~~ Plot last minimisation region ~~~~~
-            if plotTail:
-                tail_iterCount = 50
-                fig = _plotRates(sorted_files, tail_iterCount)
-                fig.suptitle(f'Iteration tail for Residue {resName} - Experimental vs Computed rates')
+            if plotRates:
+                fig = _plotRates(sorted_files)
+                fig.suptitle(f'Residue {resName} - Experimental vs Computed rates')
                 pdf.savefig(fig)
                 plt.close(fig)
+                # # ~~~~~ Plot last minimisation region ~~~~~
+                if plotTail:
+                    tail_iterCount = 50
+                    fig = _plotRates(sorted_files, tail_iterCount)
+                    fig.suptitle(f'Iteration tail for Residue {resName} - Experimental vs Computed rates')
+                    pdf.savefig(fig)
+                    plt.close(fig)
+
+            if plotParams:
+                fig = _plotParamsProgress(sorted_files)
+                fig.suptitle(f'Residue {resName} - Optimised Params')
+                pdf.savefig(fig)
+                plt.close(fig)
+                # # ~~~~~ Plot last minimisation region ~~~~~
+                if plotTail:
+                    tail_iterCount = 50
+                    fig = _plotRates(sorted_files, tail_iterCount)
+                    fig.suptitle(f'Iteration tail for Residue {resName} - Optimised Params')
+                    pdf.savefig(fig)
+                    plt.close(fig)
 
             # ~~~~~ Plot Minimisation Statistics ~~~~~
             if plotMinimisationStatistics:
@@ -357,9 +424,10 @@ def _plotProgressData(progressDataPath, outputPdfPath, plotMinimisationStatistic
 
 if __name__ == '__main__':
 
-    p =f'//Users/luca/Documents/V3-testings/ModelAnalysisil6/ModelAnalysisIL6_01-11-24_16-55/Axially-Symmetric/tables/_progress_data_model_selection'
-    p2 =f'/Users/luca/Documents/V3-testings/ModelAnalysis_kv11/ModelAnalysis_kv11_01-11-24_23-18/Anisotropic/tables/_progress_data_final_optimisation'
-    # _plotProgressData(p, f'{p}/model_selection.pdf')
-    _plotProgressData(p2,  f'{p2}/final_optimisation.pdf')
+    p =f'/Users/luca/Documents/V3-testings/gb3_1F_iso_low/gb3_1F_iso_low_14-11-24_10-22/Isotropic/tables/_progress_data_model_selection'
+    p2 =f'/Users/luca/Documents/V3-testings/gb3_1F_iso_low/gb3_1F_iso_low_14-11-24_10-22/Isotropic/tables/_progress_data_final_optimisation'
+
+    _plotProgressData(p, f'{p}/model_selection.pdf')
+    _plotProgressData(p2,  f'{p2}/final_optimisation.pdf', plotRates=True, plotParams=False)
 
 

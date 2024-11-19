@@ -210,14 +210,6 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                      },
                                                  callback=self._sdmodelCallback,
                                                  )
-        advRow += 1
-        self.optimiseModelsW = CheckBoxCompoundWidget(advContentsFrame, labelText='Optimise All Models',
-                                                     checked=False,
-                                                     enabled=True,
-                                                    maximumWidths=(300, 200),
-                                                     grid=(advRow, 0), gridSpan=(1, 1),
-                                                     callback=None,
-                                                     )
 
         advRow += 1
 
@@ -383,7 +375,6 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.minimisationAccuracy = self.minimisationAccuracyW.getText().lower()
         self.settingsHandler._updateMinimiserSettingsFromPreset()
         self.settingsHandler.ensembleModel_ID = int(self.ensembleModel_IDw.getValue())
-        self.settingsHandler.optimiseAllModels = bool(self. optimiseModelsW.get())
         self.settingsHandler.storeModelSelectionMinimisationProgress = bool(self.saveMinimisationProgressW.get())
 
         self.settingsPath = runOutputDirPath / aPath('settings.json')

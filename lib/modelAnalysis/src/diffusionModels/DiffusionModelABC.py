@@ -61,11 +61,16 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 
 from abc import ABC
 from collections import defaultdict
+
+import pylab as p
+
 from ccpn.util.Path import aPath, fetchDir
 import numpy as np
 import sys
 import time
 import pandas as pd
+import gc
+from scipy.stats import binned_statistic
 from lmfit import Parameters, Minimizer
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 from ccpn.util.Common import modifyByFraction
@@ -74,12 +79,51 @@ from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectral
 from .MinimiserLib import MinimiserSettingsPreset, _DefaultParameters
 from ..RateModels import RatesHandler
 from ..SpectralDensityFunctions import SDFHandler
-from ..modelSelectionLib import _ModelSelection, _getBestDiffusionModel
+from ..modelSelectionLib import _ModelSelection, _getBestDiffusionModel, _calculateModelScore, _FUNDICT
 from ..minimisationScoringFunctions import calculateChiSquared
 from ..SpectralDensityFunctionsConstants import SDMConstants
 from ..io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER, MA_USR_LOGGER
 from ..conversions import formatElapsedTime
 
+def findBins(y, binMethod='percentage', percentage=0.2 ):
+    """
+    Automatically finds bins for a 1D array and returns bin details.
+
+    :param y: Input 1D array.
+    :param binMethod: Method for determining bin count. Options:
+                      - 'freedman-diaconis' (default): Robust algorithm.
+                      - 'sqrt': Square root rule.
+                      - 'sturges': Sturges' rule.
+    :return: Dictionary with bins, mostCommonBinNumber, highestValues.
+    """
+    y = np.asarray(y)
+    # Calculate bin count based on the chosen method
+    if binMethod == 'sqrt':
+        binCount = int(np.sqrt(len(y)))
+    elif binMethod == 'sturges':
+        binCount = int(np.ceil(np.log2(len(y)) + 1))
+    elif binMethod == "percentage":
+        if percentage is None or percentage <= 0 or percentage > 1:
+            raise ValueError("Percentage must be in the range (0, 1].")
+        total_length = len(y)
+        binCount = int(total_length * percentage)
+    else:
+        binCount = int(len(y) / 5)  #fallback
+
+    # Bin the data
+    statistics, edges, binNumbers = binned_statistic(y, y, bins=binCount, statistic='median')
+
+    # Find the most common bin number
+    mostCommonBinNumber = np.argmax(np.bincount(binNumbers[~np.isnan(binNumbers)]))
+
+    # Extract values in the most common bin
+    highestValues = y[binNumbers == mostCommonBinNumber]  # Matching bin numbers
+
+    return {
+        "bins": edges,
+        "mostCommonBinNumber": mostCommonBinNumber,
+        "highestValues": highestValues
+    }
 
 class DiffusionModelHandler(object):
     """
@@ -171,7 +215,7 @@ class DiffusionModelHandler(object):
                 if self.settingsHandler.generatePlots:
                     self.parent.producePlots()
 
-        sys.stdout.write(f'Model Analysis completed.\n')
+        sys.stdout.write(f'Model Analysis completed. See results in {self.outputsHandler.outputDirPath}.\n')
 
 class NestedDefaultDict(dict):
     def __init__(self, depth, currentLevel=1):
@@ -206,7 +250,6 @@ class LipariSzaboModel(ABC):
         self.rateColumns = self._settingsHandler.computingRates
         self.rateErrColumns = self._settingsHandler.computingRateErrors
         self._errIter = self._settingsHandler.errorCalculationIterations
-        self._optimiseAllModels = self._settingsHandler.optimiseAllModels
         self._estimateTc_applyLowNoeFilter = self._settingsHandler.estimateTc_applyLowNoeFilter
         self._estimateTc_NoeThreshold = self._settingsHandler.estimateTc_NoeThreshold
         self._estimateTc_excludedIndicesByNoeThresh = {} # key: spectrometerFreq, values: 1d Array indices
@@ -246,22 +289,23 @@ class LipariSzaboModel(ABC):
             1. **Initial Estimation**:
                 - Performs an analytical estimation for correlation times (Ti), diffusion coefficients (Di),
                   and the order parameter (S²) for each residue using initial estimates.
-            2. **Model Selection**:
-                - During this step, the Di parameters remain fixed, and the best diffusion model for each residue is selected based on local minimization.
-            3. **Final Optimisation**:
+
+            2. **Optimisation**:
                 - Uses the results from the model selection step to further optimize individual residues, allowing Di to vary.
+
+            3. **Model Selection**:
+                - Simple filter. The best diffusion model for each residue is selected based on the modelSelection method.
 
         """
         getModelAnalysisLogger().info('--- Minimisation started ---')
         startTime = time.time()
-        dataGroupedByResidue = self._diffusionModelHandler.getRatesData().groupby(sv.NMRRESIDUECODE)
-        self._initialEstimates(stepCount=1)                                                                   # Step 1) Initial analytical estimation for Ti, Di, S^2
-        df = self._localModelSelection(dataGroupedByResidue, stepCount=2)           # Step 2) Model selection. Local Minimisation for each residue data at Di fixed
-        self._finalOptimisation(df, stepCount=3)                                                           # Step 3) Final Optimisation for individual residues with Di variable
+        self._initialEstimates(stepCount=1)                                                                  # Step 1) Initial analytical estimation for Ti, Di, S^2
+        df = self._initialiseDataResult()
+        self._runMinimisers(df, stepCount=2)                                                           # Step 2) Final Optimisation for individual residues with Di variable
         elapsedTime = formatElapsedTime(startTime, time.time())
         getModelAnalysisLogger().info(f'--- Minimisation completed in {elapsedTime} ---')
 
-    # ~~~~~~ Base Calculation Routines (Subclassed) ~~~~~~~ #
+    # ----- Base Calculation Routines (Subclassed) -----
 
     def _getCiValues(self, DiValues, residueCode):
         """
@@ -302,7 +346,7 @@ class LipariSzaboModel(ABC):
         Diso = 1 / (6 * Tc)
         return Diso
 
-    # ~~~~~~ Initial Estimates ~~~~~~~ #
+    # ----- Initial Estimates -----
 
     def _getInitialDiEstimatesFromTc(self, Tc):
         """Subclassed in the various model.  """
@@ -313,7 +357,6 @@ class LipariSzaboModel(ABC):
             Exclusion filter available:
                 - residues showing NOE values below threshold (which are indicative of fast internal mobility)
                 - residues where their rates Relative Deviation is above threshold (which are indicative of significant R_ex contributions to R_2eff)
-
          """
         ratesDataBySF = self._diffusionModelHandler.getRatesDataBySF()
         taucFields = []
@@ -386,11 +429,9 @@ class LipariSzaboModel(ABC):
             exclNoeResCodes  = resCode[noeInd]
             exclRRDResCodes  = resCode[rrdInd]
             excludedByField[sf] = [exclNoeResCodes, exclRRDResCodes]
-
-
         return excludedByField
 
-    # ~~~~~~ Theoretical Rates ~~~~~~~ #
+    # ----- Theoretical Rates -----
 
     @staticmethod
     def _calculateRatesFromParams(paramDict, sdModel, neededRates, constantsDict):
@@ -417,7 +458,7 @@ class LipariSzaboModel(ABC):
                 predictedRates.append(RatesHandler.calculate(*_rateArgs))  # signature: *(rateName, d2, c2, j0, jH, jHmN, jHpN, jN, ^rex^) ^rex->R2-only^
         return np.array(predictedRates)
 
-    # ~~~~~~ Main Processing  Routines ~~~~~~~ #
+    # ----- Main Processing  Routines -----
 
     @staticmethod
     def _localObjectiveFunction(params, diffusionModel, sdModel, neededRates, expRates, expErrors, constantsDict, residueCode):
@@ -453,60 +494,17 @@ class LipariSzaboModel(ABC):
         self._logInitialEstimates()
         self._saveToFrameInitialEstimates(stepCount=stepCount)
 
-    def _localModelSelection(self, dataGroupedByResidue, stepCount):
-        resultRows = []
-        getModelAnalysisLogger().info(f'Starting model Selection with initial Tc (s): {self._initialTc} ...')
-        for residueCode, residueData in dataGroupedByResidue:
-            minimiserResult = self._minimiseResidue(residueData, DiValues=self._initialDi, varyTensorParams=False, iterationCount=stepCount)
-            _rowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=True, addRates=True)
-            if minimiserResult is not None:
-                _rowRes[sv.MODEL_ID] = minimiserResult.model_id
-                _rowRes[sv.MODEL_SCORE] = minimiserResult._modelSelectionScore
-                _rowRes[sv.MINIMISER_OBJ] = minimiserResult
-                for i, (paramName, param) in enumerate(minimiserResult.params.items()):
-                    _rowRes[paramName] = param.value
-                    _rowRes[f'{paramName}{sv._ERR}'] = np.nan
-                Dis = _DefaultParameters._getDiValuesFromParams(minimiserResult.params)  # Dis should be the same as DiValues they were fixed in the first minimisation step.
-                tiValues = self._getTiFromDi(Dis)
-                ciValues = self._getCiValues(Dis, residueCode)
-                for i, value in enumerate(tiValues):
-                    _rowRes[f'{sv.Ti}_{i + 1}'] = tiValues[i]
-                    _rowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
-            residueData.sort_values(by=sv.SF, inplace=True)
-            ratesExp = residueData[self.rateColumns].values.flatten()
-            errorsExp = residueData[self.rateErrColumns].values.flatten()
-            _rowRes['rates'] = ratesExp
-            _rowRes[f'rates{sv._ERR}'] = errorsExp
-            resultRows.append(_rowRes)
-            if self._storeMinimisationProgress:
-                self._writeMinimisationProgressData(residueCode=residueCode, removeDataAfterExport=True)
-
-        globalDataFrame = pd.DataFrame(resultRows)
-        tcMedian, tcErrMedian = self._getFinalTc(globalDataFrame)
-        globalDataFrame[sv.TC] = tcMedian
-        globalDataFrame[sv.TC_ERR] = tcErrMedian
-        dataFrameName = f'Step_{stepCount}_Model_Selection'
-        self.resultDataFrames[dataFrameName] = globalDataFrame
-
-        return globalDataFrame
-
-    def _finalOptimisation(self, globalDataFrame, stepCount):
+    def _runMinimisers(self, globalDataFrame, stepCount):
         self._currentProgressGroup = self._progress_data_final_optimisation
         finalResultRows = defaultdict(list)
-        finalResultRowsByBestModel = []
         getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {self._initialTc} ...')
         for ix, row in globalDataFrame.iterrows():
             residueCode = row[sv.NMRRESIDUECODE]
-            # Optimise only the best model based on the previous model selection or optimise all models.
-            sdModels = []
-            bestModel = self._diffusionModelHandler.sdfHandler.getById(row[sv.MODEL_ID])
-            if self._optimiseAllModels:
-                for model_id in self._diffusionModelHandler._getSDFmodel_ids():
-                    sdModels.append(self._diffusionModelHandler.sdfHandler.getById(model_id))
-            else:
-                sdModels = [bestModel]
+            # Optimise all models.
+            sdModels = [self._diffusionModelHandler.sdfHandler.getById(model_id)  for model_id in self._diffusionModelHandler._getSDFmodel_ids()]
             for sdModel in sdModels:
-                _mcRowRes = self._initialiseOutputDataStructure(residueCode, addMinimiserObj=False, addRates=False)
+                model_id = sdModel.model_id
+                _mcRowRes = self._newResultDictForResidueCode(residueCode, addMinimiserObjColumn=False, addRateColumns=False)
                 if sdModel is None:
                     continue
                 neededParams = sdModel.optimisedParams
@@ -536,7 +534,7 @@ class LipariSzaboModel(ABC):
                 constantsDict = self._getConstantsDict()
                 minimiserKwargs = {
                                     'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode),
-                                   'iter_cb':self._storeMinimiserIterationProgress
+                                   'iter_cb':self._storeMinimiserIterationProgress if self._storeMinimisationProgress else None,
                                    }
                 mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod=sv.DIFFERENTIAL_EVOLUTION, nSamples=self._errIter, **minimiserKwargs)
                 mc.minimiseOptions = self._minimiserSettings
@@ -545,14 +543,20 @@ class LipariSzaboModel(ABC):
 
                 _mcRowRes[sv.NMRRESIDUECODE] = residueCode
                 # When the minimiser fails to converge and a parameter’s result hits its boundary (min or max), it often indicates that the minimisation process couldn’t find an optimal solution for that parameter.
-                failed = any(
-                        param.value == param.min or
-                        param.value == param.max or
-                        param.value is None or
-                        np.isnan(param.value) for param in mcParams.values()
-                        )
+                # we need to add a FLag if the minimisation failed or hit the boundary
+                rtol = 0.05  # used to check if the change is less than 5% from the boundary
+                atol = 1e-12  # absolute tolerance (atol) to account for small numbers
+                failed = False
+                for paramName, param in mcParams.items():
+                    if paramName.startswith(sv.Di):
+                        continue
+                    _p = params.get(paramName)
+                    paramBounds = [_p.min, _p.max]
+                    if any(np.isclose(param.value, paramBounds, rtol=rtol, atol=atol)):
+                        failed = True
+                    if param.value in [np.nan, None, np.inf, -np.inf]:
+                        failed = True
                 _mcRowRes[sv.FAILED] = failed  # Add a flag column to indicate if the fit had issues. We could add another step to go back to these '"failed" residues and re-minimise
-
                 for i, (paramName, param) in enumerate(mcParams.items()):
                     _mcRowRes[paramName] = param.value
                     _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr if not failed else np.nan
@@ -572,82 +576,76 @@ class LipariSzaboModel(ABC):
                     _mcRowRes[f'{sv.Ti}_{i + 1}'] = tiValues[i]
                     _mcRowRes[f'{sv.Ti}_{i + 1}{sv._ERR}'] = tiErrs[i]
                     _mcRowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
-                finalResultRows[sdModel.model_id].append(_mcRowRes)
-                if sdModel == bestModel:
-                    finalResultRowsByBestModel.append(_mcRowRes)
+                _mcRowRes[sv.RATESCOUNT] = len(ratesExp)
+                finalResultRows[model_id].append(_mcRowRes)
                 getModelAnalysisLogger(MA_USR_LOGGER).info(f'Optimisation completed for residueCode: {residueCode}. Model_ID: {sdModel.model_id}. {mcParams.valuesdict()}.')
 
             if self._storeMinimisationProgress:
                 self._writeMinimisationProgressData(residueCode=residueCode, removeDataAfterExport=True)
+            self._progressData.pop(residueCode, None) # avoid memory leaks
+            self._resultsToDataFrame(finalResultRows)
 
-        if self._optimiseAllModels:  # create the dataFrame only if necessary
-            for modId, rows in finalResultRows.items():
-                _mcResult = pd.DataFrame(rows)
-                tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
-                _mcResult[sv.TC] = tcMedian
-                _mcResult[sv.TC_ERR] = tcErrMedian
-                dataFrameName = f'Step_{stepCount}_sdModel-{modId}_Final_Optimisation'
-                self.resultDataFrames[dataFrameName] = _mcResult
-        bestModelDataFrame = pd.DataFrame(finalResultRowsByBestModel)
+
+    # ----- Processing Sub Routines -----
+
+
+    # ----- Frame  Routines -----~ #
+    
+    def _initialiseDataResult(self):
+        """ Create a result DataFrame with the information we have so far. It will be populated during the following minimisations."""
+        resultRows = []
+        dataGroupedByResidue = self._diffusionModelHandler.getRatesData().groupby(sv.NMRRESIDUECODE)
+        for residueCode, residueData in dataGroupedByResidue:
+            _rowRes = self._newResultDictForResidueCode(residueCode, addMinimiserObjColumn=False, addRateColumns=True)
+            _rowRes[sv.MODEL_ID] = None
+            _rowRes[sv.MODEL_SCORE] = None
+            _rowRes[sv.MINIMISER_OBJ] = None
+            params = self._defaultMinimiserParams
+            for i, (paramName, param) in enumerate(params.items()):
+                _rowRes[paramName] = param.value
+                _rowRes[f'{paramName}{sv._ERR}'] = np.nan
+            Dis = self._initialDi
+            tiValues = self._getTiFromDi(Dis)
+            ciValues = self._getCiValues(Dis, residueCode)
+            for i, value in enumerate(tiValues):
+                _rowRes[f'{sv.Ti}_{i + 1}'] = tiValues[i]
+                _rowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
+            residueData.sort_values(by=sv.SF, inplace=True)
+            ratesExp = residueData[self.rateColumns].values.flatten()
+            errorsExp = residueData[self.rateErrColumns].values.flatten()
+            _rowRes['rates'] = ratesExp
+            _rowRes[f'rates{sv._ERR}'] = errorsExp
+            _rowRes[sv.RATESCOUNT] = len(ratesExp)
+            resultRows.append(_rowRes)
+        globalDataFrame = pd.DataFrame(resultRows)
+        tcMedian, tcErrMedian = self._getFinalTc(globalDataFrame)
+        globalDataFrame[sv.TC] = tcMedian
+        globalDataFrame[sv.TC_ERR] = tcErrMedian
+        return globalDataFrame
+
+    def _resultsToDataFrame(self, finalResultRows):
+        modelsDataFrames = []
+        for modId, rows in finalResultRows.items():
+            _mcResult = pd.DataFrame(rows)
+            tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
+            _mcResult[sv.TC] = tcMedian
+            _mcResult[sv.TC_ERR] = tcErrMedian
+            modelsDataFrames.append(_mcResult)
+        # combine each Model DataFrame into one and do the selection
+        _df = pd.concat(modelsDataFrames, axis=0, ignore_index=True)
+        self.resultDataFrames['combined_models'] = _df
+        _df = _df.dropna(subset=[sv.CHISQR])
+        _df = _df[~_df[sv.FAILED]]
+        _df[sv.MODEL_SCORE] = _df.apply(_calculateModelScore, axis=1)
+        bestModelDataFrame = _df.loc[_df.groupby(sv.NMRRESIDUECODE)[sv.MODEL_SCORE].idxmin()]
         tcMedian, tcErrMedian = self._getFinalTc(bestModelDataFrame)
         bestModelDataFrame[sv.TC] = tcMedian
         bestModelDataFrame[sv.TC_ERR] = tcErrMedian
-        dataFrameName = f'Step_{stepCount}_bestModels_Final_Optimisation'
+        dataFrameName = f'Results_by_best_models'
         self.resultDataFrames[dataFrameName] = bestModelDataFrame
         self._finalDataFrame = bestModelDataFrame
 
-    # ~~~~~~ Processing Sub Routines ~~~~~~~ #
-
-    def _minimiseResidue(self, residueData, DiValues, varyTensorParams=True, iterationCount=1, sdfModels=None):
-        sdfHandler = self._diffusionModelHandler.sdfHandler
-        constantsDict = self._getConstantsDict()
-        sdfModels = sdfModels or self._diffusionModelHandler._getSDFmodel_ids()
-        residueData.sort_values(by=sv.SF, inplace=True)
-        ratesExp, errorsExp = self._getRatesAndErrors(residueData)
-        residueCode = residueData[sv.NMRRESIDUECODE].values[0]
-        results, usedModels = [], []
-        for model_id in sdfModels:
-            result, sdModel = self._runMinimisationForModel(model_id, sdfHandler, DiValues, varyTensorParams, ratesExp, errorsExp, constantsDict, residueCode)
-            if result:
-                results.append(result)
-            usedModels.append(sdModel)
-        return self._processMinimisationResults(residueCode, usedModels, results, len(ratesExp), iterationCount)
-
-    def _runMinimisationForModel(self, model_id, sdfHandler, DiValues, varyTensorParams, ratesExp, errorsExp, constantsDict, residueCode):
-        sdModel = sdfHandler.getById(model_id)
-        params = self._setupMinimiserParams(sdModel.optimisedParams, DiValues, varyTensorParams)
-        getModelAnalysisLogger(MA_INTERNAL_LOGGER).info(f'Computing Model id {model_id} with params: {params}')
-        try:
-            minimizer = self._createLocalMinimiser(params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id)
-            result = minimizer.minimize(method=sv.DIFFERENTIAL_EVOLUTION, **self._minimiserSettings,  nan_policy='propagate')
-            result.model_id = model_id
-            return (result if result.success else None, sdModel)
-        except Exception as error:
-            getModelAnalysisLogger(MA_INTERNAL_LOGGER).warn(f'Minimisation Failed for residueCode: {residueCode}. Model id: {model_id}. Exit with error {error}')
-            return None, None
-
-    def _createLocalMinimiser(self, params, sdModel, ratesExp, errorsExp, constantsDict, residueCode, model_id):
-        minimiserArgs = (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode)
-        if self._storeMinimisationProgress:
-            return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION, iter_cb=self._storeMinimiserIterationProgress, nan_policy='propagate')
-        return Minimizer(self._localObjectiveFunction, params, fcn_args=minimiserArgs, method=sv.DIFFERENTIAL_EVOLUTION,  nan_policy='propagate')
-
-    def _processMinimisationResults(self, residueCode, usedModels, results, n, iterationCount):
-        bestResult = self._modelSelectionObj._getBestModel(residueCode, usedModels, results, n, iterationCount)
-        if bestResult:
-            getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation completed for residueCode: {residueCode}. Model_ID: {bestResult.model_id}. {bestResult.params.valuesdict()}. _modelSelectionScore: {bestResult._modelSelectionScore}')
-            return bestResult
-        getModelAnalysisLogger(MA_USR_LOGGER).info(f'Minimisation failed for residueCode: {residueCode}.')
-        return None
-
-    # ~~~~~~ Frame  Routines ~~~~~~~ #
-
-    def _getRatesAndErrors(self, residueData):
-        ratesExp = residueData[self.rateColumns].values.flatten()
-        errorsExp = residueData[self.rateErrColumns].values.flatten()
-        return ratesExp, errorsExp
-
-    def _initialiseOutputDataStructure(self, residueCode, addMinimiserObj=False, addRates=False ):
+    def _newResultDictForResidueCode(self, residueCode, addMinimiserObjColumn=False, addRateColumns=False):
         rowDict = dict()
         rowDict[sv.NMRRESIDUECODE] = residueCode
         rowDict[sv.MODEL_ID] = None
@@ -661,9 +659,9 @@ class LipariSzaboModel(ABC):
             rowDict[f'{sv.Ci}_{i + 1}'] = np.nan
         rowDict[sv.TC] = np.nan
         rowDict.update(self._defaultMinimiserParams._getAsEmptyDict(True))
-        if addMinimiserObj:
+        if addMinimiserObjColumn:
             rowDict[sv.MINIMISER_OBJ] = None
-        if addRates:
+        if addRateColumns:
             rowDict['rates'] = []
             rowDict[f'rates{sv._ERR}'] = []
         return rowDict
@@ -727,8 +725,10 @@ class LipariSzaboModel(ABC):
                 dataFrame = self._reorderColumns(dataFrame)
                 dataFrame.to_csv(outputPath)
                 del dataFrame # no need to keep in memory (can be 1000s!)
+
             if removeDataAfterExport:
                 self._progressData.pop(residueCode, None)
+            gc.collect()
 
     def writeResults(self):
         """ Save the various frames."""
@@ -749,7 +749,6 @@ class LipariSzaboModel(ABC):
             paramDict[sv.Ci] = diffusionModel._getCiValues(Dis, residueCode)
             paramDict[sv.Ti] = diffusionModel._getTiFromDi(Dis)
             predictions = diffusionModel._calculateRatesFromParams(paramDict, sdModel, neededRates=neededRates, constantsDict=constantsDict)
-
             x2 = self._getChiSquared(expRates, predictions, expErrors)
             # Define the iteration data dictionary
             iteration_data = {
@@ -782,7 +781,7 @@ class LipariSzaboModel(ABC):
         except Exception as e:
             getModelAnalysisLogger().warn(f'Cannot store progress. {e}')
 
-    # ~~~~~~ Helper  Routines ~~~~~~~ #
+    # ----- Helper  Routines -----
 
     @staticmethod
     def _getChiSquared(expRates, predictions, expErrors):
@@ -836,7 +835,7 @@ class LipariSzaboModel(ABC):
                 tcErrMedian = np.nanmedian(np.array(meanErrs))
         return tcMedian, tcErrMedian
 
-    # ~~~~ Parameters Setup ~~~~~~~ #
+    # ~~~~ Parameters Setup -----
 
     def _setupMinimiserParams(self, neededParams, DiValues, varyTensorParams):
         params = self._defaultMinimiserParams.getNewParamsByNames(neededParams)
@@ -855,7 +854,7 @@ class LipariSzaboModel(ABC):
         if sv.TE in params:
             params[sv.TE].set(value=self._estimateTeValues[0], vary=True, min=self._estimateTeValues[1], max=self._estimateTeValues[2])
 
-    # ~~~~~~~ Logging ~~~~~~ #
+    # ----- Logging -----
 
 
     def _logInitialEstimates(self):
@@ -872,7 +871,6 @@ class LipariSzaboModel(ABC):
         getModelAnalysisLogger().info('--- Minimisation started ---')
 
     def _logExclusionFromInitialEstimates(self):
-
         # log excluded residues from calculation
         if any([self._estimateTc_applyLowNoeFilter, self._estimateTc_applyRateRelativeDeviationFilter]):
             msg = f'''Excluded residues from initial estimations: \n'''
@@ -1042,7 +1040,7 @@ class FullyAnisotropicModel(LipariSzaboModel):
         :return: 1D array.
         """
         # DiValues = self._initialDi
-        x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode)
+        x, y, z  = xyz = self._NH_cosineAnglesDict.get(residueCode, np.array([np.nan, np.nan, np.nan]))
         Dx, Dy, Dz = DiValues
         k1 = Dy - Dx
         k2 = Dz - Dx

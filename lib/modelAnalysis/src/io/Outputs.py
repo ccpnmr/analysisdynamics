@@ -193,7 +193,7 @@ class OutputsHandler(object):
         model = diffusionModelHandler.activeModel
         outputdirPlot = aPath(self._fetchPlotsDirPath(model.name))
         outputdirTable = aPath(self._fetchTablesDirPath(model.name))
-        progressDirNames = [self._progress_data_model_selection, self._progress_data_final_optimisation]
+        progressDirNames = [self._progress_data_final_optimisation]
         for progressDirName in progressDirNames:
             progressTablesPath = outputdirTable / aPath(progressDirName)
             outputdirPlotFileName = outputdirPlot / aPath(progressDirName)

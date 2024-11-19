@@ -32,6 +32,7 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 import math
 import numpy as np
 from numba import jit
+from functools import lru_cache
 from collections import OrderedDict
 from ccpn.framework.lib.experimentAnalysis.experimentConstants import GAMMA_HN
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
@@ -70,7 +71,8 @@ class RatesHandler:
         return cls.rates.get(name)
 
     @classmethod
-    def calculate(cls, name, *args, **kwargs):
+    @lru_cache(maxsize=100000)
+    def calculateCached(cls, name, *args, **kwargs):
         """
         :param name: (str): The name of the rate function to run.
         :param args: Variable length argument list to be passed to the rate function.
@@ -92,6 +94,18 @@ class RatesHandler:
         else:
             #keep the else, maybe add to logger?
             return None
+
+    @classmethod
+    def calculate(cls, name, *args, **kwargs):
+        """
+        :param name: (str): The name of the rate function to run.
+        :param args: Variable length argument list to be passed to the rate function.
+        :param kwargs: Arbitrary keyword arguments to be passed to the rate function.
+        :return: The result of executing the rate function with the given arguments.
+        """
+        rateFunc = cls.get(name)
+        return rateFunc(*args, **kwargs)
+
 
     def _flushCache(self):
         self._cached = {}

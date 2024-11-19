@@ -161,6 +161,15 @@ class _ModelSelection(object):
     def _save(self, path):
         self._evaluationDataFrame.to_csv(path)
 
+# ---- new model selection from a final model-concatenated dataframe
+# Apply function based on model_selection_method
+def _calculateModelScore(row):
+    """ Mappable function called during model selection """
+    method = row[sv.MODEL_SELECTION_METHOD]  # Convert to uppercase for dictionary key
+    func = _FUNDICT[method]
+    return func(k= row[sv.MODEL_ID],
+                n= row[sv.RATESCOUNT],
+                x2 = row[sv.CHISQR])
 
 def _getBestDiffusionModel(models, totScoreMethod:str=sv.BICc):
     """

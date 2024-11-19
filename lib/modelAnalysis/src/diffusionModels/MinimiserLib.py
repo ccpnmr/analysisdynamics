@@ -295,12 +295,12 @@ class MinimiserSettingsPreset(DataEnum):
 
 
     LOW_ACCURACY = 0, 'low',  {
-                                            'strategy'                : 'rand1bin',
-                                            'max_nfev'              : 6000,
-                                            'popsize'               : 15,
-                                            'tol'                        : 1e-5,
-                                            'atol'                      : 1e-9,
-                                            'mutation'              : (0.5, 1),
+                                            'strategy'                : 'best1bin',
+                                            'max_nfev'              : 5000,
+                                            'popsize'               : 10,
+                                            'tol'                        : 1e-4,
+                                            'atol'                      :  1e-12, # we must keep very low, because we deal with tiny numbers, eg.: psec for Te
+                                            'mutation'              : (0.1, 0.5),
                                             'recombination'     : 0.7,
                                             'polish'                  : True,
                                             'callback'              : None,
@@ -311,29 +311,29 @@ class MinimiserSettingsPreset(DataEnum):
                                             }
 
     MEDIUM_ACCURACY = 1, 'medium', {
-                                            'strategy'     : 'best1bin',
+                                            'strategy'     : 'randtobest1bin',
                                             'max_nfev'     : 10000,
-                                            'popsize'      : 50,
-                                            'tol'          : 1e-6,
-                                            'atol'         : 1e-13,
-                                            'mutation'     : (0.5, 1),
+                                            'popsize'      : 15,
+                                            'tol'          : 1e-5,
+                                            'atol'         :  1e-12, # we must keep very low, because we deal with tiny numbers, eg.: psec for Te
+                                            'mutation'     : (0.1, 0.5),
                                             'recombination': 0.7,
                                             'polish'       : True,
                                             'callback'     : None,
                                             'disp'         : False,
-                                            'init'         : 'latinhypercube',
+                                            'init'         : 'sobol',
                                             'updating'     : 'immediate',
                                             'workers'      : 1,
                                             }
 
     HIGH_ACCURACY = 2, 'high', {
-                                            'strategy':'best1bin',
-                                            'max_nfev':100000,
-                                            'popsize':75,
-                                            'tol':1e-7,
-                                            'atol': 1e-12,
-                                            'mutation':(0.5, 1.0),
-                                            'recombination':0.7,
+                                            'strategy':'randtobest1bin',
+                                            'max_nfev':15000,
+                                            'popsize':20,
+                                            'tol':1e-6,
+                                            'atol': 1e-12, # we must keep very low, because we deal with tiny numbers, eg.: psec for Te
+                                            'mutation':(0.1, 0.5),
+                                            'recombination':0.5,
                                             'polish':True,
                                             'callback':None,
                                             'init':'sobol',

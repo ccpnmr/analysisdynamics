@@ -285,6 +285,7 @@ def _plotRates(ratesFiles, steps=None):
                 rateAx.tick_params(axis='x', labelsize=6)
                 rateAx.set_ylabel(f'{rate}', fontsize=7, va='center', ha='center')
                 rateAx.tick_params(axis='y', labelsize=6)
+                rateAx.set_ylim(ymin=expValues[0]/2, ymax=expValues[0]*2)
     # axs[0,0].legend(loc='upper right', fontsize=5)
     return fig
 
@@ -424,10 +425,8 @@ def _plotProgressData(progressDataPath, outputPdfPath, plotRates=True, plotMinim
 
 if __name__ == '__main__':
 
-    p =f'/Users/luca/Documents/V3-testings/gb3_1F_iso_low/gb3_1F_iso_low_14-11-24_10-22/Isotropic/tables/_progress_data_model_selection'
-    p2 =f'/Users/luca/Documents/V3-testings/gb3_1F_iso_low/gb3_1F_iso_low_14-11-24_10-22/Isotropic/tables/_progress_data_final_optimisation'
-
-    _plotProgressData(p, f'{p}/model_selection.pdf')
-    _plotProgressData(p2,  f'{p2}/final_optimisation.pdf', plotRates=True, plotParams=False)
+    p = f'/Users/luca/Documents/V3-testings/randtobest1bin-high-progress-lowmutation/randtobest1bin-high-progress-lowmutation_18-11-24_19-15/Axially-Symmetric/tables/_progress_data_final_optimisation'
+    nameP = f'{p.split("/")[-4]}-final_param-optimisation.pdf'
+    _plotProgressData(p,  f'{p}/{nameP}', plotRates=False, plotParams=True)
 
 

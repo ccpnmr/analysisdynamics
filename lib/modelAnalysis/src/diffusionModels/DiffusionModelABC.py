@@ -61,9 +61,8 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 
 from abc import ABC
 from collections import defaultdict
-
-import pylab as p
-
+from concurrent.futures import ProcessPoolExecutor
+import os
 from ccpn.util.Path import aPath, fetchDir
 import numpy as np
 import sys
@@ -85,45 +84,10 @@ from ..SpectralDensityFunctionsConstants import SDMConstants
 from ..io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER, MA_USR_LOGGER
 from ..conversions import formatElapsedTime
 
-def findBins(y, binMethod='percentage', percentage=0.2 ):
-    """
-    Automatically finds bins for a 1D array and returns bin details.
 
-    :param y: Input 1D array.
-    :param binMethod: Method for determining bin count. Options:
-                      - 'freedman-diaconis' (default): Robust algorithm.
-                      - 'sqrt': Square root rule.
-                      - 'sturges': Sturges' rule.
-    :return: Dictionary with bins, mostCommonBinNumber, highestValues.
-    """
-    y = np.asarray(y)
-    # Calculate bin count based on the chosen method
-    if binMethod == 'sqrt':
-        binCount = int(np.sqrt(len(y)))
-    elif binMethod == 'sturges':
-        binCount = int(np.ceil(np.log2(len(y)) + 1))
-    elif binMethod == "percentage":
-        if percentage is None or percentage <= 0 or percentage > 1:
-            raise ValueError("Percentage must be in the range (0, 1].")
-        total_length = len(y)
-        binCount = int(total_length * percentage)
-    else:
-        binCount = int(len(y) / 5)  #fallback
 
-    # Bin the data
-    statistics, edges, binNumbers = binned_statistic(y, y, bins=binCount, statistic='median')
 
-    # Find the most common bin number
-    mostCommonBinNumber = np.argmax(np.bincount(binNumbers[~np.isnan(binNumbers)]))
 
-    # Extract values in the most common bin
-    highestValues = y[binNumbers == mostCommonBinNumber]  # Matching bin numbers
-
-    return {
-        "bins": edges,
-        "mostCommonBinNumber": mostCommonBinNumber,
-        "highestValues": highestValues
-    }
 
 class DiffusionModelHandler(object):
     """
@@ -498,10 +462,38 @@ class LipariSzaboModel(ABC):
         self._currentProgressGroup = self._progress_data_final_optimisation
         finalResultRows = defaultdict(list)
         getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {self._initialTc} ...')
-        for ix, row in globalDataFrame.iterrows():
+        # Get the maximum number of CPUs
+        num_cpus = os.cpu_count()
+        # Split the DataFrame into chunks
+        dfChunks = np.array_split(globalDataFrame, num_cpus)
+        # Run the chunks in parallel
+        with ProcessPoolExecutor(max_workers=num_cpus) as executor:
+            futures = [executor.submit(self._processSubDataFrame, self, chunkDf) for chunkDf in dfChunks]
+            for future in futures:
+                result = future.result()
+                for model_id, rows in result.items():
+                    finalResultRows[model_id].extend(rows)
+        # Save results to DataFrame and perform cleanup
+        self._resultsToDataFrame(finalResultRows)
+        if self._storeMinimisationProgress:
+            self._writeMinimisationProgressData(removeDataAfterExport=True)
+
+    # ----- Processing Sub Routines -----
+    @staticmethod
+    def _processSubDataFrame(self, df):
+        '''
+        Called in multi-processing. Needs to be pickable
+        :param self: diffusion model object.
+        :param df: a dataframe containing the required data to process the minimisations
+        :return:
+        '''
+        self._currentProgressGroup = self._progress_data_final_optimisation
+        getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {self._initialTc} ...')
+        chunkResults = defaultdict(list)
+        for ix, row in df.iterrows():
             residueCode = row[sv.NMRRESIDUECODE]
             # Optimise all models.
-            sdModels = [self._diffusionModelHandler.sdfHandler.getById(model_id)  for model_id in self._diffusionModelHandler._getSDFmodel_ids()]
+            sdModels = [self._diffusionModelHandler.sdfHandler.getById(model_id) for model_id in self._diffusionModelHandler._getSDFmodel_ids()]
             for sdModel in sdModels:
                 model_id = sdModel.model_id
                 _mcRowRes = self._newResultDictForResidueCode(residueCode, addMinimiserObjColumn=False, addRateColumns=False)
@@ -533,14 +525,13 @@ class LipariSzaboModel(ABC):
                 errorsExp = row[f'rates{sv._ERR}']
                 constantsDict = self._getConstantsDict()
                 minimiserKwargs = {
-                                    'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode),
-                                   'iter_cb':self._storeMinimiserIterationProgress if self._storeMinimisationProgress else None,
-                                   }
+                    'fcn_args': (self, sdModel, self.rateColumns, ratesExp, errorsExp, constantsDict, residueCode),
+                    'iter_cb' : self._storeMinimiserIterationProgress if self._storeMinimisationProgress else None,
+                    }
                 mc = MonteCarloSimulation(Minimizer, params, self._localObjectiveFunction, minimiserMethod=sv.DIFFERENTIAL_EVOLUTION, nSamples=self._errIter, **minimiserKwargs)
                 mc.minimiseOptions = self._minimiserSettings
-                mcParams = mc.estimateUncertainties(prefixMessage=f'Computing ResidueCode {residueCode}. Model Id {sdModel.model_id}. ')
+                mcParams = mc.estimateUncertainties()
                 _mcRowRes[sv.MODEL_ID] = sdModel.model_id
-
                 _mcRowRes[sv.NMRRESIDUECODE] = residueCode
                 # When the minimiser fails to converge and a parameter’s result hits its boundary (min or max), it often indicates that the minimisation process couldn’t find an optimal solution for that parameter.
                 # we need to add a FLag if the minimisation failed or hit the boundary
@@ -560,7 +551,6 @@ class LipariSzaboModel(ABC):
                 for i, (paramName, param) in enumerate(mcParams.items()):
                     _mcRowRes[paramName] = param.value
                     _mcRowRes[f'{paramName}{sv._ERR}'] = param.stderr if not failed else np.nan
-
                 Dis = _DefaultParameters._getDiValuesFromParams(mcParams)
                 DiErrs = _DefaultParameters._getDiErrValuesFromParams(mcParams)
                 tiValues = self._getTiFromDi(Dis)
@@ -577,17 +567,8 @@ class LipariSzaboModel(ABC):
                     _mcRowRes[f'{sv.Ti}_{i + 1}{sv._ERR}'] = tiErrs[i]
                     _mcRowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
                 _mcRowRes[sv.RATESCOUNT] = len(ratesExp)
-                finalResultRows[model_id].append(_mcRowRes)
-                getModelAnalysisLogger(MA_USR_LOGGER).info(f'Optimisation completed for residueCode: {residueCode}. Model_ID: {sdModel.model_id}. {mcParams.valuesdict()}.')
-
-            if self._storeMinimisationProgress:
-                self._writeMinimisationProgressData(residueCode=residueCode, removeDataAfterExport=True)
-            self._progressData.pop(residueCode, None) # avoid memory leaks
-            self._resultsToDataFrame(finalResultRows)
-
-
-    # ----- Processing Sub Routines -----
-
+                chunkResults[model_id].append(_mcRowRes)
+        return chunkResults
 
     # ----- Frame  Routines -----~ #
     

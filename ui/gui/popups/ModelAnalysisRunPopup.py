@@ -336,25 +336,13 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
 
     def _closeCallback(self):
         if self._isProcessRunning():
-            reply = MessageDialog.showOkCancelWarning(f'Process {self._pidProcess} running', 'Are you sure you want terminate this process?')
-            if reply:
-                self._killProcess(self._pidProcess)
-                self.reject()
-            return
+            MessageDialog.showWarning(f'Multiple process starting with {self._pidProcess} are running', 'Terminating running processes is unsafe. Please inspect the terminal to ensure proper functioning.')
         self.reject()
 
 
     def _killProcess(self, pid):
-        try:
-            process = psutil.Process(pid)
-            process.kill()  # or process.kill() for immediate termination
-            getCcpnLogger().info(f'Process {pid} has been terminated.')
-            sys.stdout.write(f'Process {pid} has been terminated.\n')
-        except psutil.NoSuchProcess:
-            getCcpnLogger().info(f"Process {pid} does not exist.")
-
-        except psutil.AccessDenied:
-            getCcpnLogger().info(f"No permission to kill process {pid}.")
+        # The analysis is in multi processes, it is very risky to try killing it by PID. also because pids can change dynamically (at least on MacOS?) after any 'sleep
+       return
 
     def _okCallback(self):
         self._okButton.setEnabled(False)
@@ -381,8 +369,10 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         self.settingsHandler.saveToFile(self.settingsPath)
         # Run the command-line script
         self._process = self._runScript()
-        self._pidProcess = self._process.pid
-        startMessage = f'{runName} is running in the background with Bash PID: {self._pidProcess}'
+        _pidProcess = str(self._process.pid)
+        pidText = f'{"".join(_pidProcess[:3])}...' if len(_pidProcess)>2 else _pidProcess
+        self._pidProcess = pidText
+        startMessage = f'{runName} is running in the background with Bash PID suffix: {self._pidProcess}'
         getCcpnLogger().info(startMessage)
 
         self.setWindowTitle(startMessage)
@@ -402,7 +392,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         # Check if the process is still running
         isRunning = self._isProcessRunning()
         if isRunning:  # Process is still running
-            self.setWindowTitle(f'Running in the background with PID: {self._pidProcess}')
+            self.setWindowTitle(f'Running in the background with PID suffix: {self._pidProcess}')
             QtCore.QTimer.singleShot(5000, self._checkProcess)  # Check again after 5 second
         else:  # Process has finished
             self.setWindowTitle(f'Process completed')

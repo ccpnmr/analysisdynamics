@@ -298,7 +298,7 @@ class MinimiserSettingsPreset(DataEnum):
                                             'strategy'                : 'best1bin',
                                             'max_nfev'              : 5000,
                                             'popsize'               : 10,
-                                            'tol'                        : 1e-4,
+                                            'tol'                        : 1e-5,
                                             'atol'                      :  1e-12, # we must keep very low, because we deal with tiny numbers, eg.: psec for Te
                                             'mutation'              : (0.1, 0.5),
                                             'recombination'     : 0.7,

@@ -56,6 +56,7 @@ class SettingsHandler(CcpNmrJson):
     estimateTc_rateRelativeDeviationStdThreshold = Float(allow_none=False, default_value=1.5, min=None, max=None).tag(category='General', info='A cut-off value for filtering out residues where the R1-R2 filter is greater than x std deviation.')
     estimateTc_applyLowNoeFilter = Bool(allow_none=False, default_value=True).tag(category='General', info='Set to True to apply the Noe filter. Residues with Noe values lower than threshold will be excluded from the initial Tc estimation')
     estimateTc_applyRateRelativeDeviationFilter = Bool(allow_none=False, default_value=True).tag(category='General', info='Set to True to apply the relative deviation comparison between rates values. Residues where the difference exceeds a certain threshold (1.5 std as default),  will be excluded from the initial Tc estimation')
+    maxCPUCount = Int(allow_none=False, default_value=-1, min=-1, max=1000).tag(category='General', info='Select the maximum number of CPU to perform the analysis. -1 to use all the available CPUs')
 
     ## ~~ Minimiser ~~
     minimisationAlgorithm = Unicode(allow_none=False, default_value=sv.DIFFERENTIAL_EVOLUTION).tag(category='Minimiser Settings', info='The name of the minimisation Algorithm. Allowed: Differential_evolution')

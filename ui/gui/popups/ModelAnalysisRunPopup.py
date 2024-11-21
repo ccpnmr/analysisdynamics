@@ -27,6 +27,7 @@ __date__ = "$Date: 2024-06-21 10:00:10 +0100 (Fri, June 21, 2024) $"
 #=========================================================================================
 
 # import ccpn.core #this is needed it to avoid circular imports
+import os
 from PyQt5 import QtCore, QtWidgets
 from ccpn.ui.gui.popups.Dialog import CcpnDialogMainWidget
 from ccpn.ui.gui.widgets.MoreLessFrame import MoreLessFrame
@@ -234,6 +235,18 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                                         maximumWidths=(300, 200),
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1
+        cpuCount = os.cpu_count()
+        self.cpuCountW = SpinBoxCompoundWidget(advContentsFrame,
+                                                       labelText='CPUs',
+                                                       grid=(row, 0), gridSpan=(1, 1),
+                                                       value=cpuCount,
+                                                       minimum=1,
+                                                       maximum=cpuCount,
+                                                       maximumWidths=(300, 200),
+                                                       enabled=True,
+                                                       sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
+                                                       )
+        advRow += 1
         self.saveMinimisationProgressW = CheckBoxCompoundWidget(advContentsFrame, labelText='Save Minimisation Progress',
                                                            tipText = 'Save the minimisation progress for each residue during the model selection phase to a dedicated file. Note that enabling this option will significantly slow down the process.',
                                                            checked=False,
@@ -357,6 +370,7 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
         #  Create the settings file
         self.settingsHandler.diffusionModel = self.diffusionModelWidget.getText()
         self.settingsHandler.errorCalculationIterations = int(self.errorCalculationIterationsWidget.getValue())
+        self.settingsHandler.maxCPUCount = int(self.cpuCountW.getValue())
         self.settingsHandler.generatePlots = bool(self.makePlotsW.isChecked())
         models = [int(v) for v in self.sdModelsW.get()]
         self.settingsHandler.spectralDensityFuncModels =models

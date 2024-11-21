@@ -69,24 +69,20 @@ import sys
 import time
 import pandas as pd
 import gc
-from scipy.stats import binned_statistic
+from tqdm import tqdm
 from lmfit import Parameters, Minimizer
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 from ccpn.util.Common import modifyByFraction
-from ccpn.framework.lib.experimentAnalysis.fittingModels.UncertaintyEstimationABC import MonteCarloSimulation
 from ccpn.framework.lib.experimentAnalysis.calculationModels.relaxation.spectralDensityLib import estimateOverallCorrelationTimeFromR1R2, estimateAverageS2, _filterLowNoeFromR1R2, _filterByRateRelativeDeviation
 from .MinimiserLib import MinimiserSettingsPreset, _DefaultParameters
 from ..RateModels import RatesHandler
+from ..UncertaintyEstimationABC import MonteCarloSimulation
 from ..SpectralDensityFunctions import SDFHandler
 from ..modelSelectionLib import _ModelSelection, _getBestDiffusionModel, _calculateModelScore, _FUNDICT
 from ..minimisationScoringFunctions import calculateChiSquared
 from ..SpectralDensityFunctionsConstants import SDMConstants
 from ..io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER, MA_USR_LOGGER
 from ..conversions import formatElapsedTime
-
-
-
-
 
 
 class DiffusionModelHandler(object):
@@ -214,6 +210,8 @@ class LipariSzaboModel(ABC):
         self.rateColumns = self._settingsHandler.computingRates
         self.rateErrColumns = self._settingsHandler.computingRateErrors
         self._errIter = self._settingsHandler.errorCalculationIterations
+        availCPUs = os.cpu_count()
+        self._maxCPUCount = availCPUs if self._settingsHandler.maxCPUCount <=0 or self._settingsHandler.maxCPUCount > availCPUs else self._settingsHandler.maxCPUCount
         self._estimateTc_applyLowNoeFilter = self._settingsHandler.estimateTc_applyLowNoeFilter
         self._estimateTc_NoeThreshold = self._settingsHandler.estimateTc_NoeThreshold
         self._estimateTc_excludedIndicesByNoeThresh = {} # key: spectrometerFreq, values: 1d Array indices
@@ -265,7 +263,7 @@ class LipariSzaboModel(ABC):
         startTime = time.time()
         self._initialEstimates(stepCount=1)                                                                  # Step 1) Initial analytical estimation for Ti, Di, S^2
         df = self._initialiseDataResult()
-        self._runMinimisers(df, stepCount=2)                                                           # Step 2) Final Optimisation for individual residues with Di variable
+        self._runMinimisers(df)                                                           # Step 2) Final Optimisation for individual residues with Di variable
         elapsedTime = formatElapsedTime(startTime, time.time())
         getModelAnalysisLogger().info(f'--- Minimisation completed in {elapsedTime} ---')
 
@@ -458,22 +456,19 @@ class LipariSzaboModel(ABC):
         self._logInitialEstimates()
         self._saveToFrameInitialEstimates(stepCount=stepCount)
 
-    def _runMinimisers(self, globalDataFrame, stepCount):
+    def _runMinimisers(self, globalDataFrame):
         self._currentProgressGroup = self._progress_data_final_optimisation
         finalResultRows = defaultdict(list)
         getModelAnalysisLogger().info(f'Starting final optimisation. Tc variable (s): {self._initialTc} ...')
-        # Get the maximum number of CPUs
-        num_cpus = os.cpu_count()
         # Split the DataFrame into chunks
-        dfChunks = np.array_split(globalDataFrame, num_cpus)
+        dfChunks = np.array_split(globalDataFrame, self._maxCPUCount)
         # Run the chunks in parallel
-        with ProcessPoolExecutor(max_workers=num_cpus) as executor:
+        with ProcessPoolExecutor(max_workers=self._maxCPUCount) as executor:
             futures = [executor.submit(self._processSubDataFrame, self, chunkDf) for chunkDf in dfChunks]
             for future in futures:
                 result = future.result()
                 for model_id, rows in result.items():
                     finalResultRows[model_id].extend(rows)
-        # Save results to DataFrame and perform cleanup
         self._resultsToDataFrame(finalResultRows)
         if self._storeMinimisationProgress:
             self._writeMinimisationProgressData(removeDataAfterExport=True)
@@ -568,6 +563,7 @@ class LipariSzaboModel(ABC):
                     _mcRowRes[f'{sv.Ci}_{i + 1}'] = ciValues[i]
                 _mcRowRes[sv.RATESCOUNT] = len(ratesExp)
                 chunkResults[model_id].append(_mcRowRes)
+            sys.stdout.write(f'Model Analysis completed for residueCode {residueCode}.\n')
         return chunkResults
 
     # ----- Frame  Routines -----~ #

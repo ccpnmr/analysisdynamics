@@ -551,10 +551,10 @@ class LipariSzaboModel(ABC):
                 tiValues = self._getTiFromDi(Dis)
                 tiErrs = self._getTiFromDi(DiErrs)
                 ciValues = self._getCiValues(Dis, residueCode)
-                paramDict = params.valuesdict()
-                paramDict[sv.Ci] = ciValues
-                paramDict[sv.Ti] = tiValues
-                predictions = self._calculateRatesFromParams(paramDict, sdModel, neededRates=self.rateColumns, constantsDict=constantsDict)
+                mcParamsDict = mcParams.valuesdict()
+                mcParamsDict[sv.Ci] = ciValues
+                mcParamsDict[sv.Ti] = tiValues
+                predictions = self._calculateRatesFromParams(mcParamsDict, sdModel, neededRates=self.rateColumns, constantsDict=constantsDict)
                 x2 = self._getChiSquared(ratesExp, predictions, errorsExp)
                 _mcRowRes[sv.CHISQR] = x2
                 for i, value in enumerate(tiValues):

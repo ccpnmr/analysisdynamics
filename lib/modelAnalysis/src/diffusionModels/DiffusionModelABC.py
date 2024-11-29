@@ -600,6 +600,13 @@ class LipariSzaboModel(ABC):
         globalDataFrame[sv.TC_ERR] = tcErrMedian
         return globalDataFrame
 
+    def _calculatePValues(self,df):
+        from scipy.stats import chi2
+        x2 = df[sv.CHISQR].values
+        DOF =  df[sv.MODEL_ID].values
+        p_values = 1 - chi2.cdf(x2, DOF)
+        return p_values
+
     def _resultsToDataFrame(self, finalResultRows):
         modelsDataFrames = []
         for modId, rows in finalResultRows.items():
@@ -607,6 +614,7 @@ class LipariSzaboModel(ABC):
             tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
             _mcResult[sv.TC] = tcMedian
             _mcResult[sv.TC_ERR] = tcErrMedian
+            _mcResult['Pvalue'] = self._calculatePValues(_mcResult)
             modelsDataFrames.append(_mcResult)
         # combine each Model DataFrame into one and do the selection
         _df = pd.concat(modelsDataFrames, axis=0, ignore_index=True)

@@ -782,6 +782,20 @@ class LipariSzaboModel(ABC):
             SDMdict[sf] = SDM
         return SDMdict
 
+    def _getExcludedResiduesByFilters(self):
+
+        excludedResidues = set()
+        if any([self._estimateTc_applyLowNoeFilter, self._estimateTc_applyRateRelativeDeviationFilter]):
+            for sf, exclResidues in self._getExcludedResiduesFromInitialTauCEstimate().items():
+                noeExcl, rrdExcl = exclResidues
+                for i in noeExcl:
+                    excludedResidues.add(i)
+                for i in rrdExcl:
+                    excludedResidues.add(i)
+        return list(excludedResidues)
+
+
+
     def _getFinalTc(self, df):
         """Given the Ti and Ti_Errs do the mean per residue, and the median of all residues to get the global Tc.
              Note. Vectorising this was problematic for nan/Nones"""

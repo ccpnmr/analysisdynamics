@@ -551,10 +551,10 @@ class LipariSzaboModel(ABC):
                 tiValues = self._getTiFromDi(Dis)
                 tiErrs = self._getTiFromDi(DiErrs)
                 ciValues = self._getCiValues(Dis, residueCode)
-                paramDict = params.valuesdict()
-                paramDict[sv.Ci] = ciValues
-                paramDict[sv.Ti] = tiValues
-                predictions = self._calculateRatesFromParams(paramDict, sdModel, neededRates=self.rateColumns, constantsDict=constantsDict)
+                mcParamsDict = mcParams.valuesdict()
+                mcParamsDict[sv.Ci] = ciValues
+                mcParamsDict[sv.Ti] = tiValues
+                predictions = self._calculateRatesFromParams(mcParamsDict, sdModel, neededRates=self.rateColumns, constantsDict=constantsDict)
                 x2 = self._getChiSquared(ratesExp, predictions, errorsExp)
                 _mcRowRes[sv.CHISQR] = x2
                 for i, value in enumerate(tiValues):
@@ -600,6 +600,13 @@ class LipariSzaboModel(ABC):
         globalDataFrame[sv.TC_ERR] = tcErrMedian
         return globalDataFrame
 
+    def _calculatePValues(self,df):
+        from scipy.stats import chi2
+        x2 = df[sv.CHISQR].values
+        DOF =  df[sv.MODEL_ID].values
+        p_values = 1 - chi2.cdf(x2, DOF)
+        return p_values
+
     def _resultsToDataFrame(self, finalResultRows):
         modelsDataFrames = []
         for modId, rows in finalResultRows.items():
@@ -607,6 +614,7 @@ class LipariSzaboModel(ABC):
             tcMedian, tcErrMedian = self._getFinalTc(_mcResult)
             _mcResult[sv.TC] = tcMedian
             _mcResult[sv.TC_ERR] = tcErrMedian
+            _mcResult['Pvalue'] = self._calculatePValues(_mcResult)
             modelsDataFrames.append(_mcResult)
         # combine each Model DataFrame into one and do the selection
         _df = pd.concat(modelsDataFrames, axis=0, ignore_index=True)
@@ -781,6 +789,20 @@ class LipariSzaboModel(ABC):
             SDM = SDMConstants(sf, rNH=self._settingsHandler.rNH, N15_CSA=self._settingsHandler.N15_CSA )
             SDMdict[sf] = SDM
         return SDMdict
+
+    def _getExcludedResiduesByFilters(self):
+
+        excludedResidues = set()
+        if any([self._estimateTc_applyLowNoeFilter, self._estimateTc_applyRateRelativeDeviationFilter]):
+            for sf, exclResidues in self._getExcludedResiduesFromInitialTauCEstimate().items():
+                noeExcl, rrdExcl = exclResidues
+                for i in noeExcl:
+                    excludedResidues.add(i)
+                for i in rrdExcl:
+                    excludedResidues.add(i)
+        return list(excludedResidues)
+
+
 
     def _getFinalTc(self, df):
         """Given the Ti and Ti_Errs do the mean per residue, and the median of all residues to get the global Tc.

@@ -34,7 +34,7 @@ def calculateChiSquared(observed, predictions, errors):
     :param observed: 1d array
     :param predictions: 1d array. Same length of observed
     :param errors: 1d array. Observed Errors.  Same length of observed
-    :return: float, the SSE
+    :return: float, the Chi-squared statistic (χ²).
     """
     squaredDifferences = (observed - predictions)**2
     x2 = np.sum(squaredDifferences / errors**2)

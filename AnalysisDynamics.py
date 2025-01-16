@@ -15,9 +15,9 @@ __reference__ = ("Skinner, S.P., Fogh, R.H., Boucher, W., Ragan, T.J., Mureddu, 
 #=========================================================================================
 # Last code modification
 #=========================================================================================
-__modifiedBy__ = "$modifiedBy: Geerten Vuister $"
-__dateModified__ = "$dateModified: 2024-11-13 08:49:49 +0000 (Wed, November 13, 2024) $"
-__version__ = "$Revision: 3.2.10.GWV $"
+__modifiedBy__ = "$modifiedBy: Ed Brooksbank $"
+__dateModified__ = "$dateModified: 2024-12-12 13:43:33 +0000 (Thu, December 12, 2024) $"
+__version__ = "$Revision: 3.2.11 $"
 #=========================================================================================
 # Created
 #=========================================================================================
@@ -84,8 +84,8 @@ class Dynamics(Assign):
     # def _showNotImplemented(self):
     #     """Show a not implemented popup
     #     """
-    #     from ccpn.ui.gui.widgets.MessageDialog import showWarning
-    #     showWarning('Not implemented yet!',  'This function has not been implemented in the current version')
+    #     from ccpn.ui.gui.widgets.MessageDialog import showNotImplementedMessage
+    #     showNotImplementedMessage()
     #
     # def _showRunGyrationTensorAnalysisPopup(self, *args):
     #     from ccpn.AnalysisDynamics.ui.gui.popups.TensorAnalysisRunPopup import RunTensorAnalysisPopup

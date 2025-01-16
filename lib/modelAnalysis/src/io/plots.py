@@ -110,39 +110,40 @@ def plotS2TeRexResults(dfs, outputPath, titlePdf='', windowTitle='', scatterSize
     axRex = plt.subplot(413)
     axTm = plt.subplot(414)
     xRes = []
-    for i, df in enumerate(dfs):
-        x = _getX(df, sv.NMRRESIDUECODE)
-        xRes.extend(x)
-        label = getattr(df, 'name', None)
-        if colours is None or len(colours)!= len(dfs):
-            colours = matplotlibColours
-        colour = colours[i]
-        if not label:
-            label = f'Data_{i+1}'
+    for i, gdf in enumerate(dfs):
+        for modID, df in gdf.groupby([sv.MODEL_ID]):
+            x = _getX(df, sv.NMRRESIDUECODE)
+            xRes.extend(x)
+            label = getattr(df, 'name', None)
+            if colours is None or len(colours)!= len(dfs):
+                colours = matplotlibColours
+            colour = colours[modID]
+            if not label:
+                label = f'Model_{modID}'
 
-        ## plot S2
-        s2Values = df[sv.S2].values
-        s2ErrValues = df[sv.S2_ERR].values
-        axSe.errorbar(x, s2Values, yerr=s2ErrValues, ms=scatterSize, fmt='o', label=label, color=colour, )
-        _addModelLabels(axSe, df, modelColumnName, sv.NMRRESIDUECODE, sv.S2, colour)
+            ## plot S2
+            s2Values = df[sv.S2].values
+            s2ErrValues = df[sv.S2_ERR].values
+            axSe.errorbar(x, s2Values, yerr=s2ErrValues, ms=scatterSize, fmt='o', label=label, color=colour, )
+            _addModelLabels(axSe, df, modelColumnName, sv.NMRRESIDUECODE, sv.S2, colour)
 
-        ########### plot Te
-        teValues = df[sv.TE].values
-        teValues = [v*1e12 for v in teValues if v not in [None, np.nan]]
-        teErrValues = df[sv.TE_ERR].values
-        axTe.errorbar(x, teValues, yerr=None, label=label, ms=scatterSize, fmt='o', color=colour)
+            ########### plot Te
+            teValues = df[sv.TE].values
+            teValues = [v*1e12 for v in teValues if v not in [None, np.nan]]
+            teErrValues = df[sv.TE_ERR].values
+            axTe.errorbar(x, teValues, yerr=None, label=label, ms=scatterSize, fmt='o', color=colour)
 
-        ## plot Rex
-        rexValues = df[sv.REX].values
-        rexErrValues = df[sv.REX_ERR].values
-        axRex.errorbar(x, rexValues, yerr=None, ms=scatterSize, fmt='o', label=label, color=colour )
+            ## plot Rex
+            rexValues = df[sv.REX].values
+            rexErrValues = df[sv.REX_ERR].values
+            axRex.errorbar(x, rexValues, yerr=None, ms=scatterSize, fmt='o', label=label, color=colour )
 
-        # plot Tc
-        tcValues = df[sv.TC].values
-        tcValues = [v*1e9 if v not in [None, np.nan] else v for v in df[sv.TC].values]
-        tcErrValues = [v * 1e9 if v not in [None, np.nan] else v for v in df[sv.TC_ERR].values]
-        # axTm.errorbar(x, y, ms=scatterSize, fmt='o', label=label, color=color)
-        axTm.plot(x, [tcValues]*len(x),label=label, color=colour )
+            # plot Tc
+            tcValues = df[sv.TC].values
+            tcValues = [v*1e9 if v not in [None, np.nan] else v for v in df[sv.TC].values]
+            tcErrValues = [v * 1e9 if v not in [None, np.nan] else v for v in df[sv.TC_ERR].values]
+            # axTm.errorbar(x, y, ms=scatterSize, fmt='o', label=label, color=color)
+            axTm.plot(x, [tcValues]*len(x),label=label, color=colour )
 
 
     axSe.set_ylim(ymin=0, ymax=1.2)
@@ -424,9 +425,11 @@ def _plotProgressData(progressDataPath, outputPdfPath, plotRates=True, plotMinim
 
 
 if __name__ == '__main__':
-
-    p = f'/Users/luca/Documents/V3-testings/randtobest1bin-high-progress-lowmutation/randtobest1bin-high-progress-lowmutation_18-11-24_19-15/Axially-Symmetric/tables/_progress_data_final_optimisation'
-    nameP = f'{p.split("/")[-4]}-final_param-optimisation.pdf'
-    _plotProgressData(p,  f'{p}/{nameP}', plotRates=False, plotParams=True)
+    pp = '/Users/luca/Documents/V3-testings/UBI/UBI_high/UBI_high_21-11-24_12-07/Isotropic/tables/combined_models.csv'
+    df = pd.read_csv(pp)
+    plotS2TeRexResults([df], pp+'.pdf')
+    # p = f'/Users/luca/Documents/V3-testings/randtobest1bin-high-progress-lowmutation/randtobest1bin-high-progress-lowmutation_18-11-24_19-15/Axially-Symmetric/tables/_progress_data_final_optimisation'
+    # nameP = f'{p.split("/")[-4]}-final_param-optimisation.pdf'
+    # _plotProgressData(p,  f'{p}/{nameP}', plotRates=False, plotParams=True)
 
 

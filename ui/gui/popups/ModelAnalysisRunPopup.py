@@ -35,6 +35,7 @@ from ccpn.util.Path import aPath, fetchDir
 import psutil
 import subprocess
 import sys
+from ccpn.util.Common import percentage
 from ccpn.util.Common import copyToClipboard
 from ccpn.ui.gui.widgets.Icon import Icon
 from ccpn.ui.gui.widgets import MessageDialog
@@ -235,17 +236,20 @@ class RunModelAnalysisPopup(CcpnDialogMainWidget):
                                                                         maximumWidths=(300, 200),
                                                                         grid=(advRow, 0), gridSpan=(1, 1))
         advRow += 1
-        cpuCount = os.cpu_count()
+        maxCpuCount = os.cpu_count()
+        cpuCount = int(percentage(80, maxCpuCount)) #select 80% available CPU as default. Would need a small routine to calculate the optimal amount without creating unnecessary overheads
+        cpuCount = cpuCount if cpuCount >0 else 1
         self.cpuCountW = SpinBoxCompoundWidget(advContentsFrame,
                                                        labelText='CPUs',
                                                        grid=(row, 0), gridSpan=(1, 1),
                                                        value=cpuCount,
                                                        minimum=1,
-                                                       maximum=cpuCount,
+                                                       maximum=maxCpuCount,
                                                        maximumWidths=(300, 200),
                                                        enabled=True,
                                                        sizeAdjustPolicy=QtWidgets.QComboBox.AdjustToContents,
                                                        )
+        self.cpuCountW.spinBox.setSuffix(f' (out of {maxCpuCount})')
         advRow += 1
         self.saveMinimisationProgressW = CheckBoxCompoundWidget(advContentsFrame, labelText='Save Minimisation Progress',
                                                            tipText = 'Save the minimisation progress for each residue during the model selection phase to a dedicated file. Note that enabling this option will significantly slow down the process.',

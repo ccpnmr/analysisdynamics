@@ -29,7 +29,6 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 
 import numpy as np
 import pandas as pd
-# from numba import jit
 import ccpn.framework.lib.experimentAnalysis.SeriesAnalysisVariables as sv
 from .io.Logger import getModelAnalysisLogger, MA_INTERNAL_LOGGER, MA_USR_LOGGER
 

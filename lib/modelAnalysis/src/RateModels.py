@@ -31,7 +31,6 @@ __date__ = "$Date: 2024-04-04 12:39:28 +0100 (Thu, April 04, 2024) $"
 
 import math
 import numpy as np
-from numba import jit
 from functools import lru_cache
 from collections import OrderedDict
 from ccpn.framework.lib.experimentAnalysis.experimentConstants import GAMMA_HN
@@ -112,7 +111,6 @@ class RatesHandler:
 
 # --------- Define the various Equations --------- #
 
-# @jit(nopython=True)
 def _calculateR1(d2, c2, j0, jH, jHmN, jHpN, jN):
     """
     Calculate the longitudinal relaxation rate (R1)
@@ -128,7 +126,6 @@ def _calculateR1(d2, c2, j0, jH, jHmN, jHpN, jN):
     r1 = (3*d2*jN) + (d2*jHmN) + (6*d2*jHpN) + (c2*jN)
     return r1
 
-# @jit(nopython=True)
 def _calculateR2(d2, c2, j0, jH, jHmN, jHpN, jN, rex=None):
     """
     Eq. 2 The role of protein motions in molecular recognition: insights from heteronuclear NMR relaxation measurements. R. Andrew Atkinson, Bruno Kieffer.
@@ -154,7 +151,6 @@ def _calculateR2(d2, c2, j0, jH, jHmN, jHpN, jN, rex=None):
         r2 += rex
     return r2
 
-# @jit(nopython=True)
 def _calculateHetNoe(d2, c2, j0, jH, jHmN, jHpN, jN):
     """
     Calculate the steady-state NOE enhancement
@@ -174,7 +170,6 @@ def _calculateHetNoe(d2, c2, j0, jH, jHmN, jHpN, jN):
     hetNoe = 1.0 + (d2 * GAMMA_HN * t1 * ((6 * jHpN) - jHmN))
     return hetNoe
 
-# @jit(nopython=True)
 def _legendreP2(x):
     """
     Calculate the 2nd degree Legendre polynomial of x. Convenient function used in calculateETAxy, calculateETAz
@@ -183,7 +178,6 @@ def _legendreP2(x):
     """
     return 0.5 * (3 * x**2 - 1)
 
-# @jit(nopython=True)
 def calculateETAxy(d2, c2, j0, jH, jHmN, jHpN, jN, beta=20):
     """
     Calculate the transverse relaxation rate etaXy.
@@ -203,7 +197,6 @@ def calculateETAxy(d2, c2, j0, jH, jHmN, jHpN, jN, beta=20):
     ETAxy = - (np.sqrt(3)/6) * p2 * np.sqrt(d2) * np.sqrt(c2) * (4*j0 + 3*jN)
     return ETAxy
 
-# @jit(nopython=True)
 def calculateETAz(d2, c2, j0, jH, jHmN, jHpN, jN, beta=20):
     """
     Calculate the transverse relaxation rate etaZ.
@@ -221,7 +214,6 @@ def calculateETAz(d2, c2, j0, jH, jHmN, jHpN, jN, beta=20):
     ETAz = - (np.sqrt(3)) * p2 * np.sqrt(d2) * (np.sqrt(c2)*jN)
     return ETAz
 
-# @jit(nopython=True)
 def calculateREX(d2, c2, j0, jH, jHmN, jHpN, jN):
     """
     Calculate the transverse relaxation rate etaZ.
